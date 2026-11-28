@@ -833,52 +833,50 @@ export function FolderPanel({
         </Tabs.List>
         <Tabs.Panel value="fields" pt="sm">
           <Stack gap="sm">
-            {/* R-561: unified compact top bar — website import + optional shared/private scope pill. */}
-            <div className="data-tab-topbar">
-              <div className="data-tab-import">
-                <FolderSourceImport
-                  importer={importer}
-                  row={row}
-                  busy={busy}
-                  disabled={disabled}
-                  fieldDirty={fieldDirty}
-                  openSignal={importSignal}
-                  kind={effectiveKind(row, sample, parentKind)}
-                  run={run}
-                  setError={setError}
-                />
-              </div>
-              {(shared ||
-                privateValues ||
-                !!row.record?.projectOverrides[row.projectId]?.length) && (
-                <Tooltip
-                  label={
-                    privateValues ? tr('只有這個專案看得到。') : tr('其他專案也會看到這些修改。')
-                  }
-                >
-                  <SegmentedControl
-                    size="xs"
-                    className="data-scope-switch"
-                    aria-label={tr('資料範圍')}
-                    value={privateValues ? 'private' : 'shared'}
-                    disabled={disabled}
-                    data={[
-                      { value: 'shared', label: tr('共用') },
-                      { value: 'private', label: tr('僅此專案') },
-                    ]}
-                    onChange={(value) => {
-                      if (
-                        !fieldDirty ||
-                        window.confirm(tr('切換後，還沒保存的修改會不見，確定嗎？'))
-                      ) {
-                        setValues({})
-                        setPrivate(value === 'private')
-                      }
-                    }}
-                  />
-                </Tooltip>
-              )}
-            </div>
+            {/* R-561 / R-568: unified top bar puts the scope switch beside the import toggle while the expanded panel uses full width. */}
+            <FolderSourceImport
+              importer={importer}
+              row={row}
+              busy={busy}
+              disabled={disabled}
+              fieldDirty={fieldDirty}
+              openSignal={importSignal}
+              kind={effectiveKind(row, sample, parentKind)}
+              run={run}
+              setError={setError}
+              rightSlot={
+                (shared ||
+                  privateValues ||
+                  !!row.record?.projectOverrides[row.projectId]?.length) && (
+                  <Tooltip
+                    label={
+                      privateValues ? tr('只有這個專案看得到。') : tr('其他專案也會看到這些修改。')
+                    }
+                  >
+                    <SegmentedControl
+                      size="xs"
+                      className="data-scope-switch"
+                      aria-label={tr('資料範圍')}
+                      value={privateValues ? 'private' : 'shared'}
+                      disabled={disabled}
+                      data={[
+                        { value: 'shared', label: tr('共用') },
+                        { value: 'private', label: tr('僅此專案') },
+                      ]}
+                      onChange={(value) => {
+                        if (
+                          !fieldDirty ||
+                          window.confirm(tr('切換後，還沒保存的修改會不見，確定嗎？'))
+                        ) {
+                          setValues({})
+                          setPrivate(value === 'private')
+                        }
+                      }}
+                    />
+                  </Tooltip>
+                )
+              }
+            />
             {fieldDirty && (
               <Text size="xs" c="dimmed">
                 {tr('先保存或放棄下方未保存的變更，才能套用網站資料。')}

@@ -10,7 +10,7 @@ import {
   Text,
   TextInput,
 } from '@mantine/core'
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 
 import type {
   ExplorerRequest,
@@ -107,6 +107,7 @@ export function FolderSourceImport({
   run,
   setError,
   openSignal = 0,
+  rightSlot,
 }: {
   importer: SourceImport
   row: FolderRow
@@ -118,6 +119,7 @@ export function FolderSourceImport({
   setError: (error: string) => void
   // R-549: incremented when a "still to add" button asks to open the import area.
   openSignal?: number
+  rightSlot?: ReactNode
 }) {
   const sourceLabels = importedFieldLabels()
   // R-449: MusicBrainz keeps the album's first release date apart from the version's own date.
@@ -294,21 +296,24 @@ export function FolderSourceImport({
   return (
     <Stack gap="xs" className="folder-source">
       <div className="source-import-bar">
-        <Button
-          size="xs"
-          variant={shown ? 'light' : 'default'}
-          leftSection={<Icon name="search" size={14} />}
-          rightSection={<Icon name={shown ? 'chevron-down' : 'chevron-right'} size={12} />}
-          aria-expanded={shown}
-          onClick={() => setExpanded((value) => !value)}
-        >
-          {tr('從網站匯入…')}
-        </Button>
-        {!shown && (
-          <span className="source-import-summary" title={chosen.map(sourceName).join('、')}>
-            {chosenLabel}
-          </span>
-        )}
+        <div className="source-import-bar-left">
+          <Button
+            size="xs"
+            variant={shown ? 'light' : 'default'}
+            leftSection={<Icon name="search" size={14} />}
+            rightSection={<Icon name={shown ? 'chevron-down' : 'chevron-right'} size={12} />}
+            aria-expanded={shown}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {tr('從網站匯入…')}
+          </Button>
+          {!shown && (
+            <span className="source-import-summary" title={chosen.map(sourceName).join('、')}>
+              {chosenLabel}
+            </span>
+          )}
+        </div>
+        {rightSlot && <div className="source-import-bar-right">{rightSlot}</div>}
       </div>
       {shown && (
         <>
