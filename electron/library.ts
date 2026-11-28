@@ -306,6 +306,8 @@ export class Library {
     await safePath(root, dir)
     const names = await fs.readdir(dir)
     const found: Project[] = []
+    let mismatch = false
+    let firstError: unknown
     for (const name of new Set(
       names.filter((n) => /^[\w-]+\.json(\.bak)?$/.test(n)).map((n) => n.replace(/\.bak$/, ''))
     )) {
@@ -318,12 +320,19 @@ export class Library {
       } catch (error) {
         if (isNewerFormat(error)) throw error
         await safePath(root, path.join(dir, `${name}.bak`))
-        const backup = withoutGroupCells(await readJson(path.join(dir, `${name}.bak`)))
-        validateProject(backup)
-        p = backup
+        try {
+          const backup = withoutGroupCells(await readJson(path.join(dir, `${name}.bak`)))
+          validateProject(backup)
+          p = backup
+        } catch (backupError) {
+          if (isNewerFormat(backupError)) throw backupError
+          firstError ??= missing(error) ? backupError : error
+          continue
+        }
       }
       if (p.rootFolderId !== record.folderId || name !== `${p.projectId}.json`) {
-        throw new Error('專案與根資料夾身分不符')
+        mismatch = true
+        continue
       }
       const old = this.refs.find((r) => r.projectId === p.projectId)
       if (old && keyPath(old.root) !== keyPath(root) && (await exists(old.root))) {
@@ -331,7 +340,11 @@ export class Library {
       }
       found.push(p)
     }
-    if (!found.length) throw new Error('這個資料夾沒有專案設定；可以新增專案來讀取底下資料夾的資訊')
+    if (!found.length) {
+      if (mismatch) throw new Error('專案與根資料夾身分不符')
+      if (firstError) throw firstError
+      throw new Error('這個資料夾沒有專案設定；可以新增專案來讀取底下資料夾的資訊')
+    }
     for (const p of found) {
       this.refs = [
         ...this.refs.filter((r) => r.projectId !== p.projectId),

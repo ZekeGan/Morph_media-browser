@@ -745,3 +745,50 @@ test('R-464: a folder and every folder below it are cleared together; another pr
   await lib.scan()
   assert.equal(await exists(folderFile(path.join(p1, 'B', 'D', 'E'))), false)
 })
+
+test('R-569: link ignores leftover mismatched project files/backups when a valid project exists, and still rejects when none match', async (t) => {
+  const { root, p1, lib } = await fixture(t)
+  const created = await lib.create(p1, input)
+  const project = created.projects[0].project!
+  const projectsDir = path.join(p1, DATA_DIR, 'projects')
+  // Leftover stale project json and orphaned .bak from an earlier identity sit beside the valid project.
+  await fs.writeFile(
+    path.join(projectsDir, 'stale-old-project.json'),
+    JSON.stringify({ ...project, projectId: 'stale-old-project', rootFolderId: 'other-root-id' })
+  )
+  await fs.writeFile(
+    path.join(projectsDir, 'orphan-backup.json.bak'),
+    JSON.stringify({ ...project, projectId: 'orphan-backup', rootFolderId: 'other-root-id' })
+  )
+  await fs.writeFile(path.join(projectsDir, 'corrupt-leftover.json'), '{not json')
+  // Move/rename the folder and relink it.
+  const moved = path.join(root, 'moved', 'renamed-p1')
+  await fs.mkdir(path.dirname(moved), { recursive: true })
+  await fs.rename(p1, moved)
+
+  const offered = await lib.projectsAt(moved)
+  assert.deepEqual(
+    offered.map((item) => item.projectId),
+    [project.projectId]
+  )
+  const linked = await lib.link(moved)
+  assert.equal(linked.projects.length, 1)
+  assert.equal(linked.projects[0].projectId, project.projectId)
+  assert.equal(linked.projects[0].error, undefined)
+
+  // If ONLY mismatched project files remain, link must still refuse with identity mismatch.
+  await fs.unlink(path.join(moved, DATA_DIR, 'projects', `${project.projectId}.json`))
+  await fs.rm(path.join(moved, DATA_DIR, 'projects', `${project.projectId}.json.bak`), {
+    force: true,
+  })
+  const fresh = new Library(path.join(root, 'fresh-only-stale'), undefined, false)
+  await fresh.init()
+  await assert.rejects(fresh.link(moved), /專案與根資料夾身分不符/)
+
+  // A newer-version project file must never be silently skipped even when other files exist.
+  await fs.writeFile(
+    path.join(moved, DATA_DIR, 'projects', 'future.json.bak'),
+    JSON.stringify({ ...project, projectId: 'future', schemaVersion: 99 })
+  )
+  await assert.rejects(fresh.link(moved), /較新版本/)
+})
