@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom'
 import {
   browserRows,
   columnValue,
+  expandsOnOpen,
   folderBreadcrumbs,
   isWork,
   maxBrowseDepth,
@@ -520,14 +521,16 @@ function BrowseWorkspaceBody({
       persist({ ...state.current, panelVisible: true })
     }
   }
-  // R-534: a work folder (no subfolders, or a game) has nothing to list inside, so opening it shows its details
-  // full width instead of entering an empty list. Folders that may be refused go the usual way, with its notices.
+  // R-534 / R-566: opening a work folder shows its details full width instead of entering an empty or auxiliary
+  // subfolder list. Folders that may be refused go the usual way, with its notices.
   const children = useMemo(() => treeStructure(all).children, [all])
   const hideAfterExpand = useRef(false)
   const activate = (id: string) => {
     const row = all.find((r) => r.rowId === id)
     const healthy = !!row?.record && !row.error && !row.stopped && !row.readonly
-    if (!row || !healthy || !(isGameFolder(row) || !children.has(row.rowId))) {
+    const inWorksView =
+      state.current.contentMode !== 'files' && state.current.mode === 'CARD' && !!display.works
+    if (!row || !healthy || !expandsOnOpen(row, children, inWorksView)) {
       void open(id)
       return
     }

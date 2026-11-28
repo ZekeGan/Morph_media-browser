@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { worksBelow } from '../shared/browse'
+import { expandsOnOpen, treeStructure, worksBelow } from '../shared/browse'
 import { emptySample } from '../shared/kind'
-import type { FolderRow } from '../shared/model'
+import type { FolderRecord, FolderRow } from '../shared/model'
 
 const none = emptySample()
 const pictures = { ...none, images: 20, total: 20 }
@@ -56,4 +56,70 @@ test('R-340: "all works" follows each branch to its first work and passes collec
     row('M/Comics/Beta', { contents: pictures }),
   ]
   assert.deepEqual(names(worksBelow(plain, 'M', Infinity)), ['Alpha', 'Beta'])
+})
+
+test('R-566: expandsOnOpen distinguishes works with auxiliary subfolders from pure categories and volume series', () => {
+  const withDetails = (details: Partial<FolderRecord['details']>): Partial<FolderRow> => ({
+    record: {
+      kind: 'media-viewer.folder',
+      schemaVersion: 2,
+      folderId: 'f',
+      revision: 1,
+      attributes: [],
+      projectOverrides: {},
+      assets: [],
+      details: { schemaVersion: 1, ...details },
+    },
+  })
+  const rows = [
+    row('R'),
+    // Pure category folder (no media, has subfolder).
+    row('R/Category'),
+    row('R/Category/Leaf', { contents: pictures }),
+    // Work with direct media AND an auxiliary subfolder (e.g. extras / subtitles).
+    row('R/Artbook', { contents: pictures }),
+    row('R/Artbook/Extras', { contents: pictures }),
+    row('R/Movie', { contents: { ...none, videos: 1, total: 1 } }),
+    row('R/Movie/Subtitles'),
+    // Manually typed work folder with subfolders.
+    row('R/TypedBook', withDetails({ kind: 'book' })),
+    row('R/TypedBook/Bonus'),
+    // Explicitly general folder with subfolders and one stray image stays a category.
+    row('R/GeneralCat', {
+      ...withDetails({ kind: 'general' }),
+      contents: { ...none, images: 1, total: 1 },
+    }),
+    row('R/GeneralCat/Sub'),
+    // Pure volume series (no direct media on parent, numbered image subfolders).
+    row('R/Series'),
+    row('R/Series/Vol.1', { contents: pictures }),
+    row('R/Series/Vol.2', { contents: pictures }),
+    // Game folder with internal subfolders.
+    row('R/Game', { boundary: { engines: ['Unity'], evidence: [], state: 'root' } }),
+    row('R/Game/Data'),
+    // Tool / not-game folder with subfolders and no direct media drills down.
+    row(
+      'R/Tool',
+      withDetails({ boundary: { engines: [], evidence: [], state: 'root', role: 'tool' } })
+    ),
+    row('R/Tool/Bin'),
+  ]
+  const { children } = treeStructure(rows)
+  const byName = (name: string) => rows.find((r) => r.name === name)!
+
+  // Step-by-step / TABLE / TREE (inWorksView = false)
+  assert.equal(expandsOnOpen(byName('Leaf'), children, false), true)
+  assert.equal(expandsOnOpen(byName('Artbook'), children, false), true)
+  assert.equal(expandsOnOpen(byName('Movie'), children, false), true)
+  assert.equal(expandsOnOpen(byName('TypedBook'), children, false), true)
+  assert.equal(expandsOnOpen(byName('Game'), children, false), true)
+  assert.equal(expandsOnOpen(byName('Category'), children, false), false)
+  assert.equal(expandsOnOpen(byName('GeneralCat'), children, false), false)
+  assert.equal(expandsOnOpen(byName('Series'), children, false), false)
+  assert.equal(expandsOnOpen(byName('Tool'), children, false), false)
+
+  // CARD "all works" view (inWorksView = true): every listed card expands full-width.
+  assert.equal(expandsOnOpen(byName('Series'), children, true), true)
+  assert.equal(expandsOnOpen(byName('Category'), children, true), true)
+  assert.equal(expandsOnOpen(byName('Artbook'), children, true), true)
 })

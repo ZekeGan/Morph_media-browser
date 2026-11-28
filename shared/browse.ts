@@ -1,6 +1,7 @@
 import { cellField, groupValue } from './cells'
 import type { BrowseMode } from './explorer'
 import { readDate } from './fields'
+import { isGameFolder } from './media'
 import { fieldValue, type FolderRow, type Project } from './model'
 
 export const pathKey = (p: string) => p.replace(/\\/g, '/').replace(/\/$/, '').toLocaleLowerCase()
@@ -255,6 +256,23 @@ export function isWork(row: FolderRow, kids: Map<string, FolderRow[]>) {
   if (holdsMedia(row.contents)) return true
   const children = kids.get(row.rowId) ?? []
   return !children.length || isSeries(children, kids)
+}
+
+// R-534 / R-566: opening a folder expands its full-width details instead of entering a subfolder list when:
+// - in CARD "all works" view (every listed card is already a work, and open() stays on the same list), or
+// - in step-by-step / TABLE / TREE, the folder is a leaf, a game, explicitly typed as a work, or holds its own media
+//   (works with auxiliary subfolders like extras/subtitles open straight into browsing, while pure category folders
+//   and pure volume-series containers still drill down into their subfolders).
+export function expandsOnOpen(
+  row: FolderRow,
+  kids: Map<string, FolderRow[]>,
+  inWorksView: boolean
+) {
+  if (inWorksView) return true
+  if (!kids.get(row.rowId)?.length) return true
+  if (isGameFolder(row)) return true
+  if (row.record?.details?.kind && row.record.details.kind !== 'general') return true
+  return holdsMedia(row.contents)
 }
 
 export function worksBelow(rows: FolderRow[], start: string, maxDepth: number) {
