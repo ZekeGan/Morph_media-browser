@@ -365,7 +365,13 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 }
 /* Optional CELL elements and focused folder settings */
 .cell-divider { width:100%; border:0; border-top:1px solid currentColor; opacity:.5; margin:0; }
-.folder-settings .mantine-Tabs-list { flex-wrap:wrap; gap:3px; }
+/* R-567: settings tab bars stay on one horizontal row in longer locales (en/es), scrolling instead of wrapping. */
+.application-settings .mantine-Tabs-list,
+.folder-settings .mantine-Tabs-list { flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; gap:2px; }
+.application-settings .mantine-Tabs-list::-webkit-scrollbar,
+.folder-settings .mantine-Tabs-list::-webkit-scrollbar { display:none; }
+.application-settings .mantine-Tabs-tab,
+.folder-settings .mantine-Tabs-tab { flex-shrink:0; white-space:nowrap; padding-inline:10px; font-size:13px; }
 .folder-settings-intro .path { margin:0 0 8px; }
 .settings-section { border:1px solid var(--line); border-radius:8px; padding:14px; }
 .settings-section pre { max-height:280px; overflow:auto; }

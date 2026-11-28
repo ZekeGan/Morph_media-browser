@@ -120,6 +120,24 @@ try {
   for (const next of ['ja', 'zh-CN', 'en', 'es', 'zh-TW'] as const) {
     await button('應用程式設定').click()
     await setLanguage(next)
+    // R-567: settings tabs stay on a single horizontal row in every locale (including en/es).
+    const tabsLayout = await settings()
+      .locator('.mantine-Tabs-list')
+      .evaluate((list) => {
+        const tabs = [...list.querySelectorAll<HTMLElement>('.mantine-Tabs-tab')]
+        const tops = tabs.map((el) => Math.round(el.getBoundingClientRect().top))
+        return {
+          count: tabs.length,
+          rows: new Set(tops).size,
+          overflow: list.scrollWidth - list.clientWidth,
+        }
+      })
+    assert.equal(tabsLayout.count, 4, `all 4 tabs present in ${next}`)
+    assert.equal(tabsLayout.rows, 1, `settings tabs must not wrap in ${next}`)
+    assert.ok(
+      tabsLayout.overflow <= 2,
+      `settings tabs fit without horizontal scroll in ${next} (overflow ${tabsLayout.overflow}px)`
+    )
     await page.waitForFunction(
       () => !!document.querySelector('.application-settings [role=status]')?.textContent?.trim()
     )

@@ -174,7 +174,7 @@ export function ApplicationSettings({
       opened={opened}
       onClose={requestClose}
       title={tr('應用程式設定')}
-      size="lg"
+      size={720}
       className="application-settings"
       closeButtonProps={{ 'aria-label': tr('關閉應用程式設定') }}
       closeOnClickOutside={!saving}
