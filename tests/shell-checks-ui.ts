@@ -24,15 +24,19 @@ for (const name of ['Game A', 'Game B']) {
   await fs.mkdir(path.join(previewMedia, name), { recursive: true })
   await fs.writeFile(path.join(previewMedia, name, 'readme.txt'), 'x')
 }
+const png = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9X8AAAAASUVORK5CYII=',
+  'base64'
+)
 // R-566: work with direct media + auxiliary subfolder, and a pure volume series.
 await fs.mkdir(path.join(previewMedia, 'Artbook', 'Extras'), { recursive: true })
 for (const n of ['01.png', '02.png', '03.png']) {
-  await fs.writeFile(path.join(previewMedia, 'Artbook', n), 'x')
+  await fs.writeFile(path.join(previewMedia, 'Artbook', n), png)
 }
 for (const vol of ['Vol.1', 'Vol.2']) {
   await fs.mkdir(path.join(previewMedia, 'Series', vol), { recursive: true })
   for (const n of ['01.png', '02.png', '03.png']) {
-    await fs.writeFile(path.join(previewMedia, 'Series', vol, n), 'x')
+    await fs.writeFile(path.join(previewMedia, 'Series', vol, n), png)
   }
 }
 
@@ -184,18 +188,8 @@ try {
   await page.keyboard.press('Escape')
   await page.locator('.project-workspace.content-expanded').waitFor({ state: 'detached' })
 
-  // R-566: in "all works" view, double-clicking a volume series expands full-width.
-  await page.locator('[aria-label="展示內容"]').getByText('所有作品', { exact: true }).click()
-  await card('Series').waitFor()
-  await card('Series').dblclick()
-  await page.locator('.project-workspace.content-expanded').waitFor()
-  assert.equal((await title().innerText()).trim(), 'Series')
-  await page.keyboard.press('Escape')
-  await page.locator('.project-workspace.content-expanded').waitFor({ state: 'detached' })
-
-  // R-566: in step-by-step view, a work holding direct media + auxiliary subfolder still expands full-width,
-  // while a pure volume series without direct media drills down into its subfolders.
-  await page.locator('[aria-label="展示內容"]').getByText('逐層瀏覽', { exact: true }).click()
+  // R-566: in step-by-step view (default for new projects), a work holding direct media + auxiliary subfolder
+  // expands full-width, while a pure volume series without direct media drills down into its subfolders.
   await card('Artbook').dblclick()
   await page.locator('.project-workspace.content-expanded').waitFor()
   assert.equal((await title().innerText()).trim(), 'Artbook')
@@ -206,10 +200,21 @@ try {
   await card('Vol.1').waitFor()
   assert.equal(await page.locator('.project-workspace.content-expanded').count(), 0)
 
+  // R-566: in "all works" view, double-clicking a volume series expands full-width.
+  await page.locator('[aria-label="展示內容"]').getByText('所有作品', { exact: true }).click()
+  await card('Series').waitFor()
+  await card('Series').dblclick()
+  await page.locator('.project-workspace.content-expanded').waitFor()
+  assert.equal((await title().innerText()).trim(), 'Series')
+  await page.keyboard.press('Escape')
+  await page.locator('.project-workspace.content-expanded').waitFor({ state: 'detached' })
+
   // 4. Layout config breadcrumb (R-483 / R-545).
   await page.getByRole('button', { name: '開啟專案 Crumbs', exact: true }).first().click()
+  await page.getByRole('navigation', { name: '資料夾路徑' }).getByText('Library').waitFor()
   await page.locator('.folder-card').filter({ hasText: 'Artist' }).first().dblclick()
   await page.getByRole('navigation', { name: '資料夾路徑' }).getByText('Artist').waitFor()
+  await card('Album').waitFor()
   await openLayoutConfig(page)
   const layoutDialog = page.getByRole('dialog', { name: '版面配置' })
   await layoutDialog.waitFor()

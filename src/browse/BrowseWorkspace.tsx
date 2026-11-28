@@ -225,29 +225,42 @@ function BrowseWorkspaceBody({
   state.current = browse
   useEffect(() => {
     let alive = true
+    const startNav = navigation.current
     window.desktop
       .workspace()
       .then((r) => {
         if (!alive) return
         const saved = r.prefs.browse?.[project.projectId] ?? initial
         const target = all.find((r) => r.rowId === (selected ?? saved.detailId)) ?? rootRow
-        const next = {
-          ...saved,
-          location:
-            !resume && target && pathKey(target.path) !== pathKey(root)
-              ? target.path
-              : saved.location || '',
-          locations: undefined,
-          detailId: target?.rowId,
-          panelVisible: saved.panelVisible ?? false,
-        }
+        // If the user already navigated before workspace prefs finished loading, keep their live location/selection.
+        const userActed = navigation.current !== startNav || !!state.current.location
+        const next = userActed
+          ? {
+              ...saved,
+              location: state.current.location,
+              locations: undefined,
+              detailId: state.current.detailId ?? target?.rowId,
+              panelVisible: state.current.panelVisible ?? saved.panelVisible ?? false,
+            }
+          : {
+              ...saved,
+              location:
+                !resume && target && pathKey(target.path) !== pathKey(root)
+                  ? target.path
+                  : saved.location || '',
+              locations: undefined,
+              detailId: target?.rowId,
+              panelVisible: saved.panelVisible ?? false,
+            }
         setBrowse(next)
         state.current = next
-        const history = { items: [next.location], index: 0 }
-        histories.current = { CARD: history, TABLE: history, TREE: history }
-        setHighlight(target?.rowId)
+        if (!userActed) {
+          const history = { items: [next.location], index: 0 }
+          histories.current = { CARD: history, TABLE: history, TREE: history }
+          setHighlight(target?.rowId)
+          if (target?.record) onSelect(target.rowId)
+        }
         setReady(true)
-        if (target?.record) onSelect(target.rowId)
         if (resume) onResumed?.()
       })
       .catch((e) => {
