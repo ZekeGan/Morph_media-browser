@@ -13510,5 +13510,47 @@
     "en": "Masonry layout",
     "ja": "メイソンリー表示",
     "es": "Diseño en cascada"
+  },
+  "來源暫時忙碌": {
+    "zh-CN": "来源暂时忙碌",
+    "en": "source temporarily busy",
+    "ja": "ソースが一時的に混雑しています",
+    "es": "fuente temporalmente ocupada"
+  },
+  "回應逾時": {
+    "zh-CN": "响应超时",
+    "en": "timed out",
+    "ja": "タイムアウト",
+    "es": "tiempo de espera agotado"
+  },
+  "無法連線": {
+    "zh-CN": "无法连接",
+    "en": "unable to connect",
+    "ja": "接続できません",
+    "es": "no se puede conectar"
+  },
+  "需要權限或金鑰": {
+    "zh-CN": "需要权限或密钥",
+    "en": "key or permission required",
+    "ja": "キーまたは権限が必要です",
+    "es": "se requiere clave o permiso"
+  },
+  "回應格式變更": {
+    "zh-CN": "响应格式变更",
+    "en": "unexpected response format",
+    "ja": "応答形式が変更されました",
+    "es": "formato de respuesta inesperado"
+  },
+  "{0} 搜尋失敗（{1}）": {
+    "zh-CN": "{0} 搜索失败（{1}）",
+    "en": "{0}: search failed ({1})",
+    "ja": "{0}: 検索に失敗しました（{1}）",
+    "es": "{0}: la búsqueda falló ({1})"
+  },
+  "再試一次": {
+    "zh-CN": "再试一次",
+    "en": "Try again",
+    "ja": "再試行",
+    "es": "Reintentar"
   }
 }

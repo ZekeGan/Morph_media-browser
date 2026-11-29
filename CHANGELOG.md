@@ -20,6 +20,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Retried external metadata GET requests once on dropped connections or transient `502`/`504` gateway errors, updated the User-Agent to include the project URL per MusicBrainz policy, and distinguished all-source search failure (with reason and a "Try again" button) from "No candidates found" in Folder Settings (R-570).
 - Added an optional lightweight "Masonry layout" toggle (`cardMasonry`) in Card mode's View Options popover that packs variable-height folder cards into the shortest column left-to-right, eliminating same-row whitespace without altering card layouts or portable data (R-565).
 
 ## 0.42.0-beta.1 — 2026-11-28

@@ -1,7 +1,7 @@
 import type { MetadataCandidate } from '../../shared/explorer'
 import type { MetadataSourceId } from '../../shared/sources'
 
-import { sourceJson, sourceRequest } from '../metadata-common'
+import { SourceError, type SourceErrorKind, sourceJson, sourceRequest } from '../metadata-common'
 import { userAgent } from './config'
 import { pickByLanguage, steamLanguage, tmdbLanguage } from './language'
 import { musicBrainzTurn } from './musicbrainz'
@@ -280,7 +280,11 @@ export async function searchSources(
     // R-424: ask only these sources (a key-less TMDB or FANZA is still skipped); missing = all of them.
     sources?: readonly MetadataSourceId[]
   } = {}
-): Promise<{ candidates: MetadataCandidate[]; failedSources: MetadataSourceId[] }> {
+): Promise<{
+  candidates: MetadataCandidate[]
+  failedSources: MetadataSourceId[]
+  failedReasons: Partial<Record<MetadataSourceId, SourceErrorKind>>
+}> {
   const query = text(rawQuery, SEARCH_QUERY_MAX)
   if (!query) throw new Error('請輸入要搜尋的名稱')
   // An empty choice is rejected rather than read as "all": asking nothing is almost certainly a mistake in the caller.
@@ -336,9 +340,14 @@ export async function searchSources(
   )
   const candidates: MetadataCandidate[] = []
   const failedSources: MetadataSourceId[] = []
+  const failedReasons: Partial<Record<MetadataSourceId, SourceErrorKind>> = {}
   settled.forEach((result, index) => {
     if (result.status === 'fulfilled') candidates.push(...result.value.slice(0, SEARCH_RESULTS_MAX))
-    else failedSources.push(active[index][0])
+    else {
+      const id = active[index][0]
+      failedSources.push(id)
+      failedReasons[id] = result.reason instanceof SourceError ? result.reason.kind : 'offline'
+    }
   })
-  return { candidates, failedSources }
+  return { candidates, failedSources, failedReasons }
 }

@@ -133,7 +133,12 @@ export function FolderSourceImport({
   const imageLabel = (image: { n?: number }) => tr('截圖 {0}', image.n ?? 0)
   // R-562: single smart input holds either a search keyword (defaults to folder name) or a pasted URL/App ID.
   const [searching, setSearching] = useState(false)
-  const [found, setFound] = useState<{ list: MetadataCandidate[]; failed: string[] }>()
+  const [found, setFound] = useState<{
+    list: MetadataCandidate[]
+    failed: string[]
+    reasons: Record<string, string>
+    asked: number
+  }>()
   // R-549: collapsed to a compact action bar by default; opens on click, via todo shortcut, or while active.
   const [expanded, setExpanded] = useState(false)
   useEffect(() => {
@@ -199,7 +204,12 @@ export function FolderSourceImport({
         query: term,
         sources: chosen,
       })
-      setFound({ list: result.candidates ?? [], failed: result.failedSources ?? [] })
+      setFound({
+        list: result.candidates ?? [],
+        failed: result.failedSources ?? [],
+        reasons: result.failedReasons ?? {},
+        asked: chosen.length,
+      })
     } catch (error) {
       setError(errorMessage(error instanceof Error ? error.message : String(error)))
     } finally {
@@ -471,11 +481,39 @@ export function FolderSourceImport({
               {found && (
                 <div className="source-candidates">
                   {found.failed.length > 0 && (
-                    <Text size="xs" c="orange">
-                      {tr('{0} 搜尋失敗', found.failed.map(sourceName).join('、'))}
-                    </Text>
+                    <Group gap="xs" align="center" wrap="wrap">
+                      <Text size="xs" c="orange">
+                        {(() => {
+                          const names = found.failed.map(sourceName).join('、')
+                          const kinds = [
+                            ...new Set(found.failed.map((id) => found.reasons[id]).filter(Boolean)),
+                          ]
+                          const reason =
+                            kinds.length === 1
+                              ? ({
+                                  busy: tr('來源暫時忙碌'),
+                                  slow: tr('回應逾時'),
+                                  offline: tr('無法連線'),
+                                  restricted: tr('需要權限或金鑰'),
+                                  format: tr('回應格式變更'),
+                                }[kinds[0]] ?? '')
+                              : ''
+                          return reason
+                            ? tr('{0} 搜尋失敗（{1}）', names, reason)
+                            : tr('{0} 搜尋失敗', names)
+                        })()}
+                      </Text>
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        disabled={disabled || fieldDirty || busy || searching || !trimmed}
+                        onClick={() => void search(trimmed)}
+                      >
+                        {tr('再試一次')}
+                      </Button>
+                    </Group>
                   )}
-                  {!found.list.length && (
+                  {!found.list.length && found.failed.length < found.asked && (
                     <Text size="xs" c="dimmed">
                       {tr('沒有找到結果，可以改個名稱再搜尋，或直接貼上網址。')}
                     </Text>

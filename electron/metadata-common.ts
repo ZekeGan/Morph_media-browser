@@ -63,6 +63,8 @@ const timedOut = (error: unknown, signal?: AbortSignal | null) =>
   (signal?.aborted === true && (signal.reason as Error | undefined)?.name === 'TimeoutError')
 // R-461: how long a busy site asks to wait (Retry-After in seconds), kept between 1 and 10 seconds.
 export const busyWait = { default: 2000, max: 10000 }
+// R-570: short pause before retrying a GET that hit a dropped connection or transient gateway error (502/504).
+export const transientWait = { ms: 400 }
 
 function retryAfter(response: Response) {
   const seconds = Number(response.headers.get('retry-after'))
@@ -71,39 +73,56 @@ function retryAfter(response: Response) {
     : busyWait.default
 }
 
+function waitWithSignal(ms: number, signal?: AbortSignal | null) {
+  if (signal?.aborted) return Promise.resolve()
+  return new Promise<void>((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 // Requests a website source: a failed lookup or refused connection is "offline", running out of time is "slow", and
 // an HTTP error is classified by its status before the body is read. A busy site is asked once more after the wait it
-// gives (R-461).
+// gives (R-461); a GET that hits a dropped connection or 502/504 is tried once more after a short pause (R-570).
 export async function sourceRequest(
   fetcher: typeof fetch,
   url: string | URL,
   init: RequestInit,
   limit = 2 * 1024 * 1024
 ) {
+  const get = !init.method || init.method.toUpperCase() === 'GET'
   let response: Response | undefined
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       response = await fetcher(url, init)
     } catch (error) {
-      throw new SourceError(timedOut(error, init.signal) ? 'slow' : 'offline')
+      const slow = timedOut(error, init.signal)
+      if (attempt === 0 && get && !slow && !init.signal?.aborted) {
+        await waitWithSignal(transientWait.ms, init.signal)
+        if (!init.signal?.aborted) continue
+        throw new SourceError(timedOut(undefined, init.signal) ? 'slow' : 'offline')
+      }
+      throw new SourceError(slow ? 'slow' : 'offline')
     }
-    if (attempt > 0 || sourceStatusKind(response.status) !== 'busy' || response.ok) break
-    const wait = retryAfter(response)
+    if (attempt > 0 || response.ok) break
+    const busy = sourceStatusKind(response.status) === 'busy'
+    const gateway = get && (response.status === 502 || response.status === 504)
+    if (!busy && !gateway) break
+    const wait = busy ? retryAfter(response) : transientWait.ms
     const signal = init.signal
     await response.body?.cancel().catch(() => {})
-    // The wait ends early when the request's own time runs out; the site was busy, so it says that, not "slow".
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, wait)
-      signal?.addEventListener(
-        'abort',
-        () => {
-          clearTimeout(timer)
-          resolve()
-        },
-        { once: true }
-      )
-    })
-    if (signal?.aborted) throw new SourceError('busy')
+    // The wait ends early when the request's own time runs out; a busy site still says "busy", not "slow".
+    await waitWithSignal(wait, signal)
+    if (signal?.aborted) {
+      throw new SourceError(busy ? 'busy' : timedOut(undefined, signal) ? 'slow' : 'offline')
+    }
   }
   if (init.redirect === 'manual' && [301, 302, 303, 307, 308].includes(response!.status)) {
     const location = response!.headers.get('location')

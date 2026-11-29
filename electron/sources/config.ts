@@ -4,9 +4,9 @@ import { version } from '../../package.json'
 
 export type PublicSourceId = Exclude<MetadataSourceId, 'eh' | 'exh' | 'steam' | 'web'>
 
-// Sent with every website request so sites can tell who is asking.
+// Sent with every website request so sites can tell who is asking (and contact URL per MusicBrainz policy, R-570).
 // The product token cannot contain a colon, so the name is written without it there.
-export const userAgent = `Morph/${version} (M:orph; manual desktop metadata preview)`
+export const userAgent = `Morph/${version} (https://github.com/ZekeGan/Morph_media-browser)`
 
 // Per-site network rules. A request or cover outside these hosts is refused before anything is fetched.
 //   requestHosts  hosts the adapter may ask for data (fixed URLs built from the validated work ID)

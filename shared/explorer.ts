@@ -566,9 +566,12 @@ export interface ExplorerResponse {
   videoPlayer?: string
   probe?: { kind: 'zip' | 'rar' | '7z' | 'gzip' | 'html' | 'empty' | 'media' | 'unknown' }
   preview?: MetadataPreview
-  // R-418: candidates from a name search, and the sources that could not answer.
+  // R-418: candidates from a name search, and the sources that could not answer (with failure kinds, R-570).
   candidates?: MetadataCandidate[]
   failedSources?: MetadataSourceId[]
+  failedReasons?: Partial<
+    Record<MetadataSourceId, 'offline' | 'busy' | 'slow' | 'notFound' | 'restricted' | 'format'>
+  >
   imagePreview?: { token: string; image: string; name: string; size: number }
   cancelled?: boolean
   notice?: Notice
