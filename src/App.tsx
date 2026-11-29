@@ -337,7 +337,10 @@ export function App() {
       : synced
   }
 
-  const saveEditedLayout = async (draft: Project, preset?: { name: string; asNew: boolean }) => {
+  const saveEditedLayout = async (
+    draft: Project,
+    preset?: { name: string; asNew: boolean }
+  ): Promise<Project | undefined> => {
     try {
       const nextProject = panelEditorKind
         ? fromPanelEditor(selectedProject!, draft, panelEditorKind, !!editorSession?.preset)
@@ -349,10 +352,12 @@ export function App() {
               () => crypto.randomUUID(),
               selectedProject!
             )
-      return !!(await requestLibrary({ action: 'saveProject', project: nextProject }))
+      const result = await requestLibrary({ action: 'saveProject', project: nextProject })
+      return result?.snapshot.projects.find((ref) => ref.projectId === nextProject.projectId)
+        ?.project
     } catch (error) {
       notifyError(String(error))
-      return false
+      return undefined
     }
   }
 

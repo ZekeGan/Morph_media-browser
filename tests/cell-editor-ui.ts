@@ -340,10 +340,22 @@ try {
     (n) => document.querySelectorAll('.editor-cell').length === n + 1,
     cellCount
   )
-  await page.evaluate(() => {
-    window.confirm = () => true
-  })
-  await page.getByRole('button', { name: /^(放棄變更|關閉)$/ }).click()
+  // Save-then-switch preset must sync the new project revision so a subsequent save does not hit a conflict.
+  await button('卡片外觀').click()
+  await page.getByRole('menuitem', { name: '複製外觀', exact: true }).click()
+  await page.getByRole('textbox', { name: '外觀名稱', exact: true }).fill('第二外觀')
+  await button('確認').click()
+  await page.locator('.editor-cell').first().click()
+  await button('複製組件').click()
+  await button('卡片外觀').click()
+  await page.getByRole('menuitem', { name: '預設版面', exact: true }).click()
+  await button('保存後切換').click()
+  await page.locator('.editor-cell').first().click()
+  await button('複製組件').click()
+  await button('儲存').click()
+  await page.locator('.editor-page').waitFor({ state: 'hidden' })
+  const savedAfterSwitch = (await readJson(projectFile(media, project.projectId))) as Project
+  assert.ok(savedAfterSwitch.revision > saved.revision)
   assert.deepEqual(await fs.readFile(folderFile(media)), originalRecord)
   assert.equal(await fs.readFile(path.join(media, 'original.txt'), 'utf8'), 'PRESERVE ORIGINAL')
   assert.deepEqual(errors, [])

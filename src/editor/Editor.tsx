@@ -94,7 +94,7 @@ export function Editor({
   rows: FolderRow[]
   busy: boolean
   act: (request: Request) => Promise<Response | undefined>
-  save: (p: Project, preset?: { name: string; asNew: boolean }) => Promise<boolean>
+  save: (p: Project, preset?: { name: string; asNew: boolean }) => Promise<Project | undefined>
   close: () => void
   onDirty: (dirty: boolean) => void
   targetLabel?: string
@@ -968,10 +968,12 @@ export function Editor({
           <Button
             disabled={busy}
             onClick={async () => {
-              if (await save(syncPresetDraft(draft))) {
-                setInitial(syncPresetDraft(draft))
-                const next = selectPreset(draft, pendingPreset!)
-                setDraft(next)
+              const synced = syncPresetDraft(draft)
+              const saved = await save(synced)
+              if (saved) {
+                const updated: Project = { ...synced, revision: saved.revision }
+                setInitial(updated)
+                setDraft(selectPreset(updated, pendingPreset!))
                 setPast([])
                 setFuture([])
                 setPendingPreset(undefined)
