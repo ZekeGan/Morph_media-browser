@@ -539,6 +539,35 @@ function BrowseWorkspaceBody({
   // subfolder list. Folders that may be refused go the usual way, with its notices.
   const children = useMemo(() => treeStructure(all).children, [all])
   const hideAfterExpand = useRef(false)
+  const [collapsing, setCollapsing] = useState(false)
+  const instantFrame = useRef<number | undefined>(undefined)
+  const collapseTimer = useRef<number | undefined>(undefined)
+  const clearCollapse = () => {
+    if (collapseTimer.current !== undefined) {
+      window.clearTimeout(collapseTimer.current)
+      collapseTimer.current = undefined
+    }
+    setCollapsing(false)
+  }
+  const instantPanel = () => {
+    const slot = panelSlot.current
+    if (!slot) return
+    slot.dataset.instant = 'true'
+    if (instantFrame.current !== undefined) cancelAnimationFrame(instantFrame.current)
+    instantFrame.current = requestAnimationFrame(() => {
+      instantFrame.current = requestAnimationFrame(() => {
+        instantFrame.current = undefined
+        delete panelSlot.current?.dataset.instant
+      })
+    })
+  }
+  useEffect(
+    () => () => {
+      if (instantFrame.current !== undefined) cancelAnimationFrame(instantFrame.current)
+      if (collapseTimer.current !== undefined) window.clearTimeout(collapseTimer.current)
+    },
+    []
+  )
   const activate = (id: string) => {
     const row = all.find((r) => r.rowId === id)
     const healthy = !!row?.record && !row.error && !row.stopped && !row.readonly
@@ -549,7 +578,12 @@ function BrowseWorkspaceBody({
       return
     }
     cancelClear()
-    hideAfterExpand.current = state.current.panelVisible === false
+    const closed = state.current.panelVisible === false
+    hideAfterExpand.current = closed
+    if (closed) {
+      clearCollapse()
+      instantPanel()
+    }
     setHighlight(id)
     persist({ ...state.current, panelVisible: true })
     setExpanded(true)
@@ -560,14 +594,32 @@ function BrowseWorkspaceBody({
   const expandedAt = useRef(0)
   const wasExpanded = useRef(false)
   useLayoutEffect(() => {
-    if (expanded) expandedAt.current = histories.current[state.current.mode]?.index ?? 0
-    else if (wasExpanded.current) {
-      if (hideAfterExpand.current) persist({ ...state.current, panelVisible: false })
+    if (centerPane.current) centerPane.current.inert = expanded
+    if (expanded) {
+      clearCollapse()
+      expandedAt.current = histories.current[state.current.mode]?.index ?? 0
+    } else if (wasExpanded.current) {
+      if (hideAfterExpand.current || state.current.panelVisible === false) {
+        clearCollapse()
+        instantPanel()
+        if (hideAfterExpand.current) persist({ ...state.current, panelVisible: false })
+      } else if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setCollapsing(true)
+        if (collapseTimer.current !== undefined) window.clearTimeout(collapseTimer.current)
+        collapseTimer.current = window.setTimeout(() => {
+          collapseTimer.current = undefined
+          setCollapsing(false)
+        }, 240)
+      }
       scroll.current?.scrollTo(0, state.current.scrolls?.[state.current.mode] ?? 0)
     }
     hideAfterExpand.current &&= expanded
     wasExpanded.current = expanded
   }, [expanded])
+  const toggleExpanded = () => {
+    if (expanded) hideAfterExpand.current = false
+    setExpanded((v) => !v)
+  }
   const back = () => {
     if (expanded && history.index <= expandedAt.current) setExpanded(false)
     else navHistory(-1)
@@ -923,6 +975,10 @@ function BrowseWorkspaceBody({
   // R-563: derive toggle from actual panelOpen and fall back to currentFolder/rootRow if selection was cleared.
   const togglePanel = () => {
     if (panelSlot.current?.contains(document.activeElement)) panelToggle.current?.focus()
+    if (expanded) {
+      clearCollapse()
+      instantPanel()
+    }
     setExpanded(false)
     const opening = !panelOpen
     if (opening && !detail) {
@@ -934,6 +990,10 @@ function BrowseWorkspaceBody({
   // The dimmed list beside the overlay panel in a narrow window: a click there only puts the panel away.
   const closePanel = () => {
     if (panelSlot.current?.contains(document.activeElement)) panelToggle.current?.focus()
+    if (expanded) {
+      clearCollapse()
+      instantPanel()
+    }
     setExpanded(false)
     persist({ ...state.current, panelVisible: false })
   }
@@ -941,7 +1001,11 @@ function BrowseWorkspaceBody({
   return (
     <div
       ref={workspaceRoot}
-      className={'project-workspace' + (expanded ? ' content-expanded' : '')}
+      className={
+        'project-workspace' +
+        (expanded ? ' content-expanded' : collapsing ? ' content-collapsing' : '')
+      }
+      style={{ '--panel-width': browse.panelWidth + 'px' } as React.CSSProperties}
     >
       {toolbarTarget &&
         createPortal(
@@ -976,7 +1040,12 @@ function BrowseWorkspaceBody({
         busy={busy}
         save={async (next) => !!(await act({ action: 'saveProject', project: next }))}
       />
-      <section ref={centerPane} className="center-pane" aria-label={tr('資料夾瀏覽區')}>
+      <section
+        ref={centerPane}
+        className="center-pane"
+        aria-label={tr('資料夾瀏覽區')}
+        aria-hidden={expanded || undefined}
+      >
         {(() => {
           const inlineNav = crumbs.length <= 1 && !narrowBar
           const navElement = (
@@ -1233,8 +1302,11 @@ function BrowseWorkspaceBody({
         project={project}
         ready={ready}
         resize={resize}
+        onPanelTransitionEnd={(e) => {
+          if (e.target === e.currentTarget && e.propertyName === 'width') clearCollapse()
+        }}
         run={run}
-        setExpanded={setExpanded}
+        toggleExpanded={toggleExpanded}
         settingsBody={settingsBody}
         stopWidth={stopWidth}
         togglePanel={togglePanel}

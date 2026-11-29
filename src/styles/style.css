@@ -228,7 +228,7 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 }
 /* C-88: independent workspace columns */
 .workspace-content { padding:0; overflow:hidden; min-height:0; }
-.workspace-content>.project-workspace { height:100%; display:flex; flex-direction:row; gap:0; overflow:hidden; min-height:0; }
+.workspace-content>.project-workspace { position:relative; height:100%; display:flex; flex-direction:row; gap:0; overflow:hidden; min-height:0; }
 .center-pane { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; container-type:inline-size; container-name:center; }
 .workspace-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px 10px; min-height:48px; flex-shrink:0; border-bottom:1px solid var(--line); }
 .toolbar-nav { display:flex; align-items:center; gap:4px; min-width:0; max-width:340px; flex:0 1 auto; margin-right:auto; }
@@ -249,7 +249,7 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 .folder-panel-header { height:48px; min-height:48px; justify-content:flex-end; }
 .folder-panel-header strong { margin-right:auto; }
 .folder-panel-body { min-height:0; }
-.content-expanded>.center-pane,.content-expanded>.panel-resizer { display:none; }
+.content-expanded>.panel-resizer { display:none; }
 .content-expanded>.folder-panel { width:100% !important; max-width:100%; }
 .project-workspace>.panel-resizer { display:block; }
 .media-content { padding:0; }
@@ -572,12 +572,20 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 .content-panel-slot[data-resizing='true'], .content-panel-slot[data-instant='true'] { transition:none; }
 .content-panel-slot > .folder-panel { position:relative; inset:auto; width:var(--panel-width) !important; max-width:none; min-width:0; flex:1; box-shadow:none; }
 .content-panel-slot > .panel-resizer { display:block; }
-.content-expanded > .content-panel-slot[data-open='true'] { width:100%; }
+/* Overlay-style expand/collapse: keep center-pane at its half-open width so cards do not reflow while the panel expands leftward or narrows rightward. */
+.content-expanded > .content-panel-slot[data-open='true'],
+.content-collapsing > .content-panel-slot[data-open='true'] { position:absolute; right:0; top:0; bottom:0; z-index:5; box-shadow:-10px 0 30px var(--shadow); }
+.content-expanded > .content-panel-slot[data-open='true'] { width:100%; box-shadow:none; }
 .content-expanded > .content-panel-slot > .panel-resizer { display:none; }
+.content-collapsing > .content-panel-slot > .panel-resizer { pointer-events:none; }
+.content-expanded > .center-pane,
+.content-collapsing > .center-pane { margin-right:min(calc(var(--panel-width) + 5px),65%); }
+.content-expanded > .center-pane { pointer-events:none; }
 @media (max-width:1100px) {
   .content-panel-slot { position:absolute; right:0; top:0; bottom:0; z-index:5; width:min(var(--panel-width),calc(100% - 20px)); box-shadow:-10px 0 30px var(--shadow); }
   .content-panel-slot[data-open='false'] { box-shadow:none; }
   .content-panel-slot > .panel-resizer { display:none; }
+  .content-expanded > .center-pane, .content-collapsing > .center-pane { margin-right:0; }
 }
 @media (prefers-reduced-motion:reduce) {
   .sidebar-slot,.content-panel-slot { transition:none; }

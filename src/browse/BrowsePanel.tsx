@@ -54,8 +54,9 @@ type Props = {
   project: Project
   ready: boolean
   resize: { current?: { id: string; start: number; width: number } }
+  onPanelTransitionEnd?: React.TransitionEventHandler<HTMLDivElement>
   run: (request: ExplorerRequest) => Promise<ExplorerResponse | undefined>
-  setExpanded: React.Dispatch<React.SetStateAction<boolean>>
+  toggleExpanded: () => void
   settingsBody: React.ReactNode
   stopWidth: () => void
   togglePanel: () => void
@@ -98,8 +99,9 @@ export function BrowsePanel(props: Props) {
     project,
     ready,
     resize,
+    onPanelTransitionEnd,
     run,
-    setExpanded,
+    toggleExpanded,
     settingsBody,
     stopWidth,
     togglePanel,
@@ -118,6 +120,7 @@ export function BrowsePanel(props: Props) {
       data-open={panelOpen}
       data-resizing={resize.current?.id === 'panel'}
       aria-hidden={!panelOpen}
+      onTransitionEnd={onPanelTransitionEnd}
       style={{ '--panel-width': browse.panelWidth + 'px' } as React.CSSProperties}
     >
       {detail && panelOpen && (
@@ -191,7 +194,7 @@ export function BrowsePanel(props: Props) {
                 aria-label={expanded ? tr('還原內容區') : tr('放大內容區')}
                 variant="subtle"
                 color="gray"
-                onClick={() => setExpanded((v) => !v)}
+                onClick={toggleExpanded}
               >
                 <Icon name="maximize" />
               </ActionIcon>

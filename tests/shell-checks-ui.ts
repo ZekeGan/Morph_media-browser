@@ -188,6 +188,72 @@ try {
   await page.keyboard.press('Escape')
   await page.locator('.project-workspace.content-expanded').waitFor({ state: 'detached' })
 
+  // Full-screen expand/collapse motion:
+  // 1) Half-open -> expand keeps .center-pane at its half-open width (overlay, no reflow).
+  await page.waitForFunction(() => !document.querySelector('.project-workspace.content-collapsing'))
+  const halfCenterWidth = await page.evaluate(() =>
+    Math.round(document.querySelector('.center-pane')!.getBoundingClientRect().width)
+  )
+  await page.getByRole('button', { name: '放大內容區', exact: true }).click()
+  await page.locator('.project-workspace.content-expanded').waitFor()
+  const expandedCenterWidth = await page.evaluate(() =>
+    Math.round(document.querySelector('.center-pane')!.getBoundingClientRect().width)
+  )
+  assert.ok(
+    Math.abs(expandedCenterWidth - halfCenterWidth) <= 2,
+    `expected center-pane width to stay stable during overlay expand (${halfCenterWidth} vs ${expandedCenterWidth})`
+  )
+  await page.getByRole('button', { name: '還原內容區', exact: true }).click()
+  await page.locator('.project-workspace.content-expanded').waitFor({ state: 'detached' })
+  await page.waitForFunction(() => !document.querySelector('.project-workspace.content-collapsing'))
+
+  // 2) Panel closed -> double-click opens full-screen instantaneously, Escape closes instantaneously without sliding;
+  //    clicking 還原內容區 instead restores to half-open.
+  await page.getByRole('button', { name: '關閉資料夾內容', exact: true }).click()
+  await page.waitForFunction(
+    () => document.querySelector('.content-panel-slot')?.getAttribute('data-open') === 'false'
+  )
+  await card('Game B').dblclick()
+  await page.locator('.project-workspace.content-expanded').waitFor()
+  // Escape returns directly to closed panel without a width transition flash.
+  await page.evaluate(() => {
+    const slot = document.querySelector('.content-panel-slot')!
+    ;(window as unknown as { __panelTransitionStarted?: boolean }).__panelTransitionStarted = false
+    slot.addEventListener(
+      'transitionstart',
+      (e) => {
+        if (e.target === slot && (e as TransitionEvent).propertyName === 'width') {
+          ;(window as unknown as { __panelTransitionStarted?: boolean }).__panelTransitionStarted =
+            true
+        }
+      },
+      { once: true }
+    )
+  })
+  await page.keyboard.press('Escape')
+  await page.locator('.project-workspace.content-expanded').waitFor({ state: 'detached' })
+  await page.waitForFunction(
+    () => document.querySelector('.content-panel-slot')?.getAttribute('data-open') === 'false'
+  )
+  assert.equal(
+    await page.evaluate(
+      () => (window as unknown as { __panelTransitionStarted?: boolean }).__panelTransitionStarted
+    ),
+    false,
+    'closing full-screen back to hidden panel must not animate width'
+  )
+  // Double-click from closed -> click 還原內容區 -> returns to half-open (not closed).
+  await card('Game B').dblclick()
+  await page.locator('.project-workspace.content-expanded').waitFor()
+  await page.getByRole('button', { name: '還原內容區', exact: true }).click()
+  await page.locator('.project-workspace.content-expanded').waitFor({ state: 'detached' })
+  await page.waitForFunction(() => !document.querySelector('.project-workspace.content-collapsing'))
+  assert.equal(
+    await page.locator('.content-panel-slot').getAttribute('data-open'),
+    'true',
+    'clicking restore from double-click full-screen should return to half-open panel'
+  )
+
   // R-566: in step-by-step view (default for new projects), a work holding direct media + auxiliary subfolder
   // expands full-width, while a pure volume series without direct media drills down into its subfolders.
   await card('Artbook').dblclick()
