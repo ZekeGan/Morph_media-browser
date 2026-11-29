@@ -285,12 +285,13 @@ test('optional text, box and colour styles are validated', () => {
       })
     )
   )
+  assert.doesNotThrow(() => validateProject(withStyle({ padding: 'none' })))
   for (const bad of [
     { fontSize: 'huge' },
     { weight: 'heavy' },
     { italic: 'yes' },
     { valign: 'middle' },
-    { padding: 'none' },
+    { padding: 'huge' },
     { radius: 'round' },
     { borderColor: 'green' },
     { borderWidth: 'wide' },

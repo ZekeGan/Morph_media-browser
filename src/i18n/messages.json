@@ -11237,6 +11237,12 @@
     "ja": "{0} から再開",
     "es": "Continuar desde {0}"
   },
+  "繼續觀看": {
+    "zh-CN": "继续观看",
+    "en": "Continue watching",
+    "ja": "続きから再生",
+    "es": "Seguir viendo"
+  },
   "繼續觀看：{0}（{1}）": {
     "zh-CN": "继续观看：{0}（{1}）",
     "en": "Continue watching: {0} ({1})",
