@@ -558,17 +558,8 @@ export function EditorPalette(props: EditorPaletteProps) {
               draft.cells.some((cell) => (kinds as string[]).includes(cell.kind))
             )
           }
-          const matchesRow = (r: FolderRow) => {
-            if (effectiveKind(r, r.contents) === kind) return true
-            const c = r.contents
-            if (!c) return false
-            if (kind === 'music') return c.audio > 0
-            if (kind === 'video') return c.videos > 0
-            if (kind === 'book') return c.images > 0 || c.texts > 0 || c.comics > 0 || c.epubs > 0
-            return false
-          }
           return (
-            rows.some(matchesRow) ||
+            rows.some((r) => effectiveKind(r, r.contents) === kind) ||
             Boolean(project.layoutRules?.card?.types?.[kind]) ||
             draft.cells.some(
               (cell) =>
