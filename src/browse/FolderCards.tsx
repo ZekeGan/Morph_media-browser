@@ -41,6 +41,18 @@ const CardBody = memo(function CardBody({
   )
 })
 
+const CARD_GAP = 18
+const MIN_CARD_WIDTH = 150
+
+// Keep the user's itemsPerRow target while space allows, stepping down one column at a time
+// instead of jumping abruptly when the browse pane narrows.
+export function fitCardColumns(width: number, itemsPerRow: number): number {
+  const target = Math.max(1, Math.floor(itemsPerRow))
+  if (width <= 0) return target
+  const fit = Math.floor((width + CARD_GAP) / (MIN_CARD_WIDTH + CARD_GAP))
+  return Math.max(1, Math.min(target, fit))
+}
+
 // The CARD grid: one card per folder, with its selection and multi-select marks, and a small state note.
 // R-565: optional lightweight masonry packs cards into the shortest column left-to-right without changing card heights.
 export function FolderCards({
@@ -66,19 +78,17 @@ export function FolderCards({
 }) {
   const container = useRef<HTMLDivElement>(null)
   const heights = useRef(new Map<string, number>())
-  const [cols, setCols] = useState(itemsPerRow)
+  const [cols, setCols] = useState(() => Math.max(1, Math.floor(itemsPerRow)))
   const [layoutTick, setLayoutTick] = useState(0)
 
   useLayoutEffect(() => {
-    if (!masonry) return
     const host = container.current
     if (!host) return
     let raf = 0
     const measure = () => {
-      const width = host.clientWidth
-      const nextCols =
-        width <= 560 ? 1 : width <= 840 ? Math.min(itemsPerRow, 2) : Math.max(1, itemsPerRow)
+      const nextCols = fitCardColumns(host.clientWidth, itemsPerRow)
       setCols((prev) => (prev === nextCols ? prev : nextCols))
+      if (!masonry) return
       let changed = false
       for (const node of host.querySelectorAll<HTMLElement>('.folder-card[data-row-id]')) {
         const id = node.dataset.rowId
@@ -101,8 +111,10 @@ export function FolderCards({
     measure()
     const observer = new ResizeObserver(schedule)
     observer.observe(host)
-    for (const node of host.querySelectorAll<HTMLElement>('.folder-card[data-row-id]')) {
-      observer.observe(node)
+    if (masonry) {
+      for (const node of host.querySelectorAll<HTMLElement>('.folder-card[data-row-id]')) {
+        observer.observe(node)
+      }
     }
     return () => {
       observer.disconnect()
@@ -164,7 +176,7 @@ export function FolderCards({
   }
 
   return (
-    <div ref={container} className="cards" style={{ '--columns': itemsPerRow } as CSSProperties}>
+    <div ref={container} className="cards" style={{ '--columns': cols } as CSSProperties}>
       {rows.map(renderCard)}
     </div>
   )

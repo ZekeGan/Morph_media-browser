@@ -126,12 +126,31 @@ try {
     .locator('.workspace-toolbar')
     .getByRole('button', { name: '檢視選項', exact: true })
     .click()
+  // Progressive column step-down: setting 6 columns in a ~700-840px card container steps down smoothly (e.g. 4-5)
+  // instead of dropping straight from 6 to 2 in both grid and masonry modes.
   const masonrySwitch = page.getByRole('switch', { name: '瀑布流排列', exact: true })
+  const perRow = page.getByLabel('每列卡片數', { exact: true })
+  const originalPerRow = await perRow.inputValue()
+  await perRow.fill('6')
+  await page.waitForFunction(() => {
+    const el = document.querySelector<HTMLElement>('.cards')
+    const cols = Number(el?.style.getPropertyValue('--columns'))
+    return cols >= 3
+  })
+  const gridColsAtDefault = await page.evaluate(() =>
+    Number(document.querySelector<HTMLElement>('.cards')?.style.getPropertyValue('--columns'))
+  )
   await masonrySwitch.click()
   await page.locator('.cards.cards-masonry .cards-masonry-col').first().waitFor()
   assert.equal(await page.locator('.cards.cards-masonry .folder-card').count(), 3)
+  assert.equal(
+    await page.locator('.cards.cards-masonry .cards-masonry-col').count(),
+    gridColsAtDefault,
+    'masonry and grid must use the same progressive column count'
+  )
   await masonrySwitch.click()
   await page.locator('.cards.cards-masonry').waitFor({ state: 'detached' })
+  await perRow.fill(originalPerRow)
   await page.keyboard.press('Escape')
   // Resizing the window re-wraps the text, and the card follows without a reload.
   await app.evaluate(({ BrowserWindow }) =>
