@@ -1,15 +1,24 @@
 import { ActionIcon, Button, Tooltip } from '@mantine/core'
 import { useState } from 'react'
 
+import { shuffled } from '../../shared/album'
 import { launchChoice } from '../../shared/explorer'
+import { effectiveKind } from '../../shared/kind'
 import type { Cell, FolderRow, Project } from '../../shared/model'
+import { latestNovel } from '../../shared/novel'
 
 import { Icon, type IconName } from '../common/icons'
 import { t as tr } from '../i18n'
+import { hasSavedVideoPlace, playCardAlbum, playCardVideo } from '../media/cardPlay'
+import { usePlayback } from '../media/Playback'
+import { VideoPlayButton } from '../media/VideoHeader'
+import { useVideoPlaces } from '../media/videoPlace'
 import { describeError } from '../notices/errors'
 import { GameExtraCell } from './GameExtraCell'
+import { usePanelContent } from './panelContext'
 
-// R-575: shared action button for card cells, isolating click/keyboard events from card selection.
+// R-571, R-572, R-575: shared action button for card cells, supporting custom text, icon-only mode,
+// tooltip, loading, and event isolation from card click selection.
 export function CardActionButton({
   label,
   icon,
@@ -83,7 +92,7 @@ export function CardActionButton({
   )
 }
 
-// R-575: renders card-level action button cells (open-folder, game-launch, game-extra).
+// R-571, R-572, R-575: renders all 7 card action button cells.
 export function CardActionCell({
   cell,
   row,
@@ -98,11 +107,20 @@ export function CardActionCell({
   open?: () => void
 }) {
   const [linkError, setLinkError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const content = usePanelContent()
+  const playback = usePlayback()
+  const videoPlaces = useVideoPlaces()
+  const custom = cell.text?.trim() || undefined
 
   if (cell.kind === 'open-folder') {
+    const label = custom || tr('開啟資料夾')
     return (
       <CardActionButton
-        label={tr('開啟資料夾')}
+        label={label}
+        icon="external"
+        iconOnly={cell.iconOnly}
+        tooltip={cell.iconOnly ? label : undefined}
         variant="light"
         inheritColor
         disabled={!row || preview}
@@ -121,52 +139,187 @@ export function CardActionCell({
     )
     const target = template ? row?.record?.details?.targets?.[template.id] : undefined
     const ready = !!template && !!target && target.kind === template.kind
-    const label =
+    const defaultLabel =
       template && template.id !== 'default-launch-game' ? template.label : tr('啟動遊戲')
+    const label = custom || defaultLabel
     const tooltip = !template
       ? tr('還沒有可用的動作，請先在版面編輯器的「啟動遊戲」新增')
       : ready
         ? target.path
         : tr('尚未設定')
+    const trigger = async () => {
+      if (!row || !template) return
+      if (
+        ['exe', 'file-app', 'shortcut'].includes(template.kind) &&
+        !window.confirm(tr('啟動「{0}」？', tr(template.label)))
+      ) {
+        return
+      }
+      try {
+        await window.explorer.request({
+          action: 'runTarget',
+          rowId: row.rowId,
+          templateId: template.id,
+        })
+        setLinkError('')
+      } catch (reason) {
+        setLinkError(describeError(reason).message)
+      }
+    }
     return (
       <span className="cell-launch">
-        <Button
-          size="compact-sm"
+        <CardActionButton
+          label={label}
+          icon={cell.iconOnly ? 'play' : undefined}
+          iconOnly={cell.iconOnly}
+          tooltip={tooltip}
           color={template?.color}
+          variant="filled"
           disabled={!row || preview || !ready}
-          title={tooltip}
-          onClick={async (e) => {
-            e.stopPropagation()
-            if (!row || !template) return
-            if (
-              ['exe', 'file-app', 'shortcut'].includes(template.kind) &&
-              !window.confirm(tr('啟動「{0}」？', tr(template.label)))
-            ) {
-              return
-            }
-            try {
-              await window.explorer.request({
-                action: 'runTarget',
-                rowId: row.rowId,
-                templateId: template.id,
-              })
-              setLinkError('')
-            } catch (reason) {
-              setLinkError(describeError(reason).message)
-            }
-          }}
-          onDoubleClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          {label}
-        </Button>
+          preview={preview}
+          onTrigger={trigger}
+        />
         {linkError && <small role="alert">{linkError}</small>}
       </span>
     )
   }
 
   if (cell.kind === 'game-extra') {
-    return <GameExtraCell extra={cell.gameExtra ?? 'save'} row={row} preview={!!preview} />
+    return (
+      <GameExtraCell
+        extra={cell.gameExtra ?? 'save'}
+        row={row}
+        preview={!!preview}
+        customLabel={custom}
+        iconOnly={cell.iconOnly}
+      />
+    )
+  }
+
+  if (cell.kind === 'album-play' || cell.kind === 'album-shuffle') {
+    const isShuffle = cell.kind === 'album-shuffle'
+    const label = custom || (isShuffle ? tr('隨機播放') : tr('全部播放'))
+    const hasAudio = !!row && ((row.contents?.audio ?? 0) > 0 || effectiveKind(row) === 'music')
+    const canPlay = !preview && !!row && !!project && !!playback && hasAudio
+    const tooltip =
+      !row || preview ? undefined : !hasAudio ? tr('沒有音檔') : cell.iconOnly ? label : undefined
+    return (
+      <CardActionButton
+        label={label}
+        icon={isShuffle ? 'shuffle' : 'play'}
+        iconOnly={cell.iconOnly}
+        tooltip={tooltip}
+        variant={isShuffle ? 'default' : 'filled'}
+        disabled={!canPlay}
+        loading={loading}
+        preview={preview}
+        onTrigger={async () => {
+          if (!row || !project || !playback) return
+          if (content?.album?.ordered.length) {
+            const list = isShuffle ? shuffled(content.album.ordered) : content.album.ordered
+            playback.replace({ row, project, entries: content.entries }, list, 0)
+            return
+          }
+          setLoading(true)
+          try {
+            await playCardAlbum(row, project, playback, isShuffle)
+          } finally {
+            setLoading(false)
+          }
+        }}
+      />
+    )
+  }
+
+  if (cell.kind === 'video-play') {
+    if (content && row && project && !custom && !cell.iconOnly) {
+      return <VideoPlayButton row={row} project={project} entries={content.entries} />
+    }
+    const hasVideo = !!row && ((row.contents?.videos ?? 0) > 0 || effectiveKind(row) === 'video')
+    const hasResume = hasSavedVideoPlace(videoPlaces, row)
+    const label = custom || (hasResume ? tr('繼續觀看') : tr('播放影片'))
+    const canPlay = !preview && !!row && !!project && !!playback && hasVideo
+    const tooltip =
+      !row || preview ? undefined : !hasVideo ? tr('沒有影片') : cell.iconOnly ? label : undefined
+    return (
+      <CardActionButton
+        label={label}
+        icon="play"
+        iconOnly={cell.iconOnly}
+        tooltip={tooltip}
+        variant="filled"
+        disabled={!canPlay}
+        loading={loading}
+        preview={preview}
+        onTrigger={async () => {
+          if (!row || !project || !playback) return
+          setLoading(true)
+          try {
+            await playCardVideo(row, project, playback, videoPlaces)
+          } finally {
+            setLoading(false)
+          }
+        }}
+      />
+    )
+  }
+
+  if (cell.kind === 'book-continue') {
+    if (content?.readOn && !custom && !cell.iconOnly) {
+      return (
+        <span className="book-actions">
+          <Button size="compact-sm" onClick={content.readOn.open}>
+            {content.readOn.label}
+          </Button>
+          {content.readOn.detail && <small>{content.readOn.detail}</small>}
+        </span>
+      )
+    }
+    const c = row?.contents
+    const hasBook =
+      !!row &&
+      ((c?.images ?? 0) > 0 ||
+        (c?.texts ?? 0) > 0 ||
+        (c?.comics ?? 0) > 0 ||
+        (c?.epubs ?? 0) > 0 ||
+        effectiveKind(row) === 'book')
+    const hasProgress =
+      !!row &&
+      ((row.record?.details?.reading?.page ?? 0) > 0 ||
+        Object.keys(row.record?.details?.volumes ?? {}).length > 0 ||
+        !!latestNovel(row.record?.details?.novels))
+    const label = custom || (hasProgress ? tr('繼續閱讀') : tr('開始閱讀'))
+    const canRead = !preview && !!row && (content ? !!content.readOn : hasBook)
+    const tooltip =
+      !row || preview
+        ? undefined
+        : !hasBook
+          ? tr('沒有可閱讀的檔案')
+          : cell.iconOnly
+            ? label
+            : undefined
+    return (
+      <CardActionButton
+        label={label}
+        icon="book"
+        iconOnly={cell.iconOnly}
+        tooltip={tooltip}
+        variant="filled"
+        disabled={!canRead}
+        preview={preview}
+        onTrigger={() => {
+          if (content?.readOn) {
+            content.readOn.open()
+            return
+          }
+          if (row) {
+            window.dispatchEvent(
+              new CustomEvent('morph:card-read', { detail: { rowId: row.rowId } })
+            )
+          }
+        }}
+      />
+    )
   }
 
   return null

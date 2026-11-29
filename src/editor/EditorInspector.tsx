@@ -34,7 +34,7 @@ import { NewGameAction } from '../game/GameActions'
 import { t as tr } from '../i18n'
 import { ConditionEditor } from './ConditionEditor'
 import { DisplaySource } from './DisplaySource'
-import { OverflowModeControl, VisibilityControl } from './InspectorControls'
+import { ButtonContentSettings, OverflowModeControl, VisibilityControl } from './InspectorControls'
 
 export type InspectorTab = 'content' | 'style'
 
@@ -226,7 +226,9 @@ export function EditorInspector(props: EditorInspectorProps) {
         key={selectedCell.cellId}
         cell={selectedCell}
         updateCell={updateCell}
-        textMode={cap?.hasTextStyle ? 'full' : 'none'}
+        textMode={
+          !cap?.hasTextStyle ? 'none' : cap.isButton && selectedCell.iconOnly ? 'icon' : 'full'
+        }
         topExtra={styleTopExtra}
         midExtra={<OverflowModeControl cell={selectedCell} updateCell={updateCell} />}
         saved={draft.stylePresets}
@@ -611,6 +613,9 @@ export function EditorInspector(props: EditorInspectorProps) {
                         />
                       )}
                     </div>
+                  )}
+                  {cap?.isButton && (
+                    <ButtonContentSettings cell={selectedCell} updateCell={updateCell} />
                   )}
                   {cap?.copyable && (
                     <Checkbox

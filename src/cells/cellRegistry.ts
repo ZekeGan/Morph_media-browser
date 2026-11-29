@@ -95,6 +95,7 @@ export function cellRegistry(): Record<CellKind, CellCapability> {
     }),
     divider: textSpec(tr('分隔線'), tr('分隔線'), 'minus', { hasTextStyle: false }),
     'open-folder': textSpec(tr('開啟資料夾'), tr('一鍵開啟這個資料夾'), 'external', {
+      hasContent: true,
       isButton: true,
       cardOnly: true,
     }),
@@ -109,11 +110,25 @@ export function cellRegistry(): Record<CellKind, CellCapability> {
       'external',
       { hasContent: true, isButton: true, cardOnly: true }
     ),
-    'video-play': textSpec(tr('播放影片'), tr('詳情：播放影片，影片中斷過時改為繼續觀看'), 'play', {
+    'album-play': textSpec(tr('全部播放'), tr('卡片：依專輯曲序播放全部音檔'), 'play', {
+      hasContent: true,
       isButton: true,
+      cardOnly: true,
     }),
-    'book-continue': textSpec(tr('繼續閱讀'), tr('詳情：繼續閱讀或開始閱讀'), 'book', {
+    'album-shuffle': textSpec(tr('隨機播放'), tr('卡片：隨機順序播放專輯音檔'), 'shuffle', {
+      hasContent: true,
       isButton: true,
+      cardOnly: true,
+    }),
+    'video-play': textSpec(tr('播放影片'), tr('卡片：播放影片，影片中斷過時改為繼續觀看'), 'play', {
+      hasContent: true,
+      isButton: true,
+      cardOnly: true,
+    }),
+    'book-continue': textSpec(tr('繼續閱讀'), tr('卡片：繼續閱讀或開始閱讀'), 'book', {
+      hasContent: true,
+      isButton: true,
+      cardOnly: true,
     }),
   }
 }

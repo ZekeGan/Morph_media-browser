@@ -81,8 +81,8 @@ export function FolderContent({
   selectedEntry?: ContentResult['entries'][number]
   // R-255: the next folder in the browse list, and whether this folder was opened as that next book.
   nextBook?: { name: string; open: (keepImmersive: boolean, settings?: ReadingPrefs) => void }
-  // 'immersive' when the previous book was read in immersive mode, which carries over (R-275).
-  autoRead?: 'normal' | 'immersive'
+  // 'immersive' carries over from next-book (R-275); 'resume' opens from saved place (R-572 card button).
+  autoRead?: 'normal' | 'immersive' | 'resume'
   // R-430: the reading settings of the previous book, used by this one while it has none of its own.
   autoReadSettings?: ReadingPrefs
   onAutoRead?: () => void
@@ -199,9 +199,33 @@ export function FolderContent({
   const inherited = useRef(autoReadSettings)
   useEffect(() => {
     if (!readFirst.current || !content) return
-    const first = content.entries.find((entry) => entry.kind === 'image' && visibleFile(entry))
-    const immersive = readFirst.current === 'immersive'
+    const mode = readFirst.current
     readFirst.current = undefined
+    const visible = content.entries.filter((entry) => visibleFile(entry))
+    const first = visible.find((entry) => entry.kind === 'image')
+    if (mode === 'resume') {
+      const books = content.entries.filter((entry) => entry.kind === 'text')
+      const novels = row.record?.details?.novels ?? {}
+      const lastDoc = books
+        .filter((entry) => {
+          const saved = novels[entry.name]
+          return saved && saved.percent > 0 && saved.percent < 1
+        })
+        .sort((a, b) => (novels[b.name]!.updated > novels[a.name]!.updated ? 1 : -1))[0]
+      const firstDoc = sortVolumes(
+        content.entries.filter((entry) => ['archive', 'pdf', 'text'].includes(entry.kind))
+      )[0]
+      if (!first && (lastDoc || firstDoc)) {
+        setDocumentFile(lastDoc ?? firstDoc)
+      } else if (first) {
+        setGalleryImmersive(false)
+        setGalleryResume(true)
+        setGalleryFile(first)
+      }
+      onAutoRead?.()
+      return
+    }
+    const immersive = mode === 'immersive'
     if (first) {
       setGalleryImmersive(immersive)
       setGalleryResume(false)
@@ -348,6 +372,13 @@ export function FolderContent({
       return saved && saved.percent > 0 && saved.percent < 1
     })
     .sort((a, b) => (novels[b.name]!.updated > novels[a.name]!.updated ? 1 : -1))[0]
+  // R-572: unread novel/document folders also offer "開始閱讀" for the first book.
+  const firstDoc =
+    !firstPage && !lastRead
+      ? sortVolumes(
+          content.entries.filter((entry) => ['archive', 'pdf', 'text'].includes(entry.kind))
+        )[0]
+      : undefined
   // The book page (R-389: the fill-ins of the shared folder page).
   return (
     <FolderPage
@@ -424,11 +455,11 @@ export function FolderContent({
             // The same button and place the actions row below shows (R-438).
             readPlace: place && { page: place.page, total: place.total },
             readOn:
-              !firstPage && lastRead
+              !firstPage && (lastRead || firstDoc)
                 ? {
-                    label: tr('繼續閱讀'),
-                    detail: lastRead.name.replace(/\.(txt|epub|md)$/i, ''),
-                    open: () => setDocumentFile(lastRead),
+                    label: lastRead ? tr('繼續閱讀') : tr('開始閱讀'),
+                    detail: (lastRead ?? firstDoc)!.name.replace(/\.(txt|epub|md)$/i, ''),
+                    open: () => setDocumentFile((lastRead ?? firstDoc)!),
                   }
                 : firstPage
                   ? {
@@ -454,12 +485,12 @@ export function FolderContent({
       actions={
         // R-390: where the manga was left and the button to read on. It opens the first picture with resume on, so the
         // reader goes to the saved page (R-253); a click on a thumbnail opens that page instead (R-517).
-        !firstPage && lastRead ? (
+        !firstPage && (lastRead || firstDoc) ? (
           <div className="book-actions">
-            <Button size="compact-sm" onClick={() => setDocumentFile(lastRead)}>
-              {tr('繼續閱讀')}
+            <Button size="compact-sm" onClick={() => setDocumentFile((lastRead ?? firstDoc)!)}>
+              {lastRead ? tr('繼續閱讀') : tr('開始閱讀')}
             </Button>
-            <small>{lastRead.name.replace(/\.(txt|epub|md)$/i, '')}</small>
+            <small>{(lastRead ?? firstDoc)!.name.replace(/\.(txt|epub|md)$/i, '')}</small>
           </div>
         ) : (
           firstPage && (

@@ -151,6 +151,7 @@ function BrowseWorkspaceBody({
   const [readNext, setReadNext] = useState<{
     id: string
     immersive: boolean
+    resume?: boolean
     settings?: ReadingPrefs
   }>()
   const [ready, setReady] = useState(false)
@@ -898,6 +899,17 @@ function BrowseWorkspaceBody({
       changedCard()
     }
   }
+  // R-572: clicking a card's "繼續閱讀 / 開始閱讀" button selects that folder and opens its reader on load.
+  useEffect(() => {
+    const onCardRead = (event: Event) => {
+      const rowId = (event as CustomEvent<{ rowId?: string }>).detail?.rowId
+      if (!rowId) return
+      setReadNext({ id: rowId, immersive: false, resume: true })
+      void open(rowId)
+    }
+    window.addEventListener('morph:card-read', onCardRead)
+    return () => window.removeEventListener('morph:card-read', onCardRead)
+  }, [open])
   // opening does not wait for it.
   const preloadPanel = () => {
     void import('../panel/FolderContent')

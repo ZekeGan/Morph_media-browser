@@ -25,6 +25,9 @@ export type CellKind =
   // R-438 (provisional): the buttons 播放影片／繼續觀看 and 繼續閱讀 of the right panel.
   | 'video-play'
   | 'book-continue'
+  // R-571 (provisional): album Play All and Shuffle buttons for cards.
+  | 'album-play'
+  | 'album-shuffle'
   // R-409 (provisional): one of a game's extra buttons (`gameExtra`).
   | 'game-extra'
 
@@ -61,6 +64,8 @@ export interface Cell {
   tagColors?: 'namespace'
   tagPrefix?: boolean
   text?: string
+  // R-571, R-572 (provisional): action button cells show only their icon (with tooltip and aria-label) when true.
+  iconOnly?: boolean
   // Long text: wrap onto several lines instead of one truncated line (name, path and text-field cells).
   wrap?: boolean
   // Long text and tag lists: keep the cell's height and let its content scroll instead of being cut off.

@@ -13606,5 +13606,71 @@
     "en": "Conditional",
     "ja": "条件あり",
     "es": "Condicional"
+  },
+  "只顯示圖示": {
+    "zh-CN": "只显示图标",
+    "en": "Icon only",
+    "ja": "アイコンのみ",
+    "es": "Solo icono"
+  },
+  "按鈕文字": {
+    "zh-CN": "按钮文字",
+    "en": "Button label",
+    "ja": "ボタンの文字",
+    "es": "Texto del botón"
+  },
+  "留空使用預設文字": {
+    "zh-CN": "留空使用默认文字",
+    "en": "Leave blank for default",
+    "ja": "空欄で既定の文字を使用",
+    "es": "Dejar vacío para usar el texto predeterminado"
+  },
+  "卡片：依專輯曲序播放全部音檔": {
+    "zh-CN": "卡片：按专辑曲序播放全部音频",
+    "en": "Card: play all album tracks in order",
+    "ja": "カード：アルバムの曲順にすべて再生",
+    "es": "Tarjeta: reproducir todas las pistas del álbum en orden"
+  },
+  "卡片：隨機順序播放專輯音檔": {
+    "zh-CN": "卡片：随机顺序播放专辑音频",
+    "en": "Card: shuffle all album tracks",
+    "ja": "カード：アルバムをシャッフル再生",
+    "es": "Tarjeta: reproducir pistas del álbum en orden aleatorio"
+  },
+  "卡片：播放影片，影片中斷過時改為繼續觀看": {
+    "zh-CN": "卡片：播放视频，视频中断过时改为继续观看",
+    "en": "Card: play video, or resume where you left off",
+    "ja": "カード：動画を再生（途中から続きを再生）",
+    "es": "Tarjeta: reproducir vídeo o continuar donde lo dejaste"
+  },
+  "卡片：繼續閱讀或開始閱讀": {
+    "zh-CN": "卡片：继续阅读或开始阅读",
+    "en": "Card: continue or start reading",
+    "ja": "カード：続きを読む・読み始める",
+    "es": "Tarjeta: continuar o empezar a leer"
+  },
+  "沒有音檔": {
+    "zh-CN": "没有音频",
+    "en": "No audio files",
+    "ja": "音声ファイルがありません",
+    "es": "No hay archivos de audio"
+  },
+  "沒有影片": {
+    "zh-CN": "没有视频",
+    "en": "No videos",
+    "ja": "動画がありません",
+    "es": "No hay vídeos"
+  },
+  "沒有可閱讀的檔案": {
+    "zh-CN": "没有可阅读的文件",
+    "en": "No readable files",
+    "ja": "読めるファイルがありません",
+    "es": "No hay archivos legibles"
+  },
+  "已取代播放佇列（原本 {0} 項）": {
+    "zh-CN": "已取代播放队列（原本 {0} 项）",
+    "en": "Replaced the play queue (was {0})",
+    "ja": "再生キューを置き換えました（元の {0} 件）",
+    "es": "Se reemplazó la cola de reproducción (tenía {0})"
   }
 }

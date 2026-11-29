@@ -66,7 +66,7 @@ type Props = {
   switchStay: () => void
   // R-255: the folder after the shown one in the browse list, and the folder to open straight into reading.
   nextBook?: { name: string; open: (keepImmersive: boolean, settings?: ReadingPrefs) => void }
-  readNext?: { id: string; immersive: boolean; settings?: ReadingPrefs }
+  readNext?: { id: string; immersive: boolean; resume?: boolean; settings?: ReadingPrefs }
   readNextDone: () => void
 }
 
@@ -330,9 +330,11 @@ export function BrowsePanel(props: Props) {
                   nextBook={nextBook}
                   autoRead={
                     readNext?.id === detail.rowId
-                      ? readNext.immersive
-                        ? 'immersive'
-                        : 'normal'
+                      ? readNext.resume
+                        ? 'resume'
+                        : readNext.immersive
+                          ? 'immersive'
+                          : 'normal'
                       : undefined
                   }
                   autoReadSettings={readNext?.id === detail.rowId ? readNext.settings : undefined}

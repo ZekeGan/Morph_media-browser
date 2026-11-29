@@ -41,6 +41,8 @@ const CELL_KINDS = [
   'game-launch',
   'video-play',
   'book-continue',
+  'album-play',
+  'album-shuffle',
   'game-extra',
 ]
 const SYSTEM_INFO_KINDS = [
@@ -275,6 +277,7 @@ function isValidCell(cell: unknown): boolean {
   if (!CELL_KINDS.includes(cell.kind)) return false
 
   if (cell.text !== undefined && !isBoundedText(cell.text, 10000)) return false
+  if (cell.iconOnly !== undefined && typeof cell.iconOnly !== 'boolean') return false
   if (cell.systemInfo !== undefined && !SYSTEM_INFO_KINDS.includes(cell.systemInfo)) return false
   if (cell.presentation !== undefined) {
     const validBadge =

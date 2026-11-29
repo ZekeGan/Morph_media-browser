@@ -55,7 +55,6 @@ test('R-362, R-469: a book starts with a tall cover on the left and the name and
     ['video-cover', 'image', 0, 0, 4, 6],
     ['name', 'name', 4, 0, 8, 1],
     ['videoCount', 'system-info', 4, 1, 8, 1],
-    ['video-play', 'video-play', 4, 2, 8, 1],
   ])
   const game = builtinPanel({ cells: card }, 'game')
   assert.deepEqual(shape(game), [

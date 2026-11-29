@@ -176,6 +176,9 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     setShowQueue(false)
     await play(value, file)
   }, [])
+  const [undo, setUndo] = useState<{ restore: () => void; count: number }>()
+  const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(undoTimer.current), [])
   const replace = useCallback((value: Source, files: MediaEntry[], start: number, big = false) => {
     const wanted = files.filter((file) => ['audio', 'video'].includes(file.kind))
     if (!wanted.length) return undefined
@@ -188,7 +191,18 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     setShowQueue(false)
     setMini(!big)
     void select(next[Math.min(Math.max(0, start), next.length - 1)])
-    return () => setItems(previous)
+    const restore = () => {
+      itemsRef.current = previous
+      setItems(previous)
+    }
+    clearTimeout(undoTimer.current)
+    if (previous.length) {
+      setUndo({ restore, count: previous.length })
+      undoTimer.current = setTimeout(() => setUndo(undefined), 8000)
+    } else {
+      setUndo(undefined)
+    }
+    return restore
   }, [])
   const openQueue = useCallback(() => {
     setMini(false)
@@ -662,6 +676,22 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     </ActionIcon>
                   </div>
                 </footer>
+              )}
+              {undo && (
+                <div className="album-undo playback-undo" role="status">
+                  <span>{tr('已取代播放佇列（原本 {0} 項）', undo.count)}</span>
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    onClick={() => {
+                      undo.restore()
+                      clearTimeout(undoTimer.current)
+                      setUndo(undefined)
+                    }}
+                  >
+                    {tr('復原')}
+                  </Button>
+                </div>
               )}
               {error && <p role="alert">{error}</p>}
             </div>

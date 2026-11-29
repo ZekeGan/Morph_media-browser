@@ -15,7 +15,7 @@ import type { Layout } from 'react-grid-layout'
 
 import { groupValue, isFilled } from '../../shared/cells'
 import { groupOfField, groupType } from '../../shared/fieldGroups'
-import type { FolderKind } from '../../shared/kind'
+import { effectiveKind, type FolderKind } from '../../shared/kind'
 import { addCommonFields, editorFields } from '../../shared/layouts'
 import {
   type Attribute,
@@ -57,13 +57,15 @@ type Source = ReturnType<typeof editorFields>[number]
 
 // Icons and presets come from src/cells/cellRegistry.ts (R-575).
 
-// R-452: the main visuals of the right panel, one section per kind of folder.
+// R-452, R-571, R-573: media kind sections; cardOnly action buttons are filtered out in panel editors.
 const kindSections: { id: string; title: string; kind: FolderKind; kinds: PaletteKey[] }[] = [
   {
     id: 'album',
     title: '專輯',
     kind: 'music',
     kinds: [
+      'album-play',
+      'album-shuffle',
       'system-info:albumName',
       'system-info:albumArtist',
       'system-info:albumYear',
@@ -539,35 +541,59 @@ export function EditorPalette(props: EditorPaletteProps) {
           onChange={(e) => setSearch(e.currentTarget.value)}
         />
       </div>
-      {/* R-550: fixed sections on top (info → game → layout → panel kind), dynamic "你的欄位" at the bottom. */}
-      {componentSection('info', tr('資料夾資訊'), [
-        'name',
-        'path',
-        'system-info',
-        'image',
-        'open-folder',
-      ])}
-      {hasGames &&
-        componentSection('game', tr('遊戲'), [
+      {/* R-550, R-573: panel editors hide cardOnly action buttons (already in detail toolbars);
+          card editors show all relevant kind sections and action buttons. */}
+      {(() => {
+        const allow = (items: PaletteKey[]) =>
+          panel
+            ? items.filter(
+                (k) => k.startsWith('system-info:') || !cellCapabilities(k as CellKind).cardOnly
+              )
+            : items
+        const hasKind = (kind: FolderKind, kinds: PaletteKey[]) => {
+          if (panel) {
+            return (
+              !panelKind ||
+              panelKind === kind ||
+              draft.cells.some((cell) => (kinds as string[]).includes(cell.kind))
+            )
+          }
+          return (
+            rows.some((r) => effectiveKind(r) === kind) ||
+            draft.cells.some(
+              (cell) =>
+                (kinds as string[]).includes(cell.kind) ||
+                (cell.kind === 'system-info' &&
+                  cell.systemInfo &&
+                  (kinds as string[]).includes('system-info:' + cell.systemInfo))
+            )
+          )
+        }
+        const gameKinds: PaletteKey[] = [
           'game-launch',
           'game-extra',
           'system-info:playTime',
           'system-info:lastPlayed',
           'system-info:engine',
-          'open-folder',
-        ])}
-      {componentSection('layout', tr('排版'), ['static-text', 'spacer', 'divider'])}
-      {/* R-452: like the game section, the main visuals sit in one section per kind. The right panel being edited
-          shows its own kind's section, and any other whose components are already on it. */}
-      {panel &&
-        kindSections
-          .filter(
-            (section) =>
-              !panelKind ||
-              section.kind === panelKind ||
-              draft.cells.some((cell) => (section.kinds as string[]).includes(cell.kind))
-          )
-          .map((section) => componentSection(section.id, tr(section.title), section.kinds))}
+        ]
+        const showGame = panel ? (!panelKind || panelKind === 'game') && hasGames : hasGames
+        return (
+          <>
+            {componentSection(
+              'info',
+              tr('資料夾資訊'),
+              allow(['name', 'path', 'system-info', 'image', 'open-folder'])
+            )}
+            {showGame && componentSection('game', tr('遊戲'), allow(gameKinds))}
+            {componentSection('layout', tr('排版'), ['static-text', 'spacer', 'divider'])}
+            {kindSections
+              .filter((section) => hasKind(section.kind, section.kinds))
+              .map((section) =>
+                componentSection(section.id, tr(section.title), allow(section.kinds))
+              )}
+          </>
+        )
+      })()}
       <Section
         id="fields"
         title={tr('你的欄位')}

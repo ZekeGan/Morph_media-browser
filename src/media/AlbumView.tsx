@@ -1,5 +1,5 @@
 import { Button, Group, Switch, Text } from '@mantine/core'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import {
   albumDiscs,
@@ -95,17 +95,9 @@ export function AlbumActions({
 }) {
   const playback = usePlayback()
   const { folder, podcast, places } = usePodcast(row)
-  const [undo, setUndo] = useState<{ restore: () => void; count: number }>()
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
   if (!playback || !album.ordered.length) return null
   const start = (list: MediaEntry[]) => {
-    const count = playback.count
-    const restore = playback.replace({ row, project, entries }, list, 0)
-    clearTimeout(timer.current)
-    if (!restore || !count) return setUndo(undefined)
-    setUndo({ restore, count })
-    timer.current = setTimeout(() => setUndo(undefined), 8000)
+    playback.replace({ row, project, entries }, list, 0)
   }
   // The episode heard most recently and not finished: 從上次繼續 plays it from where it was left.
   const resume = album.newest
@@ -161,22 +153,6 @@ export function AlbumActions({
           onChange={(event) => setPodcast(folder, event.currentTarget.checked)}
         />
       </Group>
-      {undo && (
-        <Text size="xs" c="dimmed" role="status" className="album-undo">
-          {tr('已用這張專輯取代播放佇列（原本 {0} 項）', undo.count)}
-          <Button
-            size="compact-xs"
-            variant="subtle"
-            onClick={() => {
-              undo.restore()
-              clearTimeout(timer.current)
-              setUndo(undefined)
-            }}
-          >
-            {tr('復原')}
-          </Button>
-        </Text>
-      )}
     </div>
   )
 }

@@ -44,6 +44,7 @@ import { AlbumActions, AlbumTracks, useAlbum } from './AlbumView'
 import { MediaViewer } from './MediaViewer'
 import { usePlayback } from './Playback'
 import { podcastFolder } from './podcast'
+import { VideoPlayButton } from './VideoHeader'
 import { placeProgress, useVideoPlaces, videoPlace } from './videoPlace'
 
 import './media-workspace.css'
@@ -304,7 +305,13 @@ export function MediaBrowser({
         />
       }
       actions={
-        album && <AlbumActions row={row} project={project} entries={own} album={albumData} />
+        album ? (
+          <AlbumActions row={row} project={project} entries={own} album={albumData} />
+        ) : video ? (
+          <div className="album-actions">
+            <VideoPlayButton row={row} project={project} entries={own} />
+          </div>
+        ) : undefined
       }
       controls={
         <div className="mixed-media-toolbar">

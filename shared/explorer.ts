@@ -723,7 +723,6 @@ const videoPanel = (): Cell[] => [
   panelCover('video-cover', { x: 0, y: 0, w: 4, h: 6 }),
   panelCell('name', 'name', { x: 4, y: 0, w: 8, h: 1 }),
   info('videoCount', { x: 4, y: 1, w: 8, h: 1 }),
-  panelCell('video-play', 'video-play', { x: 4, y: 2, w: 8, h: 1 }),
 ]
 const gamePanel = (): Cell[] => [
   { ...panelCover('game-cover', { x: 0, y: 0, w: 12, h: 6 }), imageFit: 'blur' },

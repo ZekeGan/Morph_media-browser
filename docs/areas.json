@@ -160,6 +160,7 @@
         "src/media/MediaThumb*",
         "src/media/fileLabels*",
         "src/media/AlbumView*",
+        "src/media/cardPlay*",
         "src/media/podcast*",
         "src/media/videoPlace*",
         "src/media/VideoHeader*",

@@ -24,7 +24,7 @@ import { currentLocale, t as tr, useLocale } from '../i18n'
 import { CardActionCell } from './CardActions'
 import { cellColors } from './cellStyle'
 import { folderCoverAsset, folderCoverPicture } from './folderCover'
-import { isMediaInfo, MediaButton, MediaInfo } from './MediaInfoCell'
+import { isMediaInfo, MediaInfo } from './MediaInfoCell'
 import { usePanelContent } from './panelContext'
 import { TagList } from './TagList'
 
@@ -214,8 +214,16 @@ function CellValue({ cell, row, open, preview = false, project }: CellProps) {
   if (cell.kind === 'system-info' && isMediaInfo(cell.systemInfo)) {
     return <MediaInfo cell={cell} row={row} />
   }
-  if (cell.kind === 'video-play' || cell.kind === 'book-continue') {
-    return <MediaButton cell={cell} row={row} project={project} />
+  if (
+    cell.kind === 'open-folder' ||
+    cell.kind === 'game-launch' ||
+    cell.kind === 'game-extra' ||
+    cell.kind === 'album-play' ||
+    cell.kind === 'album-shuffle' ||
+    cell.kind === 'video-play' ||
+    cell.kind === 'book-continue'
+  ) {
+    return <CardActionCell cell={cell} row={row} project={project} preview={preview} open={open} />
   }
   if (cell.kind === 'system-info' && cell.systemInfo === 'engine') {
     return (
@@ -276,9 +284,6 @@ function CellValue({ cell, row, open, preview = false, project }: CellProps) {
     )
   }
 
-  if (cell.kind === 'open-folder' || cell.kind === 'game-launch' || cell.kind === 'game-extra') {
-    return <CardActionCell cell={cell} row={row} project={project} preview={preview} open={open} />
-  }
   if (cell.kind === 'divider') return <hr className="cell-divider" />
   if (cell.kind === 'image') {
     const selected = row?.record?.details?.cellImages?.[cell.attributeId ?? cell.cellId]

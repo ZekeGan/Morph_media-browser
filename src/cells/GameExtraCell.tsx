@@ -1,4 +1,4 @@
-import { Button, Tooltip } from '@mantine/core'
+import { ActionIcon, Button, Tooltip } from '@mantine/core'
 import { useEffect, useRef, useState } from 'react'
 
 import type { GameExtra } from '../../shared/explorer'
@@ -29,10 +29,14 @@ export function GameExtraCell({
   extra,
   row,
   preview,
+  customLabel,
+  iconOnly,
 }: {
   extra: GameExtra
   row?: FolderRow
   preview: boolean
+  customLabel?: string
+  iconOnly?: boolean
 }) {
   const box = useRef<HTMLSpanElement>(null)
   const [visible, setVisible] = useState(false)
@@ -50,7 +54,10 @@ export function GameExtraCell({
   const state = useGameAvailability(game && !preview ? row : undefined, visible)
   const answer = state?.[extra]
   const label =
-    extra === 'store' && answer?.site ? tr('在 {0} 開啟', answer.site) : tr(gameExtraLabels[extra])
+    customLabel ||
+    (extra === 'store' && answer?.site
+      ? tr('在 {0} 開啟', answer.site)
+      : tr(gameExtraLabels[extra]))
   const reason = !row
     ? undefined
     : !game
@@ -60,33 +67,48 @@ export function GameExtraCell({
         : answer && !answer.ok
           ? tr(answer.reason ?? '')
           : undefined
+  const runExtra = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!row) return
+    try {
+      await window.explorer.request({ action: 'runExtra', rowId: row.rowId, extra })
+      setError('')
+    } catch (failure) {
+      setError(describeError(failure).message)
+    }
+  }
   return (
     <span
       ref={box}
       className={'cell-launch cell-game-extra' + (state === undefined ? ' pending' : '')}
     >
       <Tooltip label={reason ?? label} withArrow disabled={preview}>
-        <Button
-          size="compact-sm"
-          variant="default"
-          leftSection={<Icon name={icons[extra]} size={14} />}
-          disabled={!row || preview || !answer?.ok}
-          aria-label={reason ? label + '（' + reason + '）' : label}
-          onClick={async (e) => {
-            e.stopPropagation()
-            if (!row) return
-            try {
-              await window.explorer.request({ action: 'runExtra', rowId: row.rowId, extra })
-              setError('')
-            } catch (failure) {
-              setError(describeError(failure).message)
-            }
-          }}
-          onDoubleClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          {label}
-        </Button>
+        {iconOnly ? (
+          <ActionIcon
+            size="sm"
+            variant="default"
+            disabled={!row || preview || !answer?.ok}
+            aria-label={reason ? label + '（' + reason + '）' : label}
+            onClick={runExtra}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
+            <Icon name={icons[extra]} size={14} />
+          </ActionIcon>
+        ) : (
+          <Button
+            size="compact-sm"
+            variant="default"
+            leftSection={<Icon name={icons[extra]} size={14} />}
+            disabled={!row || preview || !answer?.ok}
+            aria-label={reason ? label + '（' + reason + '）' : label}
+            onClick={runExtra}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
+            {label}
+          </Button>
+        )}
       </Tooltip>
       {error && <small role="alert">{error}</small>}
     </span>

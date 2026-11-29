@@ -53,14 +53,14 @@ export const folderPages: Record<FolderPageKind, FolderPageSpec> = {
     notice: 'top',
     overlay: 'first',
   },
-  // Music, video and general folders share the unified file page.
+  // Music, video and general folders share the unified file page (R-573: video folders render their fixed play bar in actions).
   media: {
     className: 'mixed-media-browser',
     allFields: false,
     subfolders: true,
     visual: true,
     controls: true,
-    actions: false,
+    actions: true,
     notice: 'list',
     overlay: 'last',
   },
