@@ -14,7 +14,7 @@ import { type MouseEvent, useContext, useEffect, useMemo, useState } from 'react
 
 import { pathKey, treeStructure } from '../../shared/browse'
 import { builtinPanel, panelEditorStart } from '../../shared/explorer'
-import { effectiveKind, type FolderKind } from '../../shared/kind'
+import { effectiveKind, type FolderKind, projectKindCounts } from '../../shared/kind'
 import {
   chooseLayout,
   choosePanel,
@@ -280,13 +280,11 @@ export function LayoutConfig({
       kinds: {} as Record<string, number>,
       levels: [] as number[],
       // R-444: how many folders each rule could apply to (before folders' own choices), and one of them by name.
-      kindTotals: {} as Record<string, number>,
+      kindTotals: projectKindCounts(rows, (row) => panel || work(row)),
       levelTotals: [] as number[],
     }
     for (const row of rows) {
-      const kind = kindOf(row)
       const level = layoutLevel(row) - 1
-      if (panel || work(row)) out.kindTotals[kind] = (out.kindTotals[kind] ?? 0) + 1
       if (levelRuled(row)) {
         out.levelTotals[level] = (out.levelTotals[level] ?? 0) + 1
       }

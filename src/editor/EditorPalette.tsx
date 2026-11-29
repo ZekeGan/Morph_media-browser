@@ -15,7 +15,7 @@ import type { Layout } from 'react-grid-layout'
 
 import { groupValue, isFilled } from '../../shared/cells'
 import { groupOfField, groupType } from '../../shared/fieldGroups'
-import { effectiveKind, type FolderKind } from '../../shared/kind'
+import { type FolderKind, projectKindCounts } from '../../shared/kind'
 import { addCommonFields, editorFields } from '../../shared/layouts'
 import {
   type Attribute,
@@ -550,6 +550,7 @@ export function EditorPalette(props: EditorPaletteProps) {
                 (k) => k.startsWith('system-info:') || !cellCapabilities(k as CellKind).cardOnly
               )
             : items
+        const kindCounts = projectKindCounts(rows)
         const hasKind = (kind: FolderKind, kinds: PaletteKey[]) => {
           if (panel) {
             return (
@@ -559,7 +560,7 @@ export function EditorPalette(props: EditorPaletteProps) {
             )
           }
           return (
-            rows.some((r) => effectiveKind(r, r.contents) === kind) ||
+            kindCounts[kind] > 0 ||
             Boolean(project.layoutRules?.card?.types?.[kind]) ||
             draft.cells.some(
               (cell) =>
@@ -577,7 +578,9 @@ export function EditorPalette(props: EditorPaletteProps) {
           'system-info:lastPlayed',
           'system-info:engine',
         ]
-        const showGame = panel ? (!panelKind || panelKind === 'game') && hasGames : hasGames
+        const showGame = panel
+          ? (!panelKind || panelKind === 'game') && (hasGames || kindCounts.game > 0)
+          : hasGames || kindCounts.game > 0 || Boolean(project.layoutRules?.card?.types?.game)
         return (
           <>
             {componentSection(

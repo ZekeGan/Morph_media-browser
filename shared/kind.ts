@@ -190,3 +190,16 @@ export const effectiveKind = (
   sample?: KindSample,
   parentKind?: FolderKind
 ): FolderKind => detectFolderKind(row, sample, parentKind).kind
+
+// Shared count of effective folder kinds in a project (used by LayoutConfig and EditorPalette).
+export function projectKindCounts(
+  rows: readonly FolderRow[],
+  include?: (row: FolderRow) => boolean
+): Record<FolderKind, number> {
+  const counts: Record<FolderKind, number> = { game: 0, book: 0, music: 0, video: 0, general: 0 }
+  for (const row of rows) {
+    if (include && !include(row)) continue
+    counts[effectiveKind(row, row.contents)]++
+  }
+  return counts
+}
