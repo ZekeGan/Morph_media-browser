@@ -53,12 +53,14 @@ import { t as tr, useLocale } from '../i18n'
 import { commonFieldNames } from './commonFields'
 import { localDragPosition } from './editorDrag'
 import { EditorInspector, type InspectorTab } from './EditorInspector'
+import { buildStarterCells, duplicateCell, removeCell } from './editorOps'
 import { EditorPalette } from './EditorPalette'
 import { refusalText } from './FieldGroupPalette'
 import { fieldSource, rowFieldAttributes } from './fieldSources'
 import { importedFieldLabels } from './importedFieldLabels'
 import { layoutName } from './layoutName'
 import { settleGrid } from './settleGrid'
+import { useOverflowMeasure } from './useOverflowMeasure'
 
 const withoutGroup = (cell: Cell): Cell => {
   const { groupId: _drop, ...plain } = cell
@@ -277,84 +279,8 @@ export function Editor({
     [previewId, rows, draft.fieldBindings, draft.fieldGroups]
   )
   // Components whose content is cut off in the current preview (hidden overflow; scrolling cells are fine).
-  const [overflowing, setOverflowing] = useState<string[]>([])
-  const [floatAt, setFloatAt] = useState<{ left: number; top: number }>()
+  const { overflowing, floatAt } = useOverflowMeasure(containerRef)
   const [moving, setMoving] = useState(false)
-  // Checked after every render and again whenever a component's size changes: the grid animates size changes
-  // (about 200 ms), so a check right after "one row taller" would still see the old, too small height.
-  useLayoutEffect(() => {
-    const canvas = containerRef.current
-    if (!canvas) return
-    let frame = 0
-    const check = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(measure)
-    }
-    const observer = new ResizeObserver(check)
-    for (const cell of canvas.querySelectorAll<HTMLElement>('.editor-cell')) observer.observe(cell)
-    // Pictures arrive after the render; their real proportions are only known once loaded.
-    const images = [...canvas.querySelectorAll<HTMLImageElement>('.editor-cell img')]
-    for (const image of images) image.addEventListener('load', check)
-    // A component sliding into its new place (the grid animates moves) only settles after its transition.
-    canvas.addEventListener('transitionend', check)
-    check()
-    return () => {
-      canvas.removeEventListener('transitionend', check)
-      observer.disconnect()
-      for (const image of images) image.removeEventListener('load', check)
-      cancelAnimationFrame(frame)
-    }
-
-    function measure() {
-      if (!canvas) return
-      // A picture filling its frame by cropping counts as cut off when its proportions differ from the frame's by
-      // more than 20% (a little cropping is what "fill" is for).
-      const cropped = (node: HTMLElement) => {
-        if (!(node instanceof HTMLImageElement) || getComputedStyle(node).objectFit !== 'cover') {
-          return false
-        }
-        if (!node.naturalWidth || !node.naturalHeight || !node.clientWidth || !node.clientHeight) {
-          return false
-        }
-        const ratio =
-          node.naturalWidth / node.naturalHeight / (node.clientWidth / node.clientHeight)
-        return Math.abs(Math.log(ratio)) > Math.log(1.2)
-      }
-      const cut = (node: HTMLElement) => {
-        // Blur-fill deliberately clips an oversized decorative background; only its foreground is content.
-        if (node.matches('.cell-blur, .cell-blur-bg')) return false
-        const style = getComputedStyle(node)
-        return (
-          cropped(node) ||
-          (node.scrollWidth > node.clientWidth + 1 && /hidden|clip/.test(style.overflowX)) ||
-          (node.scrollHeight > node.clientHeight + 1 && /hidden|clip/.test(style.overflowY))
-        )
-      }
-      const ids = [...canvas.querySelectorAll<HTMLElement>('.editor-cell[data-cell-id]')]
-        .filter(
-          (cell) =>
-            !cell.querySelector('.cell-grow-body') &&
-            [cell, ...cell.querySelectorAll<HTMLElement>('*')].some(cut)
-        )
-        .map((cell) => cell.dataset.cellId!)
-      setOverflowing((now) => (now.join() === ids.join() ? now : ids))
-      // The selected component's copy/delete toolbar floats just above its top-right corner; at the very top of the
-      // canvas there is no room above, so it sits inside that corner instead of covering the component below.
-      const chosen = canvas.querySelector<HTMLElement>('.editor-cell.selected')
-      let at: { left: number; top: number } | undefined
-      if (chosen) {
-        const box = canvas.getBoundingClientRect()
-        const rect = chosen.getBoundingClientRect()
-        const top = rect.top - box.top
-        const above = top >= 32
-        at = {
-          left: Math.max(64, Math.round(rect.right - box.left - (above ? 0 : 4))),
-          top: Math.round(above ? top - 30 : top + 4),
-        }
-      }
-      setFloatAt((now) => (now?.left === at?.left && now?.top === at?.top ? now : at))
-    }
-  })
   const level = draft.cells
   const withLevel = (cells: Cell[]): Project => ({ ...draft, cells })
   const selectedCell = level.find((c) => c.cellId === selected)
@@ -534,26 +460,7 @@ export function Editor({
   }
   // Starting points for an empty card: the cells are ordinary ones and can be changed freely afterwards.
   const startFrom = (template: 'simple' | 'fields' | 'game') => {
-    const style = { textColor: '#e4e6e8', backgroundColor: 'transparent' }
-    const cell = (kind: CellKind, y: number, h = 1): Cell => ({
-      cellId: crypto.randomUUID(),
-      kind,
-      grid: { x: 0, y, w: 12, h },
-      style,
-    })
-    const base =
-      template === 'game'
-        ? [
-            { ...cell('image', 0, 3), imageCover: true, imageFit: 'blur' as const },
-            cell('name', 3),
-            cell('game-launch', 4),
-          ]
-        : [
-            cell('name', 0),
-            cell('path', 1),
-            ...(template === 'simple' ? [cell('open-folder', 2)] : []),
-          ]
-    const next = { ...draft, cells: base }
+    const next = { ...draft, cells: buildStarterCells(template) }
     change(template === 'fields' ? addCommonFields(next, commonFieldNames()) : next)
     setSelected('')
   }
@@ -630,30 +537,20 @@ export function Editor({
   }
   // A copy goes under the last component, with its own image slot if it is an image.
   const duplicateSelected = () => {
-    const cell = level.find((c) => c.cellId === selected)
-    if (!cell || busy) return
-    if (level.length >= 50) {
-      setError(tr('每張卡片最多放 50 個組件'))
+    if (!selected || busy) return
+    const result = duplicateCell(level, selected)
+    if ('error' in result) {
+      if (result.error === 'limit') setError(tr('每張卡片最多放 50 個組件'))
+      else if (result.error === 'overflow') setError(tr('畫布沒有空間，請先移動或刪除組件'))
       return
     }
-    const y = Math.max(0, ...level.map((c) => c.grid.y + c.grid.h))
-    const copy: Cell = {
-      ...structuredClone(cell),
-      cellId: crypto.randomUUID(),
-      grid: { ...cell.grid, y },
-    }
-    if (copy.kind === 'image') copy.attributeId = crypto.randomUUID()
-    if (y + copy.grid.h > 100) {
-      setError(tr('畫布沒有空間，請先移動或刪除組件'))
-      return
-    }
-    change(withLevel([...level, copy]))
-    setSelected(copy.cellId)
+    change(withLevel(result.cells))
+    setSelected(result.added.cellId)
     setError('')
   }
   const removeSelected = () => {
     if (!selected || busy) return
-    change(withLevel(level.filter((c) => c.cellId !== selected)))
+    change(withLevel(removeCell(level, selected)))
     setSelected('')
   }
   useEffect(() => {
@@ -1412,7 +1309,10 @@ export function Editor({
                     data-cell-id={cell.cellId}
                     title={overflowing.includes(cell.cellId) ? tr('內容被截掉') : undefined}
                     className={`editor-cell ${selected === cell.cellId ? 'selected' : ''} ${overflowing.includes(cell.cellId) ? 'cell-overflow' : ''}`}
-                    style={{ ...cellColors(cell) }}
+                    style={{
+                      ...cellColors(cell),
+                      ...(cell.kind === 'image' && cell.imageBleed ? { padding: '0px' } : {}),
+                    }}
                     tabIndex={0}
                     onFocus={() => setSelected(cell.cellId)}
                     onClick={() => setSelected(cell.cellId)}

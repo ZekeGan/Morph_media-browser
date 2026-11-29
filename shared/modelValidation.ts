@@ -293,6 +293,12 @@ function isValidCell(cell: unknown): boolean {
   ) {
     return false
   }
+  if (
+    cell.imageBleed !== undefined &&
+    (typeof cell.imageBleed !== 'boolean' || cell.kind !== 'image')
+  ) {
+    return false
+  }
   if (cell.fallbackIds !== undefined) {
     if (
       !cell.kind.startsWith('field-') ||
@@ -502,7 +508,9 @@ function isValidStyle(style: unknown): boolean {
     return false
   }
   if (style.letterSpacing !== undefined && style.letterSpacing !== 'wide') return false
-  if (style.padding !== undefined && !['compact', 'roomy'].includes(style.padding)) return false
+  if (style.padding !== undefined && !['none', 'compact', 'roomy'].includes(style.padding)) {
+    return false
+  }
   if (style.radius !== undefined && !['small', 'large'].includes(style.radius)) return false
   if (style.borderColor !== undefined && !HEX_COLOR.test(style.borderColor)) return false
   if (style.borderWidth !== undefined && !['thin', 'thick'].includes(style.borderWidth)) {

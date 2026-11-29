@@ -470,6 +470,7 @@ export function CellStyleEditor({
           label={tr('內距')}
           value={style.padding}
           options={[
+            { value: 'none', label: tr('無') },
             { value: 'compact', label: tr('緊湊') },
             { value: 'default', label: tr('標準') },
             { value: 'roomy', label: tr('寬鬆') },

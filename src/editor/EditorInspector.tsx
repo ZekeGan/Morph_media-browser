@@ -163,17 +163,26 @@ export function EditorInspector(props: EditorInspectorProps) {
   const styleTopExtra = selectedCell && (
     <>
       {selectedCell.kind === 'image' && (
-        <Select
-          label={tr('圖片填滿方式')}
-          allowDeselect={false}
-          value={selectedCell.imageFit ?? 'contain'}
-          data={[
-            { value: 'blur', label: tr('完整顯示，空白處以模糊背景填滿') },
-            { value: 'cover', label: tr('填滿容器（裁切多餘部分）') },
-            { value: 'contain', label: tr('完整顯示（保留空白）') },
-          ]}
-          onChange={(value) => updateCell({ imageFit: value as Cell['imageFit'] })}
-        />
+        <Stack gap="xs">
+          <Select
+            label={tr('圖片填滿方式')}
+            allowDeselect={false}
+            value={selectedCell.imageFit ?? 'contain'}
+            data={[
+              { value: 'blur', label: tr('完整顯示，空白處以模糊背景填滿') },
+              { value: 'cover', label: tr('填滿容器（裁切多餘部分）') },
+              { value: 'contain', label: tr('完整顯示（保留空白）') },
+            ]}
+            onChange={(value) => updateCell({ imageFit: value as Cell['imageFit'] })}
+          />
+          <Checkbox
+            label={tr('貼齊卡片邊緣')}
+            checked={!!selectedCell.imageBleed}
+            onChange={(event) =>
+              updateCell({ imageBleed: event.currentTarget.checked || undefined })
+            }
+          />
+        </Stack>
       )}
       {selectedCell.kind === 'field-tags' &&
         (hasNamespaces || !!selectedCell.tagColors || selectedCell.tagPrefix === false) && (

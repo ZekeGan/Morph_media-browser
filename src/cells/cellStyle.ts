@@ -8,7 +8,7 @@ const scale = { xsmall: 0.72, small: 0.85, medium: 1, large: 1.4, xlarge: 1.8 } 
 const justify = { left: 'flex-start', center: 'center', right: 'flex-end' } as const
 const vertical = { top: 'flex-start', center: 'center', bottom: 'flex-end' } as const
 const weights = { light: 300, normal: 400, bold: 700 } as const
-const paddings = { compact: '3px', roomy: '12px' } as const
+const paddings = { none: '0px', compact: '3px', roomy: '12px' } as const
 const radii = { small: '6px', large: '14px' } as const
 const borders = { thin: '1px', thick: '2px' } as const
 const opacities = { soft: 0.7, faint: 0.45 } as const
@@ -46,5 +46,22 @@ export const cellColors = (cell: Cell): CSSProperties => {
       ? { border: `${borders[style.borderWidth]} solid ${style.borderColor}` }
       : {}),
     ...(style.opacity ? { opacity: opacities[style.opacity] } : {}),
+  }
+}
+
+// R-574: negative margin on card edges so a full-bleed image eats the 14px `.folder-card` padding cleanly.
+export function bleedStyle(
+  cell: Cell,
+  y: number,
+  h: number,
+  maxRow: number
+): CSSProperties | undefined {
+  if (cell.kind !== 'image' || !cell.imageBleed) return undefined
+  return {
+    padding: '0px',
+    ...(y === 0 ? { marginTop: '-14px' } : {}),
+    ...(cell.grid.x === 0 ? { marginLeft: '-14px' } : {}),
+    ...(cell.grid.x + cell.grid.w === 12 ? { marginRight: '-14px' } : {}),
+    ...(maxRow > 0 && y + h === maxRow ? { marginBottom: '-14px' } : {}),
   }
 }

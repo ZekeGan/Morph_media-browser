@@ -13672,5 +13672,11 @@
     "en": "Replaced the play queue (was {0})",
     "ja": "再生キューを置き換えました（元の {0} 件）",
     "es": "Se reemplazó la cola de reproducción (tenía {0})"
+  },
+  "貼齊卡片邊緣": {
+    "zh-CN": "贴齐卡片边缘",
+    "en": "Bleed to card edge",
+    "ja": "カードの端に合わせる",
+    "es": "Ajustar al borde de la tarjeta"
   }
 }

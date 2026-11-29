@@ -22,7 +22,7 @@ import { yesNo } from '../editor/fieldTypes'
 import { formatLastPlayed, formatPlayTime, usePlaytime } from '../game/playtime'
 import { currentLocale, t as tr, useLocale } from '../i18n'
 import { CardActionCell } from './CardActions'
-import { cellColors } from './cellStyle'
+import { bleedStyle, cellColors } from './cellStyle'
 import { folderCoverAsset, folderCoverPicture } from './folderCover'
 import { isMediaInfo, MediaInfo } from './MediaInfoCell'
 import { usePanelContent } from './panelContext'
@@ -528,6 +528,7 @@ export function Card({
     (cell) => cellVisible(cell, row, project),
     needed
   )
+  const maxRow = Math.max(0, ...placed.map((p) => p.y + p.h))
   return (
     <div className="card-grid">
       {placed.map(({ cell, y, h }) => (
@@ -539,6 +540,7 @@ export function Card({
             gridColumn: `${cell.grid.x + 1} / span ${cell.grid.w}`,
             gridRow: `${y + 1} / span ${h}`,
             ...cellColors(cell),
+            ...bleedStyle(cell, y, h, maxRow),
           }}
         >
           <CellContent cell={cell} row={row} project={project} open={open} onRows={onRows} />

@@ -335,6 +335,8 @@
       "code": [
         "src/editor/Editor*",
         "src/editor/editorDrag*",
+        "src/editor/editorOps*",
+        "src/editor/useOverflowMeasure*",
         "src/editor/settleGrid*",
         "src/editor/layoutName*",
         "src/editor/editorKinds*",
@@ -373,7 +375,8 @@
         "book-template.test.ts",
         "cell-lists.test.ts",
         "panel-presets.test.ts",
-        "settle-grid.test.ts"
+        "settle-grid.test.ts",
+        "editor-ops.test.ts"
       ]
     },
     {

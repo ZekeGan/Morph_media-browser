@@ -53,7 +53,7 @@ export interface Cell {
     strike?: boolean
     lineHeight?: 'tight' | 'loose'
     letterSpacing?: 'wide'
-    padding?: 'compact' | 'roomy'
+    padding?: 'none' | 'compact' | 'roomy'
     radius?: 'small' | 'large'
     // Border: a colour and a thickness; both are needed for a border to show.
     borderColor?: string
@@ -105,6 +105,8 @@ export interface Cell {
   presentation?: 'badge' | 'rating' | 'progress'
   // 'blur': the whole picture, with its own blurred copy filling the leftover space.
   imageFit?: 'contain' | 'cover' | 'blur'
+  // R-574 (provisional): image cells touching card edges bleed into the card's 14px outer padding.
+  imageBleed?: boolean
   maximum?: number
   // Game extra cell only (R-409, provisional): which button.
   gameExtra?: 'save' | 'steam' | 'store'
