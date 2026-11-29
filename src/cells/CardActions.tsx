@@ -199,7 +199,8 @@ export function CardActionCell({
   if (cell.kind === 'album-play' || cell.kind === 'album-shuffle') {
     const isShuffle = cell.kind === 'album-shuffle'
     const label = custom || (isShuffle ? tr('隨機播放') : tr('全部播放'))
-    const hasAudio = !!row && ((row.contents?.audio ?? 0) > 0 || effectiveKind(row) === 'music')
+    const hasAudio =
+      !!row && ((row.contents?.audio ?? 0) > 0 || effectiveKind(row, row.contents) === 'music')
     const canPlay = !preview && !!row && !!project && !!playback && hasAudio
     const tooltip =
       !row || preview ? undefined : !hasAudio ? tr('沒有音檔') : cell.iconOnly ? label : undefined
@@ -235,7 +236,8 @@ export function CardActionCell({
     if (content && row && project && !custom && !cell.iconOnly) {
       return <VideoPlayButton row={row} project={project} entries={content.entries} />
     }
-    const hasVideo = !!row && ((row.contents?.videos ?? 0) > 0 || effectiveKind(row) === 'video')
+    const hasVideo =
+      !!row && ((row.contents?.videos ?? 0) > 0 || effectiveKind(row, row.contents) === 'video')
     const hasResume = hasSavedVideoPlace(videoPlaces, row)
     const label = custom || (hasResume ? tr('繼續觀看') : tr('播放影片'))
     const canPlay = !preview && !!row && !!project && !!playback && hasVideo
@@ -282,7 +284,7 @@ export function CardActionCell({
         (c?.texts ?? 0) > 0 ||
         (c?.comics ?? 0) > 0 ||
         (c?.epubs ?? 0) > 0 ||
-        effectiveKind(row) === 'book')
+        effectiveKind(row, row.contents) === 'book')
     const hasProgress =
       !!row &&
       ((row.record?.details?.reading?.page ?? 0) > 0 ||
