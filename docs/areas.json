@@ -345,6 +345,7 @@
         "src/editor/DisplaySource*",
         "src/editor/OptionTagsInput*",
         "src/editor/ConditionEditor*",
+        "src/editor/InspectorControls*",
         "shared/fieldGroups*",
         "shared/cellLists*",
         "src/editor/fieldTypes*",
@@ -396,6 +397,7 @@
         "src/cells/Fallback*",
         "src/cells/cells.css",
         "src/cells/cellStyle*",
+        "src/cells/cellRegistry*",
         "shared/cells*",
         "shared/cardGrid*",
         "shared/fields*"
@@ -562,6 +564,7 @@
         "src/common/IconLabel*",
         "src/common/BrandMark*",
         "src/common/HelpTip*",
+        "src/common/CollapsibleSection*",
         "src/common/useListDrag*",
         "src/common/inputModality*",
         "shared/themes*",

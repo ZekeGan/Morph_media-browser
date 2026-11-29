@@ -13552,5 +13552,59 @@
     "en": "Try again",
     "ja": "再試行",
     "es": "Reintentar"
+  },
+  "內容溢出": {
+    "zh-CN": "内容溢出",
+    "en": "Overflow",
+    "ja": "はみ出し処理",
+    "es": "Desbordamiento"
+  },
+  "單行": {
+    "zh-CN": "单行",
+    "en": "Single line",
+    "ja": "1行",
+    "es": "Una línea"
+  },
+  "自動加高": {
+    "zh-CN": "自动增高",
+    "en": "Auto-grow",
+    "ja": "自動拡張",
+    "es": "Autoajustar"
+  },
+  "可捲動": {
+    "zh-CN": "可滚动",
+    "en": "Scroll",
+    "ja": "スクロール",
+    "es": "Desplazar"
+  },
+  "顯示時機": {
+    "zh-CN": "显示时机",
+    "en": "Visibility",
+    "ja": "表示条件",
+    "es": "Visibilidad"
+  },
+  "有值才顯示": {
+    "zh-CN": "有值才显示",
+    "en": "When set",
+    "ja": "値があるとき",
+    "es": "Si tiene valor"
+  },
+  "只顯示「{0}」": {
+    "zh-CN": "只显示“{0}”",
+    "en": "Only “{0}”",
+    "ja": "「{0}」のみ",
+    "es": "Solo «{0}»"
+  },
+  "自訂條件": {
+    "zh-CN": "自定义条件",
+    "en": "Custom",
+    "ja": "カスタム",
+    "es": "Personalizado"
+  },
+  "已設條件": {
+    "zh-CN": "已设条件",
+    "en": "Conditional",
+    "ja": "条件あり",
+    "es": "Condicional"
   }
 }

@@ -196,7 +196,7 @@ try {
   // With nothing selected the inspector shows the whole card; a selected component gets its settings and a floating
   // copy/delete toolbar.
   await page.getByRole('toolbar', { name: '組件操作', exact: true }).waitFor()
-  await page.getByRole('button', { name: '其他選項', exact: true }).click()
+  await page.getByRole('button', { name: '顯示時機', exact: true }).click()
   await page.getByRole('textbox', { name: '比較值', exact: true }).click()
   await page.getByRole('option', { name: '是', exact: true }).click()
   await page.locator('.cell-condition-hidden').waitFor()
@@ -322,7 +322,6 @@ try {
   const mode = () => page.getByRole('radiogroup', { name: '顯示方式', exact: true })
   await mode().getByText('進度條', { exact: true }).click()
   await page.getByRole('textbox', { name: '滿分／總量', exact: true }).fill('10')
-  await page.getByRole('button', { name: '其他選項', exact: true }).click()
   assert.equal(await page.getByLabel('顯示複製按鈕', { exact: true }).count(), 0)
   await button('儲存').click()
   await page.locator('.editor-page').waitFor({ state: 'hidden' })

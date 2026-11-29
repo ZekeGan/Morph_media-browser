@@ -46,6 +46,7 @@ import {
 } from '../../shared/model'
 
 import { CellContent } from '../cells/Card'
+import { cellHasContent, cellHints, cellLabels } from '../cells/cellRegistry'
 import { cellColors } from '../cells/cellStyle'
 import { Icon } from '../common/icons'
 import { t as tr, useLocale } from '../i18n'
@@ -107,51 +108,8 @@ export function Editor({
   previewRow?: string
 }) {
   const presetUi = presets || presetTools
-  const labels: Record<CellKind, string> = {
-    name: tr('資料夾名稱'),
-    path: tr('目前路徑'),
-    'field-text': tr('文字欄位'),
-    'field-tags': tr('標籤'),
-    'field-number': tr('數字'),
-    'field-date': tr('日期時間'),
-    'field-boolean': tr('是／否'),
-    'field-enum': tr('單選'),
-    'field-url': tr('網址'),
-    'field-date-only': tr('日期'),
-    'static-text': tr('版面文字'),
-    spacer: tr('空白間距'),
-    'system-info': tr('系統資訊'),
-    image: tr('圖片'),
-    divider: tr('分隔線'),
-    'open-folder': tr('開啟資料夾'),
-    'game-launch': tr('啟動遊戲'),
-    'video-play': tr('播放影片'),
-    'book-continue': tr('繼續閱讀'),
-    'game-extra': tr('遊戲附加按鈕'),
-  }
-  // One line saying what each component is for; shown as palette tooltips and under the inspector title.
-  const hints: Record<CellKind, string> = {
-    name: tr('顯示資料夾名稱'),
-    path: tr('顯示資料夾的完整路徑'),
-    'field-text': tr('顯示一個文字欄位的值'),
-    'field-tags': tr('顯示一個標籤欄位的值'),
-    'field-number': tr('顯示一個數字欄位，可呈現為評分或進度'),
-    'field-date': tr('顯示一個日期時間欄位的值'),
-    'field-boolean': tr('顯示一個是／否欄位的值'),
-    'field-enum': tr('顯示一個單選欄位的值'),
-    'field-url': tr('顯示一個網址欄位，可自訂連結文字'),
-    'field-date-only': tr('顯示一個日期欄位的值'),
-    'static-text': tr('固定的文字，每張卡片都一樣'),
-    spacer: tr('空白位置，用來撐開版面'),
-    'system-info': tr('顯示分類、檔案數或容量'),
-    image: tr('可為每個資料夾各自選圖，也可留空'),
-    divider: tr('分隔線'),
-    'open-folder': tr('一鍵開啟這個資料夾'),
-    'game-launch': tr('啟動遊戲（用這個遊戲設定的啟動檔）'),
-    'video-play': tr('詳情：播放影片，影片中斷過時改為繼續觀看'),
-    'book-continue': tr('詳情：繼續閱讀或開始閱讀'),
-    'game-extra': tr('開啟存檔資料夾、用 Steam 啟動或在商店開啟；不能用時變灰並說明原因'),
-  }
+  const labels = cellLabels()
+  const hints = cellHints()
 
   useLocale()
 
@@ -401,12 +359,7 @@ export function Editor({
   const withLevel = (cells: Cell[]): Project => ({ ...draft, cells })
   const selectedCell = level.find((c) => c.cellId === selected)
   const preview = extremePreview ?? rows.find((r) => r.rowId === previewId)
-  const hasContent =
-    !!selectedCell &&
-    (isFieldKind(selectedCell.kind) ||
-      ['static-text', 'system-info', 'image', 'game-launch', 'game-extra'].includes(
-        selectedCell.kind
-      ))
+  const hasContent = cellHasContent(selectedCell)
   // The last inspector tab is remembered for the next component and the next time the editor opens.
   const chooseTab = (next: InspectorTab) => {
     setTab(next)

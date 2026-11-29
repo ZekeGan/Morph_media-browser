@@ -1,7 +1,6 @@
 import {
   ActionIcon,
   Button,
-  Collapse,
   ColorInput,
   Group,
   Menu,
@@ -17,6 +16,7 @@ import { type ReactNode, useState } from 'react'
 
 import type { Cell, Project } from '../../shared/model'
 
+import { CollapsibleSection } from '../common/CollapsibleSection'
 import { Icon } from '../common/icons'
 import { t as tr } from '../i18n'
 
@@ -60,74 +60,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-// A titled group that folds; when folded its title names what was changed, and a changed group can be reset.
-function Section({
-  title,
-  open,
-  toggle,
-  changed,
-  summary,
-  reset,
-  children,
-}: {
-  title: string
-  open: boolean
-  toggle: () => void
-  changed: boolean
-  summary: string
-  reset: () => void
-  children: ReactNode
-}) {
-  return (
-    <section className="style-section">
-      <div className="style-section-head">
-        <Button
-          variant="subtle"
-          size="compact-sm"
-          color="gray"
-          className="style-section-toggle"
-          aria-expanded={open}
-          leftSection={<Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />}
-          onClick={toggle}
-        >
-          {title}
-        </Button>
-        {changed && (
-          <span
-            className="style-changed"
-            role="img"
-            aria-label={tr('已調整')}
-            title={tr('已調整')}
-          />
-        )}
-        {!open && summary && (
-          <Text size="xs" c="dimmed" className="style-section-summary">
-            {summary}
-          </Text>
-        )}
-        {changed && (
-          <Tooltip label={tr('重設{0}', title)}>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size="sm"
-              className="style-section-reset"
-              aria-label={tr('重設{0}', title)}
-              onClick={reset}
-            >
-              <Icon name="undo" size={12} />
-            </ActionIcon>
-          </Tooltip>
-        )}
-      </div>
-      <Collapse in={open}>
-        <Stack gap="sm" pt={4}>
-          {children}
-        </Stack>
-      </Collapse>
-    </section>
-  )
-}
+// CollapsibleSection is shared in src/common/CollapsibleSection.tsx (R-575).
 
 // Each option is a segmented control whose first entry means "default" (the field is then removed from the cell).
 function Segments<T extends string>({
@@ -160,12 +93,18 @@ function Segments<T extends string>({
 export function CellStyleEditor({
   cell,
   updateCell,
+  textMode = 'full',
+  topExtra,
+  midExtra,
   extra,
   saved = [],
   onSaved,
 }: {
   cell: Cell
   updateCell: (update: Partial<Cell>) => void
+  textMode?: 'full' | 'icon' | 'none'
+  topExtra?: ReactNode
+  midExtra?: ReactNode
   extra?: ReactNode
   // This project's own named styles; changing them edits the layout draft, saved with the layout.
   saved?: NonNullable<Project['stylePresets']>
@@ -191,7 +130,7 @@ export function CellStyleEditor({
   const textChanged = textKeys.some((key) => style[key] !== undefined)
   const boxChanged = !transparent || boxKeys.some((key) => style[key] !== undefined)
   const [textOpen, setTextOpen] = useState(true)
-  const [boxOpen, setBoxOpen] = useState(false)
+  const [boxOpen, setBoxOpen] = useState(textMode === 'none')
   const patch = (changes: Partial<Style>) => {
     const next = { ...style, ...changes }
     for (const key of Object.keys(next) as (keyof Style)[]) {
@@ -341,118 +280,132 @@ export function CellStyleEditor({
           </Stack>
         </Popover.Dropdown>
       </Popover>
-      <Section
-        title={tr('文字')}
-        open={textOpen}
-        toggle={() => setTextOpen(!textOpen)}
-        changed={textChanged}
-        summary={textSummary}
-        reset={() => without(textKeys)}
-      >
-        <Segments
-          label={tr('字級')}
-          value={style.fontSize}
-          options={[
-            { value: 'xsmall', label: tr('特小') },
-            { value: 'small', label: tr('小') },
-            { value: 'default', label: tr('中') },
-            { value: 'large', label: tr('大') },
-            { value: 'xlarge', label: tr('特大') },
-          ]}
-          onChange={(fontSize) => patch({ fontSize })}
-        />
-        <Row label={tr('粗細')}>
-          <Group gap={6} wrap="nowrap">
-            <SegmentedControl
-              size="xs"
-              style={{ flex: 1 }}
-              aria-label={tr('粗細')}
-              value={style.weight ?? 'default'}
-              data={[
-                { value: 'light', label: tr('細') },
-                { value: 'default', label: tr('一般') },
-                { value: 'bold', label: tr('粗') },
-              ]}
-              onChange={(value) =>
-                patch({ weight: value === 'default' ? undefined : (value as Style['weight']) })
-              }
-            />
-            {toggles.map((toggle) => (
-              <Tooltip key={toggle.key} label={toggle.label}>
-                <ActionIcon
-                  variant={style[toggle.key] ? 'filled' : 'default'}
-                  aria-label={toggle.label}
-                  aria-pressed={!!style[toggle.key]}
-                  onClick={() => patch({ [toggle.key]: style[toggle.key] ? undefined : true })}
-                >
-                  {toggle.glyph}
-                </ActionIcon>
-              </Tooltip>
-            ))}
-          </Group>
-        </Row>
-        <Row label={tr('對齊')}>
-          <Group gap={6} wrap="nowrap">
-            <SegmentedControl
-              size="xs"
-              style={{ flex: 1 }}
-              aria-label={tr('對齊')}
-              value={style.align ?? 'default'}
-              data={[
-                { value: 'default', label: tr('左') },
-                { value: 'center', label: tr('中') },
-                { value: 'right', label: tr('右') },
-              ]}
-              onChange={(value) =>
-                patch({ align: value === 'default' ? undefined : (value as Style['align']) })
-              }
-            />
-            <SegmentedControl
-              size="xs"
-              style={{ flex: 1 }}
-              aria-label={tr('垂直對齊')}
-              value={style.valign ?? 'default'}
-              data={[
-                { value: 'top', label: tr('上') },
-                { value: 'default', label: tr('中') },
-                { value: 'bottom', label: tr('下') },
-              ]}
-              onChange={(value) =>
-                patch({ valign: value === 'default' ? undefined : (value as Style['valign']) })
-              }
-            />
-          </Group>
-        </Row>
-        <ColorInput
-          label={tr('文字顏色')}
-          format="hex"
-          value={style.textColor}
-          onChange={(v) => /^#[0-9a-f]{6}$/i.test(v) && patch({ textColor: v })}
-        />
-        <Group gap={6} grow wrap="nowrap" align="flex-start">
-          <Segments
-            label={tr('行距')}
-            value={style.lineHeight}
-            options={[
-              { value: 'tight', label: tr('緊') },
-              { value: 'default', label: tr('標準') },
-              { value: 'loose', label: tr('鬆') },
-            ]}
-            onChange={(lineHeight) => patch({ lineHeight })}
+      {topExtra}
+      {textMode !== 'none' && (
+        <CollapsibleSection
+          title={textMode === 'icon' ? tr('圖示') : tr('文字')}
+          open={textOpen}
+          toggle={() => setTextOpen(!textOpen)}
+          changed={textChanged}
+          summary={textSummary}
+          reset={() => without(textKeys)}
+        >
+          {textMode === 'full' && (
+            <>
+              <Segments
+                label={tr('字級')}
+                value={style.fontSize}
+                options={[
+                  { value: 'xsmall', label: tr('特小') },
+                  { value: 'small', label: tr('小') },
+                  { value: 'default', label: tr('中') },
+                  { value: 'large', label: tr('大') },
+                  { value: 'xlarge', label: tr('特大') },
+                ]}
+                onChange={(fontSize) => patch({ fontSize })}
+              />
+              <Row label={tr('粗細')}>
+                <Group gap={6} wrap="nowrap">
+                  <SegmentedControl
+                    size="xs"
+                    style={{ flex: 1 }}
+                    aria-label={tr('粗細')}
+                    value={style.weight ?? 'default'}
+                    data={[
+                      { value: 'light', label: tr('細') },
+                      { value: 'default', label: tr('一般') },
+                      { value: 'bold', label: tr('粗') },
+                    ]}
+                    onChange={(value) =>
+                      patch({
+                        weight: value === 'default' ? undefined : (value as Style['weight']),
+                      })
+                    }
+                  />
+                  {toggles.map((toggle) => (
+                    <Tooltip key={toggle.key} label={toggle.label}>
+                      <ActionIcon
+                        variant={style[toggle.key] ? 'filled' : 'default'}
+                        aria-label={toggle.label}
+                        aria-pressed={!!style[toggle.key]}
+                        onClick={() =>
+                          patch({ [toggle.key]: style[toggle.key] ? undefined : true })
+                        }
+                      >
+                        {toggle.glyph}
+                      </ActionIcon>
+                    </Tooltip>
+                  ))}
+                </Group>
+              </Row>
+            </>
+          )}
+          <Row label={tr('對齊')}>
+            <Group gap={6} wrap="nowrap">
+              <SegmentedControl
+                size="xs"
+                style={{ flex: 1 }}
+                aria-label={tr('對齊')}
+                value={style.align ?? 'default'}
+                data={[
+                  { value: 'default', label: tr('左') },
+                  { value: 'center', label: tr('中') },
+                  { value: 'right', label: tr('右') },
+                ]}
+                onChange={(value) =>
+                  patch({ align: value === 'default' ? undefined : (value as Style['align']) })
+                }
+              />
+              <SegmentedControl
+                size="xs"
+                style={{ flex: 1 }}
+                aria-label={tr('垂直對齊')}
+                value={style.valign ?? 'default'}
+                data={[
+                  { value: 'top', label: tr('上') },
+                  { value: 'default', label: tr('中') },
+                  { value: 'bottom', label: tr('下') },
+                ]}
+                onChange={(value) =>
+                  patch({ valign: value === 'default' ? undefined : (value as Style['valign']) })
+                }
+              />
+            </Group>
+          </Row>
+          <ColorInput
+            label={tr('文字顏色')}
+            format="hex"
+            value={style.textColor}
+            onChange={(v) => /^#[0-9a-f]{6}$/i.test(v) && patch({ textColor: v })}
           />
-          <Segments
-            label={tr('字距')}
-            value={style.letterSpacing}
-            options={[
-              { value: 'default', label: tr('標準') },
-              { value: 'wide', label: tr('加寬') },
-            ]}
-            onChange={(letterSpacing) => patch({ letterSpacing })}
-          />
-        </Group>
-        {extra}
-      </Section>
-      <Section
+          {textMode === 'full' && (
+            <Group gap={6} grow wrap="nowrap" align="flex-start">
+              <Segments
+                label={tr('行距')}
+                value={style.lineHeight}
+                options={[
+                  { value: 'tight', label: tr('緊') },
+                  { value: 'default', label: tr('標準') },
+                  { value: 'loose', label: tr('鬆') },
+                ]}
+                onChange={(lineHeight) => patch({ lineHeight })}
+              />
+              <Segments
+                label={tr('字距')}
+                value={style.letterSpacing}
+                options={[
+                  { value: 'default', label: tr('標準') },
+                  { value: 'wide', label: tr('加寬') },
+                ]}
+                onChange={(letterSpacing) => patch({ letterSpacing })}
+              />
+            </Group>
+          )}
+          {extra}
+        </CollapsibleSection>
+      )}
+      {midExtra}
+      <CollapsibleSection
         title={tr('外框')}
         open={boxOpen}
         toggle={() => setBoxOpen(!boxOpen)}
@@ -533,7 +486,7 @@ export function CellStyleEditor({
           ]}
           onChange={(opacity) => patch({ opacity })}
         />
-      </Section>
+      </CollapsibleSection>
     </Stack>
   )
 }

@@ -29,6 +29,8 @@ import {
   type Response,
 } from '../../shared/model'
 
+import { cellCapabilities, systemInfoEntry } from '../cells/cellRegistry'
+import { CollapsibleSection } from '../common/CollapsibleSection'
 import { Icon, type IconName } from '../common/icons'
 import { t as tr } from '../i18n'
 import { commonFieldNames } from './commonFields'
@@ -53,21 +55,7 @@ type Binding = Project['fieldBindings'][number]
 type PaletteKey = CellKind | `system-info:${NonNullable<Cell['systemInfo']>}`
 type Source = ReturnType<typeof editorFields>[number]
 
-// Every palette row starts with a small picture: components use an icon, fields a short glyph of their type.
-const kindIcons: Partial<Record<CellKind, IconName>> = {
-  name: 'folder',
-  path: 'folder-go',
-  'system-info': 'sliders',
-  image: 'image',
-  'open-folder': 'external',
-  'static-text': 'edit',
-  spacer: 'maximize',
-  divider: 'minus',
-  'game-launch': 'play',
-  'game-extra': 'external',
-  'video-play': 'play',
-  'book-continue': 'book',
-}
+// Icons and presets come from src/cells/cellRegistry.ts (R-575).
 
 // R-452: the main visuals of the right panel, one section per kind of folder.
 const kindSections: { id: string; title: string; kind: FolderKind; kinds: PaletteKey[] }[] = [
@@ -170,21 +158,17 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <section className={'palette-section' + (className ? ' ' + className : '')}>
-      <div className="palette-section-head">
-        <UnstyledButton
-          className="palette-section-toggle"
-          aria-expanded={open}
-          aria-controls={'palette-' + id}
-          onClick={() => toggle(id)}
-        >
-          <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
-          <h4>{title}</h4>
-        </UnstyledButton>
-        {action}
-      </div>
-      {open && <div id={'palette-' + id}>{children}</div>}
-    </section>
+    <CollapsibleSection
+      variant="palette"
+      id={id}
+      title={title}
+      open={open}
+      toggle={() => toggle(id)}
+      action={action}
+      className={className}
+    >
+      {children}
+    </CollapsibleSection>
   )
 }
 
@@ -486,30 +470,13 @@ export function EditorPalette(props: EditorPaletteProps) {
       </div>
     )
   }
-  // R-409: a palette row may be a component with a setting already chosen ("system-info:playTime").
-  const presetLabels: Record<string, [string, string, IconName]> = {
-    'system-info:playTime': [tr('遊玩時間'), tr('從 M:orph 啟動的累計遊玩時間'), 'sliders'],
-    'system-info:lastPlayed': [tr('最後遊玩'), tr('最後一次從 M:orph 啟動的時間'), 'sliders'],
-    'system-info:engine': [tr('遊戲引擎'), tr('掃描時偵測到的遊戲引擎'), 'game'],
-    'system-info:albumName': [
-      tr('專輯名稱'),
-      tr('詳情：專輯的名稱，沒有標籤時用資料夾名稱'),
-      'music',
-    ],
-    'system-info:albumArtist': [tr('演出者'), tr('詳情：專輯的演出者'), 'music'],
-    'system-info:albumYear': [tr('年份'), tr('詳情：專輯的年份（播客不顯示）'), 'music'],
-    'system-info:trackCount': [tr('曲數'), tr('詳情：曲數（播客顯示集數）'), 'music'],
-    'system-info:totalLength': [tr('總長度'), tr('詳情：專輯的總長度，讀完才顯示'), 'music'],
-    'system-info:videoCount': [tr('影片數'), tr('詳情：資料夾裡的影片數'), 'video'],
-    'system-info:bookTitle': [tr('書名'), tr('詳情：只有一本 EPUB 的資料夾顯示它的書名'), 'book'],
-    'system-info:bookAuthor': [tr('作者'), tr('詳情：只有一本 EPUB 的資料夾顯示它的作者'), 'book'],
-    'system-info:readProgress': [tr('閱讀進度'), tr('最近讀的文字書讀到的百分比'), 'book'],
-    'system-info:pages': [tr('頁數'), tr('詳情：漫畫的頁數'), 'book'],
-    'system-info:readPage': [tr('讀到第幾頁'), tr('詳情：漫畫讀到的頁'), 'book'],
-  }
-  const labelOf = (key: PaletteKey) => presetLabels[key]?.[0] ?? labels[key as CellKind]
-  const hintOf = (key: PaletteKey) => presetLabels[key]?.[1] ?? hints[key as CellKind]
-  const iconOf = (key: PaletteKey) => presetLabels[key]?.[2] ?? kindIcons[key as CellKind] ?? 'grid'
+  // R-409, R-575: a palette row may be a component with a setting already chosen ("system-info:playTime").
+  const presetOf = (key: PaletteKey) =>
+    key.startsWith('system-info:') ? systemInfoEntry(key.slice('system-info:'.length)) : undefined
+  const labelOf = (key: PaletteKey) => presetOf(key)?.label ?? labels[key as CellKind]
+  const hintOf = (key: PaletteKey) => presetOf(key)?.hint ?? hints[key as CellKind]
+  const iconOf = (key: PaletteKey): IconName =>
+    presetOf(key)?.icon ?? cellCapabilities(key as CellKind).icon ?? 'grid'
   const componentRow = (kind: PaletteKey) => (
     <div
       key={kind}

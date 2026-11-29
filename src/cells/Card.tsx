@@ -1,4 +1,4 @@
-import { Badge, Button, Progress, Rating } from '@mantine/core'
+import { Badge, Progress, Rating } from '@mantine/core'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { placeCells, rowsFor } from '../../shared/cardGrid'
@@ -10,7 +10,6 @@ import {
   numericDisplay,
   ruleText,
 } from '../../shared/cells'
-import { launchChoice } from '../../shared/explorer'
 import { httpUrl } from '../../shared/fields'
 import { effectiveKind } from '../../shared/kind'
 import { rowCells } from '../../shared/layouts'
@@ -22,10 +21,9 @@ import { useFolderStats } from '../browse/folderStats'
 import { yesNo } from '../editor/fieldTypes'
 import { formatLastPlayed, formatPlayTime, usePlaytime } from '../game/playtime'
 import { currentLocale, t as tr, useLocale } from '../i18n'
-import { describeError } from '../notices/errors'
+import { CardActionCell } from './CardActions'
 import { cellColors } from './cellStyle'
 import { folderCoverAsset, folderCoverPicture } from './folderCover'
-import { GameExtraCell } from './GameExtraCell'
 import { isMediaInfo, MediaButton, MediaInfo } from './MediaInfoCell'
 import { usePanelContent } from './panelContext'
 import { TagList } from './TagList'
@@ -278,80 +276,10 @@ function CellValue({ cell, row, open, preview = false, project }: CellProps) {
     )
   }
 
-  if (cell.kind === 'open-folder') {
-    return (
-      <Button
-        size="compact-sm"
-        variant="light"
-        style={{ color: 'inherit' }}
-        disabled={!row || preview}
-        onClick={(e) => {
-          e.stopPropagation()
-          open?.()
-        }}
-        onDoubleClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
-        {tr('開啟資料夾')}
-      </Button>
-    )
-  }
-  if (cell.kind === 'game-launch') {
-    // The same launch the game page offers: the project's default launch action and the folder's bound target.
-    const template = launchChoice(
-      project ?? {},
-      cell.actionId,
-      cell.fallbackActionIds,
-      row?.record?.details?.targets
-    )
-    const target = template ? row?.record?.details?.targets?.[template.id] : undefined
-    const ready = !!template && !!target && target.kind === template.kind
-    return (
-      <span className="cell-launch">
-        <Button
-          size="compact-sm"
-          color={template?.color}
-          disabled={!row || preview || !ready}
-          title={
-            !template
-              ? tr('還沒有可用的動作，請先在版面編輯器的「啟動遊戲」新增')
-              : ready
-                ? target.path
-                : tr('尚未設定')
-          }
-          onClick={async (e) => {
-            e.stopPropagation()
-            if (!row || !template) return
-            if (
-              ['exe', 'file-app', 'shortcut'].includes(template.kind) &&
-              !window.confirm(tr('啟動「{0}」？', tr(template.label)))
-            ) {
-              return
-            }
-            try {
-              await window.explorer.request({
-                action: 'runTarget',
-                rowId: row.rowId,
-                templateId: template.id,
-              })
-              setLinkError('')
-            } catch (reason) {
-              setLinkError(describeError(reason).message)
-            }
-          }}
-          onDoubleClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          {template && template.id !== 'default-launch-game' ? template.label : tr('啟動遊戲')}
-        </Button>
-        {linkError && <small role="alert">{linkError}</small>}
-      </span>
-    )
+  if (cell.kind === 'open-folder' || cell.kind === 'game-launch' || cell.kind === 'game-extra') {
+    return <CardActionCell cell={cell} row={row} project={project} preview={preview} open={open} />
   }
   if (cell.kind === 'divider') return <hr className="cell-divider" />
-  if (cell.kind === 'game-extra') {
-    return <GameExtraCell extra={cell.gameExtra ?? 'save'} row={row} preview={preview} />
-  }
   if (cell.kind === 'image') {
     const selected = row?.record?.details?.cellImages?.[cell.attributeId ?? cell.cellId]
     const asset = selected

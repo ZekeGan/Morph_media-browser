@@ -62,9 +62,9 @@ const errors: string[] = []
 const { app, page } = await launchApp(local, errors, { width: 1500, height: 950 })
 let passed = false
 try {
-  // Rare options (display conditions, copy button) are under "More options" (R-232).
+  // R-575: visibility conditions live under "顯示時機".
   const openMore = async () => {
-    const more = page.getByRole('button', { name: '其他選項', exact: true })
+    const more = page.getByRole('button', { name: '顯示時機', exact: true })
     if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
   }
 
@@ -72,10 +72,10 @@ try {
   await openLayoutEditor(page)
   await page.locator('.editor-page').waitFor()
 
-  // A component with a display condition opens "More options" by itself; it offers the enum's options.
+  // A component with a display condition opens "顯示時機" by itself; it offers the enum's options.
   await page.locator('.editor-cell').nth(-2).click()
   assert.equal(
-    await page.getByRole('button', { name: '其他選項', exact: true }).getAttribute('aria-expanded'),
+    await page.getByRole('button', { name: '顯示時機', exact: true }).getAttribute('aria-expanded'),
     'true'
   )
   const compare = page.getByRole('textbox', { name: '比較值', exact: true })
@@ -125,7 +125,10 @@ try {
   assert.equal(await textCell.evaluate((node) => getComputedStyle(node).justifyContent), 'center')
   // Wrapping applies to name, path and text cells; the folder name cell renders without data.
   await page.locator('.editor-cell').first().click()
-  await page.getByLabel('長文字換行顯示').check()
+  await page
+    .getByRole('radiogroup', { name: '內容溢出', exact: true })
+    .getByText('換行', { exact: true })
+    .click()
   assert.equal(
     await page
       .locator('.editor-cell .cell-name')
@@ -150,6 +153,10 @@ try {
 
   // Greater/less conditions are offered for number fields only.
   await openMore()
+  await page
+    .getByRole('radiogroup', { name: '顯示時機', exact: true })
+    .getByText('自訂條件', { exact: true })
+    .click()
   await page.getByRole('textbox', { name: '顯示條件欄位' }).click()
   await page.getByRole('option', { name: '創作者', exact: true }).click()
   await page.getByRole('textbox', { name: '顯示條件', exact: true }).click()

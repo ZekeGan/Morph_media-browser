@@ -20,6 +20,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Reorganized the Layout Editor inspector with a single `cellRegistry`, shared `CollapsibleSection`, `CardActions`, `OverflowModeControl`, and `VisibilityControl`: moved image fit and tag/badge colors to Style, hid irrelevant Text settings on non-text cells, surfaced "Show copy button" in Content, grouped the 18 `system-info` options, and switched `field-url` link label to a single-line input (R-575).
 - Retried external metadata GET requests once on dropped connections or transient `502`/`504` gateway errors, updated the User-Agent to include the project URL per MusicBrainz policy, and distinguished all-source search failure (with reason and a "Try again" button) from "No candidates found" in Folder Settings (R-570).
 - Added an optional lightweight "Masonry layout" toggle (`cardMasonry`) in Card mode's View Options popover that packs variable-height folder cards into the shortest column left-to-right, eliminating same-row whitespace without altering card layouts or portable data (R-565).
 

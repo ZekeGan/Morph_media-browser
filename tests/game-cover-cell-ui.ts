@@ -151,6 +151,7 @@ for (const [w, h] of [
       // whole instead.
       const flagged = page.locator('.editor-cell.cell-overflow[data-cell-id="cover"]')
       await page.locator('.editor-cell[data-cell-id="cover"]').click()
+      await page.getByRole('tab', { name: '樣式', exact: true }).click()
       await page.getByRole('textbox', { name: '圖片填滿方式', exact: true }).click()
       await page.getByRole('option', { name: '填滿容器（裁切多餘部分）', exact: true }).click()
       await flagged.waitFor({ state: 'attached' })

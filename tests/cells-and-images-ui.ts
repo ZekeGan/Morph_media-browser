@@ -315,7 +315,7 @@ try {
     .getByText('New', { exact: true })
     .waitFor()
   await page.locator('.editor-cell[data-cell-id="note"]').click()
-  await button('其他選項').click()
+  await button('顯示時機').click()
   await pick('顯示條件欄位', 'Score')
   await pick('顯示條件', '大於')
   await page.getByRole('textbox', { name: '比較值' }).fill('4')
