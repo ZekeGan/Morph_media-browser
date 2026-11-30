@@ -11,13 +11,13 @@ await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'toolbar-ui-'))
 const media = path.join(root, 'Media')
 const local = path.join(root, 'local')
-await fs.mkdir(path.join(media, 'Child'), { recursive: true })
+await fs.mkdir(path.join(media, 'Child', 'Sub', 'Deep', 'Leaf'), { recursive: true })
 const library = new Library(local, undefined, false)
 await library.init()
 await library.create(media, {
   name: 'Toolbar',
   scanAll: true,
-  depth: { mode: 'through', level: 2 },
+  depth: { mode: 'through', level: 5 },
 })
 const original = await fs.readFile(path.join(media, '.media-viewer', 'folder.json'))
 const env = Object.fromEntries(
@@ -44,7 +44,61 @@ try {
   assert.equal(await button('重新掃描').count(), 0)
   // R-547: at root on a wide window, navigation merges into the main toolbar (no separate breadcrumb bar).
   assert.equal(await page.locator('.toolbar-nav').count(), 1)
-  assert.equal(await page.locator('.workspace-breadcrumb').count(), 0)
+  // R-578: deeper down the path stays in the toolbar. Where it fits, every folder is a button of its own, side by
+  // side without overlapping; only when it does not fit do the folders after the root fold into a "…" menu.
+  const enter = async (name: string) => {
+    await page.locator('.folder-card').filter({ hasText: name }).first().dblclick()
+    await page.waitForFunction(
+      (name) => document.querySelector('.breadcrumb-current')?.textContent?.trim() === name,
+      name
+    )
+  }
+  await enter('Child')
+  await enter('Sub')
+  await enter('Deep')
+  assert.equal(await page.locator('.workspace-toolbar').count(), 1)
+  const crumbPath = page.getByRole('navigation', { name: '資料夾路徑' })
+  const more = crumbPath.getByRole('button', { name: '完整路徑', exact: true })
+  // The cards opened the right panel on the way; with it closed the whole path fits.
+  await button('關閉資料夾內容').click()
+  await page.locator('.content-panel-slot[data-open="true"]').waitFor({ state: 'detached' })
+  await crumbPath.getByRole('button', { name: 'Child', exact: true }).waitFor()
+  assert.equal(await more.count(), 0)
+  const boxes = await crumbPath
+    .locator('.breadcrumb-link, .breadcrumb-current')
+    .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect()))
+  for (let i = 1; i < boxes.length; i++) {
+    assert.ok(boxes[i - 1].right <= boxes[i].left + 0.5, 'path names do not overlap')
+  }
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].setBounds({ width: 560, height: 900 })
+  )
+  // Too narrow: the folders fold away while the current one stays; clicking it lists the whole path.
+  await crumbPath.getByRole('button', { name: 'Child', exact: true }).waitFor({ state: 'detached' })
+  const current = crumbPath.locator('.breadcrumb-current')
+  assert.ok((await current.boundingBox())!.width >= 30, 'the current folder stays readable')
+  await page.screenshot({
+    path: 'C:/Users/User/AppData/Local/Temp/claude/bab1d416634e6735/47a74f13-5e12-4bfe-8206-8c08a87d2328/scratchpad/r578-narrow-deep.png',
+  })
+  await current.click()
+  for (const name of ['Media', 'Child', 'Sub', 'Deep']) {
+    await page.getByRole('menuitem', { name, exact: true }).waitFor()
+  }
+  await page.getByRole('menuitem', { name: 'Child', exact: true }).click()
+  await page.waitForFunction(
+    () => document.querySelector('.breadcrumb-current')?.textContent?.trim() === 'Child'
+  )
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].setBounds({ width: 1440, height: 900 })
+  )
+  await crumbPath.getByRole('button', { name: 'Media', exact: true }).click()
+  await page.waitForFunction(
+    () => document.querySelector('.breadcrumb-current')?.textContent?.trim() === 'Media'
+  )
+  // Clicking the cards on the way opened the right panel; the checks below start without it.
+  const closePanel = button('關閉資料夾內容')
+  if (await closePanel.isVisible()) await closePanel.click()
+  await page.locator('.content-panel-slot[data-open="true"]').waitFor({ state: 'detached' })
   // Display settings live in one View Options popover button instead of a permanent row.
   assert.equal(await page.locator('.card-inline-controls').count(), 0)
   await button('檢視選項').click()
@@ -115,8 +169,12 @@ try {
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].setBounds({ width: 700, height: 760 })
   )
-  // R-547: in a narrow window the slim breadcrumb bar appears below the toolbar.
-  await page.locator('.workspace-breadcrumb').waitFor()
+  // R-578: in a narrow window the toolbar stays one row; the switches fold into one menu, nothing is cut off.
+  await page.getByRole('button', { name: '瀏覽方式', exact: true }).waitFor()
+  const bar = (await page.locator('.workspace-toolbar').boundingBox())!
+  assert.ok(bar.height < 56, 'one row: ' + bar.height)
+  const settings = (await button('目前資料夾設定').boundingBox())!
+  assert.ok(settings.x + settings.width <= bar.x + bar.width, 'the last button is not cut off')
   await page.screenshot({ path: path.join(root, 'narrow.png') })
   assert.ok((await page.locator('.workspace-file-tools').boundingBox())!.width < 700)
   assert.deepEqual(await fs.readFile(path.join(media, '.media-viewer', 'folder.json')), original)

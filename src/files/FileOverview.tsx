@@ -7,6 +7,7 @@ import {
   SegmentedControl,
   Select,
   Text,
+  Tooltip,
 } from '@mantine/core'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -247,15 +248,18 @@ export function FileOverview({
         createPortal(
           <Popover position="bottom-end" withArrow shadow="md" width={240}>
             <Popover.Target>
-              <Button
-                className="scope-button"
-                size="xs"
-                variant="default"
-                aria-label={tr('檔案總覽範圍設定')}
-                leftSection={<Icon name="sliders" size={14} />}
-              >
-                {scope === 'current' ? tr('目前資料夾') : tr('含子資料夾')}
-              </Button>
+              {/* R-578: on a narrow pane only the icon shows, so the scope is also a tooltip. */}
+              <Tooltip label={scope === 'current' ? tr('目前資料夾') : tr('含子資料夾')} withArrow>
+                <Button
+                  className="scope-button"
+                  size="xs"
+                  variant="default"
+                  aria-label={tr('檔案總覽範圍設定')}
+                  leftSection={<Icon name="sliders" size={14} />}
+                >
+                  {scope === 'current' ? tr('目前資料夾') : tr('含子資料夾')}
+                </Button>
+              </Tooltip>
             </Popover.Target>
             <Popover.Dropdown>
               <Text size="xs" c="dimmed" mb={4}>

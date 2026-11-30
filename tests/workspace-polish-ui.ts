@@ -343,7 +343,10 @@ try {
           ) < 2
       )
       assert.equal(await leftResize.getAttribute('aria-valuenow'), '200')
+      // R-577: the card grid is frozen during the sidebar drag too, and let go when it ends.
+      assert.equal(await page.locator('.center-pane .cards[data-frozen="true"]').count(), 1)
       await page.mouse.up()
+      await page.locator('.center-pane .cards[data-frozen]').waitFor({ state: 'detached' })
       // The keys are ignored while the dragged width is still being saved, so wait for the save too (a slow disk
       // made the next Home press get lost).
       await page.waitForFunction(

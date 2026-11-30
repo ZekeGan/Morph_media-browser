@@ -230,15 +230,26 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 .workspace-content { padding:0; overflow:hidden; min-height:0; }
 .workspace-content>.project-workspace { position:relative; height:100%; display:flex; flex-direction:row; gap:0; overflow:hidden; min-height:0; }
 .center-pane { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; container-type:inline-size; container-name:center; }
-.workspace-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px 10px; min-height:48px; flex-shrink:0; border-bottom:1px solid var(--line); }
-.toolbar-nav { display:flex; align-items:center; gap:4px; min-width:0; max-width:340px; flex:0 1 auto; margin-right:auto; }
+.workspace-toolbar { display:flex; flex-wrap:nowrap; align-items:center; gap:6px 8px; padding:6px 10px; min-height:48px; flex-shrink:0; border-bottom:1px solid var(--line); overflow:hidden; }
+.toolbar-nav { display:flex; align-items:center; gap:4px; min-width:0; flex:1 1 auto; margin-right:auto; overflow:hidden; }
 .toolbar-nav .breadcrumb-path { padding:2px 2px; font-weight:600; font-size:13px; }
 .toolbar-nav .view-count { margin-left:4px; }
-.workspace-breadcrumb { display:flex; align-items:center; gap:6px; padding:3px 10px; min-height:32px; flex-shrink:0; border-bottom:1px solid var(--line); }
 .layout-split-button { flex-shrink:0; }
 .layout-split-arrow { padding-inline:5px; }
 .layout-config-single-hint { margin:0 0 8px; padding:8px 10px; font-size:12px; line-height:1.45; color:var(--muted); border:1px dashed var(--line); border-radius:8px; }
-.breadcrumb-path { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; border:0; background:transparent; color:var(--text); font-size:12px; padding:5px 0; }
+.breadcrumb-path { display:flex; align-items:center; flex:0 1 auto; min-width:0; overflow:hidden; white-space:nowrap; color:var(--text); font-size:12px; padding:5px 0; }
+/* R-578: each folder of the path shrinks to a short name with an ellipsis, the current one last; BrowseNav folds
+   folders behind "…" once a name gets too short. */
+.breadcrumb-item { display:inline-flex; align-items:center; flex:0 1 auto; min-width:0; overflow:hidden; }
+.breadcrumb-item:last-child { flex-shrink:0.15; min-width:3em; }
+.breadcrumb-item > .breadcrumb-link, .breadcrumb-item > .breadcrumb-current { flex:0 1 auto; min-width:0; }
+/* The current folder is a button opening the whole path; its name shrinks with an ellipsis before the arrow. */
+button.breadcrumb-current { display:inline-flex; align-items:center; gap:2px; border:0; background:transparent; font:inherit; border-radius:4px; cursor:pointer; }
+button.breadcrumb-current:hover:not(:disabled) { background:var(--soft); color:var(--selected-text); }
+button.breadcrumb-current > .breadcrumb-current-name { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+button.breadcrumb-current > svg { flex:none; }
+.breadcrumb-separator { flex:none; padding:0 2px; color:var(--muted); }
+.breadcrumb-item.breadcrumb-more { flex:none; min-width:0; }
 .view-count { color:var(--muted); white-space:nowrap; font-size:10px; }
 .center-pane>.browse-main { min-height:0; padding:12px; }
 .browse-pagination { flex-shrink:0; display:flex; justify-content:center; align-items:center; gap:10px; padding:6px; border-top:1px solid var(--line); }
@@ -257,13 +268,7 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 .app-toasts { position:fixed; bottom:38px; right:16px; z-index:600; width:min(380px,calc(100vw - 32px)); display:flex; flex-direction:column; gap:8px; pointer-events:none; }
 .app-toasts>* { pointer-events:auto; }
 .editor-page { padding:20px; overflow:auto; }
-@container center (max-width:620px) {
-  .workspace-breadcrumb { flex-wrap:wrap; }
-  .view-count { margin-left:auto; }
-  .breadcrumb-path { min-width:90px; }
-}
 @container center (max-width:360px) {
-  .view-count { flex-basis:100%; text-align:right; }
   .browse-pagination { flex-wrap:wrap; }
 }
 @media (max-width:1100px) {
@@ -286,14 +291,32 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 .game-content>.folder-details { margin-bottom:0; }
 .game-actions { padding:0; }
 .game-actions>.mantine-ActionIcon-root { margin-left:auto; }
-@container center (max-width:700px) {
+/* R-578: the toolbar stays one row; as the center pane narrows, its parts shorten step by step. */
+@container center (max-width:1000px) {
   .layout-config-button .layout-config-label { display:none; }
   .layout-config-button .mantine-Button-section { margin-inline-end:0; }
-  .workspace-breadcrumb { flex-wrap:wrap; }
-  .view-count { margin-left:auto; }
 }
-@container center (max-width:360px) {
-  .view-count { flex-basis:100%; text-align:right; }
+@container center (max-width:860px) {
+  /* Like .icon-seg .seg-text: the name stays as a see-through label over the whole segment. */
+  .content-switch-label { position:relative; }
+  .content-switch-text { position:absolute; inset:0; overflow:hidden; opacity:0; font-size:1px; white-space:nowrap; }
+}
+@container center (max-width:700px) {
+  .toolbar-nav .view-count { display:none; }
+  .sort-menu-button .sort-menu-summary { display:none; }
+  .sort-menu-button .mantine-Button-section { margin-inline-end:0; }
+  .workspace-file-scope .scope-button .mantine-Button-label { display:none; }
+  .workspace-file-scope .scope-button .mantine-Button-section { margin-inline-end:0; }
+}
+.workspace-toolbar .toolbar-views-menu { display:none; }
+@container center (max-width:580px) {
+  .workspace-toolbar .content-switch, .workspace-toolbar .center-mode { display:none; }
+  .workspace-toolbar .toolbar-views-menu { display:inline-flex; }
+}
+@container center (max-width:480px) {
+  .toolbar-nav .toolbar-forward { display:none; }
+  .workspace-toolbar, .workspace-toolbar .toolbar-left, .workspace-toolbar .toolbar-right { gap:4px; }
+  .workspace-toolbar { padding-inline:6px; }
 }
 @media (max-width:1100px) {
   .project-workspace { position:relative; }
@@ -304,8 +327,6 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 .sidebar-section.insert-end::after { content:''; display:block; height:2px; background:var(--accent); margin:2px 6px; }
 /* Folder navigation, display settings and editor panels */
 .project-toolbar-slot { display:flex; align-items:center; -webkit-app-region:no-drag; }
-.breadcrumb-path { overflow-x:auto; overflow-y:hidden; }
-.breadcrumb-path .mantine-Breadcrumbs-root { flex-wrap:nowrap; width:max-content; min-width:0; gap:3px; }
 .breadcrumb-link,.breadcrumb-current { display:block; max-width:28ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
 .breadcrumb-link { border:0; background:transparent; color:var(--accent-ink); padding:4px 6px; border-radius:4px; }
 .breadcrumb-link:hover { background:var(--soft); color:var(--selected-text); }

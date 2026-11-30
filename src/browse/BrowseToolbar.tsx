@@ -20,7 +20,7 @@ import { cardPresets } from '../../shared/layouts'
 import { type FolderRow, type Project } from '../../shared/model'
 
 import { iconLabel } from '../common/IconLabel'
-import { Icon } from '../common/icons'
+import { Icon, type IconName } from '../common/icons'
 import { layoutName } from '../editor/layoutName'
 import { t as tr } from '../i18n'
 import { SortMenu } from './SortMenu'
@@ -30,7 +30,7 @@ import '../media/media-workspace.css'
 export type ViewAxis = 'step' | 'works' | 'files'
 
 type Props = {
-  nav?: ReactNode
+  nav: ReactNode
   browse: BrowseState
   busy: boolean
   cardSaveError: string
@@ -61,6 +61,18 @@ type Props = {
   setPage: (page: number) => void
   state: { current: BrowseState }
   switchMode: (mode: BrowseMode) => Promise<void>
+}
+
+// R-578: on a narrow pane the content switch shows only its icons (the name stays as tooltip and hidden label).
+function contentLabel(icon: IconName, text: string) {
+  return (
+    <Tooltip label={text} openDelay={350} withArrow>
+      <span className="content-switch-label">
+        <Icon name={icon} size={14} />
+        <span className="content-switch-text">{text}</span>
+      </span>
+    </Tooltip>
+  )
 }
 
 // R-547, R-536, R-544: single-row main toolbar (with inline root nav on wide panes), unified view switcher,
@@ -100,14 +112,23 @@ export function BrowseToolbar(props: Props) {
   } = props
   const presets = cardPresets(project)
   const defaultLayoutId = project.activeLayoutId ?? presets[0].id
+  const axes: { value: ViewAxis; icon: IconName; label: string }[] = [
+    { value: 'step', icon: 'folder', label: tr('逐層瀏覽') },
+    { value: 'works', icon: 'layers', label: tr('所有作品') },
+    { value: 'files', icon: 'file', label: tr('檔案總覽') },
+  ]
+  const modes: { value: BrowseMode; icon: IconName; label: string }[] = [
+    { value: 'CARD', icon: 'grid', label: tr('卡片') },
+    { value: 'TABLE', icon: 'list', label: tr('表格') },
+    { value: 'TREE', icon: 'tree', label: tr('樹狀圖') },
+  ]
+  const shownView = folderMode
+    ? modes.find((m) => m.value === browse.mode)
+    : axes.find((a) => a.value === viewAxis)
+  const check = (on: boolean) =>
+    on ? <Icon name="check" size={14} /> : <span className="folder-menu-blank" />
   return (
-    <div
-      className={
-        'workspace-toolbar' +
-        (folderMode ? '' : ' file-mode-toolbar') +
-        (nav ? ' has-inline-nav' : '')
-      }
-    >
+    <div className={'workspace-toolbar' + (folderMode ? '' : ' file-mode-toolbar')}>
       {nav}
       <div className="toolbar-left">
         <SegmentedControl
@@ -116,35 +137,7 @@ export function BrowseToolbar(props: Props) {
           size="xs"
           value={viewAxis}
           disabled={busy || !ready}
-          data={[
-            {
-              value: 'step',
-              label: (
-                <span className="content-switch-label">
-                  <Icon name="folder" size={14} />
-                  {tr('逐層瀏覽')}
-                </span>
-              ),
-            },
-            {
-              value: 'works',
-              label: (
-                <span className="content-switch-label">
-                  <Icon name="layers" size={14} />
-                  {tr('所有作品')}
-                </span>
-              ),
-            },
-            {
-              value: 'files',
-              label: (
-                <span className="content-switch-label">
-                  <Icon name="file" size={14} />
-                  {tr('檔案總覽')}
-                </span>
-              ),
-            },
-          ]}
+          data={axes.map((a) => ({ value: a.value, label: contentLabel(a.icon, a.label) }))}
           onChange={(value) => switchView(value as ViewAxis)}
         />
         {folderMode && (
@@ -153,17 +146,53 @@ export function BrowseToolbar(props: Props) {
             aria-label={tr('瀏覽模式')}
             size="xs"
             value={browse.mode}
-            data={(['CARD', 'TABLE', 'TREE'] as const).map((mode) => ({
-              value: mode,
-              label: iconLabel(
-                mode === 'CARD' ? 'grid' : mode === 'TABLE' ? 'list' : 'tree',
-                mode === 'CARD' ? tr('卡片') : mode === 'TABLE' ? tr('表格') : tr('樹狀圖')
-              ),
-            }))}
+            data={modes.map((m) => ({ value: m.value, label: iconLabel(m.icon, m.label) }))}
             disabled={busy || !ready}
             onChange={(mode) => void switchMode(mode as BrowseMode)}
           />
         )}
+        {/* R-578: on the narrowest pane the two switches above fold into this one menu. */}
+        <Menu position="bottom-start" shadow="md" width={200}>
+          <Menu.Target>
+            <Tooltip label={tr('瀏覽方式')} withArrow>
+              <ActionIcon
+                className="toolbar-views-menu"
+                variant="default"
+                aria-label={tr('瀏覽方式')}
+                disabled={busy || !ready}
+              >
+                <Icon name={shownView?.icon ?? 'folder'} size={15} />
+              </ActionIcon>
+            </Tooltip>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Label>{tr('展示內容')}</Menu.Label>
+            {axes.map((a) => (
+              <Menu.Item
+                key={a.value}
+                leftSection={check(a.value === viewAxis)}
+                onClick={() => a.value !== viewAxis && switchView(a.value)}
+              >
+                {a.label}
+              </Menu.Item>
+            ))}
+            {folderMode && (
+              <>
+                <Menu.Divider />
+                <Menu.Label>{tr('瀏覽模式')}</Menu.Label>
+                {modes.map((m) => (
+                  <Menu.Item
+                    key={m.value}
+                    leftSection={check(m.value === browse.mode)}
+                    onClick={() => m.value !== browse.mode && void switchMode(m.value)}
+                  >
+                    {m.label}
+                  </Menu.Item>
+                ))}
+              </>
+            )}
+          </Menu.Dropdown>
+        </Menu>
         <div
           ref={setOverviewTools}
           className="workspace-file-tools"

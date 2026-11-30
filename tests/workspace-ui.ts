@@ -332,10 +332,7 @@ try {
   await page.locator('.folder-table tbody tr').filter({ hasText: 'A' }).first().dblclick()
   await page.locator('.folder-table').getByText('B', { exact: true }).waitFor()
   await header().getByText('A', { exact: true }).waitFor()
-  await page
-    .locator('.workspace-breadcrumb')
-    .getByRole('button', { name: '返回', exact: true })
-    .click()
+  await page.locator('.toolbar-nav').getByRole('button', { name: '返回', exact: true }).click()
   await header().getByText('Album', { exact: true }).waitFor()
   const original = await fs.readFile(folderFile(path.join(album, 'A')))
   await fs.unlink(folderFile(path.join(album, 'A')))

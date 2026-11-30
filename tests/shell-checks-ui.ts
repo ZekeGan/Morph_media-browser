@@ -152,8 +152,7 @@ try {
       .locator('.folder-card')
       .filter({ has: page.locator('.cell-name').getByText(name, { exact: true }) })
   const title = () => page.locator('.folder-panel-header strong')
-  const crumb = async () =>
-    (await page.locator('.workspace-breadcrumb').innerText()).replace(/\s+/g, ' ')
+  const crumb = async () => (await page.locator('.toolbar-nav').innerText()).replace(/\s+/g, ' ')
   await card('Game B').waitFor()
   await page.getByRole('button', { name: '切換詳情內容', exact: true }).click()
   await page.waitForFunction(

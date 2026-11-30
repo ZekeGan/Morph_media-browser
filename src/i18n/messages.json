@@ -1662,9 +1662,9 @@
     "es": "Restaurar copia anterior"
   },
   "按鈕文字": {
-    "ja": "ボタンの文字",
     "zh-CN": "按钮文字",
     "en": "Button label",
+    "ja": "ボタンの文字",
     "es": "Texto del botón"
   },
   "顏色": {
@@ -3895,9 +3895,9 @@
   },
   "無法連線": {
     "zh-CN": "无法连接",
-    "en": "Cannot connect",
+    "en": "unable to connect",
     "ja": "接続できません",
-    "es": "No se puede conectar"
+    "es": "no se puede conectar"
   },
   "請檢查網路連線與網址是否正確，然後再試一次。": {
     "zh-CN": "请检查网络连接与网址是否正确，然后再试一次。",
@@ -13529,12 +13529,6 @@
     "ja": "タイムアウト",
     "es": "tiempo de espera agotado"
   },
-  "無法連線": {
-    "zh-CN": "无法连接",
-    "en": "unable to connect",
-    "ja": "接続できません",
-    "es": "no se puede conectar"
-  },
   "需要權限或金鑰": {
     "zh-CN": "需要权限或密钥",
     "en": "key or permission required",
@@ -13619,12 +13613,6 @@
     "ja": "アイコンのみ",
     "es": "Solo icono"
   },
-  "按鈕文字": {
-    "zh-CN": "按钮文字",
-    "en": "Button label",
-    "ja": "ボタンの文字",
-    "es": "Texto del botón"
-  },
   "留空使用預設文字": {
     "zh-CN": "留空使用默认文字",
     "en": "Leave blank for default",
@@ -13684,5 +13672,17 @@
     "en": "Bleed to card edge",
     "ja": "カードの端に合わせる",
     "es": "Ajustar al borde de la tarjeta"
+  },
+  "瀏覽方式": {
+    "zh-CN": "浏览方式",
+    "en": "View",
+    "ja": "表示方法",
+    "es": "Vista"
+  },
+  "完整路徑": {
+    "zh-CN": "完整路径",
+    "en": "Full path",
+    "ja": "フルパス",
+    "es": "Ruta completa"
   }
 }

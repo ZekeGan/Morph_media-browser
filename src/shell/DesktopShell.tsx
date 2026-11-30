@@ -22,6 +22,7 @@ import {
   type WorkspaceState,
 } from '../../shared/workspace'
 
+import { freezeCardGrids } from '../browse/useWidthDrag'
 import { BrandMark } from '../common/BrandMark'
 import { Icon } from '../common/icons'
 import { t as tr, useLocale } from '../i18n'
@@ -768,6 +769,7 @@ export function DesktopShell(props: Props) {
               const slot = e.currentTarget.closest<HTMLElement>('.sidebar-slot')
               dragWidth.current = Math.round(Math.min(360, Math.max(200, e.clientX)))
               if (slot) slot.dataset.resizing = 'true'
+              freezeCardGrids(true)
               dragFrame.current ??= requestAnimationFrame(() => {
                 dragFrame.current = undefined
                 slot?.style.setProperty('--sidebar-width', dragWidth.current + 'px')
@@ -782,6 +784,7 @@ export function DesktopShell(props: Props) {
               if (dragFrame.current !== undefined) cancelAnimationFrame(dragFrame.current)
               dragFrame.current = undefined
               e.currentTarget.releasePointerCapture(e.pointerId)
+              freezeCardGrids(false)
               const width = Math.round(Math.min(360, Math.max(200, e.clientX)))
               // Held until the saved width comes back, so the sidebar does not jump to the old one meanwhile.
               setLiveWidth(width)
@@ -793,6 +796,7 @@ export function DesktopShell(props: Props) {
               resizing.current = false
               if (dragFrame.current !== undefined) cancelAnimationFrame(dragFrame.current)
               dragFrame.current = undefined
+              freezeCardGrids(false)
               // Back to the saved width, which the page was not told about while dragging.
               const slot = e.currentTarget.closest<HTMLElement>('.sidebar-slot')
               if (!slot) return

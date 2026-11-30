@@ -53,10 +53,7 @@ try {
       if (text && seen[seen.length - 1] !== text) seen.push(text)
     }).observe(document.body, { subtree: true, childList: true, characterData: true })
   })
-  await page
-    .locator('.workspace-breadcrumb')
-    .getByRole('button', { name: '返回', exact: true })
-    .click()
+  await page.locator('.toolbar-nav').getByRole('button', { name: '返回', exact: true }).click()
   await page.waitForFunction(
     (n) => (window as unknown as { seen: string[] }).seen.includes(`全部 ${n}`),
     count

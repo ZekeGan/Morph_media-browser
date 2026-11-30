@@ -46,16 +46,19 @@ export function SortMenu({
   return (
     <Popover position="bottom-start" shadow="md" trapFocus>
       <Popover.Target>
-        <Button
-          className="sort-menu-button"
-          size="xs"
-          variant="default"
-          disabled={busy}
-          aria-label={tr('排序：{0}', summary)}
-          leftSection={<Icon name="sort" size={15} />}
-        >
-          <span className="sort-menu-summary">{summary}</span>
-        </Button>
+        {/* R-578: on a narrow pane only the icon shows, so the order is also a tooltip. */}
+        <Tooltip label={tr('排序：{0}', summary)} withArrow>
+          <Button
+            className="sort-menu-button"
+            size="xs"
+            variant="default"
+            disabled={busy}
+            aria-label={tr('排序：{0}', summary)}
+            leftSection={<Icon name="sort" size={15} />}
+          >
+            <span className="sort-menu-summary">{summary}</span>
+          </Button>
+        </Tooltip>
       </Popover.Target>
       <Popover.Dropdown className="sort-menu">
         <Stack gap={6}>

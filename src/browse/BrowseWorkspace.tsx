@@ -179,16 +179,6 @@ function BrowseWorkspaceBody({
   const mounted = useRef(false)
   const workspaceRoot = useRef<HTMLDivElement>(null)
   const centerPane = useRef<HTMLElement>(null)
-  const [narrowBar, setNarrowBar] = useState(false)
-  useEffect(() => {
-    const node = centerPane.current
-    if (!node) return
-    const update = () => setNarrowBar(node.clientWidth > 0 && node.clientWidth <= 960)
-    const observer = new ResizeObserver(update)
-    observer.observe(node)
-    update()
-    return () => observer.disconnect()
-  }, [])
   const sideNavigation = useRef<(event: FolderNavigation) => void>(() => {})
   useEffect(() => window.desktop.onFolderNavigation((event) => sideNavigation.current(event)), [])
   useEffect(() => {
@@ -1046,9 +1036,9 @@ function BrowseWorkspaceBody({
         aria-label={tr('資料夾瀏覽區')}
         aria-hidden={expanded || undefined}
       >
-        {(() => {
-          const inlineNav = crumbs.length <= 1 && !narrowBar
-          const navElement = (
+        {/* R-578: one toolbar row at every width; the path sits in it and shortens itself (BrowseNav). */}
+        <BrowseToolbar
+          nav={
             <BrowseNav
               ready={ready}
               busy={busy}
@@ -1058,57 +1048,48 @@ function BrowseWorkspaceBody({
               title={location || root}
               open={(id) => void open(id)}
               openConfig={openConfig}
-              inline={inlineNav}
               summary={
                 folderMode
                   ? filtered.length +
                     ' ' +
                     tr('筆') +
-                    (!inlineNav && browse.mode === 'CARD' && card.works && card.level !== 'all'
+                    (browse.mode === 'CARD' && card.works && card.level !== 'all'
                       ? ' · ' + tr('最多 {0} 層', card.level)
                       : '')
                   : undefined
               }
             />
-          )
-          return (
-            <>
-              <BrowseToolbar
-                nav={inlineNav ? navElement : undefined}
-                browse={browse}
-                busy={busy}
-                cardSaveError={cardSaveError}
-                changedCard={changedCard}
-                columnQuery={columnQuery}
-                currentFolder={currentFolder}
-                deepest={deepest}
-                density={density}
-                display={display}
-                folderMode={folderMode}
-                viewAxis={viewAxis}
-                switchView={(value) => void switchView(value)}
-                openConfig={openConfig}
-                orderedColumns={orderedColumns}
-                persist={persist}
-                layoutLabel={activeCardLayout.label}
-                editCurrentLayout={editCurrentLayout}
-                setDefaultLayout={setDefaultLayout}
-                openLayouts={() => setLayoutsOpen(true)}
-                project={project}
-                ready={ready}
-                setColumnQuery={setColumnQuery}
-                setDensity={setDensity}
-                setDisplay={setDisplay}
-                setOverviewTools={setOverviewTools}
-                setPage={setPage}
-                setOverviewScope={setOverviewScope}
-                state={state}
-                switchMode={switchMode}
-              />
-              {!inlineNav && navElement}
-            </>
-          )
-        })()}
+          }
+          browse={browse}
+          busy={busy}
+          cardSaveError={cardSaveError}
+          changedCard={changedCard}
+          columnQuery={columnQuery}
+          currentFolder={currentFolder}
+          deepest={deepest}
+          density={density}
+          display={display}
+          folderMode={folderMode}
+          viewAxis={viewAxis}
+          switchView={(value) => void switchView(value)}
+          openConfig={openConfig}
+          orderedColumns={orderedColumns}
+          persist={persist}
+          layoutLabel={activeCardLayout.label}
+          editCurrentLayout={editCurrentLayout}
+          setDefaultLayout={setDefaultLayout}
+          openLayouts={() => setLayoutsOpen(true)}
+          project={project}
+          ready={ready}
+          setColumnQuery={setColumnQuery}
+          setDensity={setDensity}
+          setDisplay={setDisplay}
+          setOverviewTools={setOverviewTools}
+          setPage={setPage}
+          setOverviewScope={setOverviewScope}
+          state={state}
+          switchMode={switchMode}
+        />
         <div
           className="browse-main"
           ref={scroll}

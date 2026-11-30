@@ -14,13 +14,13 @@ export interface WidthDrag {
   cardsFrozen?: boolean
 }
 
-// R-577: while the right panel is dragged, the card grids beside it keep the width they had (clipped or with space
-// to spare), so no card is laid out again and the column count is not recounted on every frame; they take the new
-// width once, when the drag ends.
-function freezeCards(panelSlot: HTMLElement, frozen: boolean) {
-  const grids = panelSlot.parentElement?.querySelectorAll<HTMLElement>('.center-pane .cards') ?? []
-  for (const grid of grids) {
+// R-577: while the right panel or the project sidebar is dragged, the card grids in the center keep the width they
+// had (clipped or with space to spare), so no card is laid out again and the column count is not recounted on every
+// frame; they take the new width once, when the drag ends. Freezing a grid that is already frozen keeps its width.
+export function freezeCardGrids(frozen: boolean) {
+  for (const grid of document.querySelectorAll<HTMLElement>('.center-pane .cards')) {
     if (frozen) {
+      if (grid.dataset.frozen) continue
       grid.style.width = grid.getBoundingClientRect().width + 'px'
       grid.dataset.frozen = 'true'
     } else {
@@ -45,7 +45,7 @@ export function useWidthDrag(keep: (id: string, width: number) => void) {
     )
     if (r.target && r.id === 'panel' && !r.cardsFrozen) {
       r.target.dataset.resizing = 'true'
-      freezeCards(r.target, true)
+      freezeCardGrids(true)
       r.cardsFrozen = true
     }
     r.frame ??= requestAnimationFrame(() => {
@@ -66,7 +66,7 @@ export function useWidthDrag(keep: (id: string, width: number) => void) {
     if (r.target) {
       if (r.id === 'panel') {
         r.target.dataset.resizing = 'false'
-        if (r.cardsFrozen) freezeCards(r.target, false)
+        if (r.cardsFrozen) freezeCardGrids(false)
       } else r.target.style.removeProperty('--col-' + r.id)
     }
     if (r.live !== undefined) keep(r.id, r.live)
