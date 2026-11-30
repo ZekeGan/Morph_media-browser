@@ -15,6 +15,34 @@ export interface WidthDrag {
   max?: number
 }
 
+// R-580: when a dragged pane gets narrower, the strip it leaves (its slot keeps its place until the drag ends) looks
+// like more of the center pane: the center's background, with its toolbar and pagination lines carried across.
+export function matchCenterGap(slot: HTMLElement) {
+  const center = document.querySelector<HTMLElement>('.center-pane')
+  if (!center) return
+  const top = slot.getBoundingClientRect().top
+  const toolbar = center.querySelector<HTMLElement>(':scope > .workspace-toolbar')
+  const pagination = center.querySelector<HTMLElement>(':scope > .browse-pagination')
+  let background = 'transparent'
+  for (let node: HTMLElement | null = center; node; node = node.parentElement) {
+    const color = getComputedStyle(node).backgroundColor
+    if (color && color !== 'transparent' && color !== 'rgba(0, 0, 0, 0)') {
+      background = color
+      break
+    }
+  }
+  slot.style.setProperty('--gap-background', background)
+  // Like the toolbar's own line, the top one is the bottom border of a box ending where the toolbar ends.
+  slot.style.setProperty(
+    '--gap-toolbar-bottom',
+    toolbar ? toolbar.getBoundingClientRect().bottom - top + 'px' : '0px'
+  )
+  slot.style.setProperty(
+    '--gap-line-bottom',
+    pagination ? pagination.getBoundingClientRect().top - top + 'px' : '-10px'
+  )
+}
+
 // R-243: the drag of the right panel's and the table columns' widths, apart from the browse view.
 // R-579: while the right panel is dragged it lies over the center pane (its slot keeps its place), so the center is
 // not laid out again until the drag ends; only the panel follows the pointer.
@@ -30,6 +58,7 @@ export function useWidthDrag(keep: (id: string, width: number) => void) {
       if (r.target && r.id === 'panel') {
         r.max = (r.target.parentElement?.clientWidth ?? Infinity) * 0.65 - 5
         r.target.style.setProperty('--panel-drag', r.width + 'px')
+        matchCenterGap(r.target)
         r.target.dataset.resizing = 'true'
       }
     }

@@ -20,6 +20,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- The strip a narrowing side pane leaves during a drag now looks like more of the center pane (same background, toolbar and pagination lines carried across) instead of a cut-off gap (R-580).
 - While the right panel or project sidebar is dragged, it now slides over the center pane instead of squeezing it, so the folder cards are not laid out again (no stutter when the column count would step) until the drag ends (R-579, replacing R-577).
 - Kept the browse toolbar to a single row at every width and depth: every folder in the path stays clickable, folders fold behind "…" only when names get too short, the current folder (and "…") opens a menu with the whole path, and other controls step down to icons and, at the narrowest, one "View" menu instead of wrapping (R-578).
 - Added `padding: 'none'` (`0px`) for card cells and a provisional "Bleed to card edge" (`imageBleed`) option for card image components so edge-touching covers fill cleanly to the card's rounded corners while text cells keep their 14px card padding (R-574), and extracted `useOverflowMeasure` and `editorOps` pure helpers with unit tests out of `Editor.tsx` (R-576).

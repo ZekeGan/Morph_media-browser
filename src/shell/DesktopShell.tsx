@@ -22,6 +22,7 @@ import {
   type WorkspaceState,
 } from '../../shared/workspace'
 
+import { matchCenterGap } from '../browse/useWidthDrag'
 import { BrandMark } from '../common/BrandMark'
 import { Icon } from '../common/icons'
 import { t as tr, useLocale } from '../i18n'
@@ -768,9 +769,10 @@ export function DesktopShell(props: Props) {
               if (!resizing.current) return
               const slot = e.currentTarget.closest<HTMLElement>('.sidebar-slot')
               dragWidth.current = Math.round(Math.min(360, Math.max(200, e.clientX)))
-              if (slot) {
+              if (slot && !slot.dataset.dragging) {
                 slot.dataset.resizing = 'true'
                 slot.dataset.dragging = 'true'
+                matchCenterGap(slot)
               }
               dragFrame.current ??= requestAnimationFrame(() => {
                 dragFrame.current = undefined

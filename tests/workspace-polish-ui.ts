@@ -430,6 +430,17 @@ try {
         centerAtStart,
         'the center pane is not laid out during the drag'
       )
+      // R-580: the strip a narrowing panel would leave carries the center's toolbar line across.
+      const gapLine = await page.locator('.content-panel-slot').evaluate((slot) => {
+        const toolbar = document.querySelector('.center-pane > .workspace-toolbar')!
+        const box = slot.getBoundingClientRect()
+        return {
+          // The line is the bottom border of a box ending where the toolbar ends, like the toolbar's own.
+          drawn: box.top + parseFloat(getComputedStyle(slot, '::before').height),
+          own: toolbar.getBoundingClientRect().bottom,
+        }
+      })
+      assert.ok(Math.abs(gapLine.drawn - gapLine.own) < 0.5, JSON.stringify(gapLine))
       const dragged = await panelNow()
       await page.mouse.up()
       await watchAfterRelease('.folder-panel', '.content-panel-slot')
