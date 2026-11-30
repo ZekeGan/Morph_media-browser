@@ -361,10 +361,46 @@ try {
       const rightResize = (await page
         .getByRole('separator', { name: '調整資料夾內容寬度', exact: true })
         .boundingBox())!
+      // R-577: while the panel is dragged the card grid keeps its width and column count; it takes the new width
+      // once the drag ends.
+      // The width is read once the drag has started (the sidebar may still be settling before that).
+      const cardGrid = page.locator('.center-pane .cards').first()
+      const gridNow = () =>
+        cardGrid.evaluate((element) => ({
+          width: Math.round(element.getBoundingClientRect().width),
+          columns: (element as HTMLElement).style.getPropertyValue('--columns'),
+        }))
+      const panelNow = () =>
+        page
+          .locator('.content-panel-slot')
+          .evaluate((element) => element.getBoundingClientRect().width)
+      const panelBefore = await panelNow()
       await page.mouse.move(rightResize.x + 2, rightResize.y + 100)
       await page.mouse.down()
-      await page.mouse.move(rightResize.x - 58, rightResize.y + 100)
+      await page.mouse.move(rightResize.x - 18, rightResize.y + 100, { steps: 2 })
+      await page.waitForFunction(
+        (start) =>
+          document.querySelector('.content-panel-slot')!.getBoundingClientRect().width > start + 10,
+        panelBefore
+      )
+      await cardGrid.and(page.locator('[data-frozen="true"]')).waitFor()
+      const gridFrozen = await gridNow()
+      const panelMid = await panelNow()
+      await page.mouse.move(rightResize.x - 58, rightResize.y + 100, { steps: 4 })
+      await page.waitForFunction(
+        (start) =>
+          document.querySelector('.content-panel-slot')!.getBoundingClientRect().width > start + 30,
+        panelMid
+      )
+      assert.deepEqual(await gridNow(), gridFrozen, 'the card grid is frozen during the drag')
       await page.mouse.up()
+      await page.waitForFunction(
+        (width) =>
+          !document.querySelector('.cards[data-frozen]') &&
+          Math.round(document.querySelector('.center-pane .cards')!.getBoundingClientRect().width) <
+            width,
+        gridFrozen.width
+      )
       assert.ok(
         (await page
           .locator('.content-panel-slot')

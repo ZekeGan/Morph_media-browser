@@ -11,6 +11,23 @@ export interface WidthDrag {
   live?: number
   target?: HTMLElement | null
   frame?: number
+  cardsFrozen?: boolean
+}
+
+// R-577: while the right panel is dragged, the card grids beside it keep the width they had (clipped or with space
+// to spare), so no card is laid out again and the column count is not recounted on every frame; they take the new
+// width once, when the drag ends.
+function freezeCards(panelSlot: HTMLElement, frozen: boolean) {
+  const grids = panelSlot.parentElement?.querySelectorAll<HTMLElement>('.center-pane .cards') ?? []
+  for (const grid of grids) {
+    if (frozen) {
+      grid.style.width = grid.getBoundingClientRect().width + 'px'
+      grid.dataset.frozen = 'true'
+    } else {
+      grid.style.removeProperty('width')
+      delete grid.dataset.frozen
+    }
+  }
 }
 
 // R-243: the drag of the right panel's and the table columns' widths, apart from the browse view.
@@ -26,7 +43,11 @@ export function useWidthDrag(keep: (id: string, width: number) => void) {
     r.target ??= (e.currentTarget as HTMLElement).closest<HTMLElement>(
       r.id === 'panel' ? '.content-panel-slot' : 'table'
     )
-    if (r.target && r.id === 'panel') r.target.dataset.resizing = 'true'
+    if (r.target && r.id === 'panel' && !r.cardsFrozen) {
+      r.target.dataset.resizing = 'true'
+      freezeCards(r.target, true)
+      r.cardsFrozen = true
+    }
     r.frame ??= requestAnimationFrame(() => {
       r.frame = undefined
       if (r.live !== undefined) {
@@ -43,8 +64,10 @@ export function useWidthDrag(keep: (id: string, width: number) => void) {
     if (!r) return
     if (r.frame !== undefined) cancelAnimationFrame(r.frame)
     if (r.target) {
-      if (r.id === 'panel') r.target.dataset.resizing = 'false'
-      else r.target.style.removeProperty('--col-' + r.id)
+      if (r.id === 'panel') {
+        r.target.dataset.resizing = 'false'
+        if (r.cardsFrozen) freezeCards(r.target, false)
+      } else r.target.style.removeProperty('--col-' + r.id)
     }
     if (r.live !== undefined) keep(r.id, r.live)
   }
