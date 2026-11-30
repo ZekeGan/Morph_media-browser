@@ -22,7 +22,6 @@ import {
   type WorkspaceState,
 } from '../../shared/workspace'
 
-import { freezeCardGrids } from '../browse/useWidthDrag'
 import { BrandMark } from '../common/BrandMark'
 import { Icon } from '../common/icons'
 import { t as tr, useLocale } from '../i18n'
@@ -763,16 +762,18 @@ export function DesktopShell(props: Props) {
               e.currentTarget.setPointerCapture(e.pointerId)
             }}
             // R-500: while dragging, the width is written straight to the sidebar once per frame; the shell renders
-            // again only when the drag ends.
+            // again only when the drag ends. R-579: meanwhile the sidebar lies over the center pane (its slot keeps
+            // its place), so the center is laid out again only once, when the drag ends.
             onPointerMove={(e) => {
               if (!resizing.current) return
               const slot = e.currentTarget.closest<HTMLElement>('.sidebar-slot')
               dragWidth.current = Math.round(Math.min(360, Math.max(200, e.clientX)))
-              if (slot) slot.dataset.resizing = 'true'
-              freezeCardGrids(true)
+              if (slot) {
+                slot.dataset.resizing = 'true'
+                slot.dataset.dragging = 'true'
+              }
               dragFrame.current ??= requestAnimationFrame(() => {
                 dragFrame.current = undefined
-                slot?.style.setProperty('--sidebar-width', dragWidth.current + 'px')
                 slot
                   ?.querySelector<HTMLElement>(':scope > .project-sidebar')
                   ?.style.setProperty('width', dragWidth.current + 'px')
@@ -784,7 +785,7 @@ export function DesktopShell(props: Props) {
               if (dragFrame.current !== undefined) cancelAnimationFrame(dragFrame.current)
               dragFrame.current = undefined
               e.currentTarget.releasePointerCapture(e.pointerId)
-              freezeCardGrids(false)
+              delete e.currentTarget.closest<HTMLElement>('.sidebar-slot')?.dataset.dragging
               const width = Math.round(Math.min(360, Math.max(200, e.clientX)))
               // Held until the saved width comes back, so the sidebar does not jump to the old one meanwhile.
               setLiveWidth(width)
@@ -796,11 +797,11 @@ export function DesktopShell(props: Props) {
               resizing.current = false
               if (dragFrame.current !== undefined) cancelAnimationFrame(dragFrame.current)
               dragFrame.current = undefined
-              freezeCardGrids(false)
               // Back to the saved width, which the page was not told about while dragging.
               const slot = e.currentTarget.closest<HTMLElement>('.sidebar-slot')
               if (!slot) return
               slot.dataset.resizing = 'false'
+              delete slot.dataset.dragging
               slot.style.setProperty('--sidebar-width', prefs.sidebarWidth + 'px')
               slot
                 .querySelector<HTMLElement>(':scope > .project-sidebar')

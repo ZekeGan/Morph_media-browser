@@ -333,6 +333,17 @@ try {
       // R-500: dragging follows the pointer without rendering again (the reported width stays until the drag
       // ends), then the width is kept.
       const leftBox = (await leftResize.boundingBox())!
+      const centerWidth = () =>
+        page.locator('.center-pane').evaluate((element) => (element as HTMLElement).offsetWidth)
+      // The sidebar has just gone back to 200px with a short width transition; the center is measured after it.
+      const sidebarSettled = () =>
+        page.waitForFunction(
+          () =>
+            Math.abs(document.querySelector('.sidebar-slot')!.getBoundingClientRect().width - 206) <
+            1
+        )
+      await sidebarSettled()
+      const centerBefore = await centerWidth()
       await page.mouse.move(leftBox.x + 2, leftBox.y + 100)
       await page.mouse.down()
       await page.mouse.move(280, leftBox.y + 100, { steps: 4 })
@@ -343,10 +354,17 @@ try {
           ) < 2
       )
       assert.equal(await leftResize.getAttribute('aria-valuenow'), '200')
-      // R-577: the card grid is frozen during the sidebar drag too, and let go when it ends.
-      assert.equal(await page.locator('.center-pane .cards[data-frozen="true"]').count(), 1)
+      // R-579: meanwhile the sidebar lies over the center pane, which keeps its width until the drag ends.
+      assert.equal(
+        await centerWidth(),
+        centerBefore,
+        'the center pane is not laid out during the drag'
+      )
       await page.mouse.up()
-      await page.locator('.center-pane .cards[data-frozen]').waitFor({ state: 'detached' })
+      await page.waitForFunction(
+        (width) => (document.querySelector('.center-pane') as HTMLElement).offsetWidth < width,
+        centerBefore
+      )
       // The keys are ignored while the dragged width is still being saved, so wait for the save too (a slow disk
       // made the next Home press get lost).
       await page.waitForFunction(
@@ -364,45 +382,30 @@ try {
       const rightResize = (await page
         .getByRole('separator', { name: '調整資料夾內容寬度', exact: true })
         .boundingBox())!
-      // R-577: while the panel is dragged the card grid keeps its width and column count; it takes the new width
-      // once the drag ends.
-      // The width is read once the drag has started (the sidebar may still be settling before that).
-      const cardGrid = page.locator('.center-pane .cards').first()
-      const gridNow = () =>
-        cardGrid.evaluate((element) => ({
-          width: Math.round(element.getBoundingClientRect().width),
-          columns: (element as HTMLElement).style.getPropertyValue('--columns'),
-        }))
+      // R-579: while the panel is dragged it grows over the center pane, which keeps its width (nothing in it is laid
+      // out again) until the drag ends, then takes the room that is left.
       const panelNow = () =>
-        page
-          .locator('.content-panel-slot')
-          .evaluate((element) => element.getBoundingClientRect().width)
+        page.locator('.folder-panel').evaluate((element) => element.getBoundingClientRect().width)
+      await sidebarSettled()
       const panelBefore = await panelNow()
+      const centerAtStart = await centerWidth()
       await page.mouse.move(rightResize.x + 2, rightResize.y + 100)
       await page.mouse.down()
-      await page.mouse.move(rightResize.x - 18, rightResize.y + 100, { steps: 2 })
-      await page.waitForFunction(
-        (start) =>
-          document.querySelector('.content-panel-slot')!.getBoundingClientRect().width > start + 10,
-        panelBefore
-      )
-      await cardGrid.and(page.locator('[data-frozen="true"]')).waitFor()
-      const gridFrozen = await gridNow()
-      const panelMid = await panelNow()
       await page.mouse.move(rightResize.x - 58, rightResize.y + 100, { steps: 4 })
       await page.waitForFunction(
         (start) =>
-          document.querySelector('.content-panel-slot')!.getBoundingClientRect().width > start + 30,
-        panelMid
+          document.querySelector('.folder-panel')!.getBoundingClientRect().width > start + 40,
+        panelBefore
       )
-      assert.deepEqual(await gridNow(), gridFrozen, 'the card grid is frozen during the drag')
+      assert.equal(
+        await centerWidth(),
+        centerAtStart,
+        'the center pane is not laid out during the drag'
+      )
       await page.mouse.up()
       await page.waitForFunction(
-        (width) =>
-          !document.querySelector('.cards[data-frozen]') &&
-          Math.round(document.querySelector('.center-pane .cards')!.getBoundingClientRect().width) <
-            width,
-        gridFrozen.width
+        (width) => (document.querySelector('.center-pane') as HTMLElement).offsetWidth < width - 40,
+        centerAtStart
       )
       assert.ok(
         (await page

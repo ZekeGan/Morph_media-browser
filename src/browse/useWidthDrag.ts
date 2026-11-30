@@ -1,7 +1,7 @@
 import { type PointerEvent, useRef } from 'react'
 
 // A width being dragged: the right panel ('panel') or a table column (its id). R-500: while dragging, the width is
-// written straight to the page once per frame (the panel's --panel-width, the table's --col-<id>); nothing renders
+// written straight to the page once per frame (the panel's --panel-drag, the table's --col-<id>); nothing renders
 // again until the drag ends, when `keep` gets the final width once.
 export interface WidthDrag {
   id: string
@@ -11,48 +11,39 @@ export interface WidthDrag {
   live?: number
   target?: HTMLElement | null
   frame?: number
-  cardsFrozen?: boolean
-}
-
-// R-577: while the right panel or the project sidebar is dragged, the card grids in the center keep the width they
-// had (clipped or with space to spare), so no card is laid out again and the column count is not recounted on every
-// frame; they take the new width once, when the drag ends. Freezing a grid that is already frozen keeps its width.
-export function freezeCardGrids(frozen: boolean) {
-  for (const grid of document.querySelectorAll<HTMLElement>('.center-pane .cards')) {
-    if (frozen) {
-      if (grid.dataset.frozen) continue
-      grid.style.width = grid.getBoundingClientRect().width + 'px'
-      grid.dataset.frozen = 'true'
-    } else {
-      grid.style.removeProperty('width')
-      delete grid.dataset.frozen
-    }
-  }
+  // The widest the panel may get: the 65% of the workspace its slot is limited to.
+  max?: number
 }
 
 // R-243: the drag of the right panel's and the table columns' widths, apart from the browse view.
+// R-579: while the right panel is dragged it lies over the center pane (its slot keeps its place), so the center is
+// not laid out again until the drag ends; only the panel follows the pointer.
 export function useWidthDrag(keep: (id: string, width: number) => void) {
   const resize = useRef<WidthDrag | undefined>(undefined)
   const moveWidth = (e: PointerEvent) => {
     const r = resize.current
     if (!r) return
+    if (r.target === undefined) {
+      r.target = (e.currentTarget as HTMLElement).closest<HTMLElement>(
+        r.id === 'panel' ? '.content-panel-slot' : 'table'
+      )
+      if (r.target && r.id === 'panel') {
+        r.max = (r.target.parentElement?.clientWidth ?? Infinity) * 0.65 - 5
+        r.target.style.setProperty('--panel-drag', r.width + 'px')
+        r.target.dataset.resizing = 'true'
+      }
+    }
     r.live =
       r.id === 'panel'
-        ? Math.round(Math.max(280, Math.min(1000, r.width + r.start - e.clientX)))
+        ? Math.round(
+            Math.max(280, Math.min(1000, r.max ?? Infinity, r.width + r.start - e.clientX))
+          )
         : Math.round(Math.max(80, Math.min(1000, r.width + e.clientX - r.start)))
-    r.target ??= (e.currentTarget as HTMLElement).closest<HTMLElement>(
-      r.id === 'panel' ? '.content-panel-slot' : 'table'
-    )
-    if (r.target && r.id === 'panel' && !r.cardsFrozen) {
-      r.target.dataset.resizing = 'true'
-      freezeCardGrids(true)
-      r.cardsFrozen = true
-    }
     r.frame ??= requestAnimationFrame(() => {
       r.frame = undefined
       if (r.live !== undefined) {
         r.target?.style.setProperty(
-          r.id === 'panel' ? '--panel-width' : '--col-' + r.id,
+          r.id === 'panel' ? '--panel-drag' : '--col-' + r.id,
           r.live + 'px'
         )
       }
@@ -65,8 +56,9 @@ export function useWidthDrag(keep: (id: string, width: number) => void) {
     if (r.frame !== undefined) cancelAnimationFrame(r.frame)
     if (r.target) {
       if (r.id === 'panel') {
+        // The slot takes the new width at once, so the panel does not flash back to the old one before it is saved.
+        if (r.live !== undefined) r.target.style.setProperty('--panel-width', r.live + 'px')
         r.target.dataset.resizing = 'false'
-        if (r.cardsFrozen) freezeCardGrids(false)
       } else r.target.style.removeProperty('--col-' + r.id)
     }
     if (r.live !== undefined) keep(r.id, r.live)
