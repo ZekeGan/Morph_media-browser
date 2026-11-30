@@ -56,8 +56,10 @@ export function useWidthDrag(keep: (id: string, width: number) => void) {
     if (r.frame !== undefined) cancelAnimationFrame(r.frame)
     if (r.target) {
       if (r.id === 'panel') {
-        // The slot takes the new width at once, so the panel does not flash back to the old one before it is saved.
+        // The slot takes the new width at once, while its width transition is still off (reading offsetWidth applies
+        // it now); otherwise the slot would animate from the old width and cut the panel back to it meanwhile.
         if (r.live !== undefined) r.target.style.setProperty('--panel-width', r.live + 'px')
+        void r.target.offsetWidth
         r.target.dataset.resizing = 'false'
       } else r.target.style.removeProperty('--col-' + r.id)
     }

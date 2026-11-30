@@ -785,8 +785,15 @@ export function DesktopShell(props: Props) {
               if (dragFrame.current !== undefined) cancelAnimationFrame(dragFrame.current)
               dragFrame.current = undefined
               e.currentTarget.releasePointerCapture(e.pointerId)
-              delete e.currentTarget.closest<HTMLElement>('.sidebar-slot')?.dataset.dragging
               const width = Math.round(Math.min(360, Math.max(200, e.clientX)))
+              // The slot takes the new width at once (its transition is off while resizing), before the sidebar
+              // stops lying over the center; otherwise it is cut back to the old width for a frame.
+              const slot = e.currentTarget.closest<HTMLElement>('.sidebar-slot')
+              if (slot) {
+                slot.style.setProperty('--sidebar-width', width + 'px')
+                void slot.offsetWidth
+                delete slot.dataset.dragging
+              }
               // Held until the saved width comes back, so the sidebar does not jump to the old one meanwhile.
               setLiveWidth(width)
               void mutate({ action: 'layout', sidebarWidth: width }).finally(() =>

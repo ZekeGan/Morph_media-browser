@@ -332,6 +332,29 @@ try {
       )
       // R-500: dragging follows the pointer without rendering again (the reported width stays until the drag
       // ends), then the width is kept.
+      // After letting go, the dragged side keeps its new width on every frame (no jump back to the old width and
+      // no width animation from it).
+      const watchAfterRelease = (pane: string, slot: string) =>
+        page.evaluate(
+          ({ pane, slot }) => {
+            ;(window as unknown as { __afterRelease: Promise<number[]> }).__afterRelease =
+              (async () => {
+                const seen: number[] = []
+                for (let k = 0; k < 15; k++) {
+                  await new Promise((resolve) => requestAnimationFrame(resolve))
+                  const a = document.querySelector(pane)!.getBoundingClientRect().width
+                  const b = document.querySelector(slot)!.getBoundingClientRect().width
+                  seen.push(Math.round(Math.min(a, b)))
+                }
+                return seen
+              })()
+          },
+          { pane, slot }
+        )
+      const afterRelease = () =>
+        page.evaluate(
+          () => (window as unknown as { __afterRelease: Promise<number[]> }).__afterRelease
+        )
       const leftBox = (await leftResize.boundingBox())!
       const centerWidth = () =>
         page.locator('.center-pane').evaluate((element) => (element as HTMLElement).offsetWidth)
@@ -361,6 +384,11 @@ try {
         'the center pane is not laid out during the drag'
       )
       await page.mouse.up()
+      await watchAfterRelease('.project-sidebar', '.sidebar-slot')
+      assert.ok(
+        (await afterRelease()).every((width) => width >= 278),
+        'sidebar keeps 280 after release: ' + (await afterRelease()).join()
+      )
       await page.waitForFunction(
         (width) => (document.querySelector('.center-pane') as HTMLElement).offsetWidth < width,
         centerBefore
@@ -402,7 +430,14 @@ try {
         centerAtStart,
         'the center pane is not laid out during the drag'
       )
+      const dragged = await panelNow()
       await page.mouse.up()
+      await watchAfterRelease('.folder-panel', '.content-panel-slot')
+      const widths = await afterRelease()
+      assert.ok(
+        widths.every((width) => width >= dragged - 2),
+        'panel keeps ' + dragged + ' after release: ' + widths.join()
+      )
       await page.waitForFunction(
         (width) => (document.querySelector('.center-pane') as HTMLElement).offsetWidth < width - 40,
         centerAtStart
