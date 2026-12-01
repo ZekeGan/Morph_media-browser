@@ -1,6 +1,6 @@
 # M:orph User Guide
 
-English · [繁體中文](USER_GUIDE.zh-TW.md)
+English · [繁體中文](USER_GUIDE.zh-TW.md) · [日本語](USER_GUIDE.ja.md)
 
 This guide is split into two parts: a **5-minute quick start** to set up your first project, browse, and customize cards, followed by **collapsible feature references** you can expand whenever needed. UI labels follow the app's five supported languages (shown in English here).
 

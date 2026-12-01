@@ -63,7 +63,7 @@
 
 ## ダウンロードとクイックスタート
 
-> **初めて使う方はこちら：[5 分ユーザーガイド（英語）](docs/guides/USER_GUIDE.md) · [繁體中文指南](docs/guides/USER_GUIDE.zh-TW.md)**
+> **初めて使う方はこちら：[5 分ユーザーガイド](docs/guides/USER_GUIDE.ja.md)**
 
 Windows 版は [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) からダウンロードできます（現在 **0.42 Beta**）：
 
@@ -114,5 +114,5 @@ pnpm dev
 ## 開発状況とライセンス
 
 - **ステータス**：**0.42 Beta**（変更履歴は [CHANGELOG.md](CHANGELOG.md) と [WORK_ITEMS.md](docs/WORK_ITEMS.md)）· **Human-led, AI-built**
-- **ドキュメント**：[ユーザーガイド（英語）](docs/guides/USER_GUIDE.md) · [ドキュメント索引](docs/README.md) · [セキュリティポリシー](SECURITY.md)
+- **ドキュメント**：[ユーザーガイド](docs/guides/USER_GUIDE.ja.md) · [ドキュメント索引](docs/README.md) · [セキュリティポリシー](SECURITY.md)
 - **ライセンス**：Copyright (C) 2024–2026 **Zeke Gan**（[GitHub](https://github.com/ZekeGan)）。独自のソース公開ライセンスを採用しています。個人・非営利での利用、改変、共有は自由ですが、そのまままたは表面的な改変のみでの再販には作者の書面による許可が必要です。詳細は [LICENSE](LICENSE) をご確認ください。
