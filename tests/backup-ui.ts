@@ -69,10 +69,8 @@ try {
   // Restoring projects only fills in, so it adds no backup and offers no settings undo.
   assert.equal(await settings.getByRole('listitem').count(), 1)
   assert.equal(await settings.getByRole('button', { name: '回到還原之前' }).count(), 0)
-  await page.evaluate(() => {
-    window.confirm = () => true
-  })
   await row.getByRole('button', { name: /^刪除 / }).click()
+  await row.locator('.ui-confirm-bar').getByRole('button', { name: '刪除', exact: true }).click()
   await row.waitFor({ state: 'detached' })
   assert.ok(!(await fs.readdir(kept)).includes(made[0]))
   assert.deepEqual(await fs.readFile(folderFile(path.join(media, 'Work'))), record)

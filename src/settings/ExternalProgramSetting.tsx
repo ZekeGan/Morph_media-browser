@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Text } from '@mantine/core'
+import { Button, Group, Text } from '@mantine/core'
 import { useEffect, useState } from 'react'
 
 import { HelpTip } from '../common/HelpTip'
@@ -49,29 +49,45 @@ export function ExternalProgramSetting({
     }
   }
   return (
-    <section className="settings-section" aria-label={title}>
-      <Group gap={4} wrap="nowrap" mb="xs">
-        <Text fw={600}>{title}</Text>
-        <HelpTip text={help} />
-      </Group>
-      <Text size="sm" className="path" title={file}>
-        {file ?? tr('尚未指定')}
-      </Text>
-      <Group gap="xs" mt="xs">
-        <Button size="xs" variant="default" disabled={pending} onClick={() => void change(false)}>
-          {chooseLabel}
-        </Button>
-        {file && (
-          <Button size="xs" variant="subtle" disabled={pending} onClick={() => void change(true)}>
-            {tr('清除')}
+    <section className="ui-card" aria-label={title}>
+      <div className="ui-card-header">
+        <Group gap={6} wrap="nowrap">
+          <Text size="sm" fw={600}>
+            {title}
+          </Text>
+          <HelpTip text={help} />
+        </Group>
+        <Group gap="xs" wrap="wrap">
+          <Button
+            size="compact-xs"
+            variant="default"
+            disabled={pending}
+            onClick={() => void change(false)}
+          >
+            {chooseLabel}
           </Button>
+          {file && (
+            <Button
+              size="compact-xs"
+              variant="subtle"
+              disabled={pending}
+              onClick={() => void change(true)}
+            >
+              {tr('清除')}
+            </Button>
+          )}
+        </Group>
+      </div>
+      <div className="ui-card-body">
+        <Text size="xs" c={file ? undefined : 'dimmed'} className="path" title={file}>
+          {file ?? tr('尚未指定')}
+        </Text>
+        {error && (
+          <div className="ui-banner is-warning" style={{ marginTop: 8 }}>
+            <Text size="xs">{error}</Text>
+          </div>
         )}
-      </Group>
-      {error && (
-        <Alert color="orange" mt="xs">
-          {error}
-        </Alert>
-      )}
+      </div>
     </section>
   )
 }

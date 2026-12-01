@@ -13,6 +13,9 @@
 
 ## 待查收
 
+- **R-598** 應用程式設定翻新：ApplicationSettings、ExternalProgramSetting、SiteKeys、SourceLanguageSetting 全面改用 .ui-card、.ui-banner 與刪除備份行內 .ui-confirm-bar ｜中｜一般｜無｜領域：shell｜依賴：無
+  驗收：開啟應用程式設定依序切「外觀與語言」、「外部工具」、「網站金鑰」、「備份與還原」，確認皆改用 .ui-card 與柔和 .ui-banner、無舊 Alert 塊，且刪除備份改為行內 .ui-confirm-bar 兩步驟確認
+
 ## 進行中
 
 ## 已核定（未做）

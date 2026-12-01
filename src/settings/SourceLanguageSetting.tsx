@@ -1,4 +1,4 @@
-import { Alert, Checkbox, Group, Text, Tooltip } from '@mantine/core'
+import { Checkbox, Group, Text, Tooltip } from '@mantine/core'
 import { useEffect, useState } from 'react'
 
 import { type LocaleId, localeIds, localeOptions } from '../../shared/locales'
@@ -47,59 +47,68 @@ export function SourceLanguageSetting({ opened, locale }: { opened: boolean; loc
   }
   const dnd = useListDrag(move, pending)
   return (
-    <section className="settings-section" aria-label={tr('外部來源語言')}>
-      <Group gap={4} wrap="nowrap" mb="xs">
-        <Text fw={600}>{tr('外部來源語言')}</Text>
-        <HelpTip text={tr('從網站抓資料時，優先用哪種語言。')} />
-      </Group>
-      <Checkbox
-        label={tr('跟著介面語言')}
-        checked={!custom}
-        disabled={pending}
-        onChange={(event) =>
-          void save(
-            event.currentTarget.checked ? [] : [locale, ...localeIds.filter((id) => id !== locale)]
-          )
-        }
-      />
-      {custom && (
-        <ol className="sort-keys source-language-list" aria-label={tr('語言順序')} {...dnd.list}>
-          {order.map((id, index) => (
-            <li key={id} {...dnd.row(index)} className={'sort-key' + dnd.row(index).className}>
-              <Tooltip
-                label={tr('拖曳或 Alt+↑／↓ 調整順序')}
-                events={{ hover: true, focus: false, touch: false }}
-              >
-                <button
-                  type="button"
-                  className="sort-key-grip"
-                  aria-disabled={pending || undefined}
-                  aria-label={tr('移動語言順序 {0}', nameOf(id))}
-                  {...dnd.grip(index)}
-                  onKeyDown={(e) => {
-                    if (!e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return
-                    e.preventDefault()
-                    move(index, index + (e.key === 'ArrowUp' ? -1 : 1))
-                  }}
+    <section className="ui-card" aria-label={tr('外部來源語言')}>
+      <div className="ui-card-header">
+        <Group gap={6} wrap="nowrap">
+          <Text size="sm" fw={600}>
+            {tr('外部來源語言')}
+          </Text>
+          <HelpTip text={tr('從網站抓資料時，優先用哪種語言。')} />
+        </Group>
+      </div>
+      <div className="ui-card-body">
+        <Checkbox
+          size="xs"
+          label={tr('跟著介面語言')}
+          checked={!custom}
+          disabled={pending}
+          onChange={(event) =>
+            void save(
+              event.currentTarget.checked
+                ? []
+                : [locale, ...localeIds.filter((id) => id !== locale)]
+            )
+          }
+        />
+        {custom && (
+          <ol className="sort-keys source-language-list" aria-label={tr('語言順序')} {...dnd.list}>
+            {order.map((id, index) => (
+              <li key={id} {...dnd.row(index)} className={'sort-key' + dnd.row(index).className}>
+                <Tooltip
+                  label={tr('拖曳或 Alt+↑／↓ 調整順序')}
+                  events={{ hover: true, focus: false, touch: false }}
                 >
-                  <Icon name="grip" size={15} />
-                </button>
-              </Tooltip>
-              <Text size="sm" c="dimmed" w={16} ta="right">
-                {index + 1}
-              </Text>
-              <Text size="sm" ml="xs" style={{ flex: 1 }}>
-                {nameOf(id)}
-              </Text>
-            </li>
-          ))}
-        </ol>
-      )}
-      {error && (
-        <Alert color="orange" mt="xs">
-          {error}
-        </Alert>
-      )}
+                  <button
+                    type="button"
+                    className="sort-key-grip"
+                    aria-disabled={pending || undefined}
+                    aria-label={tr('移動語言順序 {0}', nameOf(id))}
+                    {...dnd.grip(index)}
+                    onKeyDown={(e) => {
+                      if (!e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return
+                      e.preventDefault()
+                      move(index, index + (e.key === 'ArrowUp' ? -1 : 1))
+                    }}
+                  >
+                    <Icon name="grip" size={15} />
+                  </button>
+                </Tooltip>
+                <Text size="xs" c="dimmed" w={16} ta="right">
+                  {index + 1}
+                </Text>
+                <Text size="xs" ml="xs" style={{ flex: 1 }}>
+                  {nameOf(id)}
+                </Text>
+              </li>
+            ))}
+          </ol>
+        )}
+        {error && (
+          <div className="ui-banner is-warning" style={{ marginTop: 8 }}>
+            <Text size="xs">{error}</Text>
+          </div>
+        )}
+      </div>
     </section>
   )
 }

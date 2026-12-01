@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, PasswordInput, Stack, Text } from '@mantine/core'
+import { Badge, Button, Group, PasswordInput, Stack, Text } from '@mantine/core'
 import { useEffect, useRef, useState } from 'react'
 
 import { type KeySite, keySites, type KeyStatus } from '../../shared/keys'
@@ -19,8 +19,12 @@ export function SiteKeys({ opened, focus }: { opened: boolean; focus?: string })
       .catch((reason) => setError(describeError(reason).message))
   }, [opened])
   return (
-    <Stack gap="md">
-      {error && <Alert color="orange">{error}</Alert>}
+    <Stack gap="sm">
+      {error && (
+        <div className="ui-banner is-warning">
+          <Text size="xs">{error}</Text>
+        </div>
+      )}
       {keySites.map((site) => (
         <KeyRow
           key={site.id}
@@ -77,85 +81,87 @@ function KeyRow({
   return (
     <section
       ref={row}
-      className={'settings-section site-key' + (focused ? ' focused' : '')}
+      className={'ui-card site-key' + (focused ? ' focused' : '')}
       aria-label={site.name}
     >
-      <Group justify="space-between" wrap="nowrap">
-        <div>
-          <Group gap={6}>
-            <Text fw={600}>{site.name}</Text>
-            <Badge size="xs" variant="light" color={site.need === 'required' ? 'orange' : 'gray'}>
-              {site.need === 'required' ? tr('必要') : tr('選填')}
-            </Badge>
-          </Group>
-          <Text size="xs" c="dimmed">
-            {tr(site.purpose)}
+      <div className="ui-card-header">
+        <Group gap={6} wrap="wrap">
+          <Text size="sm" fw={600}>
+            {site.name}
           </Text>
-        </div>
-        <Badge variant="light" color={state.color}>
+          <Badge size="xs" variant="light" color={site.need === 'required' ? 'orange' : 'gray'}>
+            {site.need === 'required' ? tr('必要') : tr('選填')}
+          </Badge>
+        </Group>
+        <Badge size="xs" variant="light" color={state.color}>
           {state.label}
         </Badge>
-      </Group>
-      <Stack gap={6} mt="xs">
-        {site.fields.map((field) => (
-          <PasswordInput
-            key={field.id}
-            size="xs"
-            label={tr(field.label) + (field.optional ? ' ' + tr('（選填）') : '')}
-            placeholder={status?.set ? tr('已保存；輸入新的值會取代') : ''}
-            value={values[field.id] ?? ''}
-            disabled={pending}
-            autoComplete="off"
-            onChange={(event) => {
-              const value = event.currentTarget.value
-              setValues((previous) => ({ ...previous, [field.id]: value }))
-            }}
-          />
-        ))}
-      </Stack>
-      <Group gap="xs" mt="xs">
-        <Button
-          size="xs"
-          disabled={pending || !filled}
-          onClick={async () => {
-            if (await call({ action: 'setKey', site: site.id, values })) {
-              setValues({})
-              await call({ action: 'testKey', site: site.id })
-            }
-          }}
-        >
-          {tr('保存並測試')}
-        </Button>
-        <Button
-          size="xs"
-          variant="default"
-          disabled={pending || !status?.set}
-          onClick={() => void call({ action: 'testKey', site: site.id })}
-        >
-          {tr('測試')}
-        </Button>
-        <Button
-          size="xs"
-          variant="subtle"
-          disabled={pending || !status?.set}
-          onClick={() => void call({ action: 'clearKey', site: site.id })}
-        >
-          {tr('清除')}
-        </Button>
-        <Button size="xs" variant="subtle" onClick={() => setHelp((value) => !value)}>
-          {tr('怎麼申請')}
-        </Button>
-      </Group>
-      {help && (
-        <Text size="xs" c="dimmed" mt="xs">
-          {tr(site.steps)}
+      </div>
+      <div className="ui-card-body">
+        <Text size="xs" c="dimmed">
+          {tr(site.purpose)}
         </Text>
-      )}
-      {message && (
-        <Alert color="orange" mt="xs">
-          {message}
-        </Alert>
-      )}
+        <Stack gap={6} mt="xs">
+          {site.fields.map((field) => (
+            <PasswordInput
+              key={field.id}
+              size="xs"
+              label={tr(field.label) + (field.optional ? ' ' + tr('（選填）') : '')}
+              placeholder={status?.set ? tr('已保存；輸入新的值會取代') : ''}
+              value={values[field.id] ?? ''}
+              disabled={pending}
+              autoComplete="off"
+              onChange={(event) => {
+                const value = event.currentTarget.value
+                setValues((previous) => ({ ...previous, [field.id]: value }))
+              }}
+            />
+          ))}
+        </Stack>
+        <Group gap="xs" mt="xs" wrap="wrap">
+          <Button
+            size="compact-xs"
+            disabled={pending || !filled}
+            onClick={async () => {
+              if (await call({ action: 'setKey', site: site.id, values })) {
+                setValues({})
+                await call({ action: 'testKey', site: site.id })
+              }
+            }}
+          >
+            {tr('保存並測試')}
+          </Button>
+          <Button
+            size="compact-xs"
+            variant="default"
+            disabled={pending || !status?.set}
+            onClick={() => void call({ action: 'testKey', site: site.id })}
+          >
+            {tr('測試')}
+          </Button>
+          <Button
+            size="compact-xs"
+            variant="subtle"
+            disabled={pending || !status?.set}
+            onClick={() => void call({ action: 'clearKey', site: site.id })}
+          >
+            {tr('清除')}
+          </Button>
+          <Button size="compact-xs" variant="subtle" onClick={() => setHelp((value) => !value)}>
+            {tr('怎麼申請')}
+          </Button>
+        </Group>
+        {help && (
+          <Text size="xs" c="dimmed" mt="xs">
+            {tr(site.steps)}
+          </Text>
+        )}
+        {message && (
+          <div className="ui-banner is-warning" style={{ marginTop: 8 }}>
+            <Text size="xs">{message}</Text>
+          </div>
+        )}
+      </div>
     </section>
   )
 }

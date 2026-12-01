@@ -18,7 +18,7 @@ const writeUndo = (value?: { id: string; at: string }) => {
     // Without storage the way back is simply not offered.
   }
 }
-import { Alert, Button, Checkbox, Group, Modal, Select, Stack, Tabs, Text } from '@mantine/core'
+import { Button, Checkbox, Group, Modal, Select, Stack, Tabs, Text } from '@mantine/core'
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -62,6 +62,7 @@ export function ApplicationSettings({
   const [restoreSettings, setRestoreSettings] = useState(true)
   const [restoreProjects, setRestoreProjects] = useState<string[]>([])
   const [backups, setBackups] = useState<BackupEntry[]>([])
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [undo, setUndo] = useState(readUndo)
   const [applied, setApplied] = useState(false)
   useEffect(() => {
@@ -72,6 +73,7 @@ export function ApplicationSettings({
     if (opened) {
       setError('')
       setRestorePreview(undefined)
+      setConfirmDeleteId(null)
       void act({ action: 'listBackups' }).then((result) => setBackups(result?.backups ?? []))
       setUndo(readUndo())
       setApplied(false)
@@ -114,7 +116,7 @@ export function ApplicationSettings({
     if (result?.backups) setBackups(result.backups)
   }
   const removeBackup = async (entry: BackupEntry) => {
-    if (!window.confirm(tr('刪除 {0} 的備份？刪除後無法復原。', when(entry.createdAt)))) return
+    setConfirmDeleteId(null)
     const result = await act({ action: 'deleteBackup', id: entry.id })
     if (result?.backups) setBackups(result.backups)
   }
@@ -222,256 +224,327 @@ export function ApplicationSettings({
             />
           </Stack>
         </Tabs.Panel>
-        <Tabs.Panel value="general" pt="lg">
-          <Select
-            label={tr('介面語言')}
-            data={localeOptions}
-            value={appearance.locale}
-            allowDeselect={false}
-            disabled={!appearance.ready || saving || !!appearance.error}
-            onChange={(value) => value && void apply(appearance.theme, value as LocaleId)}
-            mb="xl"
-          />
-          <Group gap={4} mb="lg" wrap="nowrap">
-            <Text fw={600} size="sm">
-              {tr('介面風格')}
-            </Text>
-          </Group>
-          <div className="theme-options" role="group" aria-label={tr('介面主題')}>
-            {themes.map((theme) => (
-              <button
-                type="button"
-                key={theme.id}
-                className={'theme-option' + (appearance.theme === theme.id ? ' selected' : '')}
-                aria-label={tr(theme.name) + ' ' + tr('主題')}
-                aria-pressed={appearance.theme === theme.id}
-                disabled={!appearance.ready || saving || !!appearance.error}
-                onClick={() => void apply(theme.id, appearance.locale)}
-              >
-                <span className="theme-sample" data-preview={theme.id} aria-hidden="true">
-                  <span className="sample-title">
-                    <Icon name="book" size={12} />
-                    <i />
-                    <Icon name="settings" size={11} />
-                  </span>
-                  <span className="sample-body">
-                    <span className="sample-sidebar">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                    <span className="sample-cards">
-                      <i />
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                    <span className="sample-panel">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  </span>
-                </span>
-                <span className="theme-option-heading">
-                  <strong>{tr(theme.name)}</strong>
-                  <span className="theme-choice">
-                    {appearance.theme === theme.id && <Icon name="check" size={15} />}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-          {(error || appearance.error) && (
-            <Alert color="red" mt="md" title={tr('無法套用')}>
-              {error || appearance.error}
-            </Alert>
-          )}
-          <Text size="xs" c="dimmed" mt="md" role="status">
-            {applied ? tr('已套用') : ''}
-          </Text>
+        <Tabs.Panel value="general" pt="md">
           <Stack gap="sm">
+            <section className="ui-card">
+              <div className="ui-card-header">
+                <Text size="sm" fw={600}>
+                  {tr('外觀與語言')}
+                </Text>
+                <Text size="xs" c="dimmed" role="status">
+                  {applied ? tr('已套用') : ''}
+                </Text>
+              </div>
+              <div className="ui-card-body">
+                <Stack gap="md">
+                  <Select
+                    size="sm"
+                    label={tr('介面語言')}
+                    data={localeOptions}
+                    value={appearance.locale}
+                    allowDeselect={false}
+                    disabled={!appearance.ready || saving || !!appearance.error}
+                    onChange={(value) => value && void apply(appearance.theme, value as LocaleId)}
+                  />
+                  <div>
+                    <Text fw={600} size="sm" mb="xs">
+                      {tr('介面風格')}
+                    </Text>
+                    <div className="theme-options" role="group" aria-label={tr('介面主題')}>
+                      {themes.map((theme) => (
+                        <button
+                          type="button"
+                          key={theme.id}
+                          className={
+                            'theme-option' + (appearance.theme === theme.id ? ' selected' : '')
+                          }
+                          aria-label={tr(theme.name) + ' ' + tr('主題')}
+                          aria-pressed={appearance.theme === theme.id}
+                          disabled={!appearance.ready || saving || !!appearance.error}
+                          onClick={() => void apply(theme.id, appearance.locale)}
+                        >
+                          <span className="theme-sample" data-preview={theme.id} aria-hidden="true">
+                            <span className="sample-title">
+                              <Icon name="book" size={12} />
+                              <i />
+                              <Icon name="settings" size={11} />
+                            </span>
+                            <span className="sample-body">
+                              <span className="sample-sidebar">
+                                <i />
+                                <i />
+                                <i />
+                              </span>
+                              <span className="sample-cards">
+                                <i />
+                                <i />
+                                <i />
+                                <i />
+                              </span>
+                              <span className="sample-panel">
+                                <i />
+                                <i />
+                                <i />
+                              </span>
+                            </span>
+                          </span>
+                          <span className="theme-option-heading">
+                            <strong>{tr(theme.name)}</strong>
+                            <span className="theme-choice">
+                              {appearance.theme === theme.id && <Icon name="check" size={15} />}
+                            </span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {(error || appearance.error) && (
+                    <div className="ui-banner is-danger">
+                      <Stack gap={2}>
+                        <Text size="xs" fw={600}>
+                          {tr('無法套用')}
+                        </Text>
+                        <Text size="xs">{error || appearance.error}</Text>
+                      </Stack>
+                    </div>
+                  )}
+                </Stack>
+              </div>
+            </section>
             <SourceLanguageSetting opened={opened} locale={appearance.savedLocale} />
           </Stack>
         </Tabs.Panel>
-        <Tabs.Panel value="data" pt="lg">
-          <Stack gap="lg">
-            <Text size="xs" c="dimmed">
-              {tr('僅備份應用程式設定、專案配置與記錄，不會複製你的原始檔案。')}
-            </Text>
-            <section className="settings-section">
-              {undo && !restorePreview && (
-                <Alert color="blue" my="sm" className="restore-undo">
-                  <Group justify="space-between" gap="xs">
-                    <Text size="sm">{tr('已從 {0} 的備份還原設定。', when(undo.at))}</Text>
-                    <Group gap="xs" wrap="nowrap">
-                      <Button
-                        size="compact-sm"
-                        variant="subtle"
-                        disabled={saving}
-                        onClick={() => {
-                          writeUndo()
-                          setUndo(undefined)
-                        }}
-                      >
-                        {tr('知道了')}
-                      </Button>
-                      <Button
-                        size="compact-sm"
-                        loading={saving}
-                        disabled={busy}
-                        onClick={() => void undoRestore()}
-                      >
-                        {tr('回到還原之前')}
-                      </Button>
-                    </Group>
-                  </Group>
-                </Alert>
-              )}
-              <Group justify="space-between" gap="xs">
-                <Button disabled={busy || !!restorePreview} onClick={() => void createBackup()}>
-                  {tr('建立備份')}
-                </Button>
-                <Button
-                  variant="default"
-                  disabled={busy || !!restorePreview}
-                  onClick={() => void chooseBackup()}
-                >
-                  {tr('從檔案還原')}
-                </Button>
-              </Group>
-              {restorePreview ? (
-                <Stack gap="sm" mt="md" className="restore-preview">
-                  <Text fw={600}>{tr('從 {0} 的備份還原', when(restorePreview.createdAt))}</Text>
-                  <Text size="sm" c="dimmed">
-                    {tr('勾選要還原的項目。已經有資訊的資料夾會保留現在的內容，不會被覆蓋。')}
-                  </Text>
-                  {restorePreview.settings && (
-                    <Checkbox
-                      label={tr('設定（群組、最愛、主題、語言）')}
-                      description={tr('會取代目前的設定；還原後可以按「回到還原之前」退回。')}
-                      checked={restoreSettings}
-                      disabled={busy}
-                      onChange={(event) => setRestoreSettings(event.currentTarget.checked)}
-                    />
-                  )}
-                  {restorePreview.projects.map((item) => (
-                    <Group
-                      key={item.projectId}
-                      justify="space-between"
-                      wrap="nowrap"
-                      align="flex-start"
-                    >
-                      <Checkbox
-                        label={item.name}
-                        description={
-                          <>
-                            <span className="path">{item.root}</span>
-                            <br />
-                            {item.state === 'ready'
-                              ? tr('找到資料夾')
-                              : item.state === 'missing'
-                                ? tr('找不到這個資料夾，請選擇它現在的位置或略過。')
-                                : item.message}
-                          </>
-                        }
-                        checked={restoreProjects.includes(item.projectId)}
-                        disabled={busy || item.state !== 'ready'}
-                        onChange={(event) => {
-                          const on = event.currentTarget.checked
-                          setRestoreProjects((list) =>
-                            on
-                              ? [...list, item.projectId]
-                              : list.filter((id) => id !== item.projectId)
-                          )
-                        }}
-                      />
-                      {item.state !== 'ready' && (
+        <Tabs.Panel value="data" pt="md">
+          <Stack gap="sm">
+            <div className="ui-banner is-safe">
+              <Icon name="shield" size={15} />
+              <Text size="xs">
+                {tr('僅備份應用程式設定、專案配置與記錄，不會複製你的原始檔案。')}
+              </Text>
+            </div>
+            <section className="ui-card">
+              <div className="ui-card-header">
+                <Text size="sm" fw={600}>
+                  {tr('備份與還原')}
+                </Text>
+                <Group gap="xs" wrap="wrap">
+                  <Button
+                    size="xs"
+                    disabled={busy || !!restorePreview}
+                    onClick={() => void createBackup()}
+                  >
+                    {tr('建立備份')}
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="default"
+                    disabled={busy || !!restorePreview}
+                    onClick={() => void chooseBackup()}
+                  >
+                    {tr('從檔案還原')}
+                  </Button>
+                </Group>
+              </div>
+              <div className="ui-card-body">
+                {undo && !restorePreview && (
+                  <div className="ui-banner is-info restore-undo" style={{ marginBottom: 12 }}>
+                    <Group justify="space-between" gap="xs" style={{ width: '100%' }}>
+                      <Text size="xs">{tr('已從 {0} 的備份還原設定。', when(undo.at))}</Text>
+                      <Group gap="xs" wrap="wrap">
                         <Button
-                          size="xs"
-                          variant="default"
-                          disabled={busy}
-                          onClick={() => void locate(item.projectId)}
-                        >
-                          {tr('選擇新位置')}
-                        </Button>
-                      )}
-                    </Group>
-                  ))}
-                  <Group justify="flex-end">
-                    <Button
-                      variant="default"
-                      disabled={busy}
-                      onClick={() => setRestorePreview(undefined)}
-                    >
-                      {tr('取消')}
-                    </Button>
-                    <Button
-                      loading={busy}
-                      disabled={
-                        !restoreProjects.length &&
-                        !(restoreSettings && restorePreview.settings !== undefined)
-                      }
-                      onClick={() => void applyRestore()}
-                    >
-                      {tr('還原勾選的項目')}
-                    </Button>
-                  </Group>
-                </Stack>
-              ) : backups.length ? (
-                <ul className="backup-list" aria-label={tr('備份清單')}>
-                  {backups.map((entry) => (
-                    <li key={entry.id} className="backup-row">
-                      <div className="backup-row-text">
-                        <Text size="sm">{when(entry.createdAt)}</Text>
-                        <Text size="xs" c="dimmed">
-                          {entry.label === 'auto' ? tr('還原前自動備份') : tr('手動備份')} ·{' '}
-                          {tr('{0} 個專案', entry.projects)} · {size(entry.size)}
-                        </Text>
-                      </div>
-                      <Group gap={4} wrap="nowrap">
-                        <Button
-                          size="compact-sm"
-                          variant="default"
-                          aria-label={tr('還原 {0} 的備份', when(entry.createdAt))}
-                          disabled={busy}
-                          onClick={() => void chooseBackup(entry.id)}
-                        >
-                          {tr('還原')}
-                        </Button>
-                        <Button
-                          size="compact-sm"
+                          size="compact-xs"
                           variant="subtle"
-                          aria-label={tr('匯出 {0} 的備份', when(entry.createdAt))}
-                          disabled={busy}
-                          onClick={() => void act({ action: 'exportBackup', id: entry.id })}
+                          disabled={saving}
+                          onClick={() => {
+                            writeUndo()
+                            setUndo(undefined)
+                          }}
                         >
-                          {tr('匯出')}
+                          {tr('知道了')}
                         </Button>
                         <Button
-                          size="compact-sm"
-                          variant="subtle"
-                          color="red"
-                          aria-label={tr('刪除 {0} 的備份', when(entry.createdAt))}
+                          size="compact-xs"
+                          loading={saving}
                           disabled={busy}
-                          onClick={() => void removeBackup(entry)}
+                          onClick={() => void undoRestore()}
                         >
-                          {tr('刪除')}
+                          {tr('回到還原之前')}
                         </Button>
                       </Group>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <Text size="sm" c="dimmed" mt="md">
-                  {tr('還沒有備份。')}
-                </Text>
-              )}
-              {error && (
-                <Alert color="red" mt="md">
-                  {error}
-                </Alert>
-              )}
+                    </Group>
+                  </div>
+                )}
+                {restorePreview ? (
+                  <Stack gap="sm" className="restore-preview">
+                    <Text size="sm" fw={600}>
+                      {tr('從 {0} 的備份還原', when(restorePreview.createdAt))}
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      {tr('勾選要還原的項目。已經有資訊的資料夾會保留現在的內容，不會被覆蓋。')}
+                    </Text>
+                    {restorePreview.settings && (
+                      <Checkbox
+                        size="xs"
+                        label={tr('設定（群組、最愛、主題、語言）')}
+                        description={tr('會取代目前的設定；還原後可以按「回到還原之前」退回。')}
+                        checked={restoreSettings}
+                        disabled={busy}
+                        onChange={(event) => setRestoreSettings(event.currentTarget.checked)}
+                      />
+                    )}
+                    {restorePreview.projects.map((item) => (
+                      <Group
+                        key={item.projectId}
+                        justify="space-between"
+                        wrap="wrap"
+                        align="flex-start"
+                        gap="xs"
+                      >
+                        <Checkbox
+                          size="xs"
+                          label={item.name}
+                          description={
+                            <>
+                              <span className="path">{item.root}</span>
+                              <br />
+                              {item.state === 'ready'
+                                ? tr('找到資料夾')
+                                : item.state === 'missing'
+                                  ? tr('找不到這個資料夾，請選擇它現在的位置或略過。')
+                                  : item.message}
+                            </>
+                          }
+                          checked={restoreProjects.includes(item.projectId)}
+                          disabled={busy || item.state !== 'ready'}
+                          onChange={(event) => {
+                            const on = event.currentTarget.checked
+                            setRestoreProjects((list) =>
+                              on
+                                ? [...list, item.projectId]
+                                : list.filter((id) => id !== item.projectId)
+                            )
+                          }}
+                        />
+                        {item.state !== 'ready' && (
+                          <Button
+                            size="compact-xs"
+                            variant="default"
+                            disabled={busy}
+                            onClick={() => void locate(item.projectId)}
+                          >
+                            {tr('選擇新位置')}
+                          </Button>
+                        )}
+                      </Group>
+                    ))}
+                    <Group justify="flex-end" gap="xs">
+                      <Button
+                        size="xs"
+                        variant="default"
+                        disabled={busy}
+                        onClick={() => setRestorePreview(undefined)}
+                      >
+                        {tr('取消')}
+                      </Button>
+                      <Button
+                        size="xs"
+                        loading={busy}
+                        disabled={
+                          !restoreProjects.length &&
+                          !(restoreSettings && restorePreview.settings !== undefined)
+                        }
+                        onClick={() => void applyRestore()}
+                      >
+                        {tr('還原勾選的項目')}
+                      </Button>
+                    </Group>
+                  </Stack>
+                ) : backups.length ? (
+                  <ul className="backup-list" aria-label={tr('備份清單')}>
+                    {backups.map((entry) => (
+                      <li key={entry.id} className="backup-row">
+                        <div className="backup-row-main">
+                          <div className="backup-row-text">
+                            <Text size="sm">{when(entry.createdAt)}</Text>
+                            <Text size="xs" c="dimmed">
+                              {entry.label === 'auto' ? tr('還原前自動備份') : tr('手動備份')} ·{' '}
+                              {tr('{0} 個專案', entry.projects)} · {size(entry.size)}
+                            </Text>
+                          </div>
+                          <Group gap={4} wrap="wrap">
+                            <Button
+                              size="compact-xs"
+                              variant="default"
+                              aria-label={tr('還原 {0} 的備份', when(entry.createdAt))}
+                              disabled={busy}
+                              onClick={() => void chooseBackup(entry.id)}
+                            >
+                              {tr('還原')}
+                            </Button>
+                            <Button
+                              size="compact-xs"
+                              variant="subtle"
+                              aria-label={tr('匯出 {0} 的備份', when(entry.createdAt))}
+                              disabled={busy}
+                              onClick={() => void act({ action: 'exportBackup', id: entry.id })}
+                            >
+                              {tr('匯出')}
+                            </Button>
+                            <Button
+                              size="compact-xs"
+                              variant="subtle"
+                              color="red"
+                              aria-label={tr('刪除 {0} 的備份', when(entry.createdAt))}
+                              disabled={busy}
+                              onClick={() =>
+                                setConfirmDeleteId((current) =>
+                                  current === entry.id ? null : entry.id
+                                )
+                              }
+                            >
+                              {tr('刪除')}
+                            </Button>
+                          </Group>
+                        </div>
+                        {confirmDeleteId === entry.id && (
+                          <div className="ui-confirm-bar">
+                            <Text size="xs">
+                              {tr('刪除 {0} 的備份？刪除後無法復原。', when(entry.createdAt))}
+                            </Text>
+                            <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+                              <Button
+                                size="compact-xs"
+                                variant="default"
+                                disabled={busy}
+                                onClick={() => setConfirmDeleteId(null)}
+                              >
+                                {tr('取消')}
+                              </Button>
+                              <Button
+                                size="compact-xs"
+                                color="red"
+                                disabled={busy}
+                                onClick={() => void removeBackup(entry)}
+                              >
+                                {tr('刪除')}
+                              </Button>
+                            </Group>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <Text size="xs" c="dimmed">
+                    {tr('還沒有備份。')}
+                  </Text>
+                )}
+                {error && (
+                  <div className="ui-banner is-danger" style={{ marginTop: 10 }}>
+                    <Text size="xs">{error}</Text>
+                  </div>
+                )}
+              </div>
             </section>
           </Stack>
         </Tabs.Panel>
