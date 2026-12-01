@@ -1,5 +1,4 @@
 import {
-  Alert,
   Badge,
   Button,
   Group,
@@ -753,42 +752,57 @@ export function FolderPanel({
           )}
         </button>
         {(row.error || row.readonly || row.stopped) && (
-          <Badge color={row.error ? 'red' : 'orange'}>
+          <Badge size="xs" variant="light" color={row.error ? 'red' : 'orange'}>
             {row.error ? tr('需要處理') : row.readonly ? tr('受保護') : tr('已停止記錄')}
           </Badge>
         )}
       </div>
-      {row.error && <Alert color="orange">{tr(row.error)}</Alert>}
-      {error && (
-        <Alert color="orange" withCloseButton onClose={() => setError('')}>
-          {error}
-        </Alert>
+      {row.error && (
+        <div className="ui-banner is-warning">
+          <Text size="xs">{tr(row.error)}</Text>
+        </div>
       )}
-      {/* R-508: only while it is still a question; a confirmed game or tool is settled. */}
+      {error && (
+        <div className="ui-banner is-warning" style={{ justifyContent: 'space-between' }}>
+          <Text size="xs">{error}</Text>
+          <TipIconButton
+            label={tr('關閉')}
+            size="xs"
+            variant="subtle"
+            color="gray"
+            onClick={() => setError('')}
+          >
+            <Icon name="close" size={13} />
+          </TipIconButton>
+        </div>
+      )}
+      {/* R-508 / R-595: only while it is still a question; a confirmed game or tool is settled. */}
       {!isGame && row.boundary && row.record?.details?.boundary?.state !== 'root' && (
-        <Alert color="blue" className="folder-boundary-note">
-          <Text size="sm">
-            {row.boundary.tool
-              ? tr('偵測到工具（程式），為了保護內部檔案，不會在裡面建立資訊。')
-              : tr('偵測到遊戲，為了保護內部檔案，不會在裡面建立資訊。')}
-          </Text>
-          <Group gap="xs" mt="xs">
-            <Button size="compact-sm" disabled={disabled} onClick={() => boundary('root')}>
-              {tr('確認為遊戲主資料夾')}
-            </Button>
-            <Button
-              size="compact-sm"
-              variant="default"
-              disabled={disabled}
-              onClick={() => boundary('not-game')}
-            >
-              {tr('這不是遊戲目錄')}
-            </Button>
-            <Button size="compact-sm" variant="subtle" onClick={() => setTab('advanced')}>
-              {tr('更多選項')}
-            </Button>
-          </Group>
-        </Alert>
+        <div className="ui-banner is-info folder-boundary-note">
+          <Stack gap={6} style={{ width: '100%' }}>
+            <Text size="xs">
+              {row.boundary.tool
+                ? tr('偵測到工具（程式），為了保護內部檔案，不會在裡面建立資訊。')
+                : tr('偵測到遊戲，為了保護內部檔案，不會在裡面建立資訊。')}
+            </Text>
+            <Group gap="xs">
+              <Button size="compact-xs" disabled={disabled} onClick={() => boundary('root')}>
+                {tr('確認為遊戲主資料夾')}
+              </Button>
+              <Button
+                size="compact-xs"
+                variant="default"
+                disabled={disabled}
+                onClick={() => boundary('not-game')}
+              >
+                {tr('這不是遊戲目錄')}
+              </Button>
+              <Button size="compact-xs" variant="subtle" onClick={() => setTab('advanced')}>
+                {tr('更多選項')}
+              </Button>
+            </Group>
+          </Stack>
+        </div>
       )}
       {/* R-541: compact single-line collapsible "still to add" bar. */}
       {todo.length > 0 && (
@@ -802,8 +816,8 @@ export function FolderPanel({
           <Stack gap={6} mt={8}>
             {todo.map((item) => (
               <Group key={item.key} justify="space-between" wrap="nowrap" gap="xs">
-                <Text size="sm">{item.text}</Text>
-                <Button size="compact-sm" variant="light" onClick={item.go}>
+                <Text size="xs">{item.text}</Text>
+                <Button size="compact-xs" variant="light" onClick={item.go}>
                   {item.button}
                 </Button>
               </Group>

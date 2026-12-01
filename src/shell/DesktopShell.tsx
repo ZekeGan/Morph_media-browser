@@ -370,7 +370,13 @@ export function DesktopShell(props: Props) {
         aria-label={tr('開啟專案 {0}', title(p))}
         onClick={() => selectFromSidebar(p.projectId)}
       >
-        <span className="project-mark">{p.error ? '!' : <Icon name="folder" />}</span>
+        <span className="project-mark">
+          {p.error ? (
+            <span className="ui-dot is-warning" aria-hidden="true" />
+          ) : (
+            <Icon name="folder" size={14} />
+          )}
+        </span>
         <span className="project-name">{title(p)}</span>
       </button>
       <div
@@ -378,6 +384,7 @@ export function DesktopShell(props: Props) {
       >
         <TipIconButton
           label={placements[p.projectId].favorite ? tr('取消最愛') : tr('加入最愛')}
+          size="xs"
           variant="subtle"
           color={placements[p.projectId].favorite ? undefined : 'gray'}
           aria-label={`${placements[p.projectId].favorite ? tr('取消最愛') : tr('加入最愛')} ${title(p)}`}
@@ -390,7 +397,7 @@ export function DesktopShell(props: Props) {
             })
           }
         >
-          <Icon name="heart" filled={placements[p.projectId].favorite} />
+          <Icon name="heart" size={14} filled={placements[p.projectId].favorite} />
         </TipIconButton>
         <Menu
           position="right-start"
@@ -402,12 +409,13 @@ export function DesktopShell(props: Props) {
         >
           <Menu.Target>
             <ActionIcon
+              size="xs"
               aria-label={tr('專案選單 {0}', title(p))}
               variant="subtle"
               color="gray"
               disabled={locked}
             >
-              <Icon name="more" />
+              <Icon name="more" size={14} />
             </ActionIcon>
           </Menu.Target>
           <Menu.Dropdown>
