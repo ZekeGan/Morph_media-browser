@@ -51,7 +51,11 @@ export function FolderImages({
   const details = row.record?.details
   // Pictures the main process could not find (no image in the folder): shown as empty instead of a broken image.
   const [missing, setMissing] = useState<string[]>([])
-  useEffect(() => setMissing([]), [row.rowId])
+  const [confirmDelete, setConfirmDelete] = useState<{ assetId: string; name: string } | null>(null)
+  useEffect(() => {
+    setMissing([])
+    setConfirmDelete(null)
+  }, [row.rowId])
   const key = (cell: Cell) => cell.attributeId ?? cell.cellId
   // "Card picture 1", "Details picture 2": numbered within the card and within the details panel.
   const names = new Map(
@@ -101,27 +105,15 @@ export function FolderImages({
     ),
     ...(coverAsset?.assetId === assetId ? [tr('封面')] : []),
   ]
-  // Confirm first, naming every place that shows the picture; the file and all references go in one write.
-  const deleteImage = (assetId: string, name: string) => {
-    const used = [
-      ...imageCells.flatMap(({ cell }) =>
-        details?.cellImages?.[key(cell)] === assetId ? [names.get(cell.cellId)!] : []
-      ),
-      ...(details?.bannerAssetId === assetId ? [tr('封面')] : []),
-    ]
-    if (
-      !window.confirm(
-        tr('刪除已保存的圖片「{name}」？').replace('{name}', name) +
-          (used.length
-            ? '\n' +
-              tr('正在使用：{places}，刪除後會一併清除。').replace('{places}', used.join('、'))
-            : '') +
-          '\n' +
-          tr('只刪除此資料夾內保存的副本，原始檔案不受影響。')
-      )
-    ) {
-      return
-    }
+  // Confirm inline, naming every place that shows the picture; the file and all references go in one write (R-593).
+  const deleteTargets = (assetId: string) => [
+    ...imageCells.flatMap(({ cell }) =>
+      details?.cellImages?.[key(cell)] === assetId ? [names.get(cell.cellId)!] : []
+    ),
+    ...(details?.bannerAssetId === assetId ? [tr('封面')] : []),
+  ]
+  const executeDeleteImage = (assetId: string) => {
+    setConfirmDelete(null)
     void run({ action: 'deleteImage', rowId: row.rowId, revision: row.record!.revision, assetId })
   }
   // One thumbnail that opens a menu: pick a saved image, import a new one, or clear the choice. With nothing chosen it
@@ -203,136 +195,198 @@ export function FolderImages({
     )
   }
   return (
-    <Stack>
+    <Stack gap="sm">
       {!!row.record && (
-        <section className="settings-section image-cover">
-          <Group gap="xs" align="center">
-            <Text fw={600}>{tr('封面')}</Text>
+        <section className="ui-card image-cover">
+          <div className="ui-card-header">
+            <Group gap={6} align="center">
+              <Icon name="image" size={14} />
+              <Text size="sm" fw={600}>
+                {tr('封面')}
+              </Text>
+            </Group>
             {applied && (
               <span className="applied-pill" role="status">
                 <Icon name="check" size={12} />
                 {tr('已套用')}
               </span>
             )}
-          </Group>
-          <Text size="xs" c="dimmed" mb="sm">
-            {coverSource}
-          </Text>
-          {imageChooser({
-            label: tr('封面圖片'),
-            current: coverAsset?.assetId,
-            fallback: autoCover,
-            onPick: (assetId) =>
-              void run({
-                action: 'banner',
-                rowId: row.rowId,
-                revision: row.record!.revision,
-                assetId,
-              }).then((r) => r && onApplied?.()),
-            // An imported picture becomes the cover right away (the same as picking it from the list).
-            onImport: async () => {
-              const result = await act({
-                action: 'image',
-                rowId: row.rowId,
-                revision: row.record!.revision,
-              })
-              const next =
-                result && !result.cancelled
-                  ? result.snapshot.structure?.find((r) => r.rowId === row.rowId)?.record
-                  : undefined
-              const asset = next?.assets.at(-1)
-              if (next && asset) {
-                const updated = await run({
+          </div>
+          <div className="ui-card-body">
+            <Text size="xs" c="dimmed" mb="xs">
+              {coverSource}
+            </Text>
+            {imageChooser({
+              label: tr('封面圖片'),
+              current: coverAsset?.assetId,
+              fallback: autoCover,
+              onPick: (assetId) =>
+                void run({
                   action: 'banner',
                   rowId: row.rowId,
-                  revision: next.revision,
-                  assetId: asset.assetId,
+                  revision: row.record!.revision,
+                  assetId,
+                }).then((r) => r && onApplied?.()),
+              // An imported picture becomes the cover right away (the same as picking it from the list).
+              onImport: async () => {
+                const result = await act({
+                  action: 'image',
+                  rowId: row.rowId,
+                  revision: row.record!.revision,
                 })
-                if (updated) onApplied?.()
-              }
-            },
-          })}
-          <ImageUrlImport row={row} run={run} disabled={disabled || locked} />
+                const next =
+                  result && !result.cancelled
+                    ? result.snapshot.structure?.find((r) => r.rowId === row.rowId)?.record
+                    : undefined
+                const asset = next?.assets.at(-1)
+                if (next && asset) {
+                  const updated = await run({
+                    action: 'banner',
+                    rowId: row.rowId,
+                    revision: next.revision,
+                    assetId: asset.assetId,
+                  })
+                  if (updated) onApplied?.()
+                }
+              },
+            })}
+            <ImageUrlImport row={row} run={run} disabled={disabled || locked} />
+          </div>
         </section>
       )}
       {others.length > 0 && (
-        <section className="settings-section image-others">
-          <Text fw={600} mb="sm">
-            {tr('版面上的其他圖片')}
-          </Text>
-          <div className="image-slots">
-            {others.map(({ cell }) => {
-              const name = names.get(cell.cellId)!
-              return (
-                <div className="image-slot" key={cell.cellId} data-cell-id={cell.cellId}>
-                  <Text size="sm" fw={500}>
-                    {name}
-                  </Text>
-                  <Text size="xs" c="dimmed" mb={6}>
-                    {fallbackText(cell)}
-                  </Text>
-                  {imageChooser({
-                    label: name,
-                    current: details?.cellImages?.[key(cell)],
-                    fallback: fallbackOf(cell),
-                    onPick: (assetId) =>
-                      void run({
-                        action: 'cellImage',
-                        rowId: row.rowId,
-                        revision: row.record!.revision,
-                        cellId: cell.cellId,
-                        assetId,
-                      }),
-                    onImport: () =>
-                      void act({
-                        action: 'image',
-                        rowId: row.rowId,
-                        revision: row.record!.revision,
-                        cellId: cell.cellId,
-                      }),
-                    onClear: () =>
-                      void run({
-                        action: 'cellImage',
-                        rowId: row.rowId,
-                        revision: row.record!.revision,
-                        cellId: cell.cellId,
-                        assetId: null,
-                      }),
-                  })}
-                </div>
-              )
-            })}
+        <section className="ui-card image-others">
+          <div className="ui-card-header">
+            <Text size="sm" fw={600}>
+              {tr('版面上的其他圖片')}
+            </Text>
+          </div>
+          <div className="ui-card-body">
+            <div className="image-slots">
+              {others.map(({ cell }) => {
+                const name = names.get(cell.cellId)!
+                return (
+                  <div className="image-slot" key={cell.cellId} data-cell-id={cell.cellId}>
+                    <Text size="xs" fw={600}>
+                      {name}
+                    </Text>
+                    <Text size="xs" c="dimmed" mb={6}>
+                      {fallbackText(cell)}
+                    </Text>
+                    {imageChooser({
+                      label: name,
+                      current: details?.cellImages?.[key(cell)],
+                      fallback: fallbackOf(cell),
+                      onPick: (assetId) =>
+                        void run({
+                          action: 'cellImage',
+                          rowId: row.rowId,
+                          revision: row.record!.revision,
+                          cellId: cell.cellId,
+                          assetId,
+                        }),
+                      onImport: () =>
+                        void act({
+                          action: 'image',
+                          rowId: row.rowId,
+                          revision: row.record!.revision,
+                          cellId: cell.cellId,
+                        }),
+                      onClear: () =>
+                        void run({
+                          action: 'cellImage',
+                          rowId: row.rowId,
+                          revision: row.record!.revision,
+                          cellId: cell.cellId,
+                          assetId: null,
+                        }),
+                    })}
+                  </div>
+                )
+              })}
+            </div>
           </div>
         </section>
       )}
       {!!assets.length && (
-        <section className="settings-section image-library">
-          <Text fw={600} mb="xs">
-            {tr('圖片庫')}（{assets.length}）
-          </Text>
-          <div className="images">
-            {assets.map((a) => {
-              const used = usedBy(a.assetId)
-              return (
-                <figure key={a.assetId}>
-                  <img src={'media://asset/' + row.rowId + '/' + a.assetId} alt={a.originalName} />
-                  <figcaption>{a.originalName}</figcaption>
-                  <small className="muted">
-                    {used.length ? tr('用於：{0}', used.join('、')) : tr('未使用')}
-                  </small>
+        <section className="ui-card image-library">
+          <div className="ui-card-header">
+            <Text size="sm" fw={600}>
+              {tr('圖片庫')}（{assets.length}）
+            </Text>
+          </div>
+          <div className="ui-card-body">
+            <div className="images">
+              {assets.map((a) => {
+                const used = usedBy(a.assetId)
+                return (
+                  <figure key={a.assetId}>
+                    <img
+                      src={'media://asset/' + row.rowId + '/' + a.assetId}
+                      alt={a.originalName}
+                    />
+                    <figcaption>{a.originalName}</figcaption>
+                    <small className="muted">
+                      {used.length ? tr('用於：{0}', used.join('、')) : tr('未使用')}
+                    </small>
+                    <Button
+                      variant="subtle"
+                      color="red"
+                      size="compact-xs"
+                      aria-label={tr('刪除圖片 ') + a.originalName}
+                      disabled={disabled || locked}
+                      onClick={() =>
+                        setConfirmDelete((current) =>
+                          current?.assetId === a.assetId
+                            ? null
+                            : { assetId: a.assetId, name: a.originalName }
+                        )
+                      }
+                    >
+                      {tr('刪除圖片')}
+                    </Button>
+                  </figure>
+                )
+              })}
+            </div>
+            {confirmDelete && (
+              <div className="ui-confirm-bar" style={{ marginTop: 10 }}>
+                <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
+                  <Text size="xs" fw={600}>
+                    {tr('刪除已保存的圖片「{name}」？').replace('{name}', confirmDelete.name)}
+                  </Text>
+                  {deleteTargets(confirmDelete.assetId).length > 0 && (
+                    <Text size="xs" c="dimmed">
+                      {tr('正在使用：{places}，刪除後會一併清除。').replace(
+                        '{places}',
+                        deleteTargets(confirmDelete.assetId).join('、')
+                      )}
+                    </Text>
+                  )}
+                  <Text size="xs" c="dimmed">
+                    {tr('只刪除此資料夾內保存的副本，原始檔案不受影響。')}
+                  </Text>
+                </Stack>
+                <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
                   <Button
-                    variant="subtle"
-                    color="red"
                     size="compact-xs"
-                    aria-label={tr('刪除圖片 ') + a.originalName}
+                    variant="default"
                     disabled={disabled || locked}
-                    onClick={() => deleteImage(a.assetId, a.originalName)}
+                    onClick={() => setConfirmDelete(null)}
+                  >
+                    {tr('取消')}
+                  </Button>
+                  <Button
+                    size="compact-xs"
+                    color="red"
+                    disabled={disabled || locked}
+                    onClick={() => executeDeleteImage(confirmDelete.assetId)}
                   >
                     {tr('刪除圖片')}
                   </Button>
-                </figure>
-              )
-            })}
+                </Group>
+              </div>
+            )}
           </div>
         </section>
       )}

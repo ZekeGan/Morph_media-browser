@@ -982,89 +982,144 @@ export function FolderPanel({
             )}
           </Stack>
         </Tabs.Panel>
-        {/* Folder type and card layout: how this folder looks, apart from its data (R-235). */}
-        <Tabs.Panel value="appearance" pt="md">
-          <Stack>
+        {/* Folder type and card layout: how this folder looks, apart from its data (R-235, R-593). */}
+        <Tabs.Panel value="appearance" pt="sm">
+          <Stack gap="sm">
             {row.record && (
-              <Select
-                label={
-                  <Group gap="xs" wrap="nowrap">
+              <section className="ui-card">
+                <div className="ui-card-header">
+                  <Group gap={6} wrap="nowrap">
+                    <Icon
+                      name={
+                        (
+                          {
+                            game: 'game',
+                            book: 'book',
+                            music: 'music',
+                            video: 'video',
+                            general: 'folder',
+                          } as const
+                        )[effectiveKind(row, sample, parentKind)] ?? 'folder'
+                      }
+                      size={14}
+                    />
                     <HelpLabel
-                      label={tr('資料夾類型')}
+                      label={
+                        <Text size="sm" fw={600}>
+                          {tr('資料夾類型')}
+                        </Text>
+                      }
                       help={tr('決定點開時的畫面，例如遊戲、漫畫、音樂。')}
                     />
-                    {appliedPill('kind')}
                   </Group>
-                }
-                allowDeselect={false}
-                value={row.record.details?.kind ?? 'auto'}
-                data={[
-                  {
-                    value: 'auto',
-                    label: tr('自動（偵測為 {0}）', kindLabel[detectedKind.kind]),
-                  },
-                  ...folderKinds.map((kind) => ({ value: kind, label: kindLabel[kind] })),
-                ]}
-                disabled={disabled || fieldDirty}
-                onChange={(value) =>
-                  value &&
-                  void run({
-                    action: 'folderKind',
-                    rowId: row.rowId,
-                    revision: row.record!.revision,
-                    kind: value === 'auto' ? null : (value as (typeof folderKinds)[number]),
-                  }).then((r) => r && flashApplied('kind'))
-                }
-              />
+                  {appliedPill('kind')}
+                </div>
+                <div className="ui-card-body">
+                  <Select
+                    size="xs"
+                    aria-label={tr('資料夾類型')}
+                    allowDeselect={false}
+                    value={row.record.details?.kind ?? 'auto'}
+                    data={[
+                      {
+                        value: 'auto',
+                        label: tr('自動（偵測為 {0}）', kindLabel[detectedKind.kind]),
+                      },
+                      ...folderKinds.map((kind) => ({ value: kind, label: kindLabel[kind] })),
+                    ]}
+                    disabled={disabled || fieldDirty}
+                    onChange={(value) =>
+                      value &&
+                      void run({
+                        action: 'folderKind',
+                        rowId: row.rowId,
+                        revision: row.record!.revision,
+                        kind: value === 'auto' ? null : (value as (typeof folderKinds)[number]),
+                      }).then((r) => r && flashApplied('kind'))
+                    }
+                  />
+                </div>
+              </section>
             )}
             {row.record && (
-              <div className="folder-layouts" role="group" aria-label={tr('此資料夾的版面')}>
-                <Group gap="xs" wrap="nowrap">
-                  <HelpLabel
-                    label={<Text size="sm">{tr('此資料夾的版面')}</Text>}
-                    help={tr('要換卡片或詳情的樣子，按下面的按鈕。')}
-                  />
-                  {appliedPill('layout')}
-                </Group>
-                <dl>
-                  <dt>{tr('卡片')}</dt>
-                  <dd>
-                    <span>{shownCard.name}</span>
-                    <small>{shownCard.source}</small>
-                  </dd>
-                  <dt>{tr('詳情')}</dt>
-                  <dd>
-                    <span>{shownPanel.name}</span>
-                    <small>{shownPanel.source}</small>
-                  </dd>
-                </dl>
-                {onLayoutConfig && (
-                  <Group gap="xs">
-                    <Button
-                      size="compact-sm"
-                      variant="light"
-                      disabled={busy || fieldDirty}
-                      leftSection={<Icon name="layout" size={14} />}
-                      onClick={() => onLayoutConfig('card')}
-                    >
-                      {tr('卡片版面配置…')}
-                    </Button>
-                    <Button
-                      size="compact-sm"
-                      variant="light"
-                      disabled={busy || fieldDirty}
-                      leftSection={<Icon name="layout" size={14} />}
-                      onClick={() => onLayoutConfig('panel')}
-                    >
-                      {tr('詳情版面配置…')}
-                    </Button>
+              <section
+                className="ui-card folder-layouts"
+                role="group"
+                aria-label={tr('此資料夾的版面')}
+              >
+                <div className="ui-card-header">
+                  <Group gap={6} wrap="nowrap">
+                    <Icon name="layout" size={14} />
+                    <HelpLabel
+                      label={
+                        <Text size="sm" fw={600}>
+                          {tr('此資料夾的版面')}
+                        </Text>
+                      }
+                      help={tr('要換卡片或詳情的樣子，按下面的按鈕。')}
+                    />
                   </Group>
-                )}
-              </div>
+                  {appliedPill('layout')}
+                </div>
+                <div className="ui-list">
+                  <div className="ui-list-row">
+                    <div className="folder-layout-row-info">
+                      <Group gap={6} wrap="nowrap">
+                        <Text size="xs" c="dimmed">
+                          {tr('卡片')}
+                        </Text>
+                        <Text size="xs" fw={600}>
+                          {shownCard.name}
+                        </Text>
+                      </Group>
+                      <Text size="xs" c="dimmed">
+                        {shownCard.source}
+                      </Text>
+                    </div>
+                    {onLayoutConfig && (
+                      <Button
+                        size="compact-xs"
+                        variant="default"
+                        disabled={busy || fieldDirty}
+                        leftSection={<Icon name="layout" size={12} />}
+                        onClick={() => onLayoutConfig('card')}
+                      >
+                        {tr('卡片版面配置…')}
+                      </Button>
+                    )}
+                  </div>
+                  <div className="ui-list-row">
+                    <div className="folder-layout-row-info">
+                      <Group gap={6} wrap="nowrap">
+                        <Text size="xs" c="dimmed">
+                          {tr('詳情')}
+                        </Text>
+                        <Text size="xs" fw={600}>
+                          {shownPanel.name}
+                        </Text>
+                      </Group>
+                      <Text size="xs" c="dimmed">
+                        {shownPanel.source}
+                      </Text>
+                    </div>
+                    {onLayoutConfig && (
+                      <Button
+                        size="compact-xs"
+                        variant="default"
+                        disabled={busy || fieldDirty}
+                        leftSection={<Icon name="layout" size={12} />}
+                        onClick={() => onLayoutConfig('panel')}
+                      >
+                        {tr('詳情版面配置…')}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </section>
             )}
           </Stack>
         </Tabs.Panel>
-        <Tabs.Panel value="images" pt="md">
+        <Tabs.Panel value="images" pt="sm">
           <FolderImages
             row={row}
             assets={assets}

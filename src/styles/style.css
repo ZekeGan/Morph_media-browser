@@ -349,6 +349,12 @@ button.breadcrumb-current > svg { flex:none; }
 .ui-dot.is-info { background:var(--mantine-color-blue-6); }
 .ui-dot.is-danger { background:var(--mantine-color-red-6); }
 .ui-dot.is-neutral { background:var(--muted); }
+/* R-593: folder settings layout list & collapsible raw JSON card. */
+.folder-layout-row-info { display:flex; flex-direction:column; gap:2px; min-width:0; flex:1; }
+.folder-advanced-raw-header { padding:8px 12px; }
+.folder-advanced-raw-toggle { display:inline-flex; align-items:center; gap:6px; padding:0; border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.folder-advanced-raw-toggle:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:4px; }
+.folder-advanced-raw-pre { margin:0; max-height:260px; overflow:auto; padding:8px 10px; border:1px solid var(--line); border-radius:var(--radius); background:var(--inset); font-size:11px; }
 .image-slot img { width:72px; height:58px; object-fit:contain; border-radius:4px; background:var(--inset); }
 .image-slot .mantine-Select-root { margin-top:10px; }
 .source-preview>.mantine-Group-root>div { min-width:0; flex:1; }
