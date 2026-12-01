@@ -67,14 +67,14 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     let alive = true
     window.desktop
       .workspace()
-      .then((state) => {
+      .then(async (state) => {
+        const id = state.prefs.theme ?? 'dark'
+        const nextLocale = state.prefs.locale ?? 'en'
+        await setLocale(nextLocale)
         if (alive) {
-          const id = state.prefs.theme ?? 'dark'
-          const locale = state.prefs.locale ?? 'en'
           setTheme(id)
           setSaved(id)
-          setLocale(locale)
-          setSavedLocale(locale)
+          setSavedLocale(nextLocale)
           setError(state.error ?? '')
           setReady(true)
         }
@@ -96,10 +96,11 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   const save = async (id: ThemeId, locale: LocaleId) => {
     if (error) throw new Error(error)
     const state = await window.desktop.updateWorkspace({ action: 'appearance', theme: id, locale })
+    const nextLocale = state.prefs.locale ?? 'en'
+    await setLocale(nextLocale)
     setSaved(state.prefs.theme ?? 'dark')
     setTheme(state.prefs.theme ?? 'dark')
-    setSavedLocale(state.prefs.locale ?? 'en')
-    setLocale(state.prefs.locale ?? 'en')
+    setSavedLocale(nextLocale)
   }
   return (
     <ThemeContext.Provider
@@ -111,7 +112,9 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
         locale,
         savedLocale,
         preview: setTheme,
-        previewLocale: setLocale,
+        previewLocale: (next) => {
+          void setLocale(next)
+        },
         save,
       }}
     >

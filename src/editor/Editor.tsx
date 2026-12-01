@@ -62,6 +62,8 @@ import { layoutName } from './layoutName'
 import { settleGrid } from './settleGrid'
 import { useOverflowMeasure } from './useOverflowMeasure'
 
+import 'react-grid-layout/css/styles.css'
+
 const withoutGroup = (cell: Cell): Cell => {
   const { groupId: _drop, ...plain } = cell
   return plain

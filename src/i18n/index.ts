@@ -3,9 +3,10 @@ import { useSyncExternalStore } from 'react'
 import type { LocaleId } from '../../shared/locales'
 import { hasMessage, renderMessages } from '../../shared/message'
 
-import { catalog } from './catalog'
+import { getLocaleTable, loadLocaleTable } from './loader'
 
 let language: LocaleId = 'en'
+let pendingLocale: LocaleId = 'en'
 const listeners = new Set<() => void>()
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
@@ -15,10 +16,21 @@ const subscribe = (listener: () => void) => {
 }
 export const currentLocale = () => language
 
-export function setLocale(locale: LocaleId) {
+const applyLocale = (locale: LocaleId) => {
   language = locale
   if (typeof document !== 'undefined') document.documentElement.lang = locale
   for (const listener of listeners) listener()
+}
+
+export function setLocale(locale: LocaleId): Promise<void> {
+  pendingLocale = locale
+  if (getLocaleTable(locale)) {
+    applyLocale(locale)
+    return Promise.resolve()
+  }
+  return loadLocaleTable(locale).then(() => {
+    if (pendingLocale === locale) applyLocale(locale)
+  })
 }
 
 export const useLocale = () => useSyncExternalStore(subscribe, currentLocale)
@@ -31,7 +43,7 @@ export function t(source: string, ...values: unknown[]): string {
     )
   }
   const key = source.replace(/\s+/g, ' ').trim()
-  const translated = catalog[language][key]
+  const translated = getLocaleTable(language)?.[key]
   const message =
     translated === undefined
       ? source

@@ -563,6 +563,7 @@
         "src/themes/ThemeProvider*",
         "src/themes/themes.css",
         "src/i18n/*",
+        "src/styles/mantine.css",
         "src/styles/style.css",
         "src/common/icons*",
         "src/common/IconLabel*",

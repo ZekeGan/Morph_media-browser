@@ -20,6 +20,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Split `src/i18n/messages.json` into per-locale lazy chunks via a Vite virtual module plugin (`i18n` chunk 606.8 KB → 107.5 KB, `zh-TW` chunk 0.14 KB), switched Mantine CSS from full `styles.css` to 44 modular component stylesheets (`index.css` 374.2 KB → 283.3 KB, −24.3%), and moved `react-grid-layout` CSS into the lazy-loaded `Editor` chunk (R-584).
 - Added a repeatable performance benchmark script (`tests/support/bench.ts`) measuring startup to first paint, indexing and opening 1,000 folders, 90-frame scroll FPS/p95, Electron process memory/JS heap, and bundle sizes, with JSON export and `--compare` diffing for future batches (R-581).
 - Deduplicated selectors and rules across `style.css` and `media-workspace.css` (merged 43 duplicate selectors including 12 cross-file overrides, consolidated scattered `prefers-reduced-motion` blocks, and removed 35 confirmed unused CSS classes; bundled CSS reduced by 7.6 KB) (R-585).
 - The strip a narrowing side pane leaves during a drag now looks like more of the center pane (same background, toolbar and pagination lines carried across) instead of a cut-off gap (R-580).
