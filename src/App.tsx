@@ -71,7 +71,8 @@ export function App() {
   const [editorSession, setEditorSession] = useState<EditorSession | null>(null)
   // R-459: the project whose browser should resume where it was after closing the layout editor.
   const [resumeProjectId, setResumeProjectId] = useState<string>()
-  const [isProblemsOpen, setIsProblemsOpen] = useState(false)
+  const [problemsView, setProblemsView] = useState<'all' | 'pending' | null>(null)
+  const isProblemsOpen = problemsView !== null
   const [cleanupPreview, setCleanupPreview] = useState<CleanupPreview>()
   const [shouldRestartAfterCleanup, setShouldRestartAfterCleanup] = useState(false)
 
@@ -414,7 +415,7 @@ export function App() {
               if (found) setProjectSettingsDraft(structuredClone(found))
             }
           }}
-          onProblems={() => setIsProblemsOpen(true)}
+          onProblems={(focus) => setProblemsView(focus ?? 'all')}
           problemCount={problemCount(snapshot)}
           pendingCount={pendingCount(snapshot)}
           onOverlay={setHasShellOverlay}
@@ -650,17 +651,18 @@ export function App() {
       </Modal>
       <ProblemsDialog
         opened={isProblemsOpen}
-        close={() => setIsProblemsOpen(false)}
+        initialFilter={problemsView ?? 'all'}
+        close={() => setProblemsView(null)}
         snapshot={snapshot}
         busy={isBusy}
         act={requestLibrary}
         run={requestExplorer}
         relink={() => {
-          setIsProblemsOpen(false)
+          setProblemsView(null)
           void beginCreateProject()
         }}
         openFolder={(row) => {
-          setIsProblemsOpen(false)
+          setProblemsView(null)
           openProject(row.projectId, row.rowId)
         }}
       />

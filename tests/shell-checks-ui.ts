@@ -133,9 +133,14 @@ try {
   await page.waitForFunction(
     () => document.querySelector('.status-problems')?.textContent === '沒有問題'
   )
-  await page.getByRole('button', { name: '查看問題', exact: true }).click()
+  await page.getByRole('button', { name: '查看待確認項目', exact: true }).click()
   const problemsDialog = page.getByRole('dialog', { name: '問題與復原', exact: true })
   await problemsDialog.getByText('待確認的遊戲', { exact: true }).waitFor()
+  const pendingFilter = problemsDialog.getByRole('button', { name: /^待確認/ })
+  assert.equal(await pendingFilter.getAttribute('aria-pressed'), 'true')
+  const evidenceToggle = problemsDialog.getByRole('button', { name: '偵測依據（1）', exact: true })
+  await evidenceToggle.click()
+  assert.equal(await evidenceToggle.getAttribute('aria-expanded'), 'true')
   await problemsDialog
     .getByRole('button', { name: /^確認為遊戲主資料夾/ })
     .first()

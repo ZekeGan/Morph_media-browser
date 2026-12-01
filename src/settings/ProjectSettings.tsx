@@ -1,14 +1,4 @@
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Divider,
-  Group,
-  Stack,
-  Text,
-  TextInput,
-  Tooltip,
-} from '@mantine/core'
+import { Alert, Button, Divider, Group, Stack, Text, TextInput, Tooltip } from '@mantine/core'
 import { useEffect, useState } from 'react'
 
 import type {
@@ -31,8 +21,23 @@ export interface ProjectSettingsStats {
   fields: number
 }
 
+const relativeToRoot = (file: string, root: string) => {
+  const cleanRoot = root.replace(/[\\/]+$/, '')
+  if (!cleanRoot) return file
+  const lowerFile = file.toLowerCase()
+  const lowerRoot = cleanRoot.toLowerCase()
+  if (lowerFile === lowerRoot) return '.'
+  if (
+    lowerFile.startsWith(lowerRoot) &&
+    (file[cleanRoot.length] === '\\' || file[cleanRoot.length] === '/')
+  ) {
+    return file.slice(cleanRoot.length + 1)
+  }
+  return file
+}
+
 // R-589: single-page compact project settings with inline rename save, path quick actions,
-// 3-card project overview, and a C-122 two-step removal danger zone.
+// 3-card project overview, and a C-122 two-step removal danger zone (R-590).
 export function ProjectSettings({
   project,
   root,
@@ -57,6 +62,7 @@ export function ProjectSettings({
   useLocale()
 
   const [copied, setCopied] = useState(false)
+  const [copiedRecovery, setCopiedRecovery] = useState(false)
   const [preview, setPreview] = useState<ProjectRemovalPreview>()
   const [result, setResult] = useState<CleanupResult>()
   const [fullPreview, setFullPreview] = useState<FullRemovalPreview>()
@@ -67,6 +73,12 @@ export function ProjectSettings({
     const timer = window.setTimeout(() => setCopied(false), 1500)
     return () => window.clearTimeout(timer)
   }, [copied])
+
+  useEffect(() => {
+    if (!copiedRecovery) return
+    const timer = window.setTimeout(() => setCopiedRecovery(false), 1500)
+    return () => window.clearTimeout(timer)
+  }, [copiedRecovery])
 
   // Deleting removes only this project's own info. Clearing everything M:orph made in the tree (shared info, game
   // decisions, projects removed from the list earlier) needs its own tick, even when no other linked project uses it.
@@ -98,14 +110,17 @@ export function ProjectSettings({
     )?.project
     if (stored) change(structuredClone(stored))
   }
-  const copyRoot = async () => {
+  const copyText = async (value: string, mark: (done: boolean) => void) => {
     try {
-      await navigator.clipboard.writeText(root)
-      setCopied(true)
+      await navigator.clipboard.writeText(value)
+      mark(true)
     } catch {
       // Clipboard may be unavailable in restricted contexts.
     }
   }
+  const activePaths = deleteShared ? (fullPreview?.paths ?? []) : (preview?.paths ?? [])
+  const activeSkipped = deleteShared ? (fullPreview?.skipped ?? []) : (preview?.skipped ?? [])
+  const activeRecoveryPath = deleteShared ? fullPreview?.recoveryPath : preview?.recoveryPath
 
   return (
     <Stack gap="md" className="project-settings">
@@ -159,7 +174,7 @@ export function ProjectSettings({
               size="sm"
               variant="subtle"
               color={copied ? 'teal' : 'gray'}
-              onClick={() => void copyRoot()}
+              onClick={() => void copyText(root, setCopied)}
             >
               <Icon name={copied ? 'check' : 'copy'} size={15} />
             </TipIconButton>
@@ -259,74 +274,151 @@ export function ProjectSettings({
           )}
           {fullPreview && (
             <Stack gap="sm" className="cleanup-section project-settings-danger-preview">
-              <Alert color="red" title={tr('刪除「{0}」的資訊', project.name)}>
-                <Text size="sm">
-                  {deleteShared
-                    ? tr(
-                        '會刪除 M:orph 在這些資料夾建立的所有資訊（{0} 個檔案）。',
-                        fullPreview.paths.length
-                      )
-                    : tr(
-                        '會刪除這個專案的設定，以及 {0} 個資料夾裡只屬於這個專案的資訊。',
-                        preview?.privateCount ?? 0
-                      )}
-                </Text>
-                <Text size="sm" fw={600} mt="xs">
+              <div className="project-settings-reassure">
+                <Icon name="shield" size={16} />
+                <Text size="sm" fw={500}>
                   {tr('你的檔案（漫畫、圖片、影片）不會被刪除。')}
                 </Text>
-              </Alert>
-              <div>
-                {!!fullPreview.affectedProjects.length && (
-                  <>
-                    <Text size="sm">{tr('這些資料夾也被下列專案使用：')}</Text>
-                    {fullPreview.affectedProjects.map((ref) => (
-                      <Text key={ref.projectId} size="sm">
-                        {ref.name}
-                        <small className="path"> · {ref.root}</small>
-                      </Text>
-                    ))}
-                  </>
-                )}
-                <Checkbox
-                  mt="sm"
-                  color="red"
-                  checked={alsoShared}
-                  disabled={busy}
-                  onChange={(event) => setAlsoShared(event.currentTarget.checked)}
-                  label={tr('也刪除這些資料夾裡 M:orph 建立的其他資訊')}
-                  description={tr(
-                    '連各專案共用的資訊、遊戲判斷、以前從清單移除的專案也一起刪。其他用到這些資料夾的專案會少掉這些資訊。'
-                  )}
-                />
-                {alsoShared && (
-                  <Text size="xs" mt="xs" className="path">
-                    {tr('刪除前會先備份到：')}
-                    {fullPreview.recoveryPath}
-                  </Text>
-                )}
               </div>
-              <details>
-                <summary>{tr('查看詳細')}</summary>
+              <div
+                className="project-settings-scope-group"
+                role="radiogroup"
+                aria-label={tr('選擇要刪除的範圍')}
+              >
+                <div
+                  className={`project-settings-scope-card${!deleteShared ? ' is-selected' : ''}`}
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!deleteShared}
+                    className="project-settings-scope-option"
+                    disabled={busy}
+                    onClick={() => setAlsoShared(false)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+                        event.preventDefault()
+                        setAlsoShared(true)
+                      }
+                    }}
+                  >
+                    <span className="project-settings-radio-dot" aria-hidden="true" />
+                    <div className="project-settings-scope-copy">
+                      <Text size="sm" fw={600}>
+                        {tr('只刪這個專案的設定')}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {tr(
+                          '會刪除這個專案的設定，以及 {0} 個資料夾裡只屬於這個專案的資訊。',
+                          preview?.privateCount ?? 0
+                        )}
+                      </Text>
+                    </div>
+                  </button>
+                </div>
+                <div
+                  className={`project-settings-scope-card is-wider${deleteShared ? ' is-selected' : ''}`}
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={deleteShared}
+                    className="project-settings-scope-option"
+                    disabled={busy}
+                    onClick={() => setAlsoShared(true)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+                        event.preventDefault()
+                        setAlsoShared(false)
+                      }
+                    }}
+                  >
+                    <span className="project-settings-radio-dot" aria-hidden="true" />
+                    <div className="project-settings-scope-copy">
+                      <Text size="sm" fw={600}>
+                        {tr('清除這裡所有 M:orph 建立的資訊')}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {tr(
+                          '連各專案共用的資訊、遊戲判斷、以前從清單移除的專案也一起刪。其他用到這些資料夾的專案會少掉這些資訊。'
+                        )}
+                      </Text>
+                    </div>
+                  </button>
+                  {deleteShared && (
+                    <div className="project-settings-scope-extra">
+                      {!!fullPreview.affectedProjects.length && (
+                        <div>
+                          <Text size="xs" fw={500} mb={4}>
+                            {tr('這些資料夾也被下列專案使用：')}
+                          </Text>
+                          <Stack gap={2}>
+                            {fullPreview.affectedProjects.map((ref) => (
+                              <Text key={ref.projectId} size="xs">
+                                {ref.name}
+                                <span className="path"> · {ref.root}</span>
+                              </Text>
+                            ))}
+                          </Stack>
+                        </div>
+                      )}
+                      {fullPreview.recoveryPath && (
+                        <div className="project-settings-recovery-row">
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <Text size="xs" c="dimmed">
+                              {tr('刪除前會先備份到：')}
+                            </Text>
+                            <Text
+                              size="xs"
+                              className="path project-settings-path-text"
+                              title={fullPreview.recoveryPath}
+                            >
+                              {fullPreview.recoveryPath}
+                            </Text>
+                          </div>
+                          <TipIconButton
+                            label={copiedRecovery ? tr('已複製') : tr('複製備份位置')}
+                            size="xs"
+                            variant="subtle"
+                            color={copiedRecovery ? 'teal' : 'gray'}
+                            onClick={() =>
+                              void copyText(fullPreview.recoveryPath!, setCopiedRecovery)
+                            }
+                          >
+                            <Icon name={copiedRecovery ? 'check' : 'copy'} size={14} />
+                          </TipIconButton>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <details className="project-settings-files">
+                <summary>{tr('查看檔案清單（{0}）', activePaths.length)}</summary>
                 <div className="file-list">
-                  {(deleteShared ? fullPreview.paths : (preview?.paths ?? [])).map((file) => (
-                    <div key={file}>{file}</div>
+                  {activePaths.map((file) => (
+                    <div key={file} title={file}>
+                      {relativeToRoot(file, root)}
+                    </div>
                   ))}
                 </div>
-                {(deleteShared ? fullPreview.skipped : (preview?.skipped ?? [])).map(
-                  (text, index) => (
-                    <Text size="xs" key={index}>
-                      {text}
-                    </Text>
-                  )
+                {!!activeSkipped.length && (
+                  <Stack gap={2} mt="xs">
+                    {activeSkipped.map((text, index) => (
+                      <Text size="xs" c="dimmed" key={index}>
+                        {text}
+                      </Text>
+                    ))}
+                  </Stack>
                 )}
-                {(deleteShared || preview?.rootCleanup) && (
-                  <Text size="xs" className="path">
+                {!deleteShared && preview?.rootCleanup && activeRecoveryPath && (
+                  <Text size="xs" c="dimmed" className="path" mt="xs">
                     {tr('復原位置：')}
-                    {deleteShared ? fullPreview.recoveryPath : preview?.recoveryPath}
+                    {activeRecoveryPath}
                   </Text>
                 )}
               </details>
-              <Group justify="flex-end">
+              <Group justify="flex-end" gap="xs">
                 <Button size="xs" variant="default" disabled={busy} onClick={resetDelete}>
                   {tr('取消')}
                 </Button>
@@ -346,7 +438,9 @@ export function ProjectSettings({
                     }
                   }}
                 >
-                  {tr('刪除「{0}」的資訊', project.name)}
+                  {deleteShared
+                    ? tr('清除所有 M:orph 建立的資訊（{0} 個檔案）', fullPreview.paths.length)
+                    : tr('刪除「{0}」的資訊', project.name)}
                 </Button>
               </Group>
             </Stack>

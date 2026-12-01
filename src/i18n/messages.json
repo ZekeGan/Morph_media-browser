@@ -5249,12 +5249,6 @@
     "en": "Delete the info of “{0}”",
     "es": "Borrar la información de «{0}»"
   },
-  "會刪除 M:orph 在這些資料夾建立的所有資訊（{0} 個檔案）。": {
-    "ja": "これらのフォルダーで M:orph が作成した情報をすべて削除します（{0} 個のファイル）。",
-    "zh-CN": "会删除 M:orph 在这些文件夹建立的所有信息（{0} 个文件）。",
-    "en": "Everything M:orph created in these folders will be deleted ({0} files).",
-    "es": "Se borrará todo lo que M:orph creó en estas carpetas ({0} archivos)."
-  },
   "會刪除這個專案的設定，以及 {0} 個資料夾裡只屬於這個專案的資訊。": {
     "ja": "このプロジェクトの設定と、{0} 個のフォルダーにあるこのプロジェクトだけの情報を削除します。",
     "zh-CN": "会删除这个项目的设定，以及 {0} 个文件夹里只属于这个项目的信息。",
@@ -5272,18 +5266,6 @@
     "zh-CN": "这些文件夹也被下列项目使用：",
     "en": "These folders are also used by:",
     "es": "Estas carpetas también las usan:"
-  },
-  "查看詳細": {
-    "ja": "詳細を表示",
-    "zh-CN": "查看详细",
-    "en": "Show details",
-    "es": "Ver detalles"
-  },
-  "也刪除這些資料夾裡 M:orph 建立的其他資訊": {
-    "ja": "これらのフォルダーで M:orph が作成したほかの情報も削除",
-    "zh-CN": "也删除这些文件夹里 M:orph 建立的其他信息",
-    "en": "Also delete the other info M:orph created in these folders",
-    "es": "Borrar también el resto de información que creó M:orph en estas carpetas"
   },
   "連各專案共用的資訊、遊戲判斷、以前從清單移除的專案也一起刪。其他用到這些資料夾的專案會少掉這些資訊。": {
     "ja": "プロジェクト共通の情報、ゲームの判定、以前一覧から外したプロジェクトも一緒に削除します。これらのフォルダーを使うほかのプロジェクトからもこの情報がなくなります。",
@@ -13690,5 +13672,95 @@
     "en": "Custom fields",
     "ja": "カスタム項目",
     "es": "Campos personalizados"
+  },
+  "選擇要刪除的範圍": {
+    "zh-CN": "选择要删除的范围",
+    "en": "Choose what to delete",
+    "ja": "削除する範囲を選択",
+    "es": "Elige qué eliminar"
+  },
+  "只刪這個專案的設定": {
+    "zh-CN": "只删这个项目的设置",
+    "en": "Delete only this project's settings",
+    "ja": "このプロジェクトの設定だけを削除",
+    "es": "Eliminar solo la configuración de este proyecto"
+  },
+  "清除這裡所有 M:orph 建立的資訊": {
+    "zh-CN": "清除这里所有 M:orph 创建的信息",
+    "en": "Clear all M:orph info in these folders",
+    "ja": "これらのフォルダーにある M:orph の情報をすべて削除",
+    "es": "Borrar toda la información de M:orph en estas carpetas"
+  },
+  "複製備份位置": {
+    "zh-CN": "复制备份位置",
+    "en": "Copy backup path",
+    "ja": "バックアップ先をコピー",
+    "es": "Copiar ruta de copia de seguridad"
+  },
+  "查看檔案清單（{0}）": {
+    "zh-CN": "查看文件清单（{0}）",
+    "en": "View file list ({0})",
+    "ja": "ファイル一覧を表示（{0}）",
+    "es": "Ver lista de archivos ({0})"
+  },
+  "清除所有 M:orph 建立的資訊（{0} 個檔案）": {
+    "zh-CN": "清除所有 M:orph 创建的信息（{0} 个文件）",
+    "en": "Clear all M:orph info ({0} files)",
+    "ja": "M:orph の情報をすべて削除（{0} 件）",
+    "es": "Borrar toda la información de M:orph ({0} archivos)"
+  },
+  "問題": {
+    "zh-CN": "问题",
+    "en": "Issues",
+    "ja": "問題",
+    "es": "Problemas"
+  },
+  "待確認": {
+    "zh-CN": "待确认",
+    "en": "Pending",
+    "ja": "確認待ち",
+    "es": "Pendientes"
+  },
+  "已連結 {0} 個專案，共收錄 {1} 個資料夾。": {
+    "zh-CN": "已链接 {0} 个项目，共收录 {1} 个文件夹。",
+    "en": "{0} linked projects, {1} folders tracked.",
+    "ja": "{0} 件のプロジェクトを連携中、合計 {1} フォルダーを収録。",
+    "es": "{0} proyectos vinculados, {1} carpetas registradas."
+  },
+  "複製錯誤訊息": {
+    "zh-CN": "复制错误信息",
+    "en": "Copy error details",
+    "ja": "エラー内容をコピー",
+    "es": "Copiar detalles del error"
+  },
+  "偵測依據（{0}）": {
+    "zh-CN": "检测依据（{0}）",
+    "en": "Detection clues ({0})",
+    "ja": "検出の根拠（{0}）",
+    "es": "Indicios de detección ({0})"
+  },
+  "確定另配新 ID": {
+    "zh-CN": "确定另配新 ID",
+    "en": "Assign new ID",
+    "ja": "新しい ID を割り当てる",
+    "es": "Asignar nuevo ID"
+  },
+  "確定恢復": {
+    "zh-CN": "确定恢复",
+    "en": "Restore now",
+    "ja": "復元を実行",
+    "es": "Restaurar ahora"
+  },
+  "顯示其餘 {0} 項": {
+    "zh-CN": "显示其余 {0} 项",
+    "en": "Show {0} more",
+    "ja": "残り {0} 件を表示",
+    "es": "Mostrar {0} más"
+  },
+  "收合清單": {
+    "zh-CN": "收起列表",
+    "en": "Show less",
+    "ja": "折りたたむ",
+    "es": "Mostrar menos"
   }
 }

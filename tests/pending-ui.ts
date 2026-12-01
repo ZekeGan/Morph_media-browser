@@ -234,14 +234,16 @@ try {
   // the wider option is ticked; Pending Album uses the same folders, so it is listed.
   await settings.getByRole('button', { name: '從清單移除', exact: true }).waitFor()
   await settings.getByRole('button', { name: '刪除這個專案的資訊…', exact: true }).click()
-  const alsoShared = settings.getByRole('checkbox', {
-    name: '也刪除這些資料夾裡 M:orph 建立的其他資訊',
-  })
-  await alsoShared.waitFor()
-  assert.equal(await alsoShared.isChecked(), false)
+  const onlyOwn = settings.getByRole('radio', { name: /只刪這個專案的設定/ })
+  const allInfo = settings.getByRole('radio', { name: /清除這裡所有 M:orph 建立的資訊/ })
+  await onlyOwn.waitFor()
+  assert.equal(await onlyOwn.getAttribute('aria-checked'), 'true')
+  assert.equal(await allInfo.getAttribute('aria-checked'), 'false')
+  await allInfo.click()
+  assert.equal(await allInfo.getAttribute('aria-checked'), 'true')
   assert.ok((await settings.textContent())!.includes('Pending Album'))
   await settings.getByRole('button', { name: '取消', exact: true }).click()
-  await alsoShared.waitFor({ state: 'hidden' })
+  await allInfo.waitFor({ state: 'hidden' })
   assert.equal(await fs.readFile(folderFile(media), 'utf8'), beforeRemoval)
   await page.keyboard.press('Escape')
   await settings.waitFor({ state: 'hidden' })

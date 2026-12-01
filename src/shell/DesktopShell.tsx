@@ -38,7 +38,7 @@ interface Props {
   dirty: boolean
   onSelect: (projectId: string, rowId?: string) => boolean
   onCreate: () => void
-  onProblems: () => void
+  onProblems: (focus?: 'all' | 'pending') => void
   problemCount: number
   pendingCount?: number
   onSettings: () => void
@@ -947,7 +947,7 @@ export function DesktopShell(props: Props) {
         </span>
         {!!props.pendingCount && (
           <button
-            onClick={props.onProblems}
+            onClick={() => props.onProblems('pending')}
             className="status-pending"
             aria-label={tr('查看待確認項目')}
           >
@@ -955,7 +955,7 @@ export function DesktopShell(props: Props) {
           </button>
         )}
         <button
-          onClick={props.onProblems}
+          onClick={() => props.onProblems('all')}
           className={props.problemCount ? 'status-problems has-problems' : 'status-problems'}
           aria-label={tr('查看問題')}
         >
