@@ -133,16 +133,16 @@ try {
         false,
         'JPEG previews must use thumbnails'
       )
-      await page.getByRole('button', { name: '下一組', exact: true }).click()
-      await page.waitForFunction(() =>
-        document.querySelector('.gallery')?.textContent?.includes('2／6')
-      )
-      assert.ok((await gallery.locator('.media-thumbnail[title$="Image 00200.jpg"]').count()) > 0)
+      assert.equal(await page.getByRole('button', { name: '下一組', exact: true }).count(), 0)
+      await page.locator('.gallery-loading').waitFor({ state: 'detached' })
       await gallery.locator('.media-thumbnail').first().focus()
       await page.keyboard.press('End')
       await page.waitForFunction(
-        () => document.activeElement?.closest('[data-index]')?.getAttribute('data-index') === '199'
+        (last) =>
+          document.activeElement?.closest('[data-index]')?.getAttribute('data-index') === last,
+        String(count - 1)
       )
+      assert.ok((await gallery.locator('.media-thumbnail[title$="Image 01199.jpg"]').count()) > 0)
       await page.keyboard.press('Home')
       await page.waitForFunction(
         () => document.activeElement?.closest('[data-index]')?.getAttribute('data-index') === '0'

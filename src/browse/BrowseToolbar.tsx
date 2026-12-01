@@ -38,7 +38,7 @@ type Props = {
   columnQuery: string
   currentFolder?: FolderRow
   deepest: number
-  density: { itemsPerRow: number | string; pageSize: number | string }
+  density: { itemsPerRow: number | string }
   display: ReturnType<typeof cardDisplay>
   folderMode: boolean
   viewAxis: ViewAxis
@@ -54,11 +54,10 @@ type Props = {
   project: Project
   ready: boolean
   setColumnQuery: (value: string) => void
-  setDensity: (value: { itemsPerRow: number | string; pageSize: number | string }) => void
+  setDensity: (value: { itemsPerRow: number | string }) => void
   setDisplay: (value: ReturnType<typeof cardDisplay>) => void
   setOverviewTools: (element: HTMLDivElement | null) => void
   setOverviewScope: (element: HTMLDivElement | null) => void
-  setPage: (page: number) => void
   state: { current: BrowseState }
   switchMode: (mode: BrowseMode) => Promise<void>
 }
@@ -106,7 +105,6 @@ export function BrowseToolbar(props: Props) {
     setDisplay,
     setOverviewTools,
     setOverviewScope,
-    setPage,
     state,
     switchMode,
   } = props
@@ -204,7 +202,6 @@ export function BrowseToolbar(props: Props) {
             busy={busy || !ready}
             onChange={(sortKeys, foldersFirst) => {
               persist({ ...state.current, sortKeys, foldersFirst })
-              setPage(1)
             }}
           />
         )}
@@ -326,19 +323,7 @@ export function BrowseToolbar(props: Props) {
                     allowDecimal={false}
                     value={density.itemsPerRow}
                     onChange={(value) => {
-                      setDensity({ ...density, itemsPerRow: value })
-                      changedCard()
-                    }}
-                  />
-                  <NumberInput
-                    size="xs"
-                    label={tr('每頁筆數')}
-                    min={1}
-                    max={500}
-                    allowDecimal={false}
-                    value={density.pageSize}
-                    onChange={(value) => {
-                      setDensity({ ...density, pageSize: value })
+                      setDensity({ itemsPerRow: value })
                       changedCard()
                     }}
                   />

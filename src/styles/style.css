@@ -214,8 +214,6 @@ button.breadcrumb-current > svg { flex:none; }
 .breadcrumb-item.breadcrumb-more { flex:none; min-width:0; }
 .view-count { color:var(--muted); white-space:nowrap; font-size:10px; }
 .center-pane>.browse-main { min-height:0; padding:12px; }
-.browse-pagination { flex-shrink:0; display:flex; justify-content:center; align-items:center; gap:10px; padding:6px; border-top:1px solid var(--line); }
-.browse-pagination small { font-size:10px; color:var(--muted); white-space:nowrap; }
 .empty-folder { padding:40px 15px; color:var(--muted); text-align:center; font-size:13px; }
 .folder-state { display:block; color:var(--warning); font-size:10px; margin-top:6px; }
 .project-workspace>.folder-panel { position:relative; top:auto; bottom:auto; right:auto; flex-shrink:0; min-height:0; max-width:65%; min-width:260px; box-shadow:none; }
@@ -227,9 +225,6 @@ button.breadcrumb-current > svg { flex:none; }
 .app-toasts { position:fixed; bottom:38px; right:16px; z-index:600; width:min(380px,calc(100vw - 32px)); display:flex; flex-direction:column; gap:8px; pointer-events:none; }
 .app-toasts>* { pointer-events:auto; }
 .editor-page { width:100%; height:100%; padding:20px; overflow:auto; display:flex; flex-direction:column; min-height:0; container:editor / inline-size; }
-@container center (max-width:360px) {
-  .browse-pagination { flex-wrap:wrap; }
-}
 /* C-92: sidebar and mode-specific workspace controls */
 .sidebar-tools { display:flex; align-items:center; justify-content:space-between; padding:0 5px 10px; }
 .sidebar-project:hover .project-actions, .sidebar-project:has(:focus-visible) .project-actions, .section-heading:hover .group-actions, .section-heading:has(:focus-visible) .group-actions, .project-actions.menu-open, .group-actions.menu-open { opacity:1; visibility:visible; pointer-events:auto; transition-delay:0s; }
@@ -623,13 +618,11 @@ button.breadcrumb-current > svg { flex:none; }
 .sidebar-slot[data-dragging='true'] { position:relative; overflow:visible; z-index:5; }
 .sidebar-slot[data-dragging='true'] > .project-sidebar { box-shadow:10px 0 30px var(--shadow); }
 /* R-580: the strip a narrowing pane leaves looks like more of the center pane (values set by matchCenterGap). The
-   lines are real borders drawn the way the toolbar's and the pagination's own are (a bottom border ending where the
-   toolbar ends, a top border where the pagination starts), so they meet them exactly at any display scale. */
+   top line is a real border drawn the way the toolbar's own is (a bottom border ending where the toolbar ends),
+   so it meets it exactly at any display scale. */
 .sidebar-slot[data-dragging='true'], .content-panel-slot[data-resizing='true'] { background-color:var(--gap-background, transparent); }
-.sidebar-slot[data-dragging='true']::before, .sidebar-slot[data-dragging='true']::after,
-.content-panel-slot[data-resizing='true']::before, .content-panel-slot[data-resizing='true']::after { content:''; position:absolute; left:0; right:0; box-sizing:border-box; z-index:-1; pointer-events:none; }
-.sidebar-slot[data-dragging='true']::before, .content-panel-slot[data-resizing='true']::before { top:0; height:var(--gap-toolbar-bottom, 0px); border-bottom:1px solid var(--line); }
-.sidebar-slot[data-dragging='true']::after, .content-panel-slot[data-resizing='true']::after { top:var(--gap-line-bottom, -10px); height:0; border-top:1px solid var(--line); }
+.sidebar-slot[data-dragging='true']::before,
+.content-panel-slot[data-resizing='true']::before { content:''; position:absolute; left:0; right:0; top:0; height:var(--gap-toolbar-bottom, 0px); box-sizing:border-box; border-bottom:1px solid var(--line); z-index:-1; pointer-events:none; }
 .content-panel-slot { display:flex; flex:none; width:min(calc(var(--panel-width) + 5px),65%); min-width:0; min-height:0; overflow:hidden; transition:width 180ms ease; }
 .content-panel-slot[data-open='false'] { width:0; pointer-events:none; }
 .content-panel-slot[data-resizing='true'], .content-panel-slot[data-instant='true'] { transition:none; }

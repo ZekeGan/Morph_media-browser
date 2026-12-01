@@ -403,7 +403,6 @@ try {
     await projectSettings.getByLabel('專案名稱', { exact: true }).inputValue(),
     '相簿收藏'
   )
-  assert.equal(await projectSettings.getByLabel('每頁筆數', { exact: true }).count(), 0)
   await page.keyboard.press('Escape')
   await projectSettings.waitFor({ state: 'hidden' })
   await page.screenshot({ path: path.join(screens, 'card.png') })

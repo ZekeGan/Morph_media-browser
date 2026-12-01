@@ -1,4 +1,3 @@
-import { Pagination } from '@mantine/core'
 import {
   lazy,
   Suspense,
@@ -123,6 +122,8 @@ export function BrowseWorkspace(props: Props) {
   )
 }
 
+const BROWSE_BATCH = 100
+
 function BrowseWorkspaceBody({
   toolbarTarget,
   project,
@@ -156,7 +157,7 @@ function BrowseWorkspaceBody({
     settings?: ReadingPrefs
   }>()
   const [ready, setReady] = useState(false)
-  const [page, setPage] = useState(1)
+  const [visibleCount, setVisibleCount] = useState(BROWSE_BATCH)
   const [highlight, setHighlight] = useState<string>()
   const [configId, setConfigId] = useState<string>()
   const [configDirty, setConfigDirty] = useState(false)
@@ -285,8 +286,8 @@ function BrowseWorkspaceBody({
     return () => onOverlay(false)
   }, [configId, onOverlay])
   useEffect(() => {
-    setPage(1)
-  }, [browse.location, browse.mode, project.cardView, project.list.pageSize])
+    setVisibleCount(BROWSE_BATCH)
+  }, [browse.location, browse.mode, project.cardView, browse.sortKeys, browse.foldersFirst])
   useEffect(() => {
     if (ready) scroll.current?.scrollTo(0, browse.scrolls?.[browse.mode] ?? 0)
   }, [browse.mode, ready])
@@ -362,7 +363,7 @@ function BrowseWorkspaceBody({
   const foldersFirst = browse.foldersFirst !== false
   const setSort = (keys: SortKey[]) => {
     persist({ ...state.current, sortKeys: keys })
-    setPage(1)
+    setVisibleCount(BROWSE_BATCH)
   }
   const filtered = useMemo(
     () =>
@@ -375,12 +376,7 @@ function BrowseWorkspaceBody({
       ),
     [base, sortKeys, foldersFirst, works, locale, project.cells, plays]
   )
-  const pageSize = browse.mode === 'CARD' ? liveList.pageSize : 100
-  const pages = Math.max(1, Math.ceil(filtered.length / pageSize))
-  const current = filtered.slice(
-    (Math.min(page, pages) - 1) * pageSize,
-    Math.min(page, pages) * pageSize
-  )
+  const current = filtered.slice(0, visibleCount)
   // R-505: the listed folders' pictures get their thumbnails while the window is idle.
   useWarmThumbnails(
     ready && !busy
@@ -391,14 +387,16 @@ function BrowseWorkspaceBody({
     if (browse.mode !== 'CARD' || !ready || card.mode !== 'multi' || !selected) return
     const index = filtered.findIndex((r) => r.rowId === selected)
     if (index < 0) return
-    setPage(Math.floor(index / pageSize) + 1)
+    setVisibleCount((count) =>
+      index < count ? count : Math.ceil((index + 1) / BROWSE_BATCH) * BROWSE_BATCH
+    )
     const frame = requestAnimationFrame(() =>
       scroll.current
         ?.querySelector<HTMLElement>('[data-row-id="' + selected + '"]')
         ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     )
     return () => cancelAnimationFrame(frame)
-  }, [browse.mode, browse.location, ready, selected, filtered, pageSize, card.mode])
+  }, [browse.mode, browse.location, ready, selected, filtered, card.mode])
   const history = histories.current[browse.mode] ?? { items: [location], index: 0 }
   const moveTo = (target: string) => {
     const mode = state.current.mode
@@ -1094,7 +1092,6 @@ function BrowseWorkspaceBody({
           setDensity={setDensity}
           setDisplay={setDisplay}
           setOverviewTools={setOverviewTools}
-          setPage={setPage}
           setOverviewScope={setOverviewScope}
           state={state}
           switchMode={switchMode}
@@ -1103,9 +1100,18 @@ function BrowseWorkspaceBody({
           className="browse-main"
           ref={scroll}
           onScroll={(e) => {
+            const el = e.currentTarget
+            if (
+              folderMode &&
+              browse.mode !== 'TREE' &&
+              filtered.length > visibleCount &&
+              el.scrollTop + el.clientHeight >= el.scrollHeight - 320
+            ) {
+              setVisibleCount((count) => Math.min(filtered.length, count + BROWSE_BATCH))
+            }
             state.current = {
               ...state.current,
-              scrolls: { ...state.current.scrolls, [browse.mode]: e.currentTarget.scrollTop },
+              scrolls: { ...state.current.scrolls, [browse.mode]: el.scrollTop },
             }
             clearTimeout(timer.current)
             timer.current = setTimeout(() => persist(state.current), 400)
@@ -1210,15 +1216,6 @@ function BrowseWorkspaceBody({
             </div>
           )}
         </div>
-        {folderMode && browse.mode !== 'TREE' && (
-          <div className="browse-pagination">
-            <Pagination size="xs" total={pages} value={Math.min(page, pages)} onChange={setPage} />
-            <small>
-              {tr('每頁')}
-              {' ' + pageSize} {tr('筆')}
-            </small>
-          </div>
-        )}
       </section>
       {panelOpen && <div className="panel-scrim" aria-hidden="true" onClick={closePanel} />}
       {menu && menuRow && (

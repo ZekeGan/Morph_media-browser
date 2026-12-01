@@ -152,12 +152,12 @@ try {
     .getByRole('button', { name: '檢視選項', exact: true })
     .click()
   assert.equal(await page.getByLabel('每列卡片數', { exact: true }).inputValue(), '3')
+  assert.equal(await page.locator('.browse-pagination').count(), 0)
   await page.getByLabel('每列卡片數', { exact: true }).fill('4')
-  await page.getByLabel('每頁筆數', { exact: true }).fill('31')
   await page.waitForFunction(async () => {
     const result = await window.media.request({ action: 'snapshot' })
     const p = result.snapshot.projects[0].project
-    return p?.list.itemsPerRow === 4 && p.list.pageSize === 31
+    return p?.list.itemsPerRow === 4
   })
   assert.equal(await page.getByLabel('展示內容', { exact: true }).count(), 1)
   assert.equal(await page.locator('video,audio').count(), 0)
@@ -343,7 +343,7 @@ try {
   })
   await close()
   await filter('圖片')
-  await button('下一組').click()
+  assert.equal(await button('下一組').count(), 0)
   await page
     .locator('.mixed-media-toolbar')
     .getByRole('button', { name: '檢視選項', exact: true })

@@ -1,4 +1,4 @@
-import { ActionIcon, Center, Group, Modal, SegmentedControl, Stack, Tooltip } from '@mantine/core'
+import { Group, Modal, SegmentedControl, Stack, Tooltip } from '@mantine/core'
 import {
   lazy,
   memo,
@@ -29,7 +29,6 @@ import { FileMenu } from '../media/FileMenu'
 import { audioCover } from '../media/MediaThumb'
 
 const Reader = lazy(() => import('../reader/Reader').then((module) => ({ default: module.Reader })))
-const PAGE_SIZE = 200
 const Tile = memo(
   function Tile({
     entry,
@@ -288,7 +287,6 @@ export function Gallery({
   useLocale()
 
   const [mode, setMode] = useState('masonry')
-  const [page, setPage] = useState(0)
   const [reader, setReader] = useState<number>()
   const [selected, setSelected] = useState<number>()
   const [focused, setFocused] = useState(-1)
@@ -311,13 +309,8 @@ export function Gallery({
     () => entries.filter((entry) => (mixed ? entry.kind !== 'folder' : entry.kind === 'image')),
     [entries, mixed]
   )
-  // R-560: grouped source view renders all groups in one virtualized stream so no folder is split across pages.
-  const activePage = groupBySource ? 0 : page
-  const items = useMemo(
-    () =>
-      groupBySource ? images : images.slice(activePage * PAGE_SIZE, (activePage + 1) * PAGE_SIZE),
-    [images, activePage, groupBySource]
-  )
+  // R-600: all items flow in one continuous virtualized stream without a page split.
+  const items = images
   const kind: GalleryMode =
     manga || presentation === 'tiles'
       ? 'manga'
@@ -325,18 +318,8 @@ export function Gallery({
         ? 'list'
         : 'masonry'
   useEffect(() => {
-    if (groupBySource) {
-      if (page !== 0) setPage(0)
-      return
-    }
-    if (!loading) {
-      const last = Math.max(0, Math.ceil(images.length / PAGE_SIZE) - 1)
-      if (page > last) {
-        setPage(last)
-        setFocused(-1)
-      }
-    }
-  }, [images.length, loading, page, groupBySource])
+    if (focused >= items.length) setFocused(-1)
+  }, [items.length, focused])
   const pageRatios = useMemo(
     () =>
       new Map(
@@ -347,7 +330,7 @@ export function Gallery({
           return value ? [[index, value] as const] : []
         })
       ),
-    [items, page, version]
+    [items, version]
   )
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const sourceGroups = useMemo(() => {
@@ -385,8 +368,8 @@ export function Gallery({
         : { ...galleryLayout(items.length, view.width || 300, kind, pageRatios), headers: [] },
     [items.length, view.width, kind, pageRatios, sourceGroups, collapsed, groupBySource]
   )
-  const current = useRef({ layout, view, page: activePage })
-  current.current = { layout, view, page: activePage }
+  const current = useRef({ layout, view })
+  current.current = { layout, view }
   const measure = useCallback(() => {
     const element = grid.current
     const root = scroll.current
@@ -502,36 +485,34 @@ export function Gallery({
   }, [reader, onReader])
   const open = useCallback(
     (index: number) => {
-      const at = current.current.page * PAGE_SIZE + index
-      if (!images[at] || !canPreviewMedia(images[at])) return
-      if (onOpen) onOpen(images[at], images)
-      else setReader(at)
+      if (!images[index] || !canPreviewMedia(images[index])) return
+      if (onOpen) onOpen(images[index], images)
+      else setReader(index)
     },
     [onOpen, images]
   )
   const select = useCallback((index: number) => {
-    pickAnchor.current = current.current.page * PAGE_SIZE + index
-    setSelected(pickAnchor.current)
+    pickAnchor.current = index
+    setSelected(index)
   }, [])
   const pick = useCallback(
     (index: number, mode: 'toggle' | 'range') => {
-      const at = current.current.page * PAGE_SIZE + index
-      if (!images[at]) return
+      if (!images[index]) return
       if (mode === 'range') {
-        const from = pickAnchor.current ?? at
+        const from = pickAnchor.current ?? index
         setPicked(
           new Set(
             images
-              .slice(Math.min(from, at), Math.max(from, at) + 1)
+              .slice(Math.min(from, index), Math.max(from, index) + 1)
               .map((entry) => mediaIdentity(entry))
           )
         )
         return
       }
-      pickAnchor.current = at
+      pickAnchor.current = index
       setPicked((previous) => {
         const next = new Set(previous)
-        const id = mediaIdentity(images[at])
+        const id = mediaIdentity(images[index])
         if (next.has(id)) next.delete(id)
         else next.add(id)
         return next
@@ -541,12 +522,12 @@ export function Gallery({
   )
   const openMenu = useCallback(
     (index: number, event: React.MouseEvent) => {
-      const entry = images[current.current.page * PAGE_SIZE + index]
+      const entry = images[index]
       if (!entry) return
       event.preventDefault()
       const box = event.currentTarget.getBoundingClientRect()
       if (['audio', 'video'].includes(entry.kind)) {
-        pickAnchor.current ??= current.current.page * PAGE_SIZE + index
+        pickAnchor.current ??= index
         setPicked((previous) =>
           previous.has(mediaIdentity(entry)) ? previous : new Set([mediaIdentity(entry)])
         )
@@ -563,14 +544,6 @@ export function Gallery({
     [images, picked]
   )
   const tiles = galleryWindow(layout, view.top, view.height, 240, focused)
-  const changePage = (next: number) => {
-    anchor.current = undefined
-    modeAnchor.current = undefined
-    setPage(next)
-    setFocused(-1)
-    scroll.current?.scrollTo({ top: 0 })
-    measure()
-  }
   return (
     <div className="gallery">
       <Group justify="space-between" mb="sm">
@@ -660,7 +633,7 @@ export function Gallery({
           if ((!delta && !['Home', 'End'].includes(event.key)) || next === undefined) return
           event.preventDefault()
           if (event.shiftKey && onEnqueue) {
-            pickAnchor.current ??= activePage * PAGE_SIZE + index
+            pickAnchor.current ??= index
             pick(next, 'range')
           }
           focusNext.current = next
@@ -731,7 +704,7 @@ export function Gallery({
               tile={tile}
               mode={kind}
               playing={!suspended && reader === undefined && items[tile.index].mime === 'image/gif'}
-              selected={selected === activePage * PAGE_SIZE + tile.index}
+              selected={selected === tile.index}
               open={open}
               select={select}
               ratio={reportRatio}
@@ -787,35 +760,6 @@ export function Gallery({
           </dl>
         )}
       </Modal>
-      {!groupBySource && images.length > PAGE_SIZE && (
-        <Center mt="sm" style={{ marginBottom: 40 }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <ActionIcon
-              variant="light"
-              aria-label={tr('上一組')}
-              disabled={!page}
-              onClick={() => changePage(page - 1)}
-            >
-              <Icon name="arrow-left" />
-            </ActionIcon>
-
-            <small style={{ fontSize: '13px' }}>
-              {tr('每組')}
-              {PAGE_SIZE} {mixed ? tr('筆') : tr('張 ·')}
-              {page + 1}／{Math.ceil(images.length / PAGE_SIZE)}
-            </small>
-
-            <ActionIcon
-              variant="light"
-              aria-label={tr('下一組')}
-              disabled={(page + 1) * PAGE_SIZE >= images.length}
-              onClick={() => changePage(page + 1)}
-            >
-              <Icon name="arrow-right" />
-            </ActionIcon>
-          </div>
-        </Center>
-      )}
 
       {reader !== undefined && (
         <Suspense

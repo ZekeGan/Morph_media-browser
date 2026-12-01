@@ -539,12 +539,6 @@
     "en": "Protected game",
     "es": "Juego protegido"
   },
-  "每頁": {
-    "ja": "1ページ",
-    "zh-CN": "每页",
-    "en": "Per page",
-    "es": "Por página"
-  },
   "調整資料夾內容寬度": {
     "ja": "内容パネルの幅を調整",
     "zh-CN": "调整文件夹内容宽度",
@@ -610,12 +604,6 @@
     "zh-CN": "每行卡片数",
     "en": "Cards per row",
     "es": "Tarjetas por fila"
-  },
-  "每頁筆數": {
-    "ja": "1ページの件数",
-    "zh-CN": "每页笔数",
-    "en": "Items per page",
-    "es": "Elementos por página"
   },
   "筆。": {
     "ja": "件。",
@@ -1678,30 +1666,6 @@
     "zh-CN": "此文件夹没有直接图片。",
     "en": "No images directly in this folder.",
     "es": "No hay imágenes directamente en esta carpeta."
-  },
-  "上一組": {
-    "ja": "前のグループ",
-    "zh-CN": "上一组",
-    "en": "Previous batch",
-    "es": "Grupo anterior"
-  },
-  "每組": {
-    "ja": "1グループ",
-    "zh-CN": "每组",
-    "en": "Per batch",
-    "es": "Por grupo"
-  },
-  "張 ·": {
-    "ja": "枚 ·",
-    "zh-CN": "张 ·",
-    "en": "images ·",
-    "es": "imágenes ·"
-  },
-  "下一組": {
-    "ja": "次のグループ",
-    "zh-CN": "下一组",
-    "en": "Next batch",
-    "es": "Grupo siguiente"
   },
   "開啟圖片…": {
     "ja": "画像を開いています…",

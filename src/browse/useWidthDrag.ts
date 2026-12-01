@@ -16,13 +16,12 @@ export interface WidthDrag {
 }
 
 // R-580: when a dragged pane gets narrower, the strip it leaves (its slot keeps its place until the drag ends) looks
-// like more of the center pane: the center's background, with its toolbar and pagination lines carried across.
+// like more of the center pane: the center's background, with its toolbar line carried across.
 export function matchCenterGap(slot: HTMLElement) {
   const center = document.querySelector<HTMLElement>('.center-pane')
   if (!center) return
   const top = slot.getBoundingClientRect().top
   const toolbar = center.querySelector<HTMLElement>(':scope > .workspace-toolbar')
-  const pagination = center.querySelector<HTMLElement>(':scope > .browse-pagination')
   let background = 'transparent'
   for (let node: HTMLElement | null = center; node; node = node.parentElement) {
     const color = getComputedStyle(node).backgroundColor
@@ -36,10 +35,6 @@ export function matchCenterGap(slot: HTMLElement) {
   slot.style.setProperty(
     '--gap-toolbar-bottom',
     toolbar ? toolbar.getBoundingClientRect().bottom - top + 'px' : '0px'
-  )
-  slot.style.setProperty(
-    '--gap-line-bottom',
-    pagination ? pagination.getBoundingClientRect().top - top + 'px' : '-10px'
   )
 }
 

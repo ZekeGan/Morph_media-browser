@@ -99,11 +99,12 @@ try {
   const closePanel = button('關閉資料夾內容')
   if (await closePanel.isVisible()) await closePanel.click()
   await page.locator('.content-panel-slot[data-open="true"]').waitFor({ state: 'detached' })
-  // Display settings live in one View Options popover button instead of a permanent row.
+  // Display settings live in one View Options popover button instead of a permanent row; no pagination bar or pageSize input (R-600).
   assert.equal(await page.locator('.card-inline-controls').count(), 0)
+  assert.equal(await page.locator('.browse-pagination').count(), 0)
   await button('檢視選項').click()
   await page.locator('.card-inline-controls').waitFor()
-  assert.equal(await page.getByLabel('每頁筆數', { exact: true }).count(), 1)
+  assert.equal(await page.getByLabel('每列卡片數', { exact: true }).count(), 1)
   await button('檢視選項').click()
   await page.locator('.card-inline-controls').waitFor({ state: 'detached' })
   await page.locator('.center-mode').getByText('表格', { exact: true }).click()
