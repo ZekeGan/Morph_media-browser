@@ -423,8 +423,9 @@ button.breadcrumb-current > svg { flex:none; }
 .problems-row + .problems-row { border-top:1px solid var(--line); }
 .problems-row-main { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; }
 .problems-row-info { min-width:0; flex:1; display:flex; flex-direction:column; gap:3px; }
-.problems-row-title { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
-.problems-row-meta { display:flex; align-items:center; gap:6px; min-width:0; }
+.problems-row-title { display:flex; align-items:center; min-width:0; }
+.problems-row-title .source-link { text-align:left; max-width:100%; overflow-wrap:anywhere; }
+.problems-row-meta { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; min-width:0; }
 .problems-project-tag { font-size:11px; padding:1px 6px; border-radius:4px; border:1px solid var(--line); background:var(--soft); color:var(--muted); flex-shrink:0; }
 .problems-path-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .problems-row-actions { flex-shrink:0; }

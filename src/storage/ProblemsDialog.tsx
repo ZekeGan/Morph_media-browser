@@ -194,18 +194,21 @@ export function ProblemsDialog({
                   {title}
                 </Text>
               )}
-              {!!engines?.length && (
-                <Group gap={4} wrap="wrap">
-                  {engines.map((engine) => (
-                    <Badge key={engine} size="xs" variant="light" color="gray">
-                      {engine}
-                    </Badge>
-                  ))}
-                </Group>
-              )}
             </div>
             <div className="problems-row-meta">
               {projectName && <span className="problems-project-tag">{projectName}</span>}
+              {!!engines?.length &&
+                engines.map((engine) => (
+                  <Badge
+                    key={engine}
+                    size="xs"
+                    variant="light"
+                    color="gray"
+                    style={{ flexShrink: 0 }}
+                  >
+                    {engine}
+                  </Badge>
+                ))}
               <Text size="xs" c="dimmed" className="path problems-path-text" title={where}>
                 {shortPath(where)}
               </Text>
