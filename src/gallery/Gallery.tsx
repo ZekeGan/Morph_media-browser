@@ -256,6 +256,9 @@ export function Gallery({
   save,
   onReader,
   loading = false,
+  hasMore = false,
+  onLoadMore,
+  totalCount,
   mixed = false,
   presentation,
   suspended = false,
@@ -273,6 +276,9 @@ export function Gallery({
   save: (prefs: ReadingPrefs) => void
   onReader: (opened: boolean) => void
   loading?: boolean
+  hasMore?: boolean
+  onLoadMore?: () => void
+  totalCount?: number
   mixed?: boolean
   presentation?: string
   suspended?: boolean
@@ -370,10 +376,20 @@ export function Gallery({
   )
   const current = useRef({ layout, view })
   current.current = { layout, view }
+  const paging = useRef({ hasMore, loading, onLoadMore })
+  paging.current = { hasMore, loading, onLoadMore }
+  const maybeLoadMore = useCallback((root: HTMLElement) => {
+    const { hasMore: more, loading: busy, onLoadMore: load } = paging.current
+    if (more && !busy && load && root.scrollTop + root.clientHeight >= root.scrollHeight - 480) {
+      load()
+    }
+  }, [])
   const measure = useCallback(() => {
     const element = grid.current
     const root = scroll.current
     if (!element || !root) return
+    // R-601: skip relayout while the right panel width is actively being dragged; relayout once on release.
+    if (root.closest<HTMLElement>('.content-panel-slot')?.dataset.resizing === 'true') return
     const bounds = element.getBoundingClientRect()
     const port = root.getBoundingClientRect()
     actualTop.current = port.top + root.clientTop - bounds.top
@@ -387,12 +403,14 @@ export function Gallery({
         ? previous
         : next
     )
-  }, [])
+    maybeLoadMore(root)
+  }, [maybeLoadMore])
   useLayoutEffect(() => {
     const element = grid.current
     const root = element?.closest<HTMLElement>('.folder-panel-body')
     if (!element || !root) return
     scroll.current = root
+    const slot = root.closest<HTMLElement>('.content-panel-slot')
     const previous = root.style.overflowAnchor
     const previousGutter = root.style.scrollbarGutter
     root.style.overflowAnchor = 'none'
@@ -400,6 +418,7 @@ export function Gallery({
     // gutter a width near the edge flips the scrollbar on and off and the re-measure never settles (React #185).
     root.style.scrollbarGutter = 'stable'
     const update = () => {
+      if (slot?.dataset.resizing === 'true') return
       if (anchor.current && Math.abs(root.scrollTop - anchor.current.scrollTop) > 1) {
         anchor.current = undefined
       }
@@ -411,13 +430,20 @@ export function Gallery({
       }
     }
     const observer = new ResizeObserver(update)
+    const resizeEnd = slot
+      ? new MutationObserver(() => {
+          if (slot.dataset.resizing !== 'true') update()
+        })
+      : undefined
     root.addEventListener('scroll', update, { passive: true })
     observer.observe(root)
     observer.observe(element)
+    resizeEnd?.observe(slot!, { attributes: true, attributeFilter: ['data-resizing'] })
     measure()
     return () => {
       root.removeEventListener('scroll', update)
       observer.disconnect()
+      resizeEnd?.disconnect()
       cancelAnimationFrame(frame.current)
       cancelAnimationFrame(ratioFrame.current)
       root.style.overflowAnchor = previous
@@ -427,6 +453,11 @@ export function Gallery({
       ratioFrame.current = 0
     }
   }, [measure])
+  useEffect(() => {
+    const root = scroll.current
+    if (!root || !hasMore || loading || !onLoadMore) return
+    if (root.scrollTop + root.clientHeight >= root.scrollHeight - 480) onLoadMore()
+  }, [hasMore, loading, onLoadMore, items.length, layout.height, view.height])
   useLayoutEffect(() => {
     const root = scroll.current
     if (!root) return
@@ -550,7 +581,7 @@ export function Gallery({
         <strong>
           {!mixed && (
             <>
-              {images.length} {tr('張圖片')}
+              {Math.max(images.length, hasMore && totalCount ? totalCount : 0)} {tr('張圖片')}
             </>
           )}
           {loading && (
@@ -641,6 +672,7 @@ export function Gallery({
           const target = layout.tiles.find((tile) => tile.index === next)!
           const root = scroll.current
           if (root) root.scrollTop += target.y - actualTop.current
+          if (event.key === 'End' && hasMore && !loading) onLoadMore?.()
           measure()
         }}
       >

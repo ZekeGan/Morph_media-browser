@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   builtinPanel,
@@ -98,9 +98,15 @@ export function FolderContent({
   const [content, setContent] = useState<ContentResult | undefined>(() =>
     contentCache.get(row.rowId)
   )
+  const [fetching, setFetching] = useState(false)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const refresh = useRefreshNonce()
+  const loadToken = useRef(0)
+  const cursorRef = useRef<string | undefined>(undefined)
+  const accumulatedRef = useRef<ContentResult | undefined>(undefined)
+  const inFlight = useRef(false)
+  const drainAll = useRef(false)
   const [, setReader] = useState(false)
   const [fileReader, setFileReader] = useState(false)
   const [documentFile, setDocumentFile] = useState<ContentResult['entries'][number]>()
@@ -123,72 +129,130 @@ export function FolderContent({
       ? { name: following.name, open: () => setDocumentFile(following) }
       : undefined
   }
+  const loadMore = useCallback(() => {
+    const token = loadToken.current
+    const cursor = cursorRef.current
+    if (!cursor || inFlight.current) return
+    inFlight.current = true
+    setFetching(true)
+    void (async () => {
+      let next: string | undefined = cursor
+      do {
+        const response = await window.explorer.request({
+          action: 'content',
+          rowId: row.rowId,
+          limit: 256,
+          cursor: next,
+        })
+        if (loadToken.current !== token) return
+        const chunk = response.content
+        if (!chunk) throw new Error(tr('無法取得資料夾內容'))
+        const prev = accumulatedRef.current
+        const merged: ContentResult = prev
+          ? {
+              ...chunk,
+              entries: [...prev.entries, ...chunk.entries],
+              notices: [...prev.notices, ...chunk.notices],
+            }
+          : chunk
+        accumulatedRef.current = merged
+        cursorRef.current = chunk.nextCursor
+        setContent(merged)
+        next = chunk.nextCursor
+        if (!next) {
+          cacheFolderStats(row.rowId, merged.entries)
+          rememberContent(row.rowId, merged)
+        } else if (drainAll.current) {
+          await new Promise((resolve) => setTimeout(resolve, 20))
+        }
+      } while (loadToken.current === token && next && drainAll.current)
+    })()
+      .catch((e) => {
+        if (loadToken.current !== token) return
+        const expired = String(e).includes('已過期') // i18n-ignore
+        if (expired) {
+          cursorRef.current = undefined
+          setReload((value) => value + 1)
+        } else {
+          setError(String(e))
+        }
+      })
+      .finally(() => {
+        if (loadToken.current === token) {
+          inFlight.current = false
+          setFetching(false)
+        }
+      })
+  }, [row.rowId])
+  const loadAll = useCallback(() => {
+    drainAll.current = true
+    loadMore()
+  }, [loadMore])
   useEffect(() => {
-    let alive = true
+    const token = ++loadToken.current
+    inFlight.current = true
+    drainAll.current = false
+    cursorRef.current = undefined
+    accumulatedRef.current = undefined
     if (contentRow.current !== row.rowId) {
       setContent(contentCache.get(row.rowId))
       contentRow.current = row.rowId
     }
     setError('')
+    setFetching(true)
     const paged = !isGameFolder(row)
-    // A folder listed before keeps showing that complete list while it is read again; the new list replaces it once,
-    // when it is complete. Swapping in each part would shrink the list to its first part and re-sort it as the rest
-    // comes in, so the page visibly jumps (a first visit still shows the parts as they come).
-    const quiet = !!contentCache.get(row.rowId)
-    // Whether the folder opens as the file list, guessed from what the scan counted (or the last listing) and checked
-    // against the whole folder once the first batch is in.
     const { sort, parentKind: parent } = listOrder.current
     const isList = (counts?: ContentResult['sample']) =>
       folderPageKind(templateKind(effectiveKind(row, counts, parent)), row) === 'media'
     let sorted = !!sort && isList(contentCache.get(row.rowId)?.sample ?? row.contents)
     void (async () => {
-      let cursor: string | undefined
-      const counted: ContentResult['entries'] = []
-      let accumulated: ContentResult | undefined
+      // R-601: fetch only the first batch (96 entries) on open; subsequent batches load on demand on scroll or viewer open.
       let again = false
       do {
         again = false
         const response = await window.explorer.request({
           action: 'content',
           rowId: row.rowId,
-          ...(paged ? { limit: cursor ? 256 : 96, cursor } : {}),
-          ...(paged && sorted && !cursor ? { sort } : {}),
+          ...(paged ? { limit: 96 } : {}),
+          ...(paged && sorted ? { sort } : {}),
         })
-        if (!alive) return
+        if (loadToken.current !== token) return
         const chunk = response.content
         if (!chunk) throw new Error(tr('無法取得資料夾內容'))
         // The guess was wrong: read again from the start in the order that page uses (once, the kind is now known).
-        if (!cursor && paged && sort && chunk.sample && isList(chunk.sample) !== sorted) {
+        if (paged && sort && chunk.sample && isList(chunk.sample) !== sorted) {
           sorted = !sorted
           again = true
           continue
         }
-        const append = !!cursor
-        accumulated =
-          append && accumulated
-            ? {
-                ...chunk,
-                entries: [...accumulated.entries, ...chunk.entries],
-                notices: [...accumulated.notices, ...chunk.notices],
-              }
-            : chunk
-        if (!quiet || !chunk.nextCursor) setContent(accumulated)
-        counted.push(...chunk.entries)
-        cursor = chunk.nextCursor
-        if (!cursor) {
-          cacheFolderStats(row.rowId, counted)
-          if (accumulated) rememberContent(row.rowId, accumulated)
+        accumulatedRef.current = chunk
+        cursorRef.current = chunk.nextCursor
+        setContent(chunk)
+        if (!chunk.nextCursor) {
+          cacheFolderStats(row.rowId, chunk.entries)
+          rememberContent(row.rowId, chunk)
         }
-        // Yield between chunks so navigation and the first screen can render.
-        if (cursor) await new Promise((resolve) => setTimeout(resolve, 50))
-      } while (alive && (cursor || again))
-    })().catch((e) => {
-      if (alive) setError(String(e))
-    })
+      } while (loadToken.current === token && again)
+    })()
+      .catch((e) => {
+        if (loadToken.current === token) setError(String(e))
+      })
+      .finally(() => {
+        if (loadToken.current === token) {
+          inFlight.current = false
+          setFetching(false)
+          if (drainAll.current && cursorRef.current) loadMore()
+        }
+      })
     return () => {
-      alive = false
+      loadToken.current++
     }
-  }, [row.rowId, row.path, reload, refresh])
+  }, [row.rowId, row.path, reload, refresh, loadMore])
+  useEffect(() => {
+    if ((galleryFile || fileReader || autoRead || selectedFileId) && content?.nextCursor) {
+      loadAll()
+    }
+  }, [galleryFile, fileReader, autoRead, selectedFileId, content?.nextCursor, loadAll])
   useEffect(() => {
     setFileReader(false)
     setDocumentFile(undefined)
@@ -265,7 +329,11 @@ export function FolderContent({
         video={folderKind === 'video'}
         kind={folderKind}
         entries={visibleEntries}
-        loading={!!content.nextCursor && !error}
+        sample={sample}
+        loading={fetching && !error}
+        hasMore={!!content.nextCursor && !error}
+        onLoadMore={loadMore}
+        onLoadAll={loadAll}
         error={[error, ...new Set(content.notices)].filter(Boolean).join('\n')}
         onChild={onChild}
         run={run}
@@ -530,7 +598,10 @@ export function FolderContent({
               )) && (
               <Gallery
                 entries={content.entries}
-                loading={!!content.nextCursor && !error}
+                loading={fetching && !error}
+                hasMore={!!content.nextCursor && !error}
+                onLoadMore={loadMore}
+                totalCount={sample?.images}
                 manga={kind === 'book'}
                 prefs={row.record?.details?.reading}
                 onReader={setReader}

@@ -134,15 +134,25 @@ try {
         'JPEG previews must use thumbnails'
       )
       assert.equal(await page.getByRole('button', { name: '下一組', exact: true }).count(), 0)
+      const beforeScroll = await page.evaluate(() => {
+        const scroll = document.querySelector('.folder-panel-body')!
+        const height = scroll.scrollHeight
+        scroll.scrollTop = height
+        return height
+      })
+      await page.waitForFunction(
+        (prev) => (document.querySelector('.folder-panel-body')?.scrollHeight ?? 0) > prev,
+        beforeScroll
+      )
       await page.locator('.gallery-loading').waitFor({ state: 'detached' })
       await gallery.locator('.media-thumbnail').first().focus()
       await page.keyboard.press('End')
-      await page.waitForFunction(
-        (last) =>
-          document.activeElement?.closest('[data-index]')?.getAttribute('data-index') === last,
-        String(count - 1)
-      )
-      assert.ok((await gallery.locator('.media-thumbnail[title$="Image 01199.jpg"]').count()) > 0)
+      await page.waitForFunction(() => {
+        const idx = Number(
+          document.activeElement?.closest('[data-index]')?.getAttribute('data-index')
+        )
+        return Number.isFinite(idx) && idx >= 200
+      })
       await page.keyboard.press('Home')
       await page.waitForFunction(
         () => document.activeElement?.closest('[data-index]')?.getAttribute('data-index') === '0'
