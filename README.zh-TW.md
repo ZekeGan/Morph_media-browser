@@ -30,25 +30,15 @@
 | **智慧網站資料匯入** | 支援 Steam、DLsite、VNDB、Bangumi、AniList、E-Hentai／ExHentai、Hitomi、Pixiv、MusicBrainz、Open Library、Wikimedia Commons（僅在主動預覽時連網）。 |
 | **三主題 × 五語系** | 提供深色經典、霧白玻璃、暖紙墨橘三種主題，支援繁體中文、簡體中文、英文、日文與西班牙文。 |
 
-<table>
-  <tr>
-    <td align="center"><img src="docs/images/01-main-card.png" alt="卡片模式"><br>卡片模式（深色）</td>
-    <td align="center"><img src="docs/images/02-table.png" alt="表格模式"><br>表格模式</td>
-    <td align="center"><img src="docs/images/03-tree.png" alt="樹狀模式"><br>樹狀模式</td>
-  </tr>
-</table>
-
-<p align="center">
-  <img src="docs/images/04-editor.png" width="800" alt="版面編輯器：左邊是組件，中間是畫布與真實資料預覽，右邊是組件設定">
-</p>
-
-<table>
-  <tr>
-    <td align="center"><img src="docs/images/06-theme-glass.png" alt="霧白玻璃主題"><br>霧白玻璃</td>
-    <td align="center"><img src="docs/images/07-theme-paper.png" alt="暖紙墨橘主題"><br>暖紙墨橘</td>
-    <td align="center"><img src="docs/images/08-narrow.png" alt="窄視窗響應式版面"><br>窄視窗瀏覽</td>
-  </tr>
-</table>
+> **[圖片佔位：`docs/images/01-main-card.png`]** 0.42 新版卡片模式主畫面（深色主題，含單行工具列、卡片角標與右側詳情面板）
+>
+> **[圖片佔位：`docs/images/02-table.png`]** 0.42 表格模式（可拖曳／隱藏欄位）
+>
+> **[圖片佔位：`docs/images/03-tree.png`]** 0.42 樹狀圖模式（階層檢視）
+>
+> **[圖片佔位：`docs/images/04-editor.png`]** 0.42 版面編輯器（範本、左側欄位群組、中間畫布即時預覽、右側內容／樣式面板）
+>
+> **[圖片佔位：`docs/images/06-theme-glass.png` / `07-theme-paper.png` / `08-narrow.png`]** 霧白玻璃主題、暖紙墨橘主題、寬度 900 窄視窗（單行收合工具列＋覆蓋層面板）
 
 ---
 
