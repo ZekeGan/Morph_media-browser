@@ -1,6 +1,6 @@
 # 共用 UI 規則
 
-> 最後確認：2026-12-01（R-585）。介面共用規則（狀態、焦點、說明文字、用詞、外觀與語言）。實際尺寸與色碼以 `src/styles/style.css` 與元件為準。
+> 最後確認：2026-12-01（R-592）。介面共用規則（狀態、焦點、說明文字、用詞、外觀與語言）。實際尺寸與色碼以 `src/styles/style.css` 與元件為準。
 
 此頁只持有跨畫面的互動原則。工作區位置／手勢只改 [WORKSPACE_REVISION](WORKSPACE_REVISION.md)，各媒體規則改專項文件；[畫面索引](UI_SCREEN_CATALOG.md) 用於找入口。現有三套主題與共用 UI 規則已定；品牌／專屬字型延後。
 
@@ -72,6 +72,33 @@
 
 三個主題的文字與背景組合由 `tests/theme-contrast.test.ts` 檢查：一般文字至少 4.5:1（WCAG AA），強調色按鈕上的粗體文字至少 3:1。改色票時先跑這個測試。
 
+## 設計規範
+
+以 R-589～R-591 確立的柔和卡片語言為全站基準（R-592）。所有新增或翻新的介面皆須遵守以下六條規則，具體像素與色票統一放在 `src/themes/themes.css` 與 `src/styles/style.css`：
+
+1. **雙密度標準**
+   - **彈窗與獨立設定頁（Modal）**：主要輸入框與主按鈕用 `size="sm"`；次要按鈕、列內動作與輔助控制用 `size="xs"` 或 `size="compact-sm"`。
+   - **側欄與檢視器（專案側欄、右側詳情面板、版面編輯右側欄）**：全面緊湊密度——所有 `TextInput`、`Select`、`NumberInput`、`ColorInput`、`SegmentedControl` 一律 `size="xs"`，列內動作一律 `size="compact-xs"`；同一個側欄或檢視器內禁止混用預設 `sm`（36px）與 `xs`。
+2. **排版角色**
+   - 視窗標題由 Modal／Drawer 標題持有；區塊標題用 `Text size="sm" fw={600}`；欄位標籤與正文用 `size="sm"`（緊湊檢視器用 `size="xs"`）；輔助說明用 `size="xs" c="dimmed"`。
+   - 路徑與技術診斷文字一律加 `.path` 並附全文 Tooltip；統計數字與計數加 `font-variant-numeric: tabular-nums`。
+3. **按鈕主次與圖示**
+   - 每個操作區最多 1 個主動作（`variant="filled"`）；一般／次要動作 `variant="default"`；列內或工具列輕量動作 `variant="subtle"` 或 `variant="light"`；破壞性動作保留 `color="red"`（預覽入口 `variant="light"`，最終確認 `variant="filled"`）。
+   - 純圖示按鈕一律使用 `TipIconButton`（自帶 Tooltip 與 `aria-label`）；表單內圖示 `14–15px`，緊湊列內圖示 `12–13px`。
+4. **統一容器原語（取代舊 `.settings-section`）**
+   - 所有設定區塊、群組清單與狀態提示條共用 `src/styles/style.css` 的 `.ui-*` 原語：
+     - `.ui-card`（中性外框卡，`border: 1px solid var(--line)`、`border-radius: var(--radius)`、`background: var(--surface)`）搭配 `.ui-card-header`（`var(--soft)` 底與底線）與 `.ui-card-body`。
+     - `.ui-list` 與 `.ui-list-row`（分隔線緊湊列表，列間以 `1px solid var(--line)` 分隔）。
+     - `.ui-banner`（`.is-safe`／`.is-info`／`.is-warning`／`.is-danger`，採 `color-mix` 6–8% 低飽和底色與柔和邊框）與 `.ui-dot`（嚴重度色點）。
+     - `.ui-confirm-bar`（行內兩步驟確認條）。
+   - 既有畫面翻新時逐步將 `.settings-section` 遷移至 `.ui-card`，不再新增 `.settings-section` 用法。
+5. **克制的語意色與確認流程**
+   - 除不可忽略的系統級錯誤外，不堆疊整塊紅／橘色 Mantine `Alert`；多分類狀態以「`.ui-dot` 色點＋輕量 `Badge`」區分。
+   - 不可逆、清除、還原或改寫資料夾身分的操作，一律使用**行內兩步驟確認**（`.ui-confirm-bar` 或預覽展開區），禁止新增原生 `window.confirm`。
+6. **視窗尺寸與長清單階梯**
+   - Modal 尺寸分級：單一簡短輸入 `sm`、單頁精巧設定 `md`（如專案設定）、多群組清單 `lg`（如問題與復原）、雙欄工作台 `xl`（如版面配置／編輯器）。
+   - 單一群組超過 5 筆時預設折疊並提供展開切換；長內容彈窗的底部主動作列固定於視窗底部，不隨內容捲動消失。
+
 ## 共用呈現基線（可調）
 
 沿用 Mantine 與共用樣式，不增加第二套表單／按鈕方案。同類間距、控制及捲軸一致；長名稱／路徑可省略但可查看全文，編輯時不截斷。圖片等比，過寬表格在自身區域捲動，不能撐寬整個應用或遮住視窗控制。拖曳標題列不得吞掉按鈕與輸入。
@@ -99,7 +126,7 @@
 每次發行前必須核對實際程式與字典，不能只檢查字典已有項目；不得把缺 key 後回退原文當作翻譯成功。佔位符、插值、標點及用語需正確，切語言後各畫面即時更新，不能留舊語言、原始 key、undefined 或未替換參數。使用者名稱／路徑／資料值與既定保留原文的技術診斷不做全文翻譯；相同譯文或保留詞需依語意判斷，不用字串相等直接判錯。舊 key 只在確認所有靜態／動態與原生呼叫不再使用後清理。
 
 此為發行必要關卡，執行與證據範圍見 [發行前文案驗證](../architecture/IMPLEMENTATION.md#發行前文案與語系關卡)；完整性與實際顯示有已知缺口時不得宣稱發行驗收通過。
-密度、色碼、字型、圓角、陰影及窄視窗切換點皆非產品定案；實際值查 src/styles/style.css／元件，避免另維護數值表。早期的候選尺寸與未採用的方案在 [原稿](../history/agent-docs-before-cleanup.md#ui-rules)，不是規格。
+色碼、字型、圓角實際數值以 `src/themes/themes.css` 與 `src/styles/style.css` 為準，避免另維護數值表；元件尺寸密度、容器原語與按鈕語意規則見 [設計規範](#設計規範)。早期的候選尺寸與未採用的方案在 [原稿](../history/agent-docs-before-cleanup.md#ui-rules)，不是規格。
 
 修改幾何或焦點時才檢查受影響的窄視窗、長中文／日文名稱與顯示縮放；一般文案不例行重跑所有尺寸。快捷鍵實際支援依各元件／媒體規格，不把建議鍵位宣稱全部已交付。
 
