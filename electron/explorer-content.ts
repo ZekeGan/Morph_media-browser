@@ -132,7 +132,10 @@ export async function content(
     // R-494: the folder's kind is judged from the whole listing, the same way the scan does, so it does not change
     // while the batches come in.
     sample = sampleOf(listed)
-    names = listed.map((entry) => entry.name)
+    // R-601: list direct subfolders first so they always arrive in the first batch above the file list.
+    const dirs = listed.filter((entry) => entry.kind === 'folder').map((entry) => entry.name)
+    const files = listed.filter((entry) => entry.kind !== 'folder')
+    names = [...dirs, ...files.map((entry) => entry.name)]
     if (sort) {
       // R-504: a newer sorted request from the same caller (another folder chosen) stops this one's read.
       const read = { stopped: false }
@@ -143,23 +146,26 @@ export async function content(
       let facts = new Map<string, { size: number; modified: number }>()
       try {
         if (sort.field === 'size' || sort.field === 'modified') {
-          facts = await folderFacts(ex, row.path, listed, read)
+          facts = await folderFacts(ex, row.path, files, read)
         }
       } finally {
         if (ex.statReads.get(caller) === read) ex.statReads.delete(caller)
       }
-      names = sortMedia(
-        listed.map(({ name, kind }) => ({
-          name,
-          kind,
-          id: createHash('sha256').update(name).digest('hex'),
-          size: facts.get(name)?.size ?? 0,
-          modified: facts.get(name)?.modified ?? 0,
-          mime: '',
-          url: '',
-        })),
-        sort
-      ).map((entry) => entry.name)
+      names = [
+        ...dirs,
+        ...sortMedia(
+          files.map(({ name, kind }) => ({
+            name,
+            kind,
+            id: createHash('sha256').update(name).digest('hex'),
+            size: facts.get(name)?.size ?? 0,
+            modified: facts.get(name)?.modified ?? 0,
+            mime: '',
+            url: '',
+          })),
+          sort
+        ).map((entry) => entry.name),
+      ]
     }
     if (limit && names.length > limit) {
       while (ex.contentPages.size >= 8) ex.contentPages.delete(ex.contentPages.keys().next().value!)
