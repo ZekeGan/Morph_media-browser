@@ -1,4 +1,4 @@
-import { Handle, type NodeProps, Position, useStore } from '@xyflow/react'
+import { Handle, type NodeProps, Position, useViewportStore } from '@xyflow/react'
 import { memo, type ReactNode } from 'react'
 
 import { CARD_GAP, CARD_ROW, placeCells } from '../../shared/cardGrid'
@@ -30,7 +30,7 @@ export type TreeCardData = {
 
 export const TreeCardNode = memo(function TreeCardNode({ data }: NodeProps) {
   const { card, compact, toggle } = data as TreeCardData
-  const small = useStore((state) => state.transform[2] < COMPACT_ZOOM)
+  const small = useViewportStore((state) => state.transform[2] < COMPACT_ZOOM)
   return (
     <div className={'tree-card-node' + (small ? ' compact' : ' folder-card')}>
       <Handle type="target" position={Position.Left} isConnectable={false} />

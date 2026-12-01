@@ -23,7 +23,6 @@ import type { FolderRow, Project } from '../../shared/model'
 import { Icon } from '../common/icons'
 import { BoundaryFlag } from '../game/BoundaryFlag'
 import { t as tr, useLocale } from '../i18n'
-import { useAppTheme } from '../themes/ThemeProvider'
 import { KindIcon } from './folderKind'
 import { TREE_CARD_WIDTH, treeCardHeight, TreeCardNode } from './TreeCardNode'
 
@@ -70,7 +69,6 @@ export default function Tree({
 }: Props) {
   const locale = useLocale()
 
-  const { theme } = useAppTheme()
   const defaults = useMemo(() => defaultTreeCollapsed(rows), [rows])
   const closed = collapsed ?? defaults
   const structure = useMemo(() => treeStructure(rows), [rows])
@@ -298,7 +296,6 @@ export default function Tree({
             onMenu(node.id, e.clientX, e.clientY)
           }}
           onMoveEnd={(_, v) => save(v)}
-          colorMode={theme === 'dark' ? 'dark' : 'light'}
         >
           <Background />
           <Controls showZoom={false} showFitView={false} showInteractive={false}>
