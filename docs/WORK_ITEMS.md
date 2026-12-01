@@ -13,12 +13,6 @@
 
 ## 待查收
 
-- **R-599** 全站設計規範殘留清理：遷移 GameActions、GameExtras、FolderSourceImport 最後 .settings-section、轉換彈窗舊 Alert 為 .ui-banner、統一確認遊戲按鈕文案並移除 .settings-section ｜中｜一般｜無｜領域：core、game、metadata、editor、shell｜依賴：無
-  驗收：檢查資料夾設定「遊戲操作」（遊戲頁按鈕與存檔資料夾 .ui-card）、「資料 › 從網站匯入」（.ui-card 與柔和 .ui-banner 提示）與確認遊戲按鈕皆統一為「確認為遊戲／不是遊戲」，全站已無舊 .settings-section
-
-- **R-598** 應用程式設定翻新：ApplicationSettings、ExternalProgramSetting、SiteKeys、SourceLanguageSetting 全面改用 .ui-card、.ui-banner 與刪除備份行內 .ui-confirm-bar ｜中｜一般｜無｜領域：shell｜依賴：無
-  驗收：開啟應用程式設定依序切「外觀與語言」、「外部工具」、「網站金鑰」、「備份與還原」，確認皆改用 .ui-card 與柔和 .ui-banner、無舊 Alert 塊，且刪除備份改為行內 .ui-confirm-bar 兩步驟確認
-
 ## 進行中
 
 ## 已核定（未做）
