@@ -13,262 +13,119 @@
   <a href="README.md">English</a> · 繁體中文 · <a href="README.ja.md">日本語</a>
 </p>
 
-M:orph 是一款以 Windows 為主要平台的**本機媒體收藏瀏覽器**。
+**M:orph** 是一款 Windows 優先的**本機優先（Local-first）媒體收藏瀏覽器**。
 
-如果你習慣使用資料夾整理漫畫、相簿、影片、音樂或遊戲，M:orph 可以讓你用更直覺的方式瀏覽與管理這些收藏。
+如果你習慣把漫畫、小說、相簿、音樂、影片或遊戲直接收在電腦資料夾裡，M:orph 讓你**不用搬移或改名任何原始檔案**，就能替每個資料夾加上封面、標籤、評分與網站資料，並用自己設計的卡片、表格或樹狀圖介面來瀏覽、閱讀、播放與啟動。
 
-只需要選擇收藏所在的資料夾，就能建立專案，替資料夾加入封面、標籤、評分與其他資訊，並自由決定它們的呈現方式。
+---
 
-與一般檔案總管不同，M:orph 將**收藏內容與顯示方式分開管理**。你不需要重新整理原本的檔案結構，也能建立符合自己習慣的瀏覽介面。
+## 30 秒看懂 M:orph
 
-## 主要特色
-
-**三種瀏覽模式**
-
-同一份收藏可以自由切換卡片、表格與樹狀檢視。每個專案都能保留自己的篩選條件與檢視設定。
+| 能力 | 說明 |
+| :--- | :--- |
+| **不動原檔、資料跟著資料夾走** | 只在受管資料夾寫入隱藏的 `.media-viewer` 可攜記錄，資料夾搬移到別顆硬碟或電腦都能直接接回。 |
+| **三種瀏覽模式** | **卡片**（視覺瀏覽／瀑布流）、**表格**（欄位排序／比較）、**樹狀圖**（階層總覽）；各專案獨立記住設定。 |
+| **視覺化卡片版面編輯器** | 拖放封面、名稱、標籤、評分、進度與按鈕，支援預設範本、真實資料預覽與**多來源欄位群組（Fallback）**。 |
+| **整合閱讀、播放與遊戲啟動** | 內建漫畫／Webtoon 閱讀器、直排小說閱讀器、音樂專輯與全局播放列、影片播放器（支援字幕與外部播放器），以及遊戲動作／Locale Emulator／Flash 啟動。 |
+| **智慧網站資料匯入** | 支援 Steam、DLsite、VNDB、Bangumi、AniList、E-Hentai／ExHentai、Hitomi、Pixiv、MusicBrainz、Open Library、Wikimedia Commons（僅在主動預覽時連網）。 |
+| **三主題 × 五語系** | 提供深色經典、霧白玻璃、暖紙墨橘三種主題，支援繁體中文、簡體中文、英文、日文與西班牙文。 |
 
 <table>
   <tr>
-     <td align="center"><img src="docs/images/01-main-card.png" alt="卡片模式"><br>卡片</td>
-    <td align="center"><img src="docs/images/02-table.png" alt="表格模式"><br>表格</td>
-    <td align="center"><img src="docs/images/03-tree.png" alt="樹狀模式"><br>樹狀</td>
+    <td align="center"><img src="docs/images/01-main-card.png" alt="卡片模式"><br>卡片模式（深色）</td>
+    <td align="center"><img src="docs/images/02-table.png" alt="表格模式"><br>表格模式</td>
+    <td align="center"><img src="docs/images/03-tree.png" alt="樹狀模式"><br>樹狀模式</td>
   </tr>
 </table>
-
-**自訂卡片版面**
-
-透過拖放式編輯器，自由安排封面、名稱、標籤、評分及其他欄位。你可以調整組件的大小、位置與樣式，建立專屬的收藏瀏覽介面。
-
-**收藏資訊跟著資料夾走**
-
-新增的作品資訊會保存在資料夾的可攜記錄中。即使將收藏搬移到其他位置或電腦，只要保留相關記錄，就能重新連結並讀取。
-
-**整合多種媒體檢視功能**
-
-除了管理收藏，也能直接在 M:orph 中閱讀漫畫、瀏覽圖片、播放影音與檢視文件。你也能從 M:orph 啟動收藏中的遊戲。
-
-**保留原始檔案結構**
-
-M:orph 不會為了瀏覽而搬移、重新命名或刪除你的原始媒體。程式只會在受管理的資料夾中建立必要的隱藏記錄，用來保存你新增的資訊。
-
-## 功能介紹
-
-### 1. 收藏瀏覽與搜尋
-
-M:orph 以「專案」管理收藏，每個專案對應一個指定的根資料夾。
-
-你可以依照資料夾層級瀏覽內容，也能使用不同方式呈現收藏：
-
-- **卡片模式：** 以封面、標籤與自訂資訊為主的視覺化瀏覽。
-- **表格模式：** 適合比較大量收藏的名稱、評分、日期與其他欄位。
-- **樹狀模式：** 保留資料夾之間的階層關係，方便瀏覽複雜的目錄結構。
-
-選取資料夾時，詳情面板會顯示相關資訊與內容預覽，不必離開目前的收藏清單。
-
-內建搜尋支援一般關鍵字、欄位條件、AND／OR／排除運算，以及數值與日期比較。也可以保存常用搜尋條件，方便之後再次使用。
-
-### 2. 自訂卡片版面
-
-M:orph 的核心功能之一，是讓使用者決定自己的收藏應該如何顯示。
 
 <p align="center">
   <img src="docs/images/04-editor.png" width="800" alt="版面編輯器：左邊是組件，中間是畫布與真實資料預覽，右邊是組件設定">
 </p>
 
-你可以透過視覺化編輯器，將各種組件放進卡片：
-
-- 名稱、路徑、文字與連結
-- 圖片與封面
-- 標籤、評分、數字及日期
-- 選項、分隔線與專用功能組件
-
-每個組件都能調整位置、尺寸、文字樣式、顏色、邊框等設定。
-
-**備用欄位**
-
-同一個組件可以指定多個資料來源，例如優先顯示 Steam 的作品名稱，Steam 名稱缺漏時改用 DLsite 名稱，兩者都沒有時再使用自行輸入的名稱。
-
-**多套版面**
-
-一個專案可以保存多種版面，並依照不同內容類型指定使用哪一套設計。
-
-編輯過程中也能使用真實收藏資料預覽，確認版面在實際使用時的效果。
-
-### 3. 媒體閱讀與播放
-
-M:orph 不只是顯示作品資訊，也能直接檢視部分收藏內容。
-
-**圖片與漫畫**
-
-提供相簿瀑布流、全螢幕圖片檢視，以及支援跨頁、由右至左閱讀的漫畫閱讀器。
-
-**影片與音樂**
-
-內建影音播放器，支援影片續播、SRT／VTT 字幕與跨專案播放佇列。影片無法正常解碼時，也能使用系統播放器開啟。
-
-**文件與壓縮檔**
-
-支援在應用程式內檢視 PDF、ZIP 與 CBZ。
-
-### 4. 遊戲收藏管理
-
-M:orph 可以辨識部分遊戲資料夾，包括使用多種日系視覺小說引擎製作的遊戲。
-
-你可以為每款遊戲設定專屬的啟動動作，例如執行 EXE、指定啟動參數，或開啟檔案、資料夾、網址與捷徑。
-
-也能使用 Locale Emulator 建立的捷徑，保留原本的啟動設定。
-
-為了避免影響遊戲運作，M:orph 會將遊戲根目錄內部視為保護區域，不會因為一般瀏覽而在遊戲內部建立記錄。
-
-### 5. 從網站補充作品資訊
-
-不想手動輸入所有作品資訊時，可以直接貼上支援網站的作品頁面網址。
-
-M:orph 會辨識資料來源，取得可用資訊並提供預覽，再由你選擇要匯入哪些欄位。
-
-目前支援 E-Hentai／ExHentai、Steam、DLsite、VNDB、Bangumi、AniList、Hitomi、Pixiv、MusicBrainz、Open Library 與 Wikimedia Commons。
-
-外部資料不會在背景自動抓取，只有當你主動要求預覽時才會連線。部分來源包含成人內容，使用時請遵守相關網站的服務條款。
-
-### 6. 外觀與語言
-
-M:orph 提供三種介面主題：
-
-- 深色
-- 霧白玻璃
-- 暖紙
-
 <table>
   <tr>
-    <td align="center"><img src="docs/images/01-main-card.png" alt="深色主題"><br>深色</td>
     <td align="center"><img src="docs/images/06-theme-glass.png" alt="霧白玻璃主題"><br>霧白玻璃</td>
-    <td align="center"><img src="docs/images/07-theme-paper.png" alt="暖紙主題"><br>暖紙</td>
+    <td align="center"><img src="docs/images/07-theme-paper.png" alt="暖紙墨橘主題"><br>暖紙墨橘</td>
+    <td align="center"><img src="docs/images/08-narrow.png" alt="窄視窗響應式版面"><br>窄視窗瀏覽</td>
   </tr>
 </table>
 
-支援繁體中文、簡體中文、英文、日文及西班牙文。
+---
 
-## 下載與安裝
+## 下載與使用
 
-**目前狀態：Alpha 開發階段，尚未正式公開發布。**
+> **詳細步驟與功能說明請看：[繁體中文使用指南](docs/guides/USER_GUIDE.zh-TW.md)**
 
-第一個公開版本推出後，會在 [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) 提供下載。
-
-預計提供兩種 Windows 執行版本：
+可在 [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) 下載 Windows 版（目前為 **0.42 Beta** 測試階段）：
 
 | 版本 | 說明 |
-| --- | --- |
-| 安裝版 | 使用 Windows 安裝程式安裝 |
-| 免安裝版 | 直接執行，不需要安裝 |
+| :--- | :--- |
+| **安裝版** `Morph-Setup-*.exe` | 安裝至目前使用者，不需系統管理員權限。 |
+| **免安裝版** `Morph-Portable-*.exe` | 雙擊即可直接執行，適合試用。 |
 
-目前的開發版尚未進行程式碼簽章，因此 Windows 可能顯示 SmartScreen 安全警告。執行前請確認檔案來源可信。
+目前測試版尚未進行程式碼簽章，Windows 首次執行時若出現 SmartScreen 警告，請點「**其他資訊 → 仍要執行**」。
 
-開發者可以透過下方指令自行啟動或建置。
+---
 
-詳細操作方式請參考 [繁體中文使用指南](docs/guides/USER_GUIDE.zh-TW.md)。畫面中的資料都是自製的示範資料。
-
-## 資料保存方式
-
-M:orph 採用**本機優先、資料可攜**的設計。
-
-它將收藏資訊、專案版面及搜尋索引分開保存。
+## 資料保存設計
 
 ```mermaid
 flowchart LR
-  F["資料夾"] --> FR["可攜的資料夾記錄<br/>.media-viewer"]
-  PR["專案根目錄"] --> PS["可攜的專案設定"]
+  F["媒體資料夾"] --> FR["可攜資料夾記錄<br/>.media-viewer"]
+  PR["專案根目錄"] --> PS["可攜專案設定"]
   FR --> L["專案版面"]
   PS --> L
   L --> C["畫面上的組件"]
-  FR --> IDX[("SQLite 搜尋索引<br/>隨時可重建")]
+  FR --> IDX[("SQLite 搜尋索引<br/>%APPDATA%\\media-viewer")]
   PS --> IDX
   classDef source fill:#FAEEDA,stroke:#854F0B,color:#633806
   class FR,PS source
 ```
 
-橘色的兩份記錄是資料來源，搜尋索引只是副本。
+- **橘色部分是唯一資料來源**：跟著資料夾與專案走；本機 SQLite 索引與設定放在 `%APPDATA%\media-viewer`，隨時可重建。
+- **遊戲保護區**：偵測到遊戲根目錄時不主動在遊戲內部寫入記錄，避免影響遊戲運作。
 
-**收藏資料**
+---
 
-每個受管理資料夾都會建立隱藏的 `.media-viewer` 記錄，用來保存欄位資訊與相關資產。
+## 想 Fork 或參與開發（Build from Source）
 
-這個目錄名稱沿用產品更名前的資料格式，並非另一款應用程式。
-
-**專案設定**
-
-專案負責管理收藏範圍、欄位設定與顯示版面。不同專案可以使用相同收藏資料，卻呈現不同的介面。
-
-**本機搜尋索引**
-
-M:orph 使用 SQLite，依據可攜記錄建立本機搜尋索引。必要時可以重新建立索引。
-
-應用程式設定及本機索引會保存在使用者的 `%APPDATA%\media-viewer` 中。
-
-M:orph 不會為了瀏覽而修改原始媒體檔案。若需要清理應用程式建立的記錄，會先提供操作範圍預覽。
-
-## 開發與技術
-
-開發環境需求：**Node.js 24、pnpm 10**
-
-啟動開發環境：
+環境需求：**Node.js 24+**、**pnpm 10+**（Windows 優先；macOS 僅供唯讀／資料測試參考）。
 
 ```bash
+git clone https://github.com/ZekeGan/Morph_media-browser.git
+cd Morph_media-browser
 pnpm install
 pnpm dev
 ```
 
-常用指令：
+### 常用開發與打包指令
 
 | 指令 | 用途 |
-| --- | --- |
-| `pnpm dev` | 開發模式 |
-| `pnpm build` | 型別檢查與建置 |
-| `pnpm typecheck` | 型別檢查 |
-| `pnpm test` | 資料與邏輯測試 |
-| `pnpm test:ui:changed` | 受影響的 UI 測試 |
-| `pnpm test:ui:smoke` | 核心 UI 測試 |
-| `pnpm format:check` | 格式檢查 |
-| `pnpm dist` | 建置 Windows 執行檔 |
+| :--- | :--- |
+| `pnpm dev` | 啟動 Electron＋Vite 開發模式（熱重載） |
+| `pnpm build` | 型別檢查（`tsc --noEmit`）並建置 `out/` |
+| `pnpm test` | 以 Node 24 並行跑全部單元測試（`tests/*.test.ts`） |
+| `pnpm test:ui:smoke` | 跑核心 6 支 Electron UI 冒煙測試（約 45 秒） |
+| `pnpm test:ui:changed` | 只跑與目前改動相關的 UI 測試 |
+| `pnpm test:ui:all` | 平行跑全部 Electron UI 測試（建議發版前執行） |
+| `pnpm check:static` | 靜態檢查（UI 名稱、語系完整性、分層邊界、領域登錄、文件連結） |
+| `pnpm dist` | 建置並打包 Windows 安裝版與可攜版到 `release/` |
 
+### 想客製／Fork 時的核心入口
 
-主要技術：Electron、React 19、Vite 7、TypeScript、Mantine 8、Node SQLite 與 Playwright。
+- `src/`：React 介面（`browse/`、`panel/`、`editor/`、`reader/`、`novel/`、`media/`、`game/`）
+- `electron/`：主程序、檔案掃描、SQLite 索引與網站來源抓取（`sources/`）
+- `shared/`：前後端共用的資料結構、驗證、格式升級與查詢語法
+- `src/i18n/messages.json`：五種介面語系字典（修改文字後可用 `pnpm i18n diff` 檢查）
+- `docs/areas.json`：領域與測試對照表（新增或搬移原始檔、測試檔時需同步更新）
 
-完整的架構、模組責任與驗證方式請參閱 [架構文件](docs/architecture/ARCHITECTURE.md) 及 [執行與驗證](docs/architecture/IMPLEMENTATION.md)。
+技術棧：Electron、React 19、Vite 8、TypeScript、Mantine 8、Node SQLite、Playwright。進一步的架構與規範請看 [CONTRIBUTING.md](CONTRIBUTING.md)、[CLAUDE.md](CLAUDE.md)、[架構文件](docs/architecture/ARCHITECTURE.md) 與 [執行與驗證](docs/architecture/IMPLEMENTATION.md)。
 
-## 開發狀態
+---
 
-目前版本：**0.40.0 Alpha**
+## 開發狀態與授權
 
-M:orph 是由作者主導、公開原始碼的個人專案，目前仍持續開發中。功能、介面與資料格式可能隨開發進度調整。
-
-**Human-led, AI-built**
-
-專案方向、功能需求、設計決策與驗收由人類負責；程式碼主要在作者指示與審查下，透過 OpenAI Codex、Anthropic Claude Code 等 AI 開發代理完成。
-
-更新內容請參閱 [CHANGELOG](CHANGELOG.md)。
-
-## 文件
-
-- [使用指南](docs/guides/USER_GUIDE.zh-TW.md)
-- [文件索引](docs/README.md)
-- [產品範圍](docs/PRODUCT.md)
-- [系統架構](docs/architecture/ARCHITECTURE.md)
-- [目前工作與已知限制](docs/WORK_ITEMS.md)
-- [貢獻指南](CONTRIBUTING.md)
-- [安全政策](SECURITY.md)
-
-參與開發前請先閱讀 [CLAUDE.md](CLAUDE.md) 或 [AGENTS.md](AGENTS.md)。
-
-## 授權
-
-Copyright (C) 2024–2026 Zeke Gan.
-
-M:orph 採用自訂的原始碼公開授權：可免費使用、修改與分享；原樣或僅有表面修改的版本，轉售須經作者書面許可，有實質修改的版本則可販售。
-
-完整條款（含原始碼提供、名稱與標誌使用、第三方聲明及舊 GPL 版本）統一見 [LICENSE](LICENSE)。
-
-## 作者
-
-**Zeke Gan**
-
-[GitHub](https://github.com/ZekeGan)
+- **狀態**：**0.42 Beta**（持續開發中，變動記錄見 [CHANGELOG.md](CHANGELOG.md) 與 [WORK_ITEMS.md](docs/WORK_ITEMS.md)）。
+- **開發方式**：**Human-led, AI-built** — 方向、需求與驗收由作者主導，程式碼在作者指示與審查下透過 AI 代理完成。
+- **文件索引**：[docs/README.md](docs/README.md) · [產品範圍](docs/PRODUCT.md) · [安全政策](SECURITY.md)
+- **授權**：Copyright (C) 2024–2026 **Zeke Gan**（[GitHub](https://github.com/ZekeGan)）。採用自訂原始碼公開授權：可免費使用、修改與分享；原樣或僅有表面修改的版本轉售須經作者書面許可，完整條款見 [LICENSE](LICENSE)。
