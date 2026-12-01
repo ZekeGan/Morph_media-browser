@@ -1,6 +1,7 @@
-// Runs Electron UI tests (tests/*-ui.ts) one after another against out/ (rebuilt automatically when missing or older than the sources).
-//   node scripts/run-ui-tests.mjs                 every UI test (~12 min)
-//   node scripts/run-ui-tests.mjs --smoke         the fast core set (~1-2 min)
+// Runs Electron UI tests (tests/*-ui.ts) against out/ (rebuilt automatically when missing or older than the sources).
+//   node scripts/run-ui-tests.mjs                 every UI test (parallel, default 2 workers)
+//   node scripts/run-ui-tests.mjs --jobs 2        override worker count (also UI_TEST_JOBS; 1 for serial)
+//   node scripts/run-ui-tests.mjs --smoke         the fast core set (~1 min)
 //   node scripts/run-ui-tests.mjs --changed       tests mapped from files changed vs origin/main (+ working tree)
 //   node scripts/run-ui-tests.mjs video media     tests whose file name contains any of the words
 //   node scripts/run-ui-tests.mjs game --repeat 8 run each chosen test 8 times (no retry) to measure flakiness;
@@ -9,7 +10,7 @@
 //   node scripts/run-ui-tests.mjs novel --verbose also show everything the tests print (console.log while debugging)
 // The output stays short: the build says only that it ran (its full output only when it fails), and a failed test
 // shows its error, the line of the test it stopped at and where its screenshots are, not the whole log.
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -90,12 +91,35 @@ if (!builtAt || buildInputs.some((path) => newestMtime(path) > builtAt)) {
 }
 console.log('Build time:', new Date(newestMtime('out')).toLocaleString())
 
+// Kills only one timed-out test's own process tree (tsx + its Electron + helpers), leaving sibling parallel tests intact (R-582).
+function killProcessTree(pid) {
+  if (!pid) return
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' })
+  } else {
+    try {
+      process.kill(-pid, 'SIGKILL')
+    } catch {
+      try {
+        process.kill(pid, 'SIGKILL')
+      } catch {
+        // already exited
+      }
+    }
+  }
+}
+
 const args = process.argv.slice(2)
 const verbose = args.includes('--verbose')
 const repeatAt = args.indexOf('--repeat')
 const repeat = repeatAt >= 0 ? Math.max(1, Math.min(50, Number(args[repeatAt + 1]) || 1)) : 1
+const jobsAt = args.indexOf('--jobs')
+const requestedJobs = jobsAt >= 0 ? Number(args[jobsAt + 1]) : Number(process.env.UI_TEST_JOBS || 2)
 const words = args.filter(
-  (word, index) => !word.startsWith('--') && (repeatAt < 0 || index !== repeatAt + 1)
+  (word, index) =>
+    !word.startsWith('--') &&
+    (repeatAt < 0 || index !== repeatAt + 1) &&
+    (jobsAt < 0 || index !== jobsAt + 1)
 )
 let chosen
 if (args.includes('--smoke')) chosen = smoke
@@ -128,6 +152,10 @@ else chosen = all
 const outputDir = '.test-output'
 const existing = new Set(existsSync(outputDir) ? readdirSync(outputDir) : [])
 const files = all.filter((name) => chosen.includes(name))
+const jobs =
+  repeat > 1 || files.length <= 1
+    ? 1
+    : Math.max(1, Math.min(8, Number.isFinite(requestedJobs) ? Math.floor(requestedJobs) : 2))
 const results = []
 // Native drag and drop and window focus make a few tests sensitive to the machine being used at the same time, so a
 // failure is run once more; a pass on the second run is reported as flaky instead of hiding the first failure.
@@ -135,27 +163,47 @@ const results = []
 // is stuck, usually on a prompt nobody answers: it is stopped, reported as TIMEOUT and not run again.
 const limit = Number(process.env.UI_TEST_TIMEOUT || 240) * 1000
 const tsxCli = resolve('node_modules/tsx/dist/cli.mjs')
-const execute = (name) => {
-  const run = spawnSync(process.execPath, [tsxCli, `tests/${name}.ts`], {
-    encoding: 'utf8',
-    timeout: limit,
+const execute = (name, workerId = 0) =>
+  new Promise((resolveRun) => {
+    let stdout = ''
+    let stderr = ''
+    let timedOut = false
+    const child = spawn(process.execPath, [tsxCli, `tests/${name}.ts`], {
+      env: { ...process.env, UI_TEST_WORKER: String(workerId) },
+      detached: process.platform !== 'win32',
+    })
+    child.stdout.on('data', (chunk) => {
+      stdout += String(chunk)
+    })
+    child.stderr.on('data', (chunk) => {
+      stderr += String(chunk)
+    })
+    const timer = setTimeout(() => {
+      timedOut = true
+      killProcessTree(child.pid)
+    }, limit)
+    child.on('close', (status) => {
+      clearTimeout(timer)
+      const output = { status: timedOut ? null : status, stdout, stderr, timedOut }
+      if (verbose) {
+        console.log(`--- ${name} output ---\n` + plain(output.stdout + output.stderr).trimEnd())
+      }
+      resolveRun(output)
+    })
+    child.on('error', (error) => {
+      clearTimeout(timer)
+      resolveRun({ status: 1, stdout, stderr: stderr + '\n' + String(error), timedOut })
+    })
   })
-  const timedOut = run.error?.code === 'ETIMEDOUT'
-  // Killing the shell leaves its Electron behind, which would stall the next test.
-  if (timedOut) stopStrayElectron()
-  const output = { ...run, stdout: run.stdout ?? '', stderr: run.stderr ?? '', timedOut }
-  if (verbose) {
-    console.log(`--- ${name} output ---\n` + plain(output.stdout + output.stderr).trimEnd())
-  }
-  return output
-}
+
+const wallStart = Date.now()
 // Repeat mode: every run counts, nothing is retried, so the pass count shows how flaky a test really is.
 for (const name of repeat > 1 ? files : []) {
   const started = Date.now()
   let passed = 0
   let firstFailure
   for (let round = 1; round <= repeat; round++) {
-    const run = execute(name)
+    const run = await execute(name, 0)
     const verdict = run.status === 0 ? 'PASS' : run.timedOut ? 'TIMEOUT' : 'FAIL'
     console.log(`  ${name} run ${round}/${repeat}: ${verdict}`)
     if (run.status === 0) passed++
@@ -168,31 +216,43 @@ for (const name of repeat > 1 ? files : []) {
   )
   if (firstFailure) console.log('First failure:\n' + firstFailure)
 }
-for (const name of repeat > 1 ? [] : files) {
-  const started = Date.now()
-  let run = execute(name)
-  let flaky = false
-  if (run.status !== 0 && !run.timedOut) {
-    const first = run
-    run = execute(name)
-    if (run.status === 0) {
-      flaky = true
-      console.log('First run failed:\n' + failureSummary(first.stdout + first.stderr, name))
+
+if (repeat === 1 && files.length) {
+  if (jobs > 1) console.log(`Running ${files.length} UI tests with ${jobs} parallel workers.`)
+  let nextIndex = 0
+  const runWorker = async (workerId) => {
+    while (nextIndex < files.length) {
+      const name = files[nextIndex++]
+      const started = Date.now()
+      let run = await execute(name, workerId)
+      let flaky = false
+      if (run.status !== 0 && !run.timedOut) {
+        const first = run
+        run = await execute(name, workerId)
+        if (run.status === 0) {
+          flaky = true
+          console.log('First run failed:\n' + failureSummary(first.stdout + first.stderr, name))
+        }
+      }
+      const seconds = Math.round((Date.now() - started) / 1000)
+      results.push({ name, ok: run.status === 0, seconds, flaky })
+      const verdict =
+        run.status === 0 ? (flaky ? 'FLAKY' : 'PASS') : run.timedOut ? 'TIMEOUT' : 'FAIL'
+      console.log(`${verdict} ${name} (${seconds}s)`)
+      if (run.status !== 0) {
+        console.log(
+          run.timedOut
+            ? `Stopped after ${limit / 1000}s (waiting on a prompt?). ` +
+                failureSummary(run.stdout + run.stderr, name)
+            : failureSummary(run.stdout + run.stderr, name)
+        )
+      }
     }
   }
-  const seconds = Math.round((Date.now() - started) / 1000)
-  results.push({ name, ok: run.status === 0, seconds, flaky })
-  const verdict = run.status === 0 ? (flaky ? 'FLAKY' : 'PASS') : run.timedOut ? 'TIMEOUT' : 'FAIL'
-  console.log(`${verdict} ${name} (${seconds}s)`)
-  if (run.status !== 0) {
-    console.log(
-      run.timedOut
-        ? `Stopped after ${limit / 1000}s (waiting on a prompt?). ` +
-            failureSummary(run.stdout + run.stderr, name)
-        : failureSummary(run.stdout + run.stderr, name)
-    )
-  }
+  await Promise.all(Array.from({ length: jobs }, (_, id) => runWorker(id + 1)))
 }
+
+const wallSeconds = Math.round((Date.now() - wallStart) / 1000)
 const failed = results.filter((r) => !r.ok)
 if (results.some((r) => r.flaky)) {
   console.log(
@@ -203,8 +263,10 @@ if (results.some((r) => r.flaky)) {
       .join(', ')
   )
 }
+const sumSeconds = results.reduce((a, r) => a + r.seconds, 0)
 console.log(
-  `${results.length - failed.length}/${results.length} passed in ${results.reduce((a, r) => a + r.seconds, 0)}s`
+  `${results.length - failed.length}/${results.length} passed in ${wallSeconds}s` +
+    (jobs > 1 ? ` (sum ${sumSeconds}s, jobs=${jobs})` : '')
 )
 if (!failed.length && existsSync(outputDir)) {
   for (const entry of readdirSync(outputDir)) {
