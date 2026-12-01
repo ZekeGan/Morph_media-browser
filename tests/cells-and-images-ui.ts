@@ -228,25 +228,18 @@ try {
   await page.getByRole('tab', { name: '圖片', exact: true }).click()
   assert.equal(await page.locator('.images figure').count(), 2)
   const del = button('刪除圖片 pic1.png')
-  await page.evaluate(() => {
-    ;(window as unknown as { __msg: string }).__msg = ''
-    window.confirm = (msg) => {
-      ;(window as unknown as { __msg: string }).__msg = String(msg)
-      return false
-    }
-  })
+  const confirmBar = page.locator('.image-library .ui-confirm-bar')
   await del.focus()
   await page.keyboard.press('Enter')
-  assert.match(
-    await page.evaluate(() => (window as unknown as { __msg: string }).__msg),
-    /pic1\.png/
-  )
+  await confirmBar.waitFor()
+  assert.match((await confirmBar.textContent()) ?? '', /pic1\.png/)
+  await confirmBar.getByRole('button', { name: '取消', exact: true }).click()
+  await confirmBar.waitFor({ state: 'hidden' })
   assert.equal(await page.locator('.images figure').count(), 2)
   assert.equal((await readFolder(picsRow.path)).assets.length, 2)
-  await page.evaluate(() => {
-    window.confirm = () => true
-  })
   await del.click()
+  await confirmBar.waitFor()
+  await confirmBar.getByRole('button', { name: '刪除圖片', exact: true }).click()
   await page.waitForFunction(() => document.querySelectorAll('.images figure').length === 1)
   const afterDel = await readFolder(picsRow.path)
   assert.deepEqual(
