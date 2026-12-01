@@ -623,9 +623,16 @@ button.breadcrumb-current > svg { flex:none; }
 .sidebar-slot[data-dragging='true'], .content-panel-slot[data-resizing='true'] { background-color:var(--gap-background, transparent); }
 .sidebar-slot[data-dragging='true']::before,
 .content-panel-slot[data-resizing='true']::before { content:''; position:absolute; left:0; right:0; top:0; height:var(--gap-toolbar-bottom, 0px); box-sizing:border-box; border-bottom:1px solid var(--line); z-index:-1; pointer-events:none; }
-.content-panel-slot { display:flex; flex:none; width:min(calc(var(--panel-width) + 5px),65%); min-width:0; min-height:0; overflow:hidden; transition:width 180ms ease; }
+/* R-602: open/close slides as a GPU-composited overlay so the center pane reflows once when settled, not every frame. */
+@keyframes panel-slide-in { from { transform:translateX(100%); } to { transform:translateX(0); } }
+@keyframes panel-slide-out { from { transform:translateX(0); } to { transform:translateX(100%); } }
+.content-panel-slot { display:flex; flex:none; width:min(calc(var(--panel-width) + 5px),65%); min-width:0; min-height:0; overflow:hidden; }
 .content-panel-slot[data-open='false'] { width:0; pointer-events:none; }
-.content-panel-slot[data-resizing='true'], .content-panel-slot[data-instant='true'] { transition:none; }
+.content-panel-slot[data-sliding='in'],
+.content-panel-slot[data-sliding='out'] { position:absolute; right:0; top:0; bottom:0; z-index:5; width:min(calc(var(--panel-width) + 5px),65%); box-shadow:-10px 0 30px var(--shadow); will-change:transform; }
+.content-panel-slot[data-sliding='in'] { animation:panel-slide-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.content-panel-slot[data-sliding='out'] { pointer-events:none; animation:panel-slide-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.content-panel-slot[data-resizing='true'], .content-panel-slot[data-instant='true'] { transition:none; animation:none; }
 .content-panel-slot > .folder-panel { position:relative; inset:auto; width:var(--panel-width) !important; max-width:none; min-width:0; flex:1; box-shadow:none; }
 .content-panel-slot > .panel-resizer { display:block; }
 /* R-579: while its width is dragged the panel lies over the center pane, growing leftward from its slot (which keeps
@@ -635,7 +642,7 @@ button.breadcrumb-current > svg { flex:none; }
 .content-panel-slot[data-resizing='true'] > .panel-resizer { position:absolute; top:0; bottom:0; right:var(--panel-drag); z-index:1; }
 /* Overlay-style expand/collapse: keep center-pane at its half-open width so cards do not reflow while the panel expands leftward or narrows rightward. */
 .content-expanded > .content-panel-slot[data-open='true'],
-.content-collapsing > .content-panel-slot[data-open='true'] { position:absolute; right:0; top:0; bottom:0; z-index:5; box-shadow:-10px 0 30px var(--shadow); }
+.content-collapsing > .content-panel-slot[data-open='true'] { position:absolute; right:0; top:0; bottom:0; z-index:5; box-shadow:-10px 0 30px var(--shadow); transition:width 180ms ease; }
 .content-expanded > .content-panel-slot[data-open='true'] { width:100%; box-shadow:none; }
 .content-expanded > .content-panel-slot > .panel-resizer { display:none; }
 .content-collapsing > .content-panel-slot > .panel-resizer { pointer-events:none; }
@@ -1015,7 +1022,7 @@ button.breadcrumb-current > svg { flex:none; }
 .folder-menu-anchor { position:fixed; width:1px; height:1px; pointer-events:none; }
 .folder-menu-blank { display:inline-block; width:14px; }
 @media (prefers-reduced-motion: reduce) {
-  .canvas-empty, .sidebar-slot, .content-panel-slot, .project-actions, .group-actions, .row-info, .folder-table th .column-hide, .section-chevron, .reader-rail, .reader-progress { transition: none; }
+  .canvas-empty, .sidebar-slot, .content-panel-slot, .content-expanded > .content-panel-slot[data-open='true'], .content-collapsing > .content-panel-slot[data-open='true'], .project-actions, .group-actions, .row-info, .folder-table th .column-hide, .section-chevron, .reader-rail, .reader-progress { transition: none; animation: none; }
   .sidebar-slot[data-peek='true'], .section-projects, .panel-scrim, .statusbar > span:first-child, .mantine-Tabs-panel { animation: none; }
   .reader-frame-layer { animation: none !important; }
 }

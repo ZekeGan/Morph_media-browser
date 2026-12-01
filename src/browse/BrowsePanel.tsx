@@ -51,6 +51,8 @@ type Props = {
   openConfig: (id: string, tab?: string) => void
   panelBody: React.RefObject<HTMLDivElement | null>
   panelOpen: boolean
+  panelSlide?: 'in' | 'out'
+  onPanelAnimationEnd: () => void
   panelSlot: React.RefObject<HTMLDivElement | null>
   project: Project
   ready: boolean
@@ -96,6 +98,8 @@ export function BrowsePanel(props: Props) {
     openConfig,
     panelBody,
     panelOpen,
+    panelSlide,
+    onPanelAnimationEnd,
     panelSlot,
     project,
     ready,
@@ -114,17 +118,22 @@ export function BrowsePanel(props: Props) {
   const sample = useFolderSample(detail?.rowId)
   const parentKind = useParentKind(detail)
   const kind = detail ? effectiveKind(detail, sample, parentKind) : 'general'
+  const panelMounted = panelOpen || panelSlide === 'out'
   return (
     <div
       ref={panelSlot}
       className="content-panel-slot"
       data-open={panelOpen}
+      data-sliding={panelSlide}
       data-resizing={resize.current?.id === 'panel'}
       aria-hidden={!panelOpen}
       onTransitionEnd={onPanelTransitionEnd}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget) onPanelAnimationEnd()
+      }}
       style={{ '--panel-width': browse.panelWidth + 'px' } as React.CSSProperties}
     >
-      {detail && panelOpen && (
+      {detail && panelMounted && (
         <RightPanel
           className={templateKind(kind) === 'media' ? 'video-panel' : ''}
           label={tr('資料夾內容')}
@@ -311,7 +320,7 @@ export function BrowsePanel(props: Props) {
             </div>
           ) : (
             <Suspense fallback={<PanelSkeleton />}>
-              {panelOpen && (folderMode || filePreview) ? (
+              {panelMounted && (folderMode || filePreview) ? (
                 <FolderContent
                   key={detail.rowId + '/' + (filePreview?.id ?? 'folder')}
                   selectedFileId={folderMode ? undefined : filePreview?.id}
@@ -349,7 +358,7 @@ export function BrowsePanel(props: Props) {
                     )
                     .map((row) => row.name)}
                 />
-              ) : panelOpen ? (
+              ) : panelMounted ? (
                 <p>{tr('選擇檔案以預覽')}</p>
               ) : null}
             </Suspense>

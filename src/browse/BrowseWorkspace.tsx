@@ -533,8 +533,17 @@ function BrowseWorkspaceBody({
   const children = useMemo(() => treeStructure(all).children, [all])
   const hideAfterExpand = useRef(false)
   const [collapsing, setCollapsing] = useState(false)
+  const [panelSlide, setPanelSlide] = useState<'in' | 'out'>()
   const instantFrame = useRef<number | undefined>(undefined)
   const collapseTimer = useRef<number | undefined>(undefined)
+  const slideTimer = useRef<number | undefined>(undefined)
+  const clearSlide = () => {
+    if (slideTimer.current !== undefined) {
+      window.clearTimeout(slideTimer.current)
+      slideTimer.current = undefined
+    }
+    setPanelSlide(undefined)
+  }
   const clearCollapse = () => {
     if (collapseTimer.current !== undefined) {
       window.clearTimeout(collapseTimer.current)
@@ -558,6 +567,7 @@ function BrowseWorkspaceBody({
     () => () => {
       if (instantFrame.current !== undefined) cancelAnimationFrame(instantFrame.current)
       if (collapseTimer.current !== undefined) window.clearTimeout(collapseTimer.current)
+      if (slideTimer.current !== undefined) window.clearTimeout(slideTimer.current)
     },
     []
   )
@@ -863,12 +873,35 @@ function BrowseWorkspaceBody({
       body.removeEventListener('scroll', update)
     }
   }, [panelOpen, detail?.rowId, filePreview?.id])
+  const prevPanelOpen = useRef(panelOpen)
   useLayoutEffect(() => {
     const slot = panelSlot.current
     if (!slot) return
     if (!panelOpen && slot.contains(document.activeElement)) panelToggle.current?.focus()
     slot.inert = !panelOpen
-  }, [panelOpen])
+    if (prevPanelOpen.current !== panelOpen) {
+      prevPanelOpen.current = panelOpen
+      if (slideTimer.current !== undefined) {
+        window.clearTimeout(slideTimer.current)
+        slideTimer.current = undefined
+      }
+      // R-602: slide the panel as a GPU-composited overlay during open/close, then dock side-by-side once settled
+      // so the center card grid reflows at most once instead of every frame.
+      if (
+        !slot.dataset.instant &&
+        !expanded &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        setPanelSlide(panelOpen ? 'in' : 'out')
+        slideTimer.current = window.setTimeout(() => {
+          slideTimer.current = undefined
+          setPanelSlide(undefined)
+        }, 200)
+      } else {
+        setPanelSlide(undefined)
+      }
+    }
+  }, [panelOpen, expanded])
   // R-379: the panel a project opens with is simply there. The workspace is built anew for each project and its
   // saved folder arrives a moment later, so the panel used to slide shut and open again on every project change.
   // Only opening or closing it afterwards slides.
@@ -1285,6 +1318,8 @@ function BrowseWorkspaceBody({
         openConfig={openConfig}
         panelBody={panelBody}
         panelOpen={panelOpen}
+        panelSlide={panelSlide}
+        onPanelAnimationEnd={clearSlide}
         panelSlot={panelSlot}
         project={project}
         ready={ready}
