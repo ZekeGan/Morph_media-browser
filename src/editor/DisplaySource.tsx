@@ -104,7 +104,7 @@ export function DisplaySource({
             label={tr('重新命名此欄位')}
             variant="subtle"
             color="gray"
-            size="sm"
+            size="xs"
             onClick={() => setRenaming({ id: cell.attributeId!, name: name(cell.attributeId!) })}
           >
             <Icon name="edit" size={12} />
@@ -116,7 +116,7 @@ export function DisplaySource({
       </Group>
       {picking && (
         <Select
-          size="sm"
+          size="xs"
           aria-label={tr('更換顯示的欄位或群組')}
           placeholder={tr('搜尋欄位或群組')}
           searchable

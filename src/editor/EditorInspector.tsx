@@ -1,6 +1,8 @@
 import {
+  Badge,
   Button,
   Checkbox,
+  Group,
   NumberInput,
   SegmentedControl,
   Select,
@@ -116,43 +118,47 @@ export function EditorInspector(props: EditorInspectorProps) {
           : undefined
 
   const displayMode = selectedCell && modes && (
-    <div className="inspector-display-mode">
-      <Text size="sm" fw={500}>
-        {tr('顯示方式')}
-      </Text>
-      <SegmentedControl
-        aria-label={tr('顯示方式')}
-        fullWidth
-        value={
-          ['field-text', 'field-tags'].includes(selectedCell.kind)
-            ? selectedCell.kind
-            : (selectedCell.presentation ?? 'plain')
-        }
-        data={modes}
-        onChange={(value) =>
-          ['field-text', 'field-tags'].includes(selectedCell.kind)
-            ? updateCell({
-                kind: value as CellKind,
-                wrap: undefined,
-                tagColors: undefined,
-                tagPrefix: undefined,
-              })
-            : updateCell({
-                presentation: value === 'plain' ? undefined : (value as Cell['presentation']),
-              })
-        }
-      />
-      {selectedCell.kind === 'field-tags' &&
-        (hasNamespaces || !!selectedCell.tagColors || selectedCell.tagPrefix === false) && (
-          <Checkbox
-            mt={6}
-            label={tr('顯示分類前綴')}
-            checked={selectedCell.tagPrefix !== false}
-            onChange={(event) =>
-              updateCell({ tagPrefix: event.currentTarget.checked ? undefined : false })
-            }
-          />
-        )}
+    <div className="ui-card inspector-display-mode">
+      <div className="ui-card-body">
+        <Text size="xs" fw={600} mb={6}>
+          {tr('顯示方式')}
+        </Text>
+        <SegmentedControl
+          size="xs"
+          aria-label={tr('顯示方式')}
+          fullWidth
+          value={
+            ['field-text', 'field-tags'].includes(selectedCell.kind)
+              ? selectedCell.kind
+              : (selectedCell.presentation ?? 'plain')
+          }
+          data={modes}
+          onChange={(value) =>
+            ['field-text', 'field-tags'].includes(selectedCell.kind)
+              ? updateCell({
+                  kind: value as CellKind,
+                  wrap: undefined,
+                  tagColors: undefined,
+                  tagPrefix: undefined,
+                })
+              : updateCell({
+                  presentation: value === 'plain' ? undefined : (value as Cell['presentation']),
+                })
+          }
+        />
+        {selectedCell.kind === 'field-tags' &&
+          (hasNamespaces || !!selectedCell.tagColors || selectedCell.tagPrefix === false) && (
+            <Checkbox
+              size="xs"
+              mt={8}
+              label={tr('顯示分類前綴')}
+              checked={selectedCell.tagPrefix !== false}
+              onChange={(event) =>
+                updateCell({ tagPrefix: event.currentTarget.checked ? undefined : false })
+              }
+            />
+          )}
+      </div>
     </div>
   )
 
@@ -163,46 +169,54 @@ export function EditorInspector(props: EditorInspectorProps) {
   const styleTopExtra = selectedCell && (
     <>
       {selectedCell.kind === 'image' && (
-        <Stack gap="xs">
-          <Select
-            label={tr('圖片填滿方式')}
-            allowDeselect={false}
-            value={selectedCell.imageFit ?? 'contain'}
-            data={[
-              { value: 'blur', label: tr('完整顯示，空白處以模糊背景填滿') },
-              { value: 'cover', label: tr('填滿容器（裁切多餘部分）') },
-              { value: 'contain', label: tr('完整顯示（保留空白）') },
-            ]}
-            onChange={(value) => updateCell({ imageFit: value as Cell['imageFit'] })}
-          />
-          <Checkbox
-            label={tr('貼齊卡片邊緣')}
-            checked={!!selectedCell.imageBleed}
-            onChange={(event) =>
-              updateCell({ imageBleed: event.currentTarget.checked || undefined })
-            }
-          />
-        </Stack>
+        <div className="ui-card">
+          <div className="ui-card-body">
+            <Stack gap="xs">
+              <Select
+                size="xs"
+                label={tr('圖片填滿方式')}
+                allowDeselect={false}
+                value={selectedCell.imageFit ?? 'contain'}
+                data={[
+                  { value: 'blur', label: tr('完整顯示，空白處以模糊背景填滿') },
+                  { value: 'cover', label: tr('填滿容器（裁切多餘部分）') },
+                  { value: 'contain', label: tr('完整顯示（保留空白）') },
+                ]}
+                onChange={(value) => updateCell({ imageFit: value as Cell['imageFit'] })}
+              />
+              <Checkbox
+                size="xs"
+                label={tr('貼齊卡片邊緣')}
+                checked={!!selectedCell.imageBleed}
+                onChange={(event) =>
+                  updateCell({ imageBleed: event.currentTarget.checked || undefined })
+                }
+              />
+            </Stack>
+          </div>
+        </div>
       )}
       {selectedCell.kind === 'field-tags' &&
         (hasNamespaces || !!selectedCell.tagColors || selectedCell.tagPrefix === false) && (
-          <div>
-            <Text size="sm" fw={500} mb={4}>
-              {tr('標籤顏色')}
-            </Text>
-            <SegmentedControl
-              size="xs"
-              fullWidth
-              aria-label={tr('標籤顏色')}
-              value={selectedCell.tagColors ?? 'default'}
-              data={[
-                { value: 'default', label: tr('一律灰色') },
-                { value: 'namespace', label: tr('依分類上色') },
-              ]}
-              onChange={(value) =>
-                updateCell({ tagColors: value === 'namespace' ? 'namespace' : undefined })
-              }
-            />
+          <div className="ui-card">
+            <div className="ui-card-body">
+              <Text size="xs" fw={600} mb={6}>
+                {tr('標籤顏色')}
+              </Text>
+              <SegmentedControl
+                size="xs"
+                fullWidth
+                aria-label={tr('標籤顏色')}
+                value={selectedCell.tagColors ?? 'default'}
+                data={[
+                  { value: 'default', label: tr('一律灰色') },
+                  { value: 'namespace', label: tr('依分類上色') },
+                ]}
+                onChange={(value) =>
+                  updateCell({ tagColors: value === 'namespace' ? 'namespace' : undefined })
+                }
+              />
+            </div>
           </div>
         )}
       {selectedCell.kind === 'field-enum' && selectedCell.presentation === 'badge' && (
@@ -257,6 +271,7 @@ export function EditorInspector(props: EditorInspectorProps) {
           {(['x', 'y', 'w', 'h'] as const).map((key) => (
             <NumberInput
               key={key}
+              size="xs"
               label={
                 {
                   x: tr('水平位置 X'),
@@ -371,6 +386,7 @@ export function EditorInspector(props: EditorInspectorProps) {
                             }
                           />
                           <TextInput
+                            size="xs"
                             label={tr('規則 {0} 顯示的文字', index + 1)}
                             maxLength={1000}
                             value={rule.text}
@@ -416,6 +432,7 @@ export function EditorInspector(props: EditorInspectorProps) {
                   )}
                   {selectedCell.kind === 'static-text' && (
                     <Textarea
+                      size="xs"
                       label={
                         rules.length ? tr('其他情況顯示的文字（留空就不顯示）') : tr('版面文字內容')
                       }
@@ -426,6 +443,7 @@ export function EditorInspector(props: EditorInspectorProps) {
                   )}
                   {selectedCell.kind === 'field-url' && (
                     <TextInput
+                      size="xs"
                       label={tr('連結顯示文字')}
                       value={selectedCell.text ?? ''}
                       maxLength={200}
@@ -434,6 +452,7 @@ export function EditorInspector(props: EditorInspectorProps) {
                   )}
                   {selectedCell.kind === 'game-extra' && (
                     <Select
+                      size="xs"
                       label={tr('按鈕')}
                       allowDeselect={false}
                       value={selectedCell.gameExtra ?? 'save'}
@@ -446,6 +465,7 @@ export function EditorInspector(props: EditorInspectorProps) {
                   )}
                   {selectedCell.kind === 'system-info' && (
                     <Select
+                      size="xs"
                       label={tr('系統資訊')}
                       allowDeselect={false}
                       value={selectedCell.systemInfo ?? 'category'}
@@ -486,6 +506,7 @@ export function EditorInspector(props: EditorInspectorProps) {
                       {gameActionTemplates(draft).length ? (
                         <>
                           <Select
+                            size="xs"
                             label={
                               <HelpLabel
                                 label={tr('啟動動作')}
@@ -516,58 +537,67 @@ export function EditorInspector(props: EditorInspectorProps) {
                     </>
                   )}
                   {selectedCell.kind === 'image' && (
-                    <Stack gap="xs">
-                      <Text size="sm">{tr('選用圖片')}</Text>
-                      <Select
-                        label={tr('沒有手動選圖時')}
-                        allowDeselect={false}
-                        value={
-                          selectedCell.imageCover || selectedCell.imageRole
-                            ? 'cover'
-                            : selectedCell.imageIndex
-                              ? 'nth'
-                              : 'none'
-                        }
-                        data={[
-                          { value: 'cover', label: tr('資料夾封面') },
-                          { value: 'nth', label: tr('顯示資料夾內第 N 張圖片') },
-                          { value: 'none', label: tr('留空') },
-                        ]}
-                        onChange={(value) =>
-                          updateCell({
-                            imageCover: value === 'cover' || undefined,
-                            imageRole: undefined,
-                            imageIndex: value === 'nth' ? 1 : undefined,
-                          })
-                        }
-                      />
-                      {(selectedCell.imageCover || selectedCell.imageRole) && (
-                        <Text size="xs" c="dimmed">
-                          {tr('顯示資料夾封面；要換到資料夾設定 › 圖片。')}
-                        </Text>
-                      )}
-                      {selectedCell.imageIndex && (
-                        <NumberInput
-                          label={
-                            <HelpLabel
-                              label={tr('第幾張圖片')}
-                              help={tr('依檔名順序，例如 3 = 資料夾裡第 3 張圖。')}
+                    <div className="ui-card">
+                      <div className="ui-card-body">
+                        <Stack gap="xs">
+                          <Text size="xs" fw={600}>
+                            {tr('選用圖片')}
+                          </Text>
+                          <Select
+                            size="xs"
+                            label={tr('沒有手動選圖時')}
+                            allowDeselect={false}
+                            value={
+                              selectedCell.imageCover || selectedCell.imageRole
+                                ? 'cover'
+                                : selectedCell.imageIndex
+                                  ? 'nth'
+                                  : 'none'
+                            }
+                            data={[
+                              { value: 'cover', label: tr('資料夾封面') },
+                              { value: 'nth', label: tr('顯示資料夾內第 N 張圖片') },
+                              { value: 'none', label: tr('留空') },
+                            ]}
+                            onChange={(value) =>
+                              updateCell({
+                                imageCover: value === 'cover' || undefined,
+                                imageRole: undefined,
+                                imageIndex: value === 'nth' ? 1 : undefined,
+                              })
+                            }
+                          />
+                          {(selectedCell.imageCover || selectedCell.imageRole) && (
+                            <Text size="xs" c="dimmed">
+                              {tr('顯示資料夾封面；要換到資料夾設定 › 圖片。')}
+                            </Text>
+                          )}
+                          {selectedCell.imageIndex && (
+                            <NumberInput
+                              size="xs"
+                              label={
+                                <HelpLabel
+                                  label={tr('第幾張圖片')}
+                                  help={tr('依檔名順序，例如 3 = 資料夾裡第 3 張圖。')}
+                                />
+                              }
+                              min={1}
+                              max={999}
+                              allowDecimal={false}
+                              clampBehavior="strict"
+                              value={selectedCell.imageIndex}
+                              onChange={(value) =>
+                                typeof value === 'number' && updateCell({ imageIndex: value })
+                              }
                             />
-                          }
-                          min={1}
-                          max={999}
-                          allowDecimal={false}
-                          clampBehavior="strict"
-                          value={selectedCell.imageIndex}
-                          onChange={(value) =>
-                            typeof value === 'number' && updateCell({ imageIndex: value })
-                          }
-                        />
-                      )}
-                    </Stack>
+                          )}
+                        </Stack>
+                      </div>
+                    </div>
                   )}
                   {selectedCell.kind === 'field-number' && selectedCell.presentation && (
                     <NumberInput
+                      size="xs"
                       label={tr('滿分／總量')}
                       min={0.001}
                       max={1e9}
@@ -581,6 +611,7 @@ export function EditorInspector(props: EditorInspectorProps) {
                   )}
                   {selectedCell.kind === 'field-number' && (
                     <NumberInput
+                      size="xs"
                       label={<HelpLabel label={tr('小數位數')} help={tr('例如填 1：3.14 → 3.1')} />}
                       min={0}
                       max={6}
@@ -596,6 +627,7 @@ export function EditorInspector(props: EditorInspectorProps) {
                   {selectedCell.kind === 'field-number' && !selectedCell.presentation && (
                     <div>
                       <TextInput
+                        size="xs"
                         label={<HelpLabel label={tr('單位文字')} help={tr('例如：分、集')} />}
                         maxLength={20}
                         value={selectedCell.unit ?? ''}
@@ -628,6 +660,7 @@ export function EditorInspector(props: EditorInspectorProps) {
                   )}
                   {cap?.copyable && (
                     <Checkbox
+                      size="xs"
                       label={tr('顯示複製按鈕')}
                       checked={selectedCell.copyValue ?? false}
                       onChange={(event) =>
@@ -645,47 +678,66 @@ export function EditorInspector(props: EditorInspectorProps) {
           )}
         </Stack>
       ) : (
-        <Stack gap={8} className="inspector-empty">
-          <h3>{tr('整張卡片')}</h3>
-          <Text size="sm">{tr('{0} 個組件', cells.length)}</Text>
-          {overflowing.length > 0 ? (
-            <div>
-              <Text size="xs" c="dimmed" mb={4}>
-                {tr('在預覽中被截掉的組件（點一下選取並處理）：')}
-              </Text>
-              <Stack gap={2}>
-                {cells
-                  .filter((cell) => overflowing.includes(cell.cellId))
-                  .map((cell) => (
-                    <Button
-                      key={cell.cellId}
-                      size="compact-xs"
-                      variant="subtle"
-                      color="orange"
-                      justify="flex-start"
-                      onClick={() => selectCell(cell.cellId)}
-                    >
-                      {cellName(cell)}
-                    </Button>
-                  ))}
+        <Stack gap="sm" className="inspector-empty">
+          <section className="ui-card">
+            <div className="ui-card-header">
+              <Group gap={6} wrap="nowrap">
+                <Text size="sm" fw={600}>
+                  {tr('整張卡片')}
+                </Text>
+                <Badge size="xs" variant="light" color="gray">
+                  {tr('{0} 個組件', cells.length)}
+                </Badge>
+              </Group>
+            </div>
+            <div className="ui-card-body">
+              <Stack gap="xs">
+                {overflowing.length > 0 ? (
+                  <div className="ui-banner is-warning">
+                    <Stack gap={4} style={{ width: '100%' }}>
+                      <Text size="xs" fw={500}>
+                        {tr('在預覽中被截掉的組件（點一下選取並處理）：')}
+                      </Text>
+                      <Stack gap={2}>
+                        {cells
+                          .filter((cell) => overflowing.includes(cell.cellId))
+                          .map((cell) => (
+                            <Button
+                              key={cell.cellId}
+                              size="compact-xs"
+                              variant="subtle"
+                              color="orange"
+                              justify="flex-start"
+                              onClick={() => selectCell(cell.cellId)}
+                            >
+                              {cellName(cell)}
+                            </Button>
+                          ))}
+                      </Stack>
+                    </Stack>
+                  </div>
+                ) : (
+                  cells.length > 0 && (
+                    <div className="ui-banner is-safe">
+                      <Icon name="check" size={14} />
+                      <Text size="xs">{tr('預覽中沒有內容被截掉')}</Text>
+                    </div>
+                  )
+                )}
+                <Stack gap={4}>
+                  <Text size="xs" c="dimmed">
+                    {tr('點選畫布上的組件，就能在這裡調整內容與樣式。')}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {tr('拖曳移動、拉邊角縮放；Delete 移除、Ctrl+D 複製。')}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {tr('要加入新組件或欄位，請從左側拖入畫布，或直接點選。')}
+                  </Text>
+                </Stack>
               </Stack>
             </div>
-          ) : (
-            cells.length > 0 && (
-              <Text size="xs" c="dimmed">
-                {tr('預覽中沒有內容被截掉')}
-              </Text>
-            )
-          )}
-          <Text size="xs" c="dimmed">
-            {tr('點選畫布上的組件，就能在這裡調整內容與樣式。')}
-          </Text>
-          <Text size="xs" c="dimmed">
-            {tr('拖曳移動、拉邊角縮放；Delete 移除、Ctrl+D 複製。')}
-          </Text>
-          <Text size="xs" c="dimmed">
-            {tr('要加入新組件或欄位，請從左側拖入畫布，或直接點選。')}
-          </Text>
+          </section>
         </Stack>
       )}
     </aside>

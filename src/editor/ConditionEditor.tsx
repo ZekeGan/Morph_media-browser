@@ -43,6 +43,7 @@ export function ConditionEditor({
   return (
     <>
       <Select
+        size="xs"
         label={help ? <HelpLabel label={labels.field} help={help} /> : labels.field}
         placeholder={placeholder}
         // Picking the chosen field again must not remove the condition; the clear button does that.
@@ -57,6 +58,7 @@ export function ConditionEditor({
       {condition && (
         <>
           <Select
+            size="xs"
             label={labels.operator}
             allowDeselect={false}
             value={condition.operator}
@@ -94,6 +96,7 @@ export function ConditionEditor({
           />
           {['within', 'older'].includes(condition.operator) ? (
             <NumberInput
+              size="xs"
               label={labels.value}
               description={tr('天數，依今天計算')}
               min={1}
@@ -108,6 +111,7 @@ export function ConditionEditor({
           ) : ['equals', 'not-equals', 'gt', 'lt'].includes(condition.operator) ? (
             field?.type === 'boolean' ? (
               <Select
+                size="xs"
                 label={labels.value}
                 allowDeselect={false}
                 value={String(condition.value)}
@@ -119,6 +123,7 @@ export function ConditionEditor({
               />
             ) : field?.type === 'enum' ? (
               <Select
+                size="xs"
                 label={labels.value}
                 allowDeselect={false}
                 value={String(condition.value ?? '')}
@@ -127,12 +132,14 @@ export function ConditionEditor({
               />
             ) : field?.type === 'number' ? (
               <NumberInput
+                size="xs"
                 label={labels.value}
                 value={condition.value as number}
                 onChange={(value) => typeof value === 'number' && onChange({ ...condition, value })}
               />
             ) : (
               <TextInput
+                size="xs"
                 label={labels.value}
                 value={String(condition.value ?? '')}
                 maxLength={10000}

@@ -37,12 +37,14 @@ export function ButtonContentSettings({
   return (
     <Stack gap="xs">
       <Checkbox
+        size="xs"
         label={tr('只顯示圖示')}
         checked={!!cell.iconOnly}
         onChange={(event) => updateCell({ iconOnly: event.currentTarget.checked || undefined })}
       />
       {!cell.iconOnly && (
         <TextInput
+          size="xs"
           label={tr('按鈕文字')}
           placeholder={tr('留空使用預設文字')}
           maxLength={60}

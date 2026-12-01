@@ -372,6 +372,7 @@ export function CellStyleEditor({
             </Group>
           </Row>
           <ColorInput
+            size="xs"
             label={tr('文字顏色')}
             format="hex"
             value={style.textColor}
@@ -423,6 +424,7 @@ export function CellStyleEditor({
               {tr('無')}
             </Button>
             <ColorInput
+              size="xs"
               style={{ flex: 1 }}
               aria-label={tr('背景顏色')}
               format="hex"
@@ -449,6 +451,7 @@ export function CellStyleEditor({
         />
         {style.borderWidth && (
           <ColorInput
+            size="xs"
             label={tr('邊框顏色')}
             format="hex"
             value={style.borderColor ?? '#8a8f98'}
