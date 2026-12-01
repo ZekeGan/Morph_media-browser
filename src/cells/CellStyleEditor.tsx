@@ -1,5 +1,4 @@
 import {
-  ActionIcon,
   Button,
   ColorInput,
   Group,
@@ -10,7 +9,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from '@mantine/core'
 import { type ReactNode, useState } from 'react'
 
@@ -18,6 +16,7 @@ import type { Cell, Project } from '../../shared/model'
 
 import { CollapsibleSection } from '../common/CollapsibleSection'
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 
 type Style = Cell['style']
@@ -208,11 +207,14 @@ export function CellStyleEditor({
             />
             <Menu position="bottom-end" withinPortal>
               <Menu.Target>
-                <Tooltip label={tr('樣式操作')} openDelay={300}>
-                  <ActionIcon variant="subtle" color="gray" aria-label={tr('樣式操作')}>
-                    <Icon name="more" size={14} />
-                  </ActionIcon>
-                </Tooltip>
+                <TipIconButton
+                  label={tr('樣式操作')}
+                  tooltipProps={{ openDelay: 300 }}
+                  variant="subtle"
+                  color="gray"
+                >
+                  <Icon name="more" size={14} />
+                </TipIconButton>
               </Menu.Target>
               <Menu.Dropdown>
                 {onSaved && (
@@ -323,18 +325,15 @@ export function CellStyleEditor({
                     }
                   />
                   {toggles.map((toggle) => (
-                    <Tooltip key={toggle.key} label={toggle.label}>
-                      <ActionIcon
-                        variant={style[toggle.key] ? 'filled' : 'default'}
-                        aria-label={toggle.label}
-                        aria-pressed={!!style[toggle.key]}
-                        onClick={() =>
-                          patch({ [toggle.key]: style[toggle.key] ? undefined : true })
-                        }
-                      >
-                        {toggle.glyph}
-                      </ActionIcon>
-                    </Tooltip>
+                    <TipIconButton
+                      label={toggle.label}
+                      tooltipProps={{ key: toggle.key }}
+                      variant={style[toggle.key] ? 'filled' : 'default'}
+                      aria-pressed={!!style[toggle.key]}
+                      onClick={() => patch({ [toggle.key]: style[toggle.key] ? undefined : true })}
+                    >
+                      {toggle.glyph}
+                    </TipIconButton>
                   ))}
                 </Group>
               </Row>

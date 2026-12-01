@@ -1,4 +1,4 @@
-import { ActionIcon, Pagination, Tooltip } from '@mantine/core'
+import { Pagination } from '@mantine/core'
 import {
   lazy,
   Suspense,
@@ -39,6 +39,7 @@ import type { FolderNavigation } from '../../shared/workspace'
 
 import { Card } from '../cells/Card'
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { layoutName } from '../editor/layoutName'
 import { FileOverview } from '../files/FileOverview'
 import { playValue, usePlaytimes } from '../game/playtime'
@@ -1008,20 +1009,19 @@ function BrowseWorkspaceBody({
     >
       {toolbarTarget &&
         createPortal(
-          <Tooltip label={panelOpen ? tr('隱藏詳情內容') : tr('顯示詳情內容')}>
-            <ActionIcon
-              ref={panelToggle}
-              variant="subtle"
-              color="gray"
-              aria-label={tr('切換詳情內容')}
-              onMouseEnter={preloadPanel}
-              aria-pressed={panelOpen}
-              disabled={!ready}
-              onClick={togglePanel}
-            >
-              <Icon name="panel-right" size={20} />
-            </ActionIcon>
-          </Tooltip>,
+          <TipIconButton
+            label={panelOpen ? tr('隱藏詳情內容') : tr('顯示詳情內容')}
+            ref={panelToggle}
+            variant="subtle"
+            color="gray"
+            aria-label={tr('切換詳情內容')}
+            onMouseEnter={preloadPanel}
+            aria-pressed={panelOpen}
+            disabled={!ready}
+            onClick={togglePanel}
+          >
+            <Icon name="panel-right" size={20} />
+          </TipIconButton>,
           toolbarTarget
         )}
       <LayoutConfig

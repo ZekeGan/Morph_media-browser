@@ -28,6 +28,7 @@ import { bookPercent } from '../../shared/novel'
 
 import { Icon, type IconName } from '../common/icons'
 import { consume, focusNextFrame, useCapturedKeys, useWheel } from '../common/readerInput'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { describeError } from '../notices/errors'
 import { MarkdownChapter } from './MarkdownChapter'
@@ -787,18 +788,18 @@ export function NovelReader({
   }
   const nextName = next?.name.replace(/\.(txt|epub|md)$/i, '')
   const tool = (label: string, icon: IconName, action: () => void, pressed?: boolean, key = '') => (
-    <Tooltip zIndex={510} label={label + (key ? ' · ' + key : '')}>
-      <ActionIcon
-        aria-label={label}
-        aria-pressed={pressed}
-        size="lg"
-        variant={pressed ? 'light' : 'subtle'}
-        color={pressed ? undefined : 'gray'}
-        onClick={action}
-      >
-        <Icon name={icon} />
-      </ActionIcon>
-    </Tooltip>
+    <TipIconButton
+      label={label + (key ? ' · ' + key : '')}
+      tooltipProps={{ zIndex: 510 }}
+      aria-label={label}
+      aria-pressed={pressed}
+      size="lg"
+      variant={pressed ? 'light' : 'subtle'}
+      color={pressed ? undefined : 'gray'}
+      onClick={action}
+    >
+      <Icon name={icon} />
+    </TipIconButton>
   )
   const view = (
     <FocusTrap active={!embedded}>

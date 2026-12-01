@@ -1,16 +1,4 @@
-import {
-  ActionIcon,
-  Alert,
-  Button,
-  Group,
-  Menu,
-  Modal,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-  Tooltip,
-} from '@mantine/core'
+import { Alert, Button, Group, Menu, Modal, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import GridLayout, { type Layout, useContainerWidth } from 'react-grid-layout'
 import { transformStrategy } from 'react-grid-layout/core'
@@ -49,6 +37,7 @@ import { CellContent } from '../cells/Card'
 import { cellHasContent, cellHints, cellLabels } from '../cells/cellRegistry'
 import { cellColors } from '../cells/cellStyle'
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { commonFieldNames } from './commonFields'
 import { localDragPosition } from './editorDrag'
@@ -741,17 +730,15 @@ export function Editor({
           </div>
         )}
         <Group className="editor-preview" gap={4} wrap="nowrap">
-          <Tooltip label={tr('上一個資料夾')}>
-            <ActionIcon
-              size="sm"
-              variant="subtle"
-              aria-label={tr('上一個資料夾')}
-              disabled={!rows.length}
-              onClick={() => step(-1)}
-            >
-              <Icon name="chevron-left" />
-            </ActionIcon>
-          </Tooltip>
+          <TipIconButton
+            label={tr('上一個資料夾')}
+            size="sm"
+            variant="subtle"
+            disabled={!rows.length}
+            onClick={() => step(-1)}
+          >
+            <Icon name="chevron-left" />
+          </TipIconButton>
           <Select
             size="xs"
             aria-label={tr('使用真實資料預覽')}
@@ -786,49 +773,43 @@ export function Editor({
             value={previewId ?? null}
             onChange={(v) => setPreviewId(v ?? undefined)}
           />
-          <Tooltip label={tr('下一個資料夾')}>
-            <ActionIcon
-              size="sm"
-              variant="subtle"
-              aria-label={tr('下一個資料夾')}
-              disabled={!rows.length}
-              onClick={() => step(1)}
-            >
-              <Icon name="chevron-right" />
-            </ActionIcon>
-          </Tooltip>
+          <TipIconButton
+            label={tr('下一個資料夾')}
+            size="sm"
+            variant="subtle"
+            disabled={!rows.length}
+            onClick={() => step(1)}
+          >
+            <Icon name="chevron-right" />
+          </TipIconButton>
         </Group>
         <Group className="editor-save" gap={6} wrap="nowrap">
-          <Tooltip label={tr('復原')}>
-            <ActionIcon
-              size="sm"
-              aria-label={tr('復原')}
-              variant="subtle"
-              disabled={!past.length}
-              onClick={() => {
-                setFuture([draft, ...future])
-                setDraft(past.at(-1)!)
-                setPast(past.slice(0, -1))
-              }}
-            >
-              <Icon name="undo" />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={tr('重做')}>
-            <ActionIcon
-              size="sm"
-              aria-label={tr('重做')}
-              variant="subtle"
-              disabled={!future.length}
-              onClick={() => {
-                setPast([...past, draft])
-                setDraft(future[0])
-                setFuture(future.slice(1))
-              }}
-            >
-              <Icon name="redo" />
-            </ActionIcon>
-          </Tooltip>
+          <TipIconButton
+            label={tr('復原')}
+            size="sm"
+            variant="subtle"
+            disabled={!past.length}
+            onClick={() => {
+              setFuture([draft, ...future])
+              setDraft(past.at(-1)!)
+              setPast(past.slice(0, -1))
+            }}
+          >
+            <Icon name="undo" />
+          </TipIconButton>
+          <TipIconButton
+            label={tr('重做')}
+            size="sm"
+            variant="subtle"
+            disabled={!future.length}
+            onClick={() => {
+              setPast([...past, draft])
+              setDraft(future[0])
+              setFuture(future.slice(1))
+            }}
+          >
+            <Icon name="redo" />
+          </TipIconButton>
           <Button
             size="xs"
             loading={busy}
@@ -1333,27 +1314,25 @@ export function Editor({
                 aria-label={tr('組件操作')}
                 style={{ left: floatAt.left, top: floatAt.top }}
               >
-                <Tooltip label={tr('複製組件') + ' (Ctrl+D)'}>
-                  <ActionIcon
-                    size="sm"
-                    variant="subtle"
-                    aria-label={tr('複製組件')}
-                    onClick={duplicateSelected}
-                  >
-                    <Icon name="copy" size={14} />
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip label={tr('移除組件') + ' (Delete)'}>
-                  <ActionIcon
-                    size="sm"
-                    variant="subtle"
-                    color="red"
-                    aria-label={tr('移除組件')}
-                    onClick={removeSelected}
-                  >
-                    <Icon name="close" size={14} />
-                  </ActionIcon>
-                </Tooltip>
+                <TipIconButton
+                  label={tr('複製組件') + ' (Ctrl+D)'}
+                  size="sm"
+                  variant="subtle"
+                  aria-label={tr('複製組件')}
+                  onClick={duplicateSelected}
+                >
+                  <Icon name="copy" size={14} />
+                </TipIconButton>
+                <TipIconButton
+                  label={tr('移除組件') + ' (Delete)'}
+                  size="sm"
+                  variant="subtle"
+                  color="red"
+                  aria-label={tr('移除組件')}
+                  onClick={removeSelected}
+                >
+                  <Icon name="close" size={14} />
+                </TipIconButton>
               </div>
             )}
           </div>

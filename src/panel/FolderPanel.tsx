@@ -1,5 +1,4 @@
 import {
-  ActionIcon,
   Alert,
   Badge,
   Button,
@@ -54,6 +53,7 @@ import { metadataSources } from '../../shared/sources'
 import { useIsWork, useParentKind } from '../browse/folderKind'
 import { HelpLabel } from '../common/HelpTip'
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { commonFieldNames } from '../editor/commonFields'
 import { fieldSource, fieldSourceGroups, rowFieldAttributes } from '../editor/fieldSources'
 import { importedFieldLabels } from '../editor/importedFieldLabels'
@@ -535,39 +535,36 @@ export function FolderPanel({
               <span className="site-card-count">{tr('{0} 項', items.length)}</span>
             </span>
             <span className="site-card-actions">
-              <Tooltip label={tr('重新取得')}>
-                <ActionIcon
+              <TipIconButton
+                label={tr('重新取得')}
+                size="sm"
+                variant="subtle"
+                color="gray"
+                aria-label={tr('重新取得 {0}', source)}
+                disabled={disabled}
+                onClick={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  refetch(provider)
+                }}
+              >
+                <Icon name="refresh" size={14} />
+              </TipIconButton>
+              {provider && (
+                <TipIconButton
+                  label={tr('移除這個來源的資料')}
                   size="sm"
                   variant="subtle"
-                  color="gray"
-                  aria-label={tr('重新取得 {0}', source)}
-                  disabled={disabled}
+                  color="red"
+                  disabled={disabled || fieldDirty}
                   onClick={(event) => {
                     event.preventDefault()
                     event.stopPropagation()
-                    refetch(provider)
+                    removeSite(provider, source)
                   }}
                 >
-                  <Icon name="refresh" size={14} />
-                </ActionIcon>
-              </Tooltip>
-              {provider && (
-                <Tooltip label={tr('移除這個來源的資料')}>
-                  <ActionIcon
-                    size="sm"
-                    variant="subtle"
-                    color="red"
-                    aria-label={tr('移除這個來源的資料')}
-                    disabled={disabled || fieldDirty}
-                    onClick={(event) => {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      removeSite(provider, source)
-                    }}
-                  >
-                    <Icon name="close" size={14} />
-                  </ActionIcon>
-                </Tooltip>
+                  <Icon name="close" size={14} />
+                </TipIconButton>
               )}
             </span>
           </summary>
@@ -608,18 +605,17 @@ export function FolderPanel({
                         {tr('已改')}
                       </Badge>
                       {hasSavedOriginal && (
-                        <Tooltip label={tr('恢復來源值')}>
-                          <ActionIcon
-                            size="xs"
-                            variant="subtle"
-                            color="gray"
-                            disabled={disabled || fieldDirty}
-                            aria-label={tr('恢復來源值 {0}', label)}
-                            onClick={() => void restoreField(id)}
-                          >
-                            <Icon name="undo" size={12} />
-                          </ActionIcon>
-                        </Tooltip>
+                        <TipIconButton
+                          label={tr('恢復來源值')}
+                          size="xs"
+                          variant="subtle"
+                          color="gray"
+                          disabled={disabled || fieldDirty}
+                          aria-label={tr('恢復來源值 {0}', label)}
+                          onClick={() => void restoreField(id)}
+                        >
+                          <Icon name="undo" size={12} />
+                        </TipIconButton>
                       )}
                     </span>
                   )}

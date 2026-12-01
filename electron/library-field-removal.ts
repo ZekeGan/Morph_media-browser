@@ -15,7 +15,6 @@ import { parseQuery, type QueryField, stabilizeQuery } from '../shared/query'
 
 import {
   exists,
-  fingerprint,
   folderFile,
   keyPath,
   message,
@@ -26,7 +25,10 @@ import {
   within,
 } from './files'
 import type { Library } from './library'
-import { applyMaintenance, type Change, type ManagedFile, withoutField } from './maintenance'
+import { executeFieldPlan, stableRead } from './library-field-maintenance'
+import { type Change, type ManagedFile, withoutField } from './maintenance'
+
+export { stableRead }
 
 export function fieldScope(ex: Library) {
   return JSON.stringify(
@@ -41,18 +43,6 @@ export function fieldScope(ex: Library) {
       ])
       .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
   )
-}
-
-// R-366: a file is fingerprinted before it is read and checked again after, so a plan never pairs old content with the
-// hash of a file saved in between (applying it would undo that save).
-export async function stableRead<T>(
-  file: string,
-  read: () => Promise<T>
-): Promise<{ value: T; hash: string }> {
-  const hash = await fingerprint(file)
-  const value = await read()
-  if ((await fingerprint(file)) !== hash) throw new Error('資料正在變更，請稍後再預覽')
-  return { value, hash }
 }
 
 export async function previewDeleteField(
@@ -346,35 +336,19 @@ export async function previewDeleteField(
 export async function deleteField(ex: Library, token: string) {
   const plan = ex.fieldPlans.get(token)
   ex.fieldPlans.delete(token)
-  if (!plan || plan.refs !== JSON.stringify(ex.refs) || plan.scope !== ex.fieldScope()) {
-    throw new Error('欄位刪除預覽已過期，請重新預覽')
-  }
-  const check = async () => {
-    for (const file of plan.absent) {
-      if (await exists(file)) throw new Error('預覽後備份已變更，刪除未執行')
-    }
-    for (const guard of plan.guards) {
-      await safePath(guard.root, guard.path)
-      if ((await fingerprint(guard.path)) !== guard.hash) {
-        throw new Error('預覽後資料已變更，刪除未執行')
+  return executeFieldPlan(
+    ex,
+    token,
+    plan,
+    {
+      expired: '欄位刪除預覽已過期，請重新預覽',
+      changed: '預覽後資料已變更，刪除未執行',
+      protectedChanged: '受保護的範圍變了，沒有刪除',
+    },
+    async () => {
+      for (const file of plan?.absent ?? []) {
+        if (await exists(file)) throw new Error('預覽後備份已變更，刪除未執行')
       }
     }
-    for (const root of new Set(plan.changes.map((change) => change.root))) {
-      if (await ex.protectedAncestor(root)) throw new Error('受保護的範圍變了，沒有刪除')
-    }
-  }
-  await check()
-  const recovery = await ex.maintenanceRecovery(
-    token,
-    ex.refs.map((ref) => ref.root)
   )
-  await applyMaintenance(
-    plan.changes,
-    recovery,
-    ex.userData,
-    ex.refs.map((ref) => ref.root),
-    check
-  )
-  await ex.scan()
-  return recovery
 }

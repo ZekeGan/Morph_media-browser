@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, Select, Stack, Text, Tooltip } from '@mantine/core'
+import { Button, Group, Select, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 
 import { cellField, groupOf, isFilled } from '../../shared/cells'
@@ -8,6 +8,7 @@ import { compatibleFieldTypes } from '../../shared/fields'
 import type { Attribute, Cell, FolderRow, Project } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { fieldSource, fieldSourceGroups } from './fieldSources'
 import { importedFieldLabels } from './importedFieldLabels'
@@ -99,17 +100,15 @@ export function DisplaySource({
           </span>
         )}
         {!group && cell.attributeId && (
-          <Tooltip label={tr('重新命名此欄位')}>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size="sm"
-              aria-label={tr('重新命名此欄位')}
-              onClick={() => setRenaming({ id: cell.attributeId!, name: name(cell.attributeId!) })}
-            >
-              <Icon name="edit" size={12} />
-            </ActionIcon>
-          </Tooltip>
+          <TipIconButton
+            label={tr('重新命名此欄位')}
+            variant="subtle"
+            color="gray"
+            size="sm"
+            onClick={() => setRenaming({ id: cell.attributeId!, name: name(cell.attributeId!) })}
+          >
+            <Icon name="edit" size={12} />
+          </TipIconButton>
         )}
         <Button size="compact-xs" variant="default" onClick={() => setPicking(!picking)}>
           {tr('更換')}

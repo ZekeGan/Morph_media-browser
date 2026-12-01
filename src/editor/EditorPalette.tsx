@@ -32,6 +32,7 @@ import {
 import { cellCapabilities, systemInfoEntry } from '../cells/cellRegistry'
 import { CollapsibleSection } from '../common/CollapsibleSection'
 import { Icon, type IconName } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { commonFieldNames } from './commonFields'
 import { typeKinds } from './editorKinds'
@@ -384,17 +385,17 @@ export function EditorPalette(props: EditorPaletteProps) {
         </UnstyledButton>
         <Menu position="bottom-end" withinPortal>
           <Menu.Target>
-            <Tooltip label={tr('欄位操作')} openDelay={300}>
-              <ActionIcon
-                className="palette-row-more"
-                variant="subtle"
-                color="gray"
-                size="sm"
-                aria-label={tr('欄位操作 {0}', name)}
-              >
-                <Icon name="more" size={14} />
-              </ActionIcon>
-            </Tooltip>
+            <TipIconButton
+              label={tr('欄位操作')}
+              tooltipProps={{ openDelay: 300 }}
+              className="palette-row-more"
+              variant="subtle"
+              color="gray"
+              size="sm"
+              aria-label={tr('欄位操作 {0}', name)}
+            >
+              <Icon name="more" size={14} />
+            </TipIconButton>
           </Menu.Target>
           <Menu.Dropdown>
             <Menu.Item
@@ -636,28 +637,19 @@ export function EditorPalette(props: EditorPaletteProps) {
                 </ActionIcon>
               )}
             </Tooltip>
-            <Tooltip label={tr('新增欄位')}>
-              <ActionIcon
-                variant="subtle"
-                size="sm"
-                aria-label={tr('新增欄位')}
-                onClick={() => startNewField()}
-              >
-                <Icon name="plus" size={14} />
-              </ActionIcon>
-            </Tooltip>
+            <TipIconButton
+              label={tr('新增欄位')}
+              variant="subtle"
+              size="sm"
+              onClick={() => startNewField()}
+            >
+              <Icon name="plus" size={14} />
+            </TipIconButton>
             <Menu position="bottom-end" withinPortal>
               <Menu.Target>
-                <Tooltip label={tr('更多欄位操作')}>
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    size="sm"
-                    aria-label={tr('更多欄位操作')}
-                  >
-                    <Icon name="more" size={14} />
-                  </ActionIcon>
-                </Tooltip>
+                <TipIconButton label={tr('更多欄位操作')} variant="subtle" color="gray" size="sm">
+                  <Icon name="more" size={14} />
+                </TipIconButton>
               </Menu.Target>
               <Menu.Dropdown>
                 <Menu.Item

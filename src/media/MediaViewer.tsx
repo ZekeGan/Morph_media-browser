@@ -1,4 +1,4 @@
-import { ActionIcon, FocusTrap, Tooltip } from '@mantine/core'
+import { ActionIcon, FocusTrap } from '@mantine/core'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -13,6 +13,7 @@ import { canPreviewMedia, mediaIdentity, mediaQueue } from '../../shared/media'
 import type { FolderRow, Project, Request, Response } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { MediaQueue } from './MediaQueue'
 
@@ -112,23 +113,23 @@ export function MediaViewer({
     slot.inert = !showQueue && !immersive
   }, [showQueue, supported, immersive])
   const queueButton = (
-    <Tooltip zIndex={450} label={showQueue ? tr('隱藏佇列') : tr('顯示佇列')}>
-      <ActionIcon
-        ref={queueToggle}
-        size="lg"
-        variant={showQueue ? 'light' : 'subtle'}
-        color={showQueue ? undefined : 'gray'}
-        aria-label={tr('切換媒體佇列')}
-        aria-controls="media-viewer-queue"
-        aria-pressed={showQueue}
-        onClick={() => {
-          setQueueMounted(true)
-          setShowQueue((value) => !value)
-        }}
-      >
-        <Icon name="list" />
-      </ActionIcon>
-    </Tooltip>
+    <TipIconButton
+      label={showQueue ? tr('隱藏佇列') : tr('顯示佇列')}
+      tooltipProps={{ zIndex: 450 }}
+      ref={queueToggle}
+      size="lg"
+      variant={showQueue ? 'light' : 'subtle'}
+      color={showQueue ? undefined : 'gray'}
+      aria-label={tr('切換媒體佇列')}
+      aria-controls="media-viewer-queue"
+      aria-pressed={showQueue}
+      onClick={() => {
+        setQueueMounted(true)
+        setShowQueue((value) => !value)
+      }}
+    >
+      <Icon name="list" />
+    </TipIconButton>
   )
   const cover = row.record?.assets.find(
     (asset) => asset.assetId === row.record?.details?.bannerAssetId
@@ -149,15 +150,13 @@ export function MediaViewer({
             <small className="media-viewer-source" title={row.path}>
               {row.name}
             </small>
-            <Tooltip label={tr('開啟所在資料夾')}>
-              <ActionIcon
-                variant="subtle"
-                aria-label={tr('開啟所在資料夾')}
-                onClick={() => void act({ action: 'open', rowId: currentRowId })}
-              >
-                <Icon name="folder" />
-              </ActionIcon>
-            </Tooltip>
+            <TipIconButton
+              label={tr('開啟所在資料夾')}
+              variant="subtle"
+              onClick={() => void act({ action: 'open', rowId: currentRowId })}
+            >
+              <Icon name="folder" />
+            </TipIconButton>
             {queueButton}
             <ActionIcon
               data-autofocus

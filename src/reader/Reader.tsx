@@ -1,13 +1,4 @@
-import {
-  ActionIcon,
-  Button,
-  FocusTrap,
-  Group,
-  Popover,
-  Select,
-  Slider,
-  Tooltip,
-} from '@mantine/core'
+import { Button, FocusTrap, Group, Popover, Select, Slider, Tooltip } from '@mantine/core'
 import {
   type ReactNode,
   useCallback,
@@ -32,6 +23,7 @@ import {
 
 import { Icon, type IconName } from '../common/icons'
 import { consume, focusNextFrame, useCapturedKeys, useWheel } from '../common/readerInput'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import {
   clampWidth,
@@ -916,18 +908,18 @@ export function Reader({
     action: () => void,
     disabled = false
   ) => (
-    <Tooltip zIndex={510} label={label + (key ? ' · ' + key : '')}>
-      <ActionIcon
-        aria-label={label}
-        size="lg"
-        variant="subtle"
-        color="gray"
-        disabled={disabled}
-        onClick={action}
-      >
-        {icon(kind)}
-      </ActionIcon>
-    </Tooltip>
+    <TipIconButton
+      label={label + (key ? ' · ' + key : '')}
+      tooltipProps={{ zIndex: 510 }}
+      aria-label={label}
+      size="lg"
+      variant="subtle"
+      color="gray"
+      disabled={disabled}
+      onClick={action}
+    >
+      {icon(kind)}
+    </TipIconButton>
   )
 
   // One list of tools for the top toolbar and the immersive left rail (R-263): icons only, name and shortcut in the
@@ -1042,24 +1034,19 @@ export function Reader({
     action: () => void toggleImmersive(),
   }
   const toolButton = (tool: ReaderTool, position?: 'right') => (
-    <Tooltip
-      key={tool.icon}
-      zIndex={510}
-      position={position}
+    <TipIconButton
       label={tool.label + (tool.key ? ' · ' + tool.key : '')}
+      tooltipProps={{ key: tool.icon, zIndex: 510, position: position }}
+      aria-label={tool.label}
+      aria-pressed={tool.pressed}
+      size="lg"
+      variant={tool.pressed ? 'light' : 'subtle'}
+      color={tool.pressed ? undefined : 'gray'}
+      disabled={tool.disabled}
+      onClick={tool.action}
     >
-      <ActionIcon
-        aria-label={tool.label}
-        aria-pressed={tool.pressed}
-        size="lg"
-        variant={tool.pressed ? 'light' : 'subtle'}
-        color={tool.pressed ? undefined : 'gray'}
-        disabled={tool.disabled}
-        onClick={tool.action}
-      >
-        <Icon name={tool.icon} />
-      </ActionIcon>
-    </Tooltip>
+      <Icon name={tool.icon} />
+    </TipIconButton>
   )
   // Immersive edges (R-262, R-254): the bottom bar scrubs through pages and previews the page under the pointer.
   const track = useRef<HTMLDivElement>(null)
@@ -1181,18 +1168,18 @@ export function Reader({
         onPointerMove={wake}
       >
         {toolbar && (
-          <Tooltip zIndex={510} label={tr('退出 · ESC')}>
-            <ActionIcon
-              className="reader-close"
-              variant="subtle"
-              color="gray"
-              size="lg"
-              aria-label={tr('退出閱讀器')}
-              onClick={exit}
-            >
-              <Icon name="close" />
-            </ActionIcon>
-          </Tooltip>
+          <TipIconButton
+            label={tr('退出 · ESC')}
+            tooltipProps={{ zIndex: 510 }}
+            className="reader-close"
+            variant="subtle"
+            color="gray"
+            size="lg"
+            aria-label={tr('退出閱讀器')}
+            onClick={exit}
+          >
+            <Icon name="close" />
+          </TipIconButton>
         )}
         {toolbar && (
           <div className="reader-toolbar">
@@ -1289,16 +1276,15 @@ export function Reader({
               {secondaryModeTools.length > 0 && (
                 <Popover position="bottom-end" withArrow shadow="md" zIndex={510} width={220}>
                   <Popover.Target>
-                    <Tooltip zIndex={510} label={tr('閱讀設定')}>
-                      <ActionIcon
-                        aria-label={tr('閱讀設定')}
-                        size="lg"
-                        variant="subtle"
-                        color="gray"
-                      >
-                        <Icon name="settings" />
-                      </ActionIcon>
-                    </Tooltip>
+                    <TipIconButton
+                      label={tr('閱讀設定')}
+                      tooltipProps={{ zIndex: 510 }}
+                      size="lg"
+                      variant="subtle"
+                      color="gray"
+                    >
+                      <Icon name="settings" />
+                    </TipIconButton>
                   </Popover.Target>
                   <Popover.Dropdown className="reader-settings-popover">
                     <div className="reader-settings-list">
@@ -1671,16 +1657,14 @@ export function Reader({
               )}
             </span>
             {openFolder && (
-              <Tooltip label={tr('開啟所在資料夾')}>
-                <ActionIcon
-                  size="sm"
-                  variant="subtle"
-                  aria-label={tr('開啟所在資料夾')}
-                  onClick={openFolder}
-                >
-                  <Icon name="folder" size={14} />
-                </ActionIcon>
-              </Tooltip>
+              <TipIconButton
+                label={tr('開啟所在資料夾')}
+                size="sm"
+                variant="subtle"
+                onClick={openFolder}
+              >
+                <Icon name="folder" size={14} />
+              </TipIconButton>
             )}
             <span>
               {webtoon

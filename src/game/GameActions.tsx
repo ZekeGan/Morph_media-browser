@@ -1,15 +1,4 @@
-import {
-  ActionIcon,
-  Alert,
-  Badge,
-  Button,
-  Group,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-  Tooltip,
-} from '@mantine/core'
+import { Alert, Badge, Button, Group, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useEffect, useState } from 'react'
 
 import {
@@ -26,6 +15,7 @@ import type { FolderRow, Project } from '../../shared/model'
 
 import { HelpTip } from '../common/HelpTip'
 import { Icon, type IconName } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { describeError } from '../notices/errors'
 import { useGameExtras } from './useGameExtras'
@@ -310,56 +300,52 @@ export function GameActionTargets({
           <Group gap={4} wrap="nowrap" className="game-action-controls">
             {bound && (
               <>
-                <Tooltip label={tr('測試啟動')}>
-                  <ActionIcon
-                    size="sm"
-                    variant="subtle"
-                    aria-label={tr('測試啟動 {0}', tr(template.label))}
-                    disabled={disabled}
-                    onClick={() => {
-                      if (
-                        ['exe', 'file-app', 'shortcut'].includes(template.kind) &&
-                        !window.confirm(tr('啟動「{0}」？', tr(template.label)))
-                      ) {
-                        return
-                      }
-                      void run({
-                        action: 'runTarget',
-                        rowId: row.rowId,
-                        templateId: template.id,
-                      })
-                    }}
-                  >
-                    <Icon name="play" size={14} />
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip
-                  label={hiddenHere ? tr('目前隱藏，點一下顯示') : tr('目前顯示，點一下隱藏')}
+                <TipIconButton
+                  label={tr('測試啟動')}
+                  size="sm"
+                  variant="subtle"
+                  aria-label={tr('測試啟動 {0}', tr(template.label))}
+                  disabled={disabled}
+                  onClick={() => {
+                    if (
+                      ['exe', 'file-app', 'shortcut'].includes(template.kind) &&
+                      !window.confirm(tr('啟動「{0}」？', tr(template.label)))
+                    ) {
+                      return
+                    }
+                    void run({
+                      action: 'runTarget',
+                      rowId: row.rowId,
+                      templateId: template.id,
+                    })
+                  }}
                 >
-                  <ActionIcon
-                    size="sm"
-                    variant="subtle"
-                    color={hiddenHere ? 'gray' : undefined}
-                    aria-label={
-                      hiddenHere
-                        ? tr('顯示按鈕 {0}', tr(template.label))
-                        : tr('隱藏按鈕 {0}', tr(template.label))
-                    }
-                    aria-pressed={!hiddenHere}
-                    disabled={disabled}
-                    onClick={() =>
-                      void run({
-                        action: 'actionVisible',
-                        rowId: row.rowId,
-                        revision: row.record!.revision,
-                        templateId: template.id,
-                        visible: hiddenHere,
-                      })
-                    }
-                  >
-                    <Icon name={hiddenHere ? 'eye-off' : 'eye'} size={14} />
-                  </ActionIcon>
-                </Tooltip>
+                  <Icon name="play" size={14} />
+                </TipIconButton>
+                <TipIconButton
+                  label={hiddenHere ? tr('目前隱藏，點一下顯示') : tr('目前顯示，點一下隱藏')}
+                  size="sm"
+                  variant="subtle"
+                  color={hiddenHere ? 'gray' : undefined}
+                  aria-label={
+                    hiddenHere
+                      ? tr('顯示按鈕 {0}', tr(template.label))
+                      : tr('隱藏按鈕 {0}', tr(template.label))
+                  }
+                  aria-pressed={!hiddenHere}
+                  disabled={disabled}
+                  onClick={() =>
+                    void run({
+                      action: 'actionVisible',
+                      rowId: row.rowId,
+                      revision: row.record!.revision,
+                      templateId: template.id,
+                      visible: hiddenHere,
+                    })
+                  }
+                >
+                  <Icon name={hiddenHere ? 'eye-off' : 'eye'} size={14} />
+                </TipIconButton>
               </>
             )}
             {inlineEditorKind ? (
@@ -382,18 +368,17 @@ export function GameActionTargets({
               </Button>
             )}
             {!inlineEditorKind && (bound || ['exe', 'file-app'].includes(template.kind)) && (
-              <Tooltip label={tr('進階設定')}>
-                <ActionIcon
-                  size="sm"
-                  variant="subtle"
-                  aria-label={tr('進階設定 {0}', tr(template.label))}
-                  aria-expanded={isOpen}
-                  disabled={disabled}
-                  onClick={() => toggleExpand(template.id)}
-                >
-                  <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={14} />
-                </ActionIcon>
-              </Tooltip>
+              <TipIconButton
+                label={tr('進階設定')}
+                size="sm"
+                variant="subtle"
+                aria-label={tr('進階設定 {0}', tr(template.label))}
+                aria-expanded={isOpen}
+                disabled={disabled}
+                onClick={() => toggleExpand(template.id)}
+              >
+                <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={14} />
+              </TipIconButton>
             )}
           </Group>
         </div>
@@ -633,40 +618,36 @@ export function GameActionTargets({
                     </Text>
                   </div>
                   <Group gap={4} wrap="nowrap" className="game-action-controls">
-                    <Tooltip label={tip ?? tr('測試啟動')}>
-                      <ActionIcon
-                        size="sm"
-                        variant="subtle"
-                        aria-label={tr('測試啟動 {0}', label)}
-                        disabled={disabled || !canRun}
-                        onClick={() => void run({ action: 'runExtra', rowId: row.rowId, extra })}
-                      >
-                        <Icon name="external" size={14} />
-                      </ActionIcon>
-                    </Tooltip>
-                    <Tooltip
-                      label={visible ? tr('目前顯示，點一下隱藏') : tr('目前隱藏，點一下顯示')}
+                    <TipIconButton
+                      label={tip ?? tr('測試啟動')}
+                      size="sm"
+                      variant="subtle"
+                      aria-label={tr('測試啟動 {0}', label)}
+                      disabled={disabled || !canRun}
+                      onClick={() => void run({ action: 'runExtra', rowId: row.rowId, extra })}
                     >
-                      <ActionIcon
-                        size="sm"
-                        variant="subtle"
-                        color={visible ? undefined : 'gray'}
-                        aria-label={visible ? tr('隱藏按鈕 {0}', label) : tr('顯示按鈕 {0}', label)}
-                        aria-pressed={visible}
-                        disabled={disabled || !row.record}
-                        onClick={() =>
-                          void run({
-                            action: 'actionVisible',
-                            rowId: row.rowId,
-                            revision: row.record!.revision,
-                            templateId: 'extra-' + extra,
-                            visible: !visible,
-                          })
-                        }
-                      >
-                        <Icon name={visible ? 'eye' : 'eye-off'} size={14} />
-                      </ActionIcon>
-                    </Tooltip>
+                      <Icon name="external" size={14} />
+                    </TipIconButton>
+                    <TipIconButton
+                      label={visible ? tr('目前顯示，點一下隱藏') : tr('目前隱藏，點一下顯示')}
+                      size="sm"
+                      variant="subtle"
+                      color={visible ? undefined : 'gray'}
+                      aria-label={visible ? tr('隱藏按鈕 {0}', label) : tr('顯示按鈕 {0}', label)}
+                      aria-pressed={visible}
+                      disabled={disabled || !row.record}
+                      onClick={() =>
+                        void run({
+                          action: 'actionVisible',
+                          rowId: row.rowId,
+                          revision: row.record!.revision,
+                          templateId: 'extra-' + extra,
+                          visible: !visible,
+                        })
+                      }
+                    >
+                      <Icon name={visible ? 'eye' : 'eye-off'} size={14} />
+                    </TipIconButton>
                   </Group>
                 </div>
               </div>

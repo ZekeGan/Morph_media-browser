@@ -465,8 +465,6 @@
         "src/game/gameAvailability*",
         "src/game/useGameExtras*",
         "src/game/playtime*",
-        "src/game/LocaleEmulatorSetting*",
-        "src/game/FlashPlayerSetting*",
         "electron/game-extras*",
         "electron/renpy-save*",
         "src/game/game-actions.css",
@@ -560,6 +558,7 @@
       ],
       "code": [
         "src/settings/ApplicationSettings*",
+        "src/settings/ExternalProgramSetting*",
         "src/themes/ThemeProvider*",
         "src/themes/themes.css",
         "src/i18n/*",
@@ -569,6 +568,7 @@
         "src/common/IconLabel*",
         "src/common/BrandMark*",
         "src/common/HelpTip*",
+        "src/common/TipIconButton*",
         "src/common/CollapsibleSection*",
         "src/common/useListDrag*",
         "src/common/inputModality*",
@@ -690,6 +690,7 @@
       "code": [
         "src/settings/ProjectSettings*",
         "electron/library-removal*",
+        "electron/library-field-maintenance*",
         "electron/library-field-removal*",
         "electron/library-field-unify*",
         "shared/unifyDates*"

@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Menu, TextInput, Tooltip, UnstyledButton } from '@mantine/core'
+import { Button, Menu, TextInput, Tooltip, UnstyledButton } from '@mantine/core'
 import { useEffect, useState } from 'react'
 
 import { groupValue } from '../../shared/cells'
@@ -24,6 +24,7 @@ import {
 
 import { HelpTip } from '../common/HelpTip'
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { fieldSource } from './fieldSources'
 import { type FieldUse, purposeGlyph, usesSummary, yesNo } from './fieldTypes'
@@ -280,17 +281,17 @@ export function GroupRow({
       </UnstyledButton>
       <Menu position="bottom-end" withinPortal>
         <Menu.Target>
-          <Tooltip label={tr('群組操作')} openDelay={300}>
-            <ActionIcon
-              className="palette-row-more"
-              variant="subtle"
-              color="gray"
-              size="sm"
-              aria-label={tr('群組操作 {0}', group.name)}
-            >
-              <Icon name="more" size={14} />
-            </ActionIcon>
-          </Tooltip>
+          <TipIconButton
+            label={tr('群組操作')}
+            tooltipProps={{ openDelay: 300 }}
+            className="palette-row-more"
+            variant="subtle"
+            color="gray"
+            size="sm"
+            aria-label={tr('群組操作 {0}', group.name)}
+          >
+            <Icon name="more" size={14} />
+          </TipIconButton>
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Item leftSection={<Icon name="layers" size={14} />} onClick={open}>
@@ -356,17 +357,16 @@ export function GroupView({
   return (
     <div className="palette-group-view" aria-label={tr('群組 {0}', group.name)} role="region">
       <div className="palette-group-head">
-        <Tooltip label={tr('返回欄位清單')} openDelay={300}>
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            aria-label={tr('返回欄位清單')}
-            onClick={back}
-          >
-            <Icon name="arrow-left" size={14} />
-          </ActionIcon>
-        </Tooltip>
+        <TipIconButton
+          label={tr('返回欄位清單')}
+          tooltipProps={{ openDelay: 300 }}
+          variant="subtle"
+          color="gray"
+          size="sm"
+          onClick={back}
+        >
+          <Icon name="arrow-left" size={14} />
+        </TipIconButton>
         <span className="palette-row-icon is-group" aria-hidden>
           <Icon name="layers" size={14} />
         </span>
@@ -460,17 +460,17 @@ export function GroupView({
               </div>
               <Menu position="bottom-end" withinPortal>
                 <Menu.Target>
-                  <Tooltip label={tr('成員操作')} openDelay={300}>
-                    <ActionIcon
-                      className="palette-row-more"
-                      variant="subtle"
-                      color="gray"
-                      size="sm"
-                      aria-label={tr('成員操作 {0}', binding.alias)}
-                    >
-                      <Icon name="more" size={14} />
-                    </ActionIcon>
-                  </Tooltip>
+                  <TipIconButton
+                    label={tr('成員操作')}
+                    tooltipProps={{ openDelay: 300 }}
+                    className="palette-row-more"
+                    variant="subtle"
+                    color="gray"
+                    size="sm"
+                    aria-label={tr('成員操作 {0}', binding.alias)}
+                  >
+                    <Icon name="more" size={14} />
+                  </TipIconButton>
                 </Menu.Target>
                 <Menu.Dropdown>
                   <Menu.Item disabled={index === 0} onClick={() => move(id, index - 1)}>

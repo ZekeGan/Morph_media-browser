@@ -1,9 +1,10 @@
-import { ActionIcon, Menu, Tooltip } from '@mantine/core'
+import { Menu, Tooltip } from '@mantine/core'
 import { type ReactElement, useLayoutEffect, useRef, useState } from 'react'
 
 import type { FolderRow } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 
 const SEPARATOR = String.fromCharCode(92)
@@ -143,29 +144,27 @@ export function BrowseNav({
   }
   return (
     <div className="toolbar-nav">
-      <Tooltip label={tr('返回上一個瀏覽位置')}>
-        <ActionIcon
-          aria-label={tr('返回')}
-          disabled={!ready || !history.index || busy}
-          variant="subtle"
-          color="gray"
-          onClick={() => navHistory(-1)}
-        >
-          <Icon name="arrow-left" />
-        </ActionIcon>
-      </Tooltip>
-      <Tooltip label={tr('前進至下一個瀏覽位置')}>
-        <ActionIcon
-          className="toolbar-forward"
-          aria-label={tr('前進')}
-          disabled={!ready || history.index >= history.items.length - 1 || busy}
-          variant="subtle"
-          color="gray"
-          onClick={() => navHistory(1)}
-        >
-          <Icon name="arrow-right" />
-        </ActionIcon>
-      </Tooltip>
+      <TipIconButton
+        label={tr('返回上一個瀏覽位置')}
+        aria-label={tr('返回')}
+        disabled={!ready || !history.index || busy}
+        variant="subtle"
+        color="gray"
+        onClick={() => navHistory(-1)}
+      >
+        <Icon name="arrow-left" />
+      </TipIconButton>
+      <TipIconButton
+        label={tr('前進至下一個瀏覽位置')}
+        className="toolbar-forward"
+        aria-label={tr('前進')}
+        disabled={!ready || history.index >= history.items.length - 1 || busy}
+        variant="subtle"
+        color="gray"
+        onClick={() => navHistory(1)}
+      >
+        <Icon name="arrow-right" />
+      </TipIconButton>
       <nav ref={pathBox} className="breadcrumb-path" aria-label={tr('資料夾路徑')} title={title}>
         {crumbs.slice(0, 1).map(crumb)}
         {folded > 0 && !moreHidden && (

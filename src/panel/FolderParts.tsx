@@ -1,10 +1,11 @@
-import { ActionIcon, Button, Tooltip } from '@mantine/core'
+import { Button, Tooltip } from '@mantine/core'
 import { Fragment, useEffect, useRef, useState } from 'react'
 
 import { isFilled } from '../../shared/cells'
 import { fieldValue, type FolderRow, type Project } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { fieldSourceGroups, rowFieldAttributes } from '../editor/fieldSources'
 import { yesNo } from '../editor/fieldTypes'
 import { importedFieldLabels } from '../editor/importedFieldLabels'
@@ -113,17 +114,15 @@ export function FolderDetails({
                 {copied && <span className="applied-pill">{tr('已複製')}</span>}
               </button>
             </Tooltip>
-            <Tooltip label={tr('在檔案總管開啟')}>
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size="sm"
-                aria-label={tr('在檔案總管開啟')}
-                onClick={openFolder}
-              >
-                <Icon name="folder" size={14} />
-              </ActionIcon>
-            </Tooltip>
+            <TipIconButton
+              label={tr('在檔案總管開啟')}
+              variant="subtle"
+              color="gray"
+              size="sm"
+              onClick={openFolder}
+            >
+              <Icon name="folder" size={14} />
+            </TipIconButton>
           </dd>
         </div>
         {!!sources.length && (

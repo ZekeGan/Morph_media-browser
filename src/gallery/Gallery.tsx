@@ -22,6 +22,7 @@ import {
 import { canPreviewMedia, mediaIdentity } from '../../shared/media'
 
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { currentLocale, t as tr, useLocale } from '../i18n'
 import { fileSize, friendlyType } from '../media/fileLabels'
 import { FileMenu } from '../media/FileMenu'
@@ -118,19 +119,17 @@ const Tile = memo(
     const supported = canPreviewMedia(entry)
     const location =
       !supported && openFolder ? (
-        <Tooltip label={tr('開啟所在資料夾')}>
-          <ActionIcon
-            className="media-file-location"
-            variant="default"
-            aria-label={tr('開啟所在資料夾')}
-            onClick={(event) => {
-              event.stopPropagation()
-              openFolder(entry)
-            }}
-          >
-            <Icon name="folder" size={16} />
-          </ActionIcon>
-        </Tooltip>
+        <TipIconButton
+          label={tr('開啟所在資料夾')}
+          className="media-file-location"
+          variant="default"
+          onClick={(event) => {
+            event.stopPropagation()
+            openFolder(entry)
+          }}
+        >
+          <Icon name="folder" size={16} />
+        </TipIconButton>
       ) : null
     const activate = (event: React.MouseEvent) =>
       picking && (event.ctrlKey || event.metaKey)
@@ -710,16 +709,15 @@ export function Gallery({
                 </Tooltip>
                 {onSource && (
                   <Stack>
-                    <Tooltip label={tr('前往此資料夾')}>
-                      <ActionIcon
-                        variant="subtle"
-                        size="sm"
-                        aria-label={tr('前往資料夾 {0}', group.name)}
-                        onClick={() => onSource(group.id)}
-                      >
-                        <Icon name="arrow-right" size={14} />
-                      </ActionIcon>
-                    </Tooltip>
+                    <TipIconButton
+                      label={tr('前往此資料夾')}
+                      variant="subtle"
+                      size="sm"
+                      aria-label={tr('前往資料夾 {0}', group.name)}
+                      onClick={() => onSource(group.id)}
+                    >
+                      <Icon name="arrow-right" size={14} />
+                    </TipIconButton>
                   </Stack>
                 )}
               </div>

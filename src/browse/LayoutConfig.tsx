@@ -1,5 +1,4 @@
 import {
-  ActionIcon,
   Button,
   Group,
   Menu,
@@ -29,6 +28,7 @@ import { sortRows } from '../../shared/search'
 
 import { Card } from '../cells/Card'
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { layoutName } from '../editor/layoutName'
 import { t as tr, useLocale } from '../i18n'
 import { isLayoutWork, KindIcon, LayoutWorksContext } from './folderKind'
@@ -501,17 +501,15 @@ export function LayoutConfig({
     )
   }
   const previewFold = (
-    <Tooltip label={previewOpen ? tr('收合預覽') : tr('展開預覽')} withArrow>
-      <ActionIcon
-        size="sm"
-        variant="subtle"
-        aria-label={previewOpen ? tr('收合預覽') : tr('展開預覽')}
-        aria-expanded={previewOpen}
-        onClick={togglePreview}
-      >
-        <Icon name={previewOpen ? 'chevron-down' : 'chevron-right'} size={14} />
-      </ActionIcon>
-    </Tooltip>
+    <TipIconButton
+      label={previewOpen ? tr('收合預覽') : tr('展開預覽')}
+      size="sm"
+      variant="subtle"
+      aria-expanded={previewOpen}
+      onClick={togglePreview}
+    >
+      <Icon name={previewOpen ? 'chevron-down' : 'chevron-right'} size={14} />
+    </TipIconButton>
   )
   // R-444: a kind or level rule says how many folders it could apply to and how many use it now, so "0" no longer
   // reads as "none of this kind"; kinds and levels without such folders are not listed.
@@ -636,17 +634,15 @@ export function LayoutConfig({
         </aside>
         <section className="layout-config-main" aria-label={tr('資料夾')}>
           <div className="layout-config-tools">
-            <Tooltip label={rulesOpen ? tr('收合規則') : tr('展開規則')} withArrow>
-              <ActionIcon
-                size="md"
-                variant="subtle"
-                aria-label={rulesOpen ? tr('收合規則') : tr('展開規則')}
-                aria-expanded={rulesOpen}
-                onClick={toggleRules}
-              >
-                <Icon name="panel-left" size={16} />
-              </ActionIcon>
-            </Tooltip>
+            <TipIconButton
+              label={rulesOpen ? tr('收合規則') : tr('展開規則')}
+              size="md"
+              variant="subtle"
+              aria-expanded={rulesOpen}
+              onClick={toggleRules}
+            >
+              <Icon name="panel-left" size={16} />
+            </TipIconButton>
             <TextInput
               size="xs"
               className="layout-config-search"
@@ -807,22 +803,21 @@ export function LayoutConfig({
                         </span>
                       </span>
                       {own && (
-                        <Tooltip label={tr('清除專屬版面')} withArrow>
-                          <ActionIcon
-                            size="sm"
-                            variant="subtle"
-                            aria-label={tr('清除 {0} 的專屬版面', row.name)}
-                            onClick={() =>
-                              setRule((rule) => {
-                                const folders = { ...rule.folders }
-                                delete folders[folderId]
-                                rule.folders = folders
-                              })
-                            }
-                          >
-                            <Icon name="close" size={14} />
-                          </ActionIcon>
-                        </Tooltip>
+                        <TipIconButton
+                          label={tr('清除專屬版面')}
+                          size="sm"
+                          variant="subtle"
+                          aria-label={tr('清除 {0} 的專屬版面', row.name)}
+                          onClick={() =>
+                            setRule((rule) => {
+                              const folders = { ...rule.folders }
+                              delete folders[folderId]
+                              rule.folders = folders
+                            })
+                          }
+                        >
+                          <Icon name="close" size={14} />
+                        </TipIconButton>
                       )}
                     </span>
                   ) : (
@@ -835,15 +830,14 @@ export function LayoutConfig({
                     <span onClick={(e) => e.stopPropagation()}>
                       <Menu position="bottom-end" withinPortal>
                         <Menu.Target>
-                          <Tooltip label={tr('更多選項')} withArrow>
-                            <ActionIcon
-                              size="sm"
-                              variant="subtle"
-                              aria-label={tr('{0} 的更多選項', row.name)}
-                            >
-                              <Icon name="more" size={14} />
-                            </ActionIcon>
-                          </Tooltip>
+                          <TipIconButton
+                            label={tr('更多選項')}
+                            size="sm"
+                            variant="subtle"
+                            aria-label={tr('{0} 的更多選項', row.name)}
+                          >
+                            <Icon name="more" size={14} />
+                          </TipIconButton>
                         </Menu.Target>
                         <Menu.Dropdown>
                           <Menu.Item

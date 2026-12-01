@@ -1,6 +1,5 @@
-import { ActionIcon, Tooltip } from '@mantine/core'
-
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 
 export type QueueView = 'list' | 'images'
@@ -16,16 +15,15 @@ export function ViewToggle({
   return (
     <div role="group" aria-label={tr('影片佇列展示')}>
       {(['list', 'images'] as const).map((mode) => (
-        <Tooltip key={mode} zIndex={450} label={tr(mode === 'list' ? '清單模式' : '圖片模式')}>
-          <ActionIcon
-            variant={view === mode ? 'light' : 'subtle'}
-            aria-label={tr(mode === 'list' ? '清單模式' : '圖片模式')}
-            aria-pressed={view === mode}
-            onClick={() => change(mode)}
-          >
-            <Icon name={mode === 'list' ? 'list' : 'image'} />
-          </ActionIcon>
-        </Tooltip>
+        <TipIconButton
+          label={tr(mode === 'list' ? '清單模式' : '圖片模式')}
+          tooltipProps={{ key: mode, zIndex: 450 }}
+          variant={view === mode ? 'light' : 'subtle'}
+          aria-pressed={view === mode}
+          onClick={() => change(mode)}
+        >
+          <Icon name={mode === 'list' ? 'list' : 'image'} />
+        </TipIconButton>
       ))}
     </div>
   )

@@ -9,7 +9,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from '@mantine/core'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
@@ -25,6 +24,7 @@ import {
 import { matchCenterGap } from '../browse/useWidthDrag'
 import { BrandMark } from '../common/BrandMark'
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { usePlayback } from '../media/Playback'
 import { describeError } from '../notices/errors'
@@ -376,23 +376,22 @@ export function DesktopShell(props: Props) {
       <div
         className={`project-actions ${openMenu === 'project:' + sectionId + ':' + p.projectId ? 'menu-open' : ''}`}
       >
-        <Tooltip label={placements[p.projectId].favorite ? tr('取消最愛') : tr('加入最愛')}>
-          <ActionIcon
-            variant="subtle"
-            color={placements[p.projectId].favorite ? undefined : 'gray'}
-            aria-label={`${placements[p.projectId].favorite ? tr('取消最愛') : tr('加入最愛')} ${title(p)}`}
-            disabled={locked}
-            onClick={() =>
-              void mutate({
-                action: 'favorite',
-                projectId: p.projectId,
-                value: !placements[p.projectId].favorite,
-              })
-            }
-          >
-            <Icon name="heart" filled={placements[p.projectId].favorite} />
-          </ActionIcon>
-        </Tooltip>
+        <TipIconButton
+          label={placements[p.projectId].favorite ? tr('取消最愛') : tr('加入最愛')}
+          variant="subtle"
+          color={placements[p.projectId].favorite ? undefined : 'gray'}
+          aria-label={`${placements[p.projectId].favorite ? tr('取消最愛') : tr('加入最愛')} ${title(p)}`}
+          disabled={locked}
+          onClick={() =>
+            void mutate({
+              action: 'favorite',
+              projectId: p.projectId,
+              value: !placements[p.projectId].favorite,
+            })
+          }
+        >
+          <Icon name="heart" filled={placements[p.projectId].favorite} />
+        </TipIconButton>
         <Menu
           position="right-start"
           withinPortal
@@ -580,26 +579,25 @@ export function DesktopShell(props: Props) {
         >
           <BrandMark height={17} />
         </button>
-        <Tooltip label={sidebarHidden ? tr('顯示專案欄') : tr('隱藏專案欄')}>
-          <ActionIcon
-            ref={sidebarToggle}
-            color="gray"
-            variant="subtle"
-            aria-label={tr('切換專案欄')}
-            disabled={locked}
-            onMouseEnter={openPeek}
-            onMouseLeave={() => peeking && closePeekSoon()}
-            onClick={() => {
-              if (props.editorOpen && !prefs.sidebarHidden) {
-                setEditorSidebarOverride((open) => !open)
-              } else {
-                void mutate({ action: 'layout', sidebarHidden: !prefs.sidebarHidden })
-              }
-            }}
-          >
-            <Icon name="panel-left" />
-          </ActionIcon>
-        </Tooltip>
+        <TipIconButton
+          label={sidebarHidden ? tr('顯示專案欄') : tr('隱藏專案欄')}
+          ref={sidebarToggle}
+          color="gray"
+          variant="subtle"
+          aria-label={tr('切換專案欄')}
+          disabled={locked}
+          onMouseEnter={openPeek}
+          onMouseLeave={() => peeking && closePeekSoon()}
+          onClick={() => {
+            if (props.editorOpen && !prefs.sidebarHidden) {
+              setEditorSidebarOverride((open) => !open)
+            } else {
+              void mutate({ action: 'layout', sidebarHidden: !prefs.sidebarHidden })
+            }
+          }}
+        >
+          <Icon name="panel-left" />
+        </TipIconButton>
         <div className="global-search">
           <button
             className="search-launcher"
@@ -618,47 +616,42 @@ export function DesktopShell(props: Props) {
         )}
         {!!playback?.count && (
           <span className="playback-toggle">
-            <Tooltip label={tr('播放佇列')}>
-              <ActionIcon
-                aria-label={tr('播放佇列') + ' · ' + playback.count}
-                variant="subtle"
-                color="gray"
-                onClick={playback.openQueue}
-              >
-                <Icon name="list" />
-              </ActionIcon>
-            </Tooltip>
+            <TipIconButton
+              label={tr('播放佇列')}
+              aria-label={tr('播放佇列') + ' · ' + playback.count}
+              variant="subtle"
+              color="gray"
+              onClick={playback.openQueue}
+            >
+              <Icon name="list" />
+            </TipIconButton>
             <span className="playback-toggle-count" aria-hidden="true">
               {playback.count > 99 ? '99+' : playback.count}
             </span>
           </span>
         )}
         {selected && (
-          <Tooltip label={tr('重新整理')}>
-            <ActionIcon
-              className="global-refresh"
-              aria-label={tr('重新整理')}
-              variant="subtle"
-              color="gray"
-              disabled={props.busy}
-              onClick={props.onRefresh}
-            >
-              <Icon name="refresh" />
-            </ActionIcon>
-          </Tooltip>
-        )}
-        <Tooltip label={tr('應用程式設定')}>
-          <ActionIcon
-            className="global-settings"
-            aria-label={tr('應用程式設定')}
+          <TipIconButton
+            label={tr('重新整理')}
+            className="global-refresh"
             variant="subtle"
             color="gray"
             disabled={props.busy}
-            onClick={props.onSettings}
+            onClick={props.onRefresh}
           >
-            <Icon name="settings" />
-          </ActionIcon>
-        </Tooltip>
+            <Icon name="refresh" />
+          </TipIconButton>
+        )}
+        <TipIconButton
+          label={tr('應用程式設定')}
+          className="global-settings"
+          variant="subtle"
+          color="gray"
+          disabled={props.busy}
+          onClick={props.onSettings}
+        >
+          <Icon name="settings" />
+        </TipIconButton>
         <div className="window-controls">
           <button aria-label={tr('最小化視窗')} onClick={() => windowAction('minimize')}>
             −
@@ -694,32 +687,28 @@ export function DesktopShell(props: Props) {
         >
           <aside className="project-sidebar" style={{ width: liveWidth ?? prefs.sidebarWidth }}>
             <div className="sidebar-tools">
-              <Tooltip label={tr('首頁')}>
-                <ActionIcon
-                  aria-label={tr('首頁')}
-                  variant="subtle"
-                  color="gray"
-                  disabled={props.busy}
-                  onClick={() => selectFromSidebar('')}
-                >
-                  <Icon name="home" />
-                </ActionIcon>
-              </Tooltip>
+              <TipIconButton
+                label={tr('首頁')}
+                variant="subtle"
+                color="gray"
+                disabled={props.busy}
+                onClick={() => selectFromSidebar('')}
+              >
+                <Icon name="home" />
+              </TipIconButton>
             </div>
             <div className="sidebar-groups">
               <div className="groups-title">
                 <span>{tr('我的群組')}</span>
-                <Tooltip label={tr('新增群組')}>
-                  <ActionIcon
-                    aria-label={tr('新增群組')}
-                    variant="subtle"
-                    color="gray"
-                    disabled={locked}
-                    onClick={() => editGroup()}
-                  >
-                    <Icon name="plus" />
-                  </ActionIcon>
-                </Tooltip>
+                <TipIconButton
+                  label={tr('新增群組')}
+                  variant="subtle"
+                  color="gray"
+                  disabled={locked}
+                  onClick={() => editGroup()}
+                >
+                  <Icon name="plus" />
+                </TipIconButton>
               </div>
               {sections.map((id) => {
                 const group = prefs.groups.find((g) => g.id === id)

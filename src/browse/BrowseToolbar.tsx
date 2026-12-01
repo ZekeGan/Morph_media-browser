@@ -1,5 +1,4 @@
 import {
-  ActionIcon,
   Button,
   Checkbox,
   Menu,
@@ -21,6 +20,7 @@ import { type FolderRow, type Project } from '../../shared/model'
 
 import { iconLabel } from '../common/IconLabel'
 import { Icon, type IconName } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { layoutName } from '../editor/layoutName'
 import { t as tr } from '../i18n'
 import { SortMenu } from './SortMenu'
@@ -154,16 +154,14 @@ export function BrowseToolbar(props: Props) {
         {/* R-578: on the narrowest pane the two switches above fold into this one menu. */}
         <Menu position="bottom-start" shadow="md" width={200}>
           <Menu.Target>
-            <Tooltip label={tr('瀏覽方式')} withArrow>
-              <ActionIcon
-                className="toolbar-views-menu"
-                variant="default"
-                aria-label={tr('瀏覽方式')}
-                disabled={busy || !ready}
-              >
-                <Icon name={shownView?.icon ?? 'folder'} size={15} />
-              </ActionIcon>
-            </Tooltip>
+            <TipIconButton
+              label={tr('瀏覽方式')}
+              className="toolbar-views-menu"
+              variant="default"
+              disabled={busy || !ready}
+            >
+              <Icon name={shownView?.icon ?? 'folder'} size={15} />
+            </TipIconButton>
           </Menu.Target>
           <Menu.Dropdown>
             <Menu.Label>{tr('展示內容')}</Menu.Label>
@@ -283,16 +281,14 @@ export function BrowseToolbar(props: Props) {
             transitionProps={{ transition: 'fade' }}
           >
             <Popover.Target>
-              <Tooltip label={tr('檢視選項')} withArrow>
-                <ActionIcon
-                  className="card-display-button scope-button"
-                  variant="default"
-                  aria-label={tr('檢視選項')}
-                  disabled={busy || !ready}
-                >
-                  <Icon name="sliders" size={15} />
-                </ActionIcon>
-              </Tooltip>
+              <TipIconButton
+                label={tr('檢視選項')}
+                className="card-display-button scope-button"
+                variant="default"
+                disabled={busy || !ready}
+              >
+                <Icon name="sliders" size={15} />
+              </TipIconButton>
             </Popover.Target>
             <Popover.Dropdown>
               {browse.mode === 'CARD' ? (
@@ -423,17 +419,15 @@ export function BrowseToolbar(props: Props) {
             </Popover.Dropdown>
           </Popover>
         )}
-        <Tooltip label={tr('目前資料夾設定')}>
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            aria-label={tr('目前資料夾設定')}
-            disabled={!currentFolder || busy}
-            onClick={() => currentFolder && openConfig(currentFolder.rowId)}
-          >
-            <Icon name="folder-settings" />
-          </ActionIcon>
-        </Tooltip>
+        <TipIconButton
+          label={tr('目前資料夾設定')}
+          variant="subtle"
+          color="gray"
+          disabled={!currentFolder || busy}
+          onClick={() => currentFolder && openConfig(currentFolder.rowId)}
+        >
+          <Icon name="folder-settings" />
+        </TipIconButton>
       </div>
     </div>
   )

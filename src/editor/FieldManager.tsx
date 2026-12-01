@@ -1,5 +1,4 @@
 import {
-  ActionIcon,
   Alert,
   Button,
   Group,
@@ -27,6 +26,7 @@ import type {
 
 import { EnumColors } from '../cells/EnumColors'
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import {
   dropHandlers,
@@ -272,17 +272,16 @@ function FieldDetail({
       <div className="field-detail-head">
         <h3>{name}</h3>
         {added && (
-          <Tooltip label={tr('重新命名欄位')}>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              aria-label={tr('重新命名欄位') + ' ' + name}
-              disabled={busy}
-              onClick={() => setRenaming({ id, name: binding.alias })}
-            >
-              <Icon name="edit" size={14} />
-            </ActionIcon>
-          </Tooltip>
+          <TipIconButton
+            label={tr('重新命名欄位')}
+            variant="subtle"
+            color="gray"
+            aria-label={tr('重新命名欄位') + ' ' + name}
+            disabled={busy}
+            onClick={() => setRenaming({ id, name: binding.alias })}
+          >
+            <Icon name="edit" size={14} />
+          </TipIconButton>
         )}
       </div>
       <dl className="field-detail-facts">
@@ -680,41 +679,38 @@ function GroupDetail({
                 {fieldSource(id, attributes)} · {tr('{0} 個資料夾顯示這個', count(id))}
               </Text>
               <span className="field-group-member-tools">
-                <Tooltip label={tr('上移')}>
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    size="sm"
-                    aria-label={tr('上移 {0}', alias(id))}
-                    disabled={index === 0}
-                    onClick={() => move(index, index - 1)}
-                  >
-                    <span aria-hidden>↑</span>
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip label={tr('下移')}>
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    size="sm"
-                    aria-label={tr('下移 {0}', alias(id))}
-                    disabled={index === group.memberIds.length - 1}
-                    onClick={() => move(index, index + 1)}
-                  >
-                    <span aria-hidden>↓</span>
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip label={tr('移出群組')}>
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    size="sm"
-                    aria-label={tr('移出群組 {0}', alias(id))}
-                    onClick={() => actions.remove(id)}
-                  >
-                    <Icon name="close" size={12} />
-                  </ActionIcon>
-                </Tooltip>
+                <TipIconButton
+                  label={tr('上移')}
+                  variant="subtle"
+                  color="gray"
+                  size="sm"
+                  aria-label={tr('上移 {0}', alias(id))}
+                  disabled={index === 0}
+                  onClick={() => move(index, index - 1)}
+                >
+                  <span aria-hidden>↑</span>
+                </TipIconButton>
+                <TipIconButton
+                  label={tr('下移')}
+                  variant="subtle"
+                  color="gray"
+                  size="sm"
+                  aria-label={tr('下移 {0}', alias(id))}
+                  disabled={index === group.memberIds.length - 1}
+                  onClick={() => move(index, index + 1)}
+                >
+                  <span aria-hidden>↓</span>
+                </TipIconButton>
+                <TipIconButton
+                  label={tr('移出群組')}
+                  variant="subtle"
+                  color="gray"
+                  size="sm"
+                  aria-label={tr('移出群組 {0}', alias(id))}
+                  onClick={() => actions.remove(id)}
+                >
+                  <Icon name="close" size={12} />
+                </TipIconButton>
               </span>
             </li>
           ))}

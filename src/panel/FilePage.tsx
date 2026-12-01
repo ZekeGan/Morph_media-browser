@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, Progress, Text, Tooltip } from '@mantine/core'
+import { Button, Group, Progress, Text } from '@mantine/core'
 import { type ReactNode, useEffect, useState } from 'react'
 
 import type { MediaEntry, NovelBook } from '../../shared/explorer'
@@ -6,6 +6,7 @@ import type { FolderRow } from '../../shared/model'
 import { bookFinished, sortVolumes } from '../../shared/reader'
 
 import { Icon, type IconName } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { currentLocale, t as tr, useLocale } from '../i18n'
 import { fileSize, friendlyType } from '../media/fileLabels'
 import { audioCover } from '../media/MediaThumb'
@@ -92,17 +93,15 @@ export function FilePage({
       </button>
       <div className="file-page-heading">
         <h3 title={file.name}>{book?.title || file.name}</h3>
-        <Tooltip label={tr('開啟所在資料夾')}>
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            aria-label={tr('開啟所在資料夾')}
-            onClick={openFolder}
-          >
-            <Icon name="folder" size={15} />
-          </ActionIcon>
-        </Tooltip>
+        <TipIconButton
+          label={tr('開啟所在資料夾')}
+          variant="subtle"
+          color="gray"
+          size="sm"
+          onClick={openFolder}
+        >
+          <Icon name="folder" size={15} />
+        </TipIconButton>
       </div>
       {book?.author && <Text size="sm">{book.author}</Text>}
       <Text size="sm" c="dimmed">

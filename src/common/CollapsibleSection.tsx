@@ -1,8 +1,9 @@
-import { ActionIcon, Button, Collapse, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core'
+import { Button, Collapse, Stack, Text, UnstyledButton } from '@mantine/core'
 import type { ReactNode } from 'react'
 
 import { t as tr } from '../i18n'
 import { Icon } from './icons'
+import { TipIconButton } from './TipIconButton'
 
 // R-575: shared collapsible section used across EditorPalette, CellStyleEditor, and EditorInspector.
 export function CollapsibleSection({
@@ -80,18 +81,16 @@ export function CollapsibleSection({
         )}
         {action}
         {changed && reset && (
-          <Tooltip label={tr('重設{0}', titleText)}>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size="sm"
-              className="style-section-reset"
-              aria-label={tr('重設{0}', titleText)}
-              onClick={reset}
-            >
-              <Icon name="undo" size={12} />
-            </ActionIcon>
-          </Tooltip>
+          <TipIconButton
+            label={tr('重設{0}', titleText)}
+            variant="subtle"
+            color="gray"
+            size="sm"
+            className="style-section-reset"
+            onClick={reset}
+          >
+            <Icon name="undo" size={12} />
+          </TipIconButton>
         )}
       </div>
       <Collapse in={open}>

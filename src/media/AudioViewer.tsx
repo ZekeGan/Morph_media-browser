@@ -1,10 +1,11 @@
-import { ActionIcon, Button, Menu, Slider, Tooltip } from '@mantine/core'
+import { ActionIcon, Button, Menu, Slider } from '@mantine/core'
 import { Audio, AudioPlayer } from '@videojs/react/audio'
 import { useEffect, useRef, useState } from 'react'
 
 import type { MediaEntry } from '../../shared/explorer'
 
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { PlayOrderButton, usePlayOrder } from './playOrder'
 import { useVideoAudio } from './useVideoAudio'
@@ -349,16 +350,14 @@ export function AudioViewer({
         <PlayOrderButton />
       </div>
       <div className="audio-volume">
-        <Tooltip label={tr('靜音')}>
-          <ActionIcon
-            variant="subtle"
-            aria-label={tr('靜音')}
-            aria-pressed={audio.muted}
-            onClick={() => audio.change({ volume: audio.volume, muted: !audio.muted })}
-          >
-            <Icon name={audio.muted ? 'muted' : 'volume'} />
-          </ActionIcon>
-        </Tooltip>
+        <TipIconButton
+          label={tr('靜音')}
+          variant="subtle"
+          aria-pressed={audio.muted}
+          onClick={() => audio.change({ volume: audio.volume, muted: !audio.muted })}
+        >
+          <Icon name={audio.muted ? 'muted' : 'volume'} />
+        </TipIconButton>
         <Slider
           aria-label={tr('音量')}
           thumbLabel={tr('音量')}

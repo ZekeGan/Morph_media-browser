@@ -5,9 +5,10 @@ import { fmt } from '../shared/message'
 import type { FieldUnifyPreview, FolderRecord } from '../shared/model'
 import { textAsDate, unifyTarget } from '../shared/unifyDates'
 
-import { fingerprint, folderFile, keyPath, readFolder, safePath } from './files'
+import { folderFile, keyPath, readFolder, safePath } from './files'
 import type { Library } from './library'
-import { applyMaintenance } from './maintenance'
+import { executeFieldPlan, stableRead } from './library-field-maintenance'
+import type { Change } from './maintenance'
 
 // R-364: a field stored as text in some folders and as a date in others (imports before R-240 kept dates as text) is
 // unified in one step: a preview counts what would change and lists what cannot be read, and only a confirmed preview
@@ -41,9 +42,7 @@ export async function previewUnifyField(
   for (const row of rows) {
     const file = folderFile(row.path)
     await safePath(row.path, file)
-    const hash = await fingerprint(file)
-    const record = await readFolder(row.path)
-    if ((await fingerprint(file)) !== hash) throw new Error('資料正在變更，請稍後再預覽')
+    const { value: record, hash } = await stableRead(file, () => readFolder(row.path))
     records.set(row.path, { record, hash })
   }
   const found = [...records.values()].flatMap(({ record }) =>
@@ -70,7 +69,7 @@ export async function previewUnifyField(
     unreadable: [],
     recoveryPath: path.join(ex.userData, 'maintenance-backups', token),
   }
-  const changes: Parameters<typeof applyMaintenance>[0] = []
+  const changes: Change[] = []
   const guards: { root: string; path: string; hash: string }[] = []
   for (const [folder, { record, hash }] of records) {
     const guard = { root: folder, path: folderFile(folder), hash }
@@ -118,33 +117,10 @@ export async function previewUnifyField(
 export async function unifyField(ex: Library, token: string) {
   const plan = ex.unifyPlans.get(token)
   ex.unifyPlans.delete(token)
-  if (!plan || plan.refs !== JSON.stringify(ex.refs) || plan.scope !== ex.fieldScope()) {
-    throw new Error('欄位統一預覽已過期，請重新預覽')
-  }
-  if (!plan.changes.length) throw new Error('沒有可統一的值')
-  const check = async () => {
-    for (const guard of plan.guards) {
-      await safePath(guard.root, guard.path)
-      if ((await fingerprint(guard.path)) !== guard.hash) {
-        throw new Error('預覽後資料已變更，未執行統一')
-      }
-    }
-    for (const root of new Set(plan.changes.map((change) => change.root))) {
-      if (await ex.protectedAncestor(root)) throw new Error('受保護的範圍變了，沒有統一')
-    }
-  }
-  await check()
-  const recovery = await ex.maintenanceRecovery(
-    token,
-    ex.refs.map((ref) => ref.root)
-  )
-  await applyMaintenance(
-    plan.changes,
-    recovery,
-    ex.userData,
-    ex.refs.map((ref) => ref.root),
-    check
-  )
-  await ex.scan()
-  return recovery
+  if (plan && !plan.changes.length) throw new Error('沒有可統一的值')
+  return executeFieldPlan(ex, token, plan, {
+    expired: '欄位統一預覽已過期，請重新預覽',
+    changed: '預覽後資料已變更，未執行統一',
+    protectedChanged: '受保護的範圍變了，沒有統一',
+  })
 }

@@ -27,11 +27,9 @@ import type { Request, Response } from '../../shared/model'
 import type { ThemeId } from '../../shared/themes'
 
 import { Icon } from '../common/icons'
-import { FlashPlayerSetting } from '../game/FlashPlayerSetting'
-import { LocaleEmulatorSetting } from '../game/LocaleEmulatorSetting'
 import { t as tr, useLocale } from '../i18n'
 import { themes, useAppTheme } from '../themes/ThemeProvider'
-import { VideoPlayerSetting } from '../video/VideoPlayerSetting'
+import { ExternalProgramSetting } from './ExternalProgramSetting'
 import { SiteKeys } from './SiteKeys'
 import { SourceLanguageSetting } from './SourceLanguageSetting'
 
@@ -198,9 +196,30 @@ export function ApplicationSettings({
         </Tabs.Panel>
         <Tabs.Panel value="tools" pt="lg">
           <Stack gap="sm">
-            <LocaleEmulatorSetting opened={opened} />
-            <FlashPlayerSetting opened={opened} />
-            <VideoPlayerSetting opened={opened} />
+            <ExternalProgramSetting
+              opened={opened}
+              title="Locale Emulator"
+              help={tr('選好後，遊戲可以用日文等語系啟動，避免亂碼。')}
+              chooseLabel={tr('選擇 LEProc.exe')}
+              action="chooseLocaleEmulator"
+              prefKey="localeEmulator"
+            />
+            <ExternalProgramSetting
+              opened={opened}
+              title={tr('Flash 播放器')}
+              help={tr('選好後就能開 .swf 遊戲。')}
+              chooseLabel={tr('選擇播放程式')}
+              action="chooseFlashPlayer"
+              prefKey="flashPlayer"
+            />
+            <ExternalProgramSetting
+              opened={opened}
+              title={tr('外部影片播放器')}
+              help={tr('「用外部播放器開啟」會用這個程式。')}
+              chooseLabel={tr('選擇播放程式')}
+              action="chooseVideoPlayer"
+              prefKey="videoPlayer"
+            />
           </Stack>
         </Tabs.Panel>
         <Tabs.Panel value="general" pt="lg">

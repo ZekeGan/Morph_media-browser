@@ -1,9 +1,9 @@
-import { ActionIcon, Tooltip } from '@mantine/core'
 import { useSyncExternalStore } from 'react'
 
 import { isPlayOrder, type PlayOrder, playOrders } from '../../shared/workspace'
 
 import { Icon, type IconName } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 
 // What happens when a track or video ends, shared by every player in the window (R-268) and kept in the local
@@ -82,16 +82,16 @@ export function PlayOrderButton({ zIndex = 450 }: { zIndex?: number }) {
   const label = playOrderLabel(value)
   const following = playOrders[(playOrders.indexOf(value) + 1) % playOrders.length]
   return (
-    <Tooltip label={tr('{0}（按一下改為{1}）', label, orderName(following))} zIndex={zIndex}>
-      <ActionIcon
-        className="play-order"
-        aria-label={label}
-        aria-pressed={value !== 'stop'}
-        variant={value === 'stop' ? 'subtle' : 'light'}
-        onClick={() => setPlayOrder(following)}
-      >
-        <Icon name={icons[value]} />
-      </ActionIcon>
-    </Tooltip>
+    <TipIconButton
+      label={tr('{0}（按一下改為{1}）', label, orderName(following))}
+      tooltipProps={{ zIndex: zIndex }}
+      className="play-order"
+      aria-label={label}
+      aria-pressed={value !== 'stop'}
+      variant={value === 'stop' ? 'subtle' : 'light'}
+      onClick={() => setPlayOrder(following)}
+    >
+      <Icon name={icons[value]} />
+    </TipIconButton>
   )
 }

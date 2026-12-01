@@ -1,8 +1,9 @@
-import { ActionIcon, Button, Popover, Select, Stack, Switch, Text, Tooltip } from '@mantine/core'
+import { Button, Popover, Select, Stack, Switch, Text, Tooltip } from '@mantine/core'
 
 import { MAX_SORT_KEYS, sortChoices, type SortKey } from '../../shared/browse'
 
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { useListDrag } from '../common/useListDrag'
 import { t as tr } from '../i18n'
 
@@ -111,27 +112,25 @@ export function SortMenu({
                     field && set(shown.map((k, i) => (i === index ? { ...k, field } : k)))
                   }
                 />
-                <Tooltip label={key.asc ? tr('遞增') : tr('遞減')}>
-                  <ActionIcon
-                    variant="subtle"
-                    aria-label={tr('{0}：{1}', label(key.field), key.asc ? tr('遞增') : tr('遞減'))}
-                    onClick={() =>
-                      set(shown.map((k, i) => (i === index ? { ...k, asc: !k.asc } : k)))
-                    }
-                  >
-                    <Icon name={key.asc ? 'arrow-up' : 'arrow-down'} size={15} />
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip label={tr('刪除排序條件')}>
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    aria-label={tr('刪除排序條件 {0}', label(key.field))}
-                    onClick={() => set(shown.filter((_, i) => i !== index))}
-                  >
-                    <Icon name="close" size={15} />
-                  </ActionIcon>
-                </Tooltip>
+                <TipIconButton
+                  label={key.asc ? tr('遞增') : tr('遞減')}
+                  variant="subtle"
+                  aria-label={tr('{0}：{1}', label(key.field), key.asc ? tr('遞增') : tr('遞減'))}
+                  onClick={() =>
+                    set(shown.map((k, i) => (i === index ? { ...k, asc: !k.asc } : k)))
+                  }
+                >
+                  <Icon name={key.asc ? 'arrow-up' : 'arrow-down'} size={15} />
+                </TipIconButton>
+                <TipIconButton
+                  label={tr('刪除排序條件')}
+                  variant="subtle"
+                  color="gray"
+                  aria-label={tr('刪除排序條件 {0}', label(key.field))}
+                  onClick={() => set(shown.filter((_, i) => i !== index))}
+                >
+                  <Icon name="close" size={15} />
+                </TipIconButton>
               </li>
             ))}
           </ol>

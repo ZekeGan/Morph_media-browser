@@ -1,14 +1,4 @@
-import {
-  ActionIcon,
-  Button,
-  Menu,
-  Popover,
-  SegmentedControl,
-  Select,
-  Stack,
-  Switch,
-  Tooltip,
-} from '@mantine/core'
+import { Button, Menu, Popover, SegmentedControl, Select, Stack, Switch } from '@mantine/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import {
@@ -37,6 +27,7 @@ import { useRefreshNonce } from '../browse/refresh'
 import { PanelCard } from '../cells/PanelContent'
 import { iconLabel } from '../common/IconLabel'
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { Gallery } from '../gallery/Gallery'
 import { t as tr, useLocale } from '../i18n'
 import { FolderPage } from '../panel/FolderPage'
@@ -407,22 +398,18 @@ export function MediaBrowser({
               />
               <Popover position="bottom-end" shadow="md" width={220}>
                 <Popover.Target>
-                  <Tooltip label={tr('檢視選項')}>
-                    <ActionIcon
-                      size={28}
-                      variant={scope === 'descendants' ? 'light' : 'default'}
-                      color={scope === 'descendants' ? undefined : 'gray'}
-                      className={
-                        'media-options-button' + (scope === 'descendants' ? ' active' : '')
-                      }
-                      aria-label={tr('檢視選項')}
-                    >
-                      <Icon name="sliders" size={14} />
-                      {scope === 'descendants' && (
-                        <span className="media-options-dot" aria-hidden="true" />
-                      )}
-                    </ActionIcon>
-                  </Tooltip>
+                  <TipIconButton
+                    label={tr('檢視選項')}
+                    size={28}
+                    variant={scope === 'descendants' ? 'light' : 'default'}
+                    color={scope === 'descendants' ? undefined : 'gray'}
+                    className={'media-options-button' + (scope === 'descendants' ? ' active' : '')}
+                  >
+                    <Icon name="sliders" size={14} />
+                    {scope === 'descendants' && (
+                      <span className="media-options-dot" aria-hidden="true" />
+                    )}
+                  </TipIconButton>
                 </Popover.Target>
                 <Popover.Dropdown>
                   <Stack gap="xs">

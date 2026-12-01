@@ -1,10 +1,11 @@
-import { ActionIcon, Select, Text, Tooltip } from '@mantine/core'
+import { Select, Text } from '@mantine/core'
 
 import type { ExplorerRequest, ExplorerResponse } from '../../shared/explorer'
 import { type FolderKind, folderKinds } from '../../shared/kind'
 import type { FolderRow } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 
 // Shown while folders are marked in the list: sets their type in one step (folders without a record or
@@ -54,11 +55,9 @@ export function KindBatchBar({
           }).then((result) => result && clear())
         }}
       />
-      <Tooltip label={tr('取消選取')}>
-        <ActionIcon aria-label={tr('取消選取')} variant="subtle" onClick={clear}>
-          <Icon name="close" />
-        </ActionIcon>
-      </Tooltip>
+      <TipIconButton label={tr('取消選取')} variant="subtle" onClick={clear}>
+        <Icon name="close" />
+      </TipIconButton>
     </div>
   )
 }

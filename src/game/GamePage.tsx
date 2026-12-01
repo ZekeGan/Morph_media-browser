@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, Tooltip } from '@mantine/core'
+import { Button, Group } from '@mantine/core'
 
 import {
   type ExplorerRequest,
@@ -10,6 +10,7 @@ import type { FolderRow, Project, Request, Response } from '../../shared/model'
 
 import { PanelCard } from '../cells/PanelContent'
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { FolderPage } from '../panel/FolderPage'
 import { kindIcon } from './GameActions'
@@ -171,15 +172,14 @@ export function GamePage({
               )
             })}
             <GameExtraButtons row={row} busy={busy} run={run} />
-            <Tooltip label={tr('自訂操作與目標')}>
-              <ActionIcon
-                aria-label={tr('自訂遊戲操作')}
-                variant="subtle"
-                onClick={() => configure('game')}
-              >
-                <Icon name="sliders" />
-              </ActionIcon>
-            </Tooltip>
+            <TipIconButton
+              label={tr('自訂操作與目標')}
+              aria-label={tr('自訂遊戲操作')}
+              variant="subtle"
+              onClick={() => configure('game')}
+            >
+              <Icon name="sliders" />
+            </TipIconButton>
           </Group>
           <GamePlaytime row={row} />
           {noCover && (

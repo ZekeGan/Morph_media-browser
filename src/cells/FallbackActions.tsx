@@ -1,10 +1,11 @@
-import { ActionIcon, Button, Group, Select, Stack, Text, Tooltip } from '@mantine/core'
+import { Button, Group, Select, Stack, Text } from '@mantine/core'
 
 import { launchChoice, launchTemplates } from '../../shared/explorer'
 import { type Cell, type FolderRow, MAX_FALLBACKS, type Project } from '../../shared/model'
 
 import { HelpTip } from '../common/HelpTip'
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 
 // Ordered fallback actions of a launch cell: the first action this folder has a target for is the one it starts.
@@ -65,38 +66,35 @@ export function FallbackActions({
               value && set(fallbacks.map((old, i) => (i === index ? value : old)))
             }
           />
-          <Tooltip label={tr('上移')}>
-            <ActionIcon
-              variant="default"
-              size="sm"
-              aria-label={tr('上移 {0}', label(id))}
-              disabled={index === 0}
-              onClick={() => move(index, index - 1)}
-            >
-              <span aria-hidden>↑</span>
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={tr('下移')}>
-            <ActionIcon
-              variant="default"
-              size="sm"
-              aria-label={tr('下移 {0}', label(id))}
-              disabled={index === fallbacks.length - 1}
-              onClick={() => move(index, index + 1)}
-            >
-              <span aria-hidden>↓</span>
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={tr('移除備用動作')}>
-            <ActionIcon
-              variant="default"
-              size="sm"
-              aria-label={tr('移除備用動作 {0}', label(id))}
-              onClick={() => set(fallbacks.filter((_, i) => i !== index))}
-            >
-              <Icon name="close" size={12} />
-            </ActionIcon>
-          </Tooltip>
+          <TipIconButton
+            label={tr('上移')}
+            variant="default"
+            size="sm"
+            aria-label={tr('上移 {0}', label(id))}
+            disabled={index === 0}
+            onClick={() => move(index, index - 1)}
+          >
+            <span aria-hidden>↑</span>
+          </TipIconButton>
+          <TipIconButton
+            label={tr('下移')}
+            variant="default"
+            size="sm"
+            aria-label={tr('下移 {0}', label(id))}
+            disabled={index === fallbacks.length - 1}
+            onClick={() => move(index, index + 1)}
+          >
+            <span aria-hidden>↓</span>
+          </TipIconButton>
+          <TipIconButton
+            label={tr('移除備用動作')}
+            variant="default"
+            size="sm"
+            aria-label={tr('移除備用動作 {0}', label(id))}
+            onClick={() => set(fallbacks.filter((_, i) => i !== index))}
+          >
+            <Icon name="close" size={12} />
+          </TipIconButton>
         </Group>
       ))}
       <Group gap="xs">

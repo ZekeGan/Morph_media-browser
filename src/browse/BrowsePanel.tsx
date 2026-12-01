@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, Group, Menu, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Button, Group, Menu, Text } from '@mantine/core'
 import { lazy, Suspense } from 'react'
 
 import { pathKey } from '../../shared/browse'
@@ -13,6 +13,7 @@ import { effectiveKind, templateKind } from '../../shared/kind'
 import { type FolderRow, type Project, type Request, type Response } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { PanelSkeleton } from '../panel/PanelSkeleton'
 import { RightPanel } from '../panel/RightPanel'
@@ -138,28 +139,26 @@ export function BrowsePanel(props: Props) {
           bodyRef={panelBody}
           header={
             <>
-              <Tooltip label={tr('返回上一個瀏覽位置')}>
-                <ActionIcon
-                  className="panel-history"
-                  aria-label={tr('返回')}
-                  disabled={!ready || busy || (!expanded && !history.index)}
-                  variant="subtle"
-                  onClick={back}
-                >
-                  <Icon name="arrow-left" />
-                </ActionIcon>
-              </Tooltip>
-              <Tooltip label={tr('前進至下一個瀏覽位置')}>
-                <ActionIcon
-                  className="panel-history"
-                  aria-label={tr('前進')}
-                  disabled={!ready || busy || history.index >= history.items.length - 1}
-                  variant="subtle"
-                  onClick={() => navHistory(1)}
-                >
-                  <Icon name="arrow-right" />
-                </ActionIcon>
-              </Tooltip>
+              <TipIconButton
+                label={tr('返回上一個瀏覽位置')}
+                className="panel-history"
+                aria-label={tr('返回')}
+                disabled={!ready || busy || (!expanded && !history.index)}
+                variant="subtle"
+                onClick={back}
+              >
+                <Icon name="arrow-left" />
+              </TipIconButton>
+              <TipIconButton
+                label={tr('前進至下一個瀏覽位置')}
+                className="panel-history"
+                aria-label={tr('前進')}
+                disabled={!ready || busy || history.index >= history.items.length - 1}
+                variant="subtle"
+                onClick={() => navHistory(1)}
+              >
+                <Icon name="arrow-right" />
+              </TipIconButton>
               <strong className="browse-panel-name" title={detail.name}>
                 <KindIcon row={detail} size={16} />
                 <span>{detail.name}</span>
@@ -200,16 +199,14 @@ export function BrowsePanel(props: Props) {
               </ActionIcon>
               <Menu position="bottom-end" shadow="md" width={200}>
                 <Menu.Target>
-                  <Tooltip label={tr('更多詳情操作')}>
-                    <ActionIcon
-                      aria-label={tr('更多詳情操作')}
-                      variant="subtle"
-                      color="gray"
-                      disabled={busy}
-                    >
-                      <Icon name="more" />
-                    </ActionIcon>
-                  </Tooltip>
+                  <TipIconButton
+                    label={tr('更多詳情操作')}
+                    variant="subtle"
+                    color="gray"
+                    disabled={busy}
+                  >
+                    <Icon name="more" />
+                  </TipIconButton>
                 </Menu.Target>
                 <Menu.Dropdown>
                   {canEnter && (
@@ -250,42 +247,41 @@ export function BrowsePanel(props: Props) {
           footer={
             <>
               {canReturnTop && !config && (
-                <Tooltip label={tr('返回頂部')} position="left">
-                  <ActionIcon
-                    className="manga-top"
-                    size="lg"
-                    radius="xl"
-                    variant="default"
-                    aria-label={tr('返回頂部')}
-                    onClick={() => {
-                      const body = panelBody.current
-                      if (!body) return
-                      // R-462: pictures that finish loading during a smooth scroll can shift it (scroll anchoring), so
-                      // it may stop short of the top; once it ends, anything left is closed at once.
-                      body.addEventListener(
-                        'scrollend',
-                        () => body.scrollTop && body.scrollTo({ top: 0 }),
-                        {
-                          once: true,
-                        }
-                      )
-                      body.scrollTo({
-                        top: 0,
-                        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
-                          ? 'instant'
-                          : 'smooth',
-                      })
-                      // Chromium sometimes drops a smooth scroll without starting it (no scroll, so no scrollend);
-                      // a scroll that has not moved at all shortly after goes to the top at once.
-                      const from = body.scrollTop
-                      window.setTimeout(() => {
-                        if (body.scrollTop && body.scrollTop === from) body.scrollTo({ top: 0 })
-                      }, 400)
-                    }}
-                  >
-                    <Icon name="arrow-up" size={16} />
-                  </ActionIcon>
-                </Tooltip>
+                <TipIconButton
+                  label={tr('返回頂部')}
+                  tooltipProps={{ position: 'left' }}
+                  className="manga-top"
+                  size="lg"
+                  radius="xl"
+                  variant="default"
+                  onClick={() => {
+                    const body = panelBody.current
+                    if (!body) return
+                    // R-462: pictures that finish loading during a smooth scroll can shift it (scroll anchoring), so
+                    // it may stop short of the top; once it ends, anything left is closed at once.
+                    body.addEventListener(
+                      'scrollend',
+                      () => body.scrollTop && body.scrollTo({ top: 0 }),
+                      {
+                        once: true,
+                      }
+                    )
+                    body.scrollTo({
+                      top: 0,
+                      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+                        ? 'instant'
+                        : 'smooth',
+                    })
+                    // Chromium sometimes drops a smooth scroll without starting it (no scroll, so no scrollend);
+                    // a scroll that has not moved at all shortly after goes to the top at once.
+                    const from = body.scrollTop
+                    window.setTimeout(() => {
+                      if (body.scrollTop && body.scrollTop === from) body.scrollTo({ top: 0 })
+                    }, 400)
+                  }}
+                >
+                  <Icon name="arrow-up" size={16} />
+                </TipIconButton>
               )}
             </>
           }
