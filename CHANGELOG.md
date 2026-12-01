@@ -20,6 +20,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Added Node 24 built-in TypeScript unit test runner (`scripts/run-unit-tests.mjs` + `scripts/node-ts-hooks.mjs`) with parallel concurrency, shared fixture builders (`tests/support/fixtures.ts`), and migrated `tests/notifications-ui.ts` to the shared `tests/support/app.ts` + `fixtures.ts` harness (R-583).
 - Parallelized `scripts/run-ui-tests.mjs` with an async worker pool (default 2 workers, configurable via `--jobs N` or `UI_TEST_JOBS`) and replaced global stray-Electron killing on timeout with per-test process-tree termination (`taskkill /T /F`) so concurrent tests never interrupt each other (R-582).
 - Split `src/i18n/messages.json` into per-locale lazy chunks via a Vite virtual module plugin (`i18n` chunk 606.8 KB → 107.5 KB, `zh-TW` chunk 0.14 KB), switched Mantine CSS from full `styles.css` to 44 modular component stylesheets (`index.css` 374.2 KB → 283.3 KB, −24.3%), and moved `react-grid-layout` CSS into the lazy-loaded `Editor` chunk (R-584).
 - Added a repeatable performance benchmark script (`tests/support/bench.ts`) measuring startup to first paint, indexing and opening 1,000 folders, 90-frame scroll FPS/p95, Electron process memory/JS heap, and bundle sizes, with JSON export and `--compare` diffing for future batches (R-581).

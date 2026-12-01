@@ -54,10 +54,9 @@ const NAMES: Record<FormatKind, string> = {
 }
 
 export class NewerFormatError extends Error {
-  constructor(
-    readonly format: FormatKind,
-    readonly version: number
-  ) {
+  readonly format: FormatKind
+  readonly version: number
+  constructor(format: FormatKind, version: number) {
     super(
       fmt(
         '這份{0}來自較新版本的 M:orph（格式 v{1}，這個版本只認得到 v{2}）；請更新程式，在那之前只能查看，不會寫入或覆蓋。',
@@ -66,6 +65,8 @@ export class NewerFormatError extends Error {
         FORMAT_VERSION[format]
       )
     )
+    this.format = format
+    this.version = version
   }
 }
 

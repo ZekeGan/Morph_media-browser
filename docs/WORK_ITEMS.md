@@ -13,6 +13,9 @@
 
 ## 待查收
 
+- **R-583** 單元測試改用 Node 24 內建型別剝除取代 tsx 並開並行；測試樣板統一用 tests/support/app.ts 與共用測試資料建立器 ｜中｜一般｜無｜領域：core｜依賴：無
+  驗收：執行 node scripts/run-unit-tests.mjs 確認全部 77 支單元測試以 Node 24 原生型別轉換並行通過，並確認 tests/notifications-ui.ts 使用共用建立器通過
+
 - **R-582** UI 測試平行執行（先 2 個），各自獨立資料夾；多餘 Electron 清理改成不誤關同時執行的測試 ｜中｜一般｜無｜領域：core｜依賴：R-581
   驗收：執行 pnpm test:ui:smoke（預設 jobs=2）確認平行執行全過且 wall-clock 明顯縮短，並支援 --jobs 1 退回單線程
 
@@ -27,9 +30,6 @@
 
 - **R-586** 共用元件：三個播放器／模擬器設定元件合併；library-field-removal 與 -unify 抽共用；「圖示按鈕＋提示」抽元件（73 處） ｜中｜一般｜無｜領域：core｜依賴：無
   產品程式重複僅 0.6%，預估 −2～4%
-
-- **R-583** 單元測試改用 Node 24 內建型別剝除取代 tsx 並開並行；測試樣板統一用 tests/support/app.ts 與共用測試資料建立器 ｜中｜一般｜無｜領域：core｜依賴：無
-  單元測試約 45 秒；測試重複 5.4%
 
 ## 擱置
 

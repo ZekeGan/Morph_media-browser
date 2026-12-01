@@ -1,41 +1,25 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { _electron as electron } from 'playwright-core'
 
 import { folderFile } from '../electron/files'
-import { Library } from '../electron/library'
-import { closeApp } from './support/app'
+import { closeApp, launchApp } from './support/app'
+import { createTestLibrary, makeTestRoot } from './support/fixtures'
 
-const base = path.resolve('.test-output')
-await fs.mkdir(base, { recursive: true })
-const root = await fs.mkdtemp(path.join(base, 'notifications-'))
-const local = path.join(root, 'local')
-const media = path.join(root, 'Media')
+const { root, local, media } = await makeTestRoot('notifications')
 const out = path.join(root, 'out')
 const screens = path.join(root, 'screens')
 await fs.mkdir(screens)
 await fs.mkdir(path.join(media, 'A'), { recursive: true })
 await fs.mkdir(out)
-const library = new Library(local, undefined, false)
-await library.init()
-await library.create(media, { name: 'QA-失敗只是名稱', depth: { mode: 'through', level: 2 } })
+await createTestLibrary(local, media, { name: 'QA-失敗只是名稱', level: 2, scanAll: false })
 const originals = new Map<string, Buffer>()
 for (const file of [folderFile(media), folderFile(path.join(media, 'A'))]) {
   originals.set(file, await fs.readFile(file))
 }
 
-const env: Record<string, string> = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
 const errors: string[] = []
-page.setDefaultTimeout(15000)
-page.on('pageerror', (error) => errors.push(error.message))
+const { app, page } = await launchApp(local, errors)
 const toast = page.locator('.app-toasts [data-level]')
 // A real success notice: creating a backup from the application settings.
 const createBackup = async () => {
