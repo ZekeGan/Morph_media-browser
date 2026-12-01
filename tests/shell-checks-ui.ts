@@ -147,6 +147,9 @@ try {
     .click()
   await problemsDialog.getByText('待確認的遊戲', { exact: true }).waitFor({ state: 'detached' })
   await problemsDialog.getByText('目前沒有需要處理的問題。').waitFor()
+  await problemsDialog.getByRole('button', { name: /遊戲資料夾的保護提示/ }).click()
+  const notesText = (await problemsDialog.textContent()) ?? ''
+  assert.ok(!notesText.includes('{1}') && !notesText.includes('\u001e'), notesText)
   await page.keyboard.press('Escape')
   await problemsDialog.waitFor({ state: 'hidden' })
 

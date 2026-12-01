@@ -175,6 +175,7 @@ export function ProblemsDialog({
     jump?: () => void
     confirm?: InlineConfirm
   }) => {
+    const detailText = detail ? tr(detail) : undefined
     const detailOpen = !!expandedDetails[key]
     const evidenceKey = `${key}:evidence`
     const evidenceOpen = !!expandedDetails[evidenceKey]
@@ -209,7 +210,7 @@ export function ProblemsDialog({
                 {shortPath(where)}
               </Text>
             </div>
-            {detail && (
+            {detailText && (
               <div className="problems-detail-wrap">
                 <button
                   type="button"
@@ -222,13 +223,13 @@ export function ProblemsDialog({
                 </button>
                 {detailOpen && (
                   <div className="problems-detail-box">
-                    <div className="path problems-detail-text">{detail}</div>
+                    <div className="path problems-detail-text">{detailText}</div>
                     <TipIconButton
                       label={copiedKey === key ? tr('已複製') : tr('複製錯誤訊息')}
                       size="xs"
                       variant="subtle"
                       color={copiedKey === key ? 'teal' : 'gray'}
-                      onClick={() => void copyDetail(key, detail)}
+                      onClick={() => void copyDetail(key, detailText)}
                     >
                       <Icon name={copiedKey === key ? 'check' : 'copy'} size={13} />
                     </TipIconButton>
@@ -638,7 +639,7 @@ export function ProblemsDialog({
                   {others.map((text, index) => (
                     <div className="problems-note-row" key={index}>
                       <Text size="xs" className="path">
-                        {text}
+                        {tr(text)}
                       </Text>
                     </div>
                   ))}
@@ -658,11 +659,12 @@ export function ProblemsDialog({
                   </Text>
                   <div className="problems-list">
                     {notes.map((text, index) => {
-                      const match = /^(.+?): (.+)$/.exec(text)
+                      const decoded = tr(text)
+                      const match = /^(.+?)(?:: |：)(.+)$/.exec(decoded)
                       return (
                         <div className="problems-note-row" key={index}>
-                          <Text size="xs" className="path" title={match?.[1] ?? text}>
-                            {shortPath(match?.[1] ?? text)}
+                          <Text size="xs" className="path" title={match?.[1] ?? decoded}>
+                            {shortPath(match?.[1] ?? decoded)}
                           </Text>
                           {match && (
                             <Text size="xs" c="dimmed">
