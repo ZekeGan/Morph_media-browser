@@ -301,6 +301,10 @@ function BrowseWorkspaceBody({
         expanded
       ) {
         e.preventDefault()
+        if (hideAfterExpand.current || state.current.panelVisible === false) {
+          clearCollapse()
+          instantPanel()
+        }
         setExpanded(false)
       }
     }
@@ -611,8 +615,13 @@ function BrowseWorkspaceBody({
     setExpanded((v) => !v)
   }
   const back = () => {
-    if (expanded && history.index <= expandedAt.current) setExpanded(false)
-    else navHistory(-1)
+    if (expanded && history.index <= expandedAt.current) {
+      if (hideAfterExpand.current || state.current.panelVisible === false) {
+        clearCollapse()
+        instantPanel()
+      }
+      setExpanded(false)
+    } else navHistory(-1)
   }
   // R-537: while a reader or player fills the view, the mouse's Back button does what Esc does there (leaving
   // immersive reading first, then the reader).

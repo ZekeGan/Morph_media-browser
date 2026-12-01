@@ -511,7 +511,14 @@ try {
   if (await reader().isVisible()) await page.keyboard.press('Escape')
   await reader().waitFor({ state: 'detached' })
   // R-337, R-338: one book in the right panel shows its cover, title, author and chapters.
-  await page.locator('.workspace-toolbar').getByText('檔案總覽', { exact: true }).click()
+  const filesSwitch = page.locator('.workspace-toolbar').getByText('檔案總覽', { exact: true })
+  if (await filesSwitch.isVisible()) {
+    await filesSwitch.click()
+  } else {
+    // R-578: when the center pane is <= 580px (1200px window with right panel open), the switch folds into 瀏覽方式.
+    await page.getByRole('button', { name: '瀏覽方式', exact: true }).click()
+    await page.getByRole('menuitem', { name: '檔案總覽', exact: true }).click()
+  }
   await page.locator('.file-overview-item').filter({ hasText: 'book.epub' }).click()
   const filePage = page.locator('.file-page')
   await filePage.locator('h3', { hasText: 'Picture Book' }).waitFor()
