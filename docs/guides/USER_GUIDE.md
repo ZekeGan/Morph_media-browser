@@ -1,90 +1,100 @@
-# M:orph user guide
+# M:orph User Guide
 
 English · [繁體中文](USER_GUIDE.zh-TW.md)
 
-This guide is for people who **use** M:orph. The labels below are the ones on screen; the interface comes in five languages, and the names here are the English ones (the Traditional Chinese guide gives the original labels). For design and specifications see the [documentation index](../README.md).
+This guide is split into two parts: a **5-minute quick start** to set up your first project, browse, and customize cards, followed by **collapsible feature references** you can expand whenever needed. UI labels follow the app's five supported languages (shown in English here).
 
-## 1. Install and start
+---
 
-There are two ways to run M:orph (take them from the project's releases, or from `release/morph <version>/` after building it yourself):
+## Part 1: 5-Minute Quick Start
 
-- **Portable** `Morph-Portable-<version>.exe`: double-click and it runs, good for trying it out. The first start is a little slow.
-- **Installer** `Morph-Setup-<version>.exe`: lets you choose the folder, installs for the current user only and needs no administrator rights. Uninstall from "Settings → Apps".
+### Step 1: Install & Understand Where Data Lives
+Download a build from [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) (**Portable** runs on double-click; **Installer** installs for the current user without admin rights. If Windows SmartScreen warns on first launch, click **More info → Run anyway**).
 
-The current builds are **not code-signed**, so on the first run Windows shows a blue SmartScreen warning: click **More info**, then **Run anyway**.
+- **Your original files are never moved, renamed, or deleted.**
+- Each folder's covers, tags, and fields are stored in a hidden `.morph` directory inside that folder (travels with your folder; legacy `.media-viewer` folders are read seamlessly and upgraded automatically on write).
+- App settings and the rebuildable SQLite search index live in `%APPDATA%\morph`.
 
-Your settings and the search index live in `%APPDATA%\media-viewer`; each managed folder keeps its own record in a hidden `.media-viewer` folder inside it. **M:orph only views your data: it never moves, renames or deletes your original files just for browsing.**
+### Step 2: Create Your First Project
+1. Click **New project** at the bottom of the left sidebar.
+2. Click **Choose folder** to pick your collection root, set a project name, scan depth, and group, then click **Create**.
+3. If the folder already contains `.morph` (or legacy `.media-viewer`) records—for example, after moving drives or removing a project earlier—M:orph offers to **reconnect the existing project** with all your data intact.
 
-## 2. Basic ideas
+<p align="center">
+  <img src="../images/05-create-project.png" width="760" alt="Create project dialog">
+</p>
 
-- **Project**: points at one **root folder** and decides how the folders below it are shown. A project has the depth it shows; each folder works out its own type (manga, album, game and so on).
-- **Record**: every managed folder stores its own information (name, tags, rating, where it came from) with the folder, so it stays valid when the folder moves to another place or computer.
-- **Layout**: the card look you design once in the block editor and apply to the whole project. Data and appearance are separate.
+### Step 3: Browse, Preview & Search
+- **Three views + File Overview**: Switch between **Card** (including masonry), **Table** (draggable/toggleable columns), **Tree**, or a flat **File Overview** from the toolbar.
+- **Single-click vs. double-click**: **Single-click** a folder to preview its details and contents in the right panel (click a card's top-right type badge to reopen the panel when closed); **double-click** to enter a subfolder or open full-width details.
+- **Batch tagging**: Multi-select folders to assign their folder type in one step from the top batch bar.
+- **Quick Search (`Ctrl+K`)**: Space = AND, `~` = OR, `-` = exclude, quotes for multi-word terms (e.g. `folder_name:"My Folder"`), plus numeric/date comparisons and saved searches.
 
-## 3. Create your first project
+<table>
+  <tr>
+    <td align="center"><img src="../images/01-main-card.png" alt="Card mode main window"><br>Card mode</td>
+    <td align="center"><img src="../images/08-narrow.png" alt="900px narrow window"><br>900px narrow window</td>
+  </tr>
+</table>
 
-1. Press **New project** at the bottom of the left project bar.
-2. Press **Choose folder** to pick the root folder. The project name starts as the folder name and can be changed; then pick a group.
-3. Press **Create project**. M:orph scans the folder and creates the folder info, and the project appears in the list.
-4. Use **Add group** to group projects; a project can also be marked as a favourite.
+### Step 4: Design Your Own Card Layout
+1. Open the layout menu on the toolbar → **Edit current layout** (or **Layout settings…** to manage multiple layouts and starter presets).
+2. Drag **folder info** (cover, name, system info), **your fields** (click **+ New field** to add custom ones), or **layout/media buttons** onto the canvas.
+3. Click any component to adjust its **Content** (data source, hide when empty, visibility rules) and **Style** (typography, colors, borders, image bleed) in the right inspector; `Ctrl+D` duplicates, `Delete` removes.
+4. **Fallback Field Groups**: Drag one field onto another to create a fallback group (e.g., `Steam Title → DLsite Title → Manual Title`) so cards automatically show the first available value.
+5. Switch preview folders from the toolbar to verify real data without truncation, then click **Save**.
 
-![The New project dialog: choose a folder, the project name and its group](../images/05-create-project.png)
+<p align="center">
+  <img src="../images/04-editor.png" width="760" alt="Visual layout editor">
+</p>
 
-If the folder already holds an earlier project (a new computer, a moved folder, or a project you removed from the list), choosing it offers **Bring back the project**, which keeps its settings and info. To bring info back from a backup, use "Restore from backup" in application settings › Backup.
+---
 
-## 4. Browse
+## Part 2: Feature Reference (Expand as Needed)
 
-- The top bar offers three modes over the same data: **CARD**, **TABLE** and **TREE**.
-- A **single click** on a folder previews it in the details panel (details, files, subfolders) without leaving the list; a **double click** enters it.
-- The details panel opens images, manga, video, music and PDF / ZIP / CBZ in place. When a video cannot be played, the app explains why and offers to open it with the system player.
-- Filters, file scope, type and view settings are remembered per project.
-- When the window is narrow, the details panel opens over the list; close it to get back to the cards.
-- `Ctrl+K` opens search: a space means "all of these", `~` means "any of these", `-` excludes, and quotes keep a phrase with spaces together, for example `folder_name:"my name"`. Number and date fields can be compared.
+<details>
+<summary><strong>1. Folder Metadata & Smart Website Import</strong></summary>
 
-![Card mode: cover, name, tags, rating and status, with the selected folder's contents on the right](../images/01-main-card.png)
+Open **Folder Settings** for any folder. A compact **Still to add** bar at the top highlights missing items (cover, launch target, website info) so you can jump straight to them:
 
-## 5. Design the card (block editor)
+- **Data tab**: Switch between **Shared across projects** and **This project only** when folders overlap across projects; unsaved edits show a sticky Save/Discard bar at the bottom.
+- **Import from website**: Search by keyword or paste a work URL (or Steam App ID) to preview and selectively import fields from **Steam, DLsite, VNDB, Bangumi, AniList, E-Hentai / ExHentai, Hitomi, Pixiv, MusicBrainz, Open Library, and Wikimedia Commons** (connects only on demand; some sources contain adult content). Imported values can be edited inline and restored to the source value at any time.
+- **Images tab**: Pick, import, or delete saved images (inline two-step confirmation; never touches original files). When unset, image slots fall back to the folder cover or N-th image.
+- **Type & Layout tab**: Override the detected folder type (applied immediately) and view or configure card and detail layouts.
+- **Advanced tab**: Manage game/tool scan protection, recover folder records, inspect/copy raw JSON, and safely preview/clear M:orph info.
 
-1. Press the **Layout** button in the toolbar (it shows the current layout name), then **Edit card layout** at the top right of the preview.
-2. Click or drag items from the materials panel on the left onto the canvas: **Folder info** (name, path, system info, image, open folder), **Your fields** (grouped by source, including fields in the folders that are not added yet) and **Layout** (layout text, spacer, divider); game projects also have **Game** (game cover, launch game). The "Only with values" toggle on the Your fields heading shows only fields the preview folder has a value for. When the search box finds nothing, use "+ Create field"; renaming and deleting a field are in each row's "⋯"; fields not added yet are under "+ N not added". The ⚙ on the heading opens "Manage fields": every field grouped by source; choose one to see its purpose and real data; hovering "Used N times" lists the layouts that use it. A new field starts by choosing what it holds (text, several values, single choice…); "Change to…" in its details changes that later without rewriting values saved in folders.
-3. Select a component and adjust it on the right: **Content** (the field or group name with [Change] to pick another, the display switch, "Hide when empty"; the copy button and "Show only when…" are under "More options") and **Style** (size, weight, colours, border, corners, presets…; position and size are under "Advanced"). A component with no content settings shows its style straight away. Copy and remove buttons float above the selected component, or use Ctrl+D / Delete; click an empty part of the canvas to see the whole card.
-4. **Field groups**: when the same kind of data comes from several websites, drop one field on another (or use "⋯ › Add to group", or Ctrl+click several and "Make a group") to group them, for example "Game title = Steam name → DLsite name → Getchu title". The card shows the first one with a value; open a group to reorder, remove members or "Add to card", and a folder can choose which member it shows in its settings. Searching by the group name finds a value in any member. Components saved with fallback fields still show them and can be turned into a group from the Content tab.
-5. The preview menu in the toolbar lets you pick a real folder (or "Longest/Shortest value of each field"), with arrows for the previous/next folder, and see the components filled with its data; a line above the canvas says whether anything is cut off. When content is long, choose scrolling, wrapping, or the tag "+N" badge.
-6. Press **Save**, or **Discard changes** to drop them. A project can have several named layouts.
+</details>
 
-![The layout editor: components on the left, the canvas with a real-data preview in the middle, component settings on the right](../images/04-editor.png)
+<details>
+<summary><strong>2. Built-in Readers, Players & Game Launching</strong></summary>
 
-## 6. Add information to a folder
+- **Manga & Images**: Album masonry view, full-screen image viewer, and manga reader (single/spread pages, right-to-left, webtoon scroll, direct CBZ/CBR/ZIP/7z reading, automatic page resume).
+- **Novel Reader**: TXT and EPUB support with horizontal/vertical text, table of contents, bookmarks, and in-book search.
+- **Music & Albums**: Music folders open as album pages (cover, tracklist, play/shuffle) connected to the persistent **global player bar** and cross-project queue (with an 8-second undo toast when replacing a queue).
+- **Video Player**: Supports resume, SRT/VTT, embedded, and image subtitles; if a codec isn't supported by the browser, click **Open in external player**.
+- **PDF & Documents**: View PDF, Markdown, and plain-text files directly inside M:orph.
+- **Game Management**: Detected game roots are automatically protected (no writes inside the game directory). Bind EXE targets (with launch arguments), folders, URLs, or `.lnk` shortcuts (including Locale Emulator) in **Game Actions**, and configure `LEProc.exe`, Flash Player, and external video players under **Application Settings → External tools**.
 
-Open a folder's **Folder settings**. The "Still to add" card at the top lists what this folder lacks (launch file, cover, work data); its buttons take you straight to the right place:
+</details>
 
-- **Data**: fill in this folder's fields; the "Info shared by all projects / Current project only" switch at the top right says which projects a change affects. While something is unsaved, a Save / Discard bar stays at the bottom and the tab shows a dot.
-- **Type & layout**: the folder's type (detected, or set by hand) and which card layout it uses.
-- **Import from source** (at the top of the Data tab): paste the address of the work and the source is recognised from it (E-Hentai / ExHentai, Steam, DLsite, VNDB, Bangumi, AniList, Hitomi, Pixiv, MusicBrainz, Open Library, Wikimedia Commons; for Steam the App ID works too). **Get preview** is enabled only for a known site, and you choose which fields to import afterwards. Nothing is fetched unless you ask. Some sources carry adult content; using them is up to you.
-- **Image**: click the thumbnail to pick a saved image, import a new one or clear it; a component can also show "the Nth image of the folder" when none is picked.
+<details>
+<summary><strong>3. Project Settings, App Settings, Backups & Recovery</strong></summary>
 
-## 7. Games
+- **Project Settings** (sidebar project menu → **Project settings**): Compact single-page dialog with inline rename (Enter to save), copy-path and open-folder quick actions, and a 3-card overview (tracked folders, excluded folders, custom fields). At the bottom, choose **Remove from list** (keeps all `.morph` records) or **Delete this project's info…** (reassurance strip, two scope selection cards, collapsible relative-path file list, and automatic backup before removal—original files are never touched).
+- **Application Settings** (top-right gear icon):
+  - **Appearance & Language**: Switch between Dark, Frosted Glass, and Warm Paper themes and five UI languages (applied immediately), plus customize preferred metadata source languages.
+  - **External Tools & Site Keys**: Configure Locale Emulator, Flash/video player paths, and optional local-only website API keys.
+  - **Backup & Restore**: **Create backup** packages your settings and project records (never copies original media), with selective restore, export/import across computers, one-click **Undo restore**, and inline two-step backup deletion.
+- **Problems & Recovery** (bottom status bar **N pending** / **No problems**): Central view for missing project roots, duplicate folder IDs, damaged records (restore from backup), paused folders, pending game confirmations (with detected engine & clues), and game protection notes, plus a pinned **Rescan** action.
 
-- Game folders are detected and protected: M:orph never creates records inside a game. If one is missed, mark it as the game's main folder by hand.
-- In Folder settings → **Game actions**, bind actions to this game: an EXE (with arguments), a folder, a file, a web address, or a **shortcut** inside the game folder (for example a Locale Emulator `.lnk`, which keeps its own settings). Use "Customize toolbar" to add actions, and the play icon next to an action to test-launch it.
-- Only bound actions appear in the button row, and the eye icon next to each action hides it for this game. A "Launch game" component can list fallback actions and starts whichever one this game has.
+</details>
 
-## 8. Appearance, language and backup
+<details>
+<summary><strong>4. Frequently Asked Questions</strong></summary>
 
-The gear at the top right opens **Application settings**:
+- **Windows SmartScreen blocks launch?** Beta builds are currently unsigned—click **More info → Run anyway**.
+- **If I move a folder to another drive, is my data kept?** Yes. Keep the hidden `.morph` (or legacy `.media-viewer`) folder with it and reconnect the folder when creating a project at the new path.
+- **A video won't play?** The file may be damaged or use an unsupported codec—click **Open in external player** to hand it off to your system or configured player.
+- **How do I report bugs or security issues?** Open a GitHub Issue for general bugs; for security vulnerabilities, follow [SECURITY.md](../../SECURITY.md).
 
-- **Appearance**: three themes (Classic dark, Frosted glass, Paper and ink) and five languages, previewed before you save.
-- **Backup** (application settings › Backup): "Create backup" keeps a copy of your settings and the info of every project (tags, ratings, covers, subtitles) on this computer; your files are not copied. The list below shows every backup with "Restore", "Export" (copy it to another disk or computer) and "Delete". Restoring first lists what is inside so you can tick what to restore; if a folder has moved, press "Choose new location". Restoring projects only fills in missing info and never overwrites what is there; restoring settings replaces your current settings, and afterwards the Backup page offers "Back to before the restore" to put them back. For a backup exported on another computer, use "Restore from a folder".
-- **Remove a project** (project settings › Remove): "Remove from list" only takes the project off the list; all its info stays and you can add it back later. "Delete this project's info…" deletes only this project's own info by default; to also delete shared info, game decisions and projects removed from the list earlier, tick "Also delete the other info M:orph created in these folders" (a backup is made first). Your files (manga, images, videos) are never deleted.
-
-## 9. FAQ
-
-**Windows says unknown publisher / SmartScreen blocks it?** There is no signature yet, see section 1.
-
-**Will it touch my files?** It never moves, renames or deletes original files. M:orph only adds its own `.media-viewer` record to managed folders, and the clean-up function removes only what it created, after a preview.
-
-**I moved a folder. Is the record still there?** Yes. The record travels with the folder; relink the project at the new location.
-
-**A video does not play?** Usually the file itself is damaged (for example an archive renamed to `.mp4`) or uses a codec the browser engine does not support. The message on screen says which, and you can open it with the system player.
-
-**How do I report a problem or a vulnerability?** Open an issue for ordinary problems; for security problems follow [SECURITY](../../SECURITY.md) and report privately.
+</details>
