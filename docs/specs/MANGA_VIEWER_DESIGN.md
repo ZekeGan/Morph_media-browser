@@ -1,6 +1,6 @@
 # 漫畫資料夾內容與閱讀器
 
-> 最後確認：2026-11-28（R-553）。漫畫內容與閱讀器的現行規則；共用焦點與媒體生命週期見 [UI_RULES](UI_RULES.md)，工作區位置見 [WORKSPACE_REVISION](WORKSPACE_REVISION.md)。程式：`src/reader/Reader.tsx`、`src/panel/FolderContent.tsx`、`shared/reader.ts`；契約在 `shared/explorer.ts`；取捨見 [決策索引](../DECISIONS.md)（C-76、C-85）。
+> 最後確認：2026-12-01（R-587）。漫畫內容與閱讀器的現行規則；共用焦點與媒體生命週期見 [UI_RULES](UI_RULES.md)，工作區位置見 [WORKSPACE_REVISION](WORKSPACE_REVISION.md)。程式：`src/reader/Reader.tsx`、`src/panel/FolderContent.tsx`、`shared/reader.ts`；契約在 `shared/explorer.ts`；取捨見 [決策索引](../DECISIONS.md)（C-76、C-85）。
 
 <a id="漫畫閱讀器"></a>
 
@@ -99,7 +99,7 @@
 3. 開閱讀器時停止背景圖庫動畫已確認；遮罩覆蓋不一定改變幾何可見範圍，不能只靠可見區判斷。閱讀器只讓目前一頁或兩頁 GIF 播放。
 4. 相鄰頁有限預載：翻到新頁後預先解碼閱讀方向的後兩組與前一組（GIF 除外），不預先解碼或播放整本漫畫。回到內容頁再依可見範圍恢復播放，不保證續播同一幀。
 5. 建議上方資訊封面先用靜態預覽，避免同一張 GIF 在封面及圖庫同時播放；此為建議，不變更使用者要求的下方 GIF 支援。
-6. 靜態縮圖放可重建本機快取，控制大小及上限。原始漫畫圖片留在原資料夾，不為這個功能全部再複製進 `.media-viewer/assets/`。
+6. 靜態縮圖放可重建本機快取，控制大小及上限。原始漫畫圖片留在原資料夾，不為這個功能全部再複製進 `.morph/assets/`。
 
 資料依據：
 

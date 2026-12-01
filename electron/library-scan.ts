@@ -6,9 +6,9 @@ import { imageTypes } from '../shared/images'
 import { countFile, emptySample, pageNumbered } from '../shared/kind'
 import { fmt } from '../shared/message'
 import {
-  DATA_DIR,
   type FolderRecord,
   type FolderRow,
+  isMetaDirName,
   type LinkedProject,
   type ScanProgress,
 } from '../shared/model'
@@ -19,10 +19,12 @@ import {
   ensureFolder,
   exists,
   keyPath,
+  legacyMetaDir,
   message,
+  metaDir,
   missing,
-  projectFile,
   readFolder,
+  resolveProjectFile,
   safePath,
   within,
 } from './files'
@@ -83,7 +85,7 @@ export async function scan(ex: Library) {
       if (keep.length !== p.excludedRelativePaths.length) {
         try {
           await atomicJson(
-            projectFile(linked.root, p.projectId),
+            await resolveProjectFile(linked.root, p.projectId),
             { ...p, revision: p.revision + 1, excludedRelativePaths: keep },
             p.revision
           )
@@ -165,6 +167,14 @@ export async function scan(ex: Library) {
           problems.push(`${dir}: ${message(e)}`)
         }
         if (!readonly) cache.set(cacheKey, result)
+        if (result.record && (await exists(metaDir(dir))) && (await exists(legacyMetaDir(dir)))) {
+          problems.push(
+            fmt(
+              '{0}：同時存在 .morph 與舊版 .media-viewer，目前以 .morph 為準，舊資料夾保留未刪',
+              dir
+            )
+          )
+        }
         progress.visited++
         if (progress.visited % 20 === 0) ex.progress({ ...progress })
       }
@@ -207,7 +217,7 @@ export async function scan(ex: Library) {
       const pictures: string[] = []
       try {
         for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-          if (entry.name.toLowerCase() === DATA_DIR) continue
+          if (isMetaDirName(entry.name)) continue
           if (entry.isFile()) {
             // R-340: what the folder holds itself, by extension only (nothing is opened).
             // The same kinds the folder listing gives, so both feed the same rules (shared/kind.ts).
@@ -344,7 +354,7 @@ export async function visit(ex: Library, rowId: string) {
   }
   const structure = ex.state.structure ?? ex.state.rows
   for (const entry of await fs.readdir(row.path, { withFileTypes: true })) {
-    if (entry.name.toLowerCase() === DATA_DIR || entry.isSymbolicLink() || !entry.isDirectory()) {
+    if (isMetaDirName(entry.name) || entry.isSymbolicLink() || !entry.isDirectory()) {
       continue
     }
     const dir = path.join(row.path, entry.name)

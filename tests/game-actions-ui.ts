@@ -292,6 +292,7 @@ try {
   })) {
     assert.equal(await fs.readFile(path.join(game, name), 'utf8'), value)
   }
+  await assert.rejects(fs.access(path.join(game, 'Game_Data', '.morph')))
   await assert.rejects(fs.access(path.join(game, 'Game_Data', '.media-viewer')))
   assert.deepEqual(errors, [])
   console.log(

@@ -13648,5 +13648,29 @@
     "en": "Full path",
     "ja": "フルパス",
     "es": "Ruta completa"
+  },
+  "舊版資料夾資訊位置不是一般資料夾，未遷移": {
+    "zh-CN": "旧版文件夹信息位置不是普通文件夹，未迁移",
+    "en": "Legacy metadata path is not a regular folder; migration skipped",
+    "ja": "旧バージョンのメタデータ領域が通常のフォルダではないため、移行を中止しました",
+    "es": "La ruta heredada de metadatos no es una carpeta normal; no se migró"
+  },
+  "{0}：同時存在 .morph 與舊版 .media-viewer，目前以 .morph 為準，舊資料夾保留未刪": {
+    "zh-CN": "{0}：同时存在 .morph 与旧版 .media-viewer，目前以 .morph 为准，旧文件夹保留未删",
+    "en": "{0}: both .morph and legacy .media-viewer exist; using .morph and keeping the legacy folder untouched",
+    "ja": "{0}：.morph と旧 .media-viewer の両方が存在するため .morph を使用し、旧フォルダは削除せず保持しました",
+    "es": "{0}: existen tanto .morph como la carpeta heredada .media-viewer; se usa .morph y se conserva la carpeta anterior sin borrar"
+  },
+  "{0}: 舊版記錄資料夾保留（已有 .morph）": {
+    "zh-CN": "{0}: 旧版记录文件夹保留（已有 .morph）",
+    "en": "{0}: legacy metadata folder kept (.morph already exists)",
+    "ja": "{0}: 旧バージョンの記録フォルダを保持（.morph がすでに存在します）",
+    "es": "{0}: se conserva la carpeta heredada de registros (.morph ya existe)"
+  },
+  "資料夾資訊不見了，但還有舊版 .media-viewer 資料；原檔保留，請先檢查再試": {
+    "zh-CN": "文件夹信息不见了，但还有旧版 .media-viewer 数据；原文件保留，请先检查再试",
+    "en": "Folder record is missing, but legacy .media-viewer data still exists; originals kept, please inspect first",
+    "ja": "フォルダ情報が見つかりませんが、旧 .media-viewer のデータが残っています。元のファイルは保持しました。確認してから再試行してください",
+    "es": "Falta el registro de la carpeta, pero aún existen datos heredados en .media-viewer; se conservan los archivos, revísalos antes de reintentar"
   }
 }

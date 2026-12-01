@@ -148,7 +148,7 @@ test('new media projects reopen without migration, enumerate audio and hidden fl
   assert.equal(await response.text(), 'CONT')
   const config = entries.find((file) => file.name === 'normal.ini')!
   assert.equal((await explorer.stream(row.rowId, config.id, new Request(config.url))).status, 415)
-  assert.ok(!entries.some((file) => file.name === '.media-viewer'))
+  assert.ok(!entries.some((file) => file.name === '.morph' || file.name === '.media-viewer'))
   assert.equal(visibleFile(entries.find((file) => file.name === 'normal.ini')!), true)
   if (process.platform === 'win32') {
     assert.equal(entries.find((file) => file.name === 'secret.txt')?.hidden, true)

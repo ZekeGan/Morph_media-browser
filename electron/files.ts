@@ -5,15 +5,76 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 
 import { fmt } from '../shared/message'
-import { DATA_DIR, type FolderRecord, validateFolder, validateProject } from '../shared/model'
+import {
+  DATA_DIR,
+  type FolderRecord,
+  LEGACY_DATA_DIR,
+  validateFolder,
+  validateProject,
+} from '../shared/model'
 import { upgradeStored } from '../shared/upgrade'
 
 export const missing = (e: unknown) => (e as NodeJS.ErrnoException)?.code === 'ENOENT'
 export const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+export const metaDir = (dir: string) => path.join(dir, DATA_DIR)
+export const legacyMetaDir = (dir: string) => path.join(dir, LEGACY_DATA_DIR)
 export const folderFile = (dir: string) => path.join(dir, DATA_DIR, 'folder.json')
 
 export const projectFile = (root: string, id: string) =>
   path.join(root, DATA_DIR, 'projects', `${id}.json`)
+
+// R-587: read-only metadata directory resolution. Prefers .morph; falls back to legacy .media-viewer
+// without writing or renaming. Symlinks/junctions are still rejected by callers' safePath() checks.
+export async function resolveMetaDir(dir: string): Promise<string> {
+  const current = metaDir(dir)
+  if (await exists(current)) return current
+  const legacy = legacyMetaDir(dir)
+  if (await exists(legacy)) return legacy
+  return current
+}
+
+export const resolveFolderFile = async (dir: string) =>
+  path.join(await resolveMetaDir(dir), 'folder.json')
+
+export const resolveProjectFile = async (root: string, id: string) =>
+  path.join(await resolveMetaDir(root), 'projects', `${id}.json`)
+
+// R-587: safely promote a legacy .media-viewer directory to .morph on a verified writable folder.
+// Atomic same-directory rename preserves folder.json, .bak, projects/, assets/, subtitles/ and any
+// unknown user files together. Never overwrites an existing .morph directory and never follows links.
+export async function migrateMetaDir(dir: string, hide = true): Promise<string> {
+  const target = metaDir(dir)
+  if (await exists(target)) {
+    await safePath(dir, target)
+    return target
+  }
+  const legacy = legacyMetaDir(dir)
+  if (!(await exists(legacy))) return target
+  await safePath(dir, legacy)
+  await safePath(dir, target)
+  const stat = await fs.lstat(legacy)
+  if (!stat.isDirectory() || stat.isSymbolicLink()) {
+    throw new Error('舊版資料夾資訊位置不是一般資料夾，未遷移')
+  }
+  let first: unknown
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await fs.rename(legacy, target)
+      break
+    } catch (error) {
+      first ??= error
+      const code = (error as NodeJS.ErrnoException).code
+      if (code === 'ENOENT' && (await exists(target))) break
+      if (attempt >= 8 || !['EPERM', 'EBUSY', 'EACCES'].includes(code ?? '')) throw first
+      await new Promise((resolve) => setTimeout(resolve, 50 * attempt))
+    }
+  }
+  await safePath(dir, target)
+  if (hide && process.platform === 'win32') {
+    await promisify(execFile)('attrib.exe', ['+H', target], { windowsHide: true }).catch(() => {})
+  }
+  return target
+}
 
 export const keyPath = (p: string) =>
   process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p)
@@ -130,17 +191,17 @@ export async function atomicJson(file: string, value: unknown, expected?: number
 }
 
 export async function readFolder(dir: string): Promise<FolderRecord> {
-  await safePath(dir, folderFile(dir))
+  const file = await resolveFolderFile(dir)
+  await safePath(dir, file)
   // An older record is upgraded in memory only; it is written in the new format when it is next saved.
-  const record = await readJson(folderFile(dir))
+  const record = await readJson(file)
   validateFolder(record)
   return record
 }
 
 // A directory can remain after cleanup because removed-project archives are kept.
 // Only empty metadata or verified archives are safe to pair with a fresh identity.
-async function reusableMetadata(dir: string): Promise<boolean> {
-  const meta = path.join(dir, DATA_DIR)
+async function reusableMetadata(dir: string, meta = metaDir(dir)): Promise<boolean> {
   await safePath(dir, meta)
   for (const entry of await fs.readdir(meta, { withFileTypes: true })) {
     if (entry.isSymbolicLink() || !entry.isDirectory() || entry.name.toLowerCase() !== 'projects') {
@@ -175,7 +236,7 @@ export async function ensureFolder(
   dir: string,
   hide = true
 ): Promise<{ record: FolderRecord; created: boolean }> {
-  const meta = path.join(dir, DATA_DIR)
+  let meta = await resolveMetaDir(dir)
   const reuse = await exists(meta)
   if (reuse) {
     try {
@@ -183,16 +244,23 @@ export async function ensureFolder(
     } catch (error) {
       if (!missing(error)) throw error
     }
-    if (await exists(`${folderFile(dir)}.bak`)) {
+    const existingFile = path.join(meta, 'folder.json')
+    if (await exists(`${existingFile}.bak`)) {
       throw new Error('資料夾記錄遺失，但復原備份仍存在；請重新連結並從備份復原，未建立新身分')
     }
-    if (!(await reusableMetadata(dir))) {
+    if (!(await reusableMetadata(dir, meta))) {
       throw new Error(
         '資料夾資訊不見了，但還有專案、圖片或認不得的資料；原檔保留，請先復原資料夾資訊再試'
       )
     }
     // Recheck after inspecting archives; never intentionally replace a new record.
-    if (await exists(folderFile(dir))) return { record: await readFolder(dir), created: false }
+    if (await exists(existingFile)) return { record: await readFolder(dir), created: false }
+    // Never shadow a populated legacy .media-viewer by minting a blank folder.json inside an empty .morph.
+    if (keyPath(meta) === keyPath(metaDir(dir)) && (await exists(legacyMetaDir(dir)))) {
+      throw new Error('資料夾資訊不見了，但還有舊版 .media-viewer 資料；原檔保留，請先檢查再試')
+    }
+    // About to write a fresh folder.json into a reusable archive-only directory: promote legacy dir first.
+    meta = await migrateMetaDir(dir, hide)
   }
   const record: FolderRecord = {
     kind: 'media-viewer.folder',
@@ -285,12 +353,23 @@ export async function restoreJson<T extends { revision: number }>(
   }
 }
 
-export async function saveFolder(dir: string, next: FolderRecord, revision: number) {
+export async function saveFolder(
+  dir: string,
+  next: FolderRecord,
+  revision: number,
+  options: { hide?: boolean; migrate?: boolean } = {}
+) {
   validateFolder(next)
-  await safePath(dir, folderFile(dir))
+  const existing = await resolveFolderFile(dir)
+  await safePath(dir, existing)
   const current = await readFolder(dir)
   if (current.folderId !== next.folderId || current.revision !== revision) {
     throw new Error('資料夾身分或版本已改變，請重新掃描')
   }
-  await atomicJson(folderFile(dir), { ...next, revision: revision + 1 }, revision)
+  let target = existing
+  if (options.migrate !== false) {
+    await migrateMetaDir(dir, options.hide ?? true)
+    target = folderFile(dir)
+  }
+  await atomicJson(target, { ...next, revision: revision + 1 }, revision)
 }

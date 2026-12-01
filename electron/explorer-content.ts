@@ -7,10 +7,10 @@ import { imageTypes } from '../shared/images'
 import { type KindSample, sampleOf } from '../shared/kind'
 import { type MediaSort, mediaSortFields, sortMedia } from '../shared/media'
 import { fmt } from '../shared/message'
-import { DATA_DIR } from '../shared/model'
+import { isMetaDirName } from '../shared/model'
 
 import type { Explorer } from './explorer'
-import { safePath } from './files'
+import { legacyMetaDir, resolveMetaDir, safePath } from './files'
 import { hiddenFileNames } from './hidden'
 import { mediaNames, mediaTypes as types, THUMB_EDGE, thumbVersion } from './media-files'
 
@@ -120,7 +120,7 @@ export async function content(
     const listed = (await fs.readdir(row.path, { withFileTypes: true }))
       .filter(
         (entry) =>
-          entry.name.toLowerCase() !== DATA_DIR &&
+          !isMetaDirName(entry.name) &&
           !entry.isSymbolicLink() &&
           (entry.isFile() || entry.isDirectory())
       )
@@ -218,8 +218,10 @@ export async function content(
   const next = offset + batch.length
   const complete = next >= names.length
   if (complete && token) ex.contentPages.delete(token)
-  for (const sub of complete ? (row.record?.details?.subtitles ?? []) : []) {
-    const file = path.join(row.path, DATA_DIR, sub.relativePath)
+  const subs = complete ? (row.record?.details?.subtitles ?? []) : []
+  const meta = subs.length ? await resolveMetaDir(row.path) : undefined
+  for (const sub of subs) {
+    const file = path.join(meta!, sub.relativePath)
     ex.files.set(`${rowId}/${sub.id}`, {
       rowId,
       name: sub.name,
@@ -254,21 +256,27 @@ export async function file(ex: Explorer, rowId: string, id: string) {
   const row = await ex.library.readableRow(rowId)
   const entry = ex.files.get(`${rowId}/${id}`)
   if (!entry || entry.rowId !== rowId) throw new Error('媒體不存在或需重新載入')
-  await safePath(row.path, entry.file)
-  if (!entry.portable && path.dirname(entry.file) !== row.path) {
-    throw new Error('媒體超出直接內容範圍')
-  }
-  if (
-    entry.portable &&
-    !row.record?.details?.subtitles?.some(
-      (s) => path.join(row.path, DATA_DIR, s.relativePath) === entry.file
+  let resolvedFile = entry.file
+  if (entry.portable) {
+    const meta = await resolveMetaDir(row.path)
+    const legacy = legacyMetaDir(row.path)
+    const matched = row.record?.details?.subtitles?.find(
+      (s) =>
+        path.join(meta, s.relativePath) === entry.file ||
+        path.join(legacy, s.relativePath) === entry.file
     )
-  ) {
-    throw new Error('字幕不屬於此記錄')
+    if (!matched) throw new Error('字幕不屬於此記錄')
+    resolvedFile = path.join(meta, matched.relativePath)
+    await safePath(row.path, resolvedFile)
+  } else {
+    await safePath(row.path, resolvedFile)
+    if (path.dirname(resolvedFile) !== row.path) {
+      throw new Error('媒體超出直接內容範圍')
+    }
   }
-  const stat = await fs.stat(entry.file)
+  const stat = await fs.stat(resolvedFile)
   if (!stat.isFile()) throw new Error('不是檔案')
-  return { ...entry, stat, row }
+  return { ...entry, file: resolvedFile, stat, row }
 }
 
 // The n-th image file (by name) directly inside the folder, as a thumbnail; used by image cells that pick by position.

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
+import { isMetaDirName } from '../shared/model'
 import type { SettingsPackage } from '../shared/workspace'
 
 import { missing, safePath } from './files'
@@ -10,7 +11,7 @@ import { importSettings } from './settings-package'
 export async function writeSettingsFile(file: string, value: SettingsPackage) {
   if (
     path.extname(file).toLowerCase() !== '.json' ||
-    file.split(/[\\/]/).some((part) => part.toLowerCase() === '.media-viewer')
+    file.split(/[\\/]/).some((part) => isMetaDirName(part))
   ) {
     throw new Error('請選擇獨立的 JSON 設定包檔案')
   }

@@ -20,6 +20,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Renamed the portable metadata directory from `.media-viewer` to `.morph` and local app data from `%APPDATA%\media-viewer` to `%APPDATA%\morph` with automatic migration and full backward compatibility (dual-read without mutating old libraries on open, atomic rename to `.morph` on verified writes, startup userData migration with conflict/error/symlink guards, Windows `+H` preservation, and legacy backup/export import compatibility; internal JSON `kind` values remain unchanged) (R-587).
 - Consolidated `FlashPlayerSetting`, `LocaleEmulatorSetting`, and `VideoPlayerSetting` into `src/settings/ExternalProgramSetting.tsx`, extracted shared `stableRead` and `executeFieldPlan` maintenance helpers into `electron/library-field-maintenance.ts`, and extracted `TipIconButton` (`src/common/TipIconButton.tsx`) across 73 `<Tooltip><ActionIcon>` sites in 30 files (R-586).
 - Added Node 24 built-in TypeScript unit test runner (`scripts/run-unit-tests.mjs` + `scripts/node-ts-hooks.mjs`) with parallel concurrency, shared fixture builders (`tests/support/fixtures.ts`), and migrated `tests/notifications-ui.ts` to the shared `tests/support/app.ts` + `fixtures.ts` harness (R-583).
 - Parallelized `scripts/run-ui-tests.mjs` with an async worker pool (default 2 workers, configurable via `--jobs N` or `UI_TEST_JOBS`) and replaced global stray-Electron killing on timeout with per-test process-tree termination (`taskkill /T /F`) so concurrent tests never interrupt each other (R-582).

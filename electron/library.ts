@@ -36,11 +36,14 @@ import {
   folderFile,
   keyPath,
   message,
+  migrateMetaDir,
   missing,
   projectFile,
   readFolder,
   readJson,
   relPath,
+  resolveMetaDir,
+  resolveProjectFile,
   safePath,
   saveFolder,
   within,
@@ -188,7 +191,7 @@ export class Library {
   }
 
   async currentProject(linked: LinkedProject) {
-    const file = projectFile(linked.root, linked.projectId)
+    const file = await resolveProjectFile(linked.root, linked.projectId)
     await safePath(linked.root, file)
     const p = await readJson(file)
     validateProject(p)
@@ -237,6 +240,7 @@ export class Library {
     p.cardView = { mode: 'single', level: 1 }
     if (input.scanAll) p.scanAll = true
     p.rootFolderId = (await ensureFolder(root, this.hide)).record.folderId
+    await migrateMetaDir(root, this.hide)
     const file = projectFile(root, p.projectId)
     await safePath(root, file)
     await fs.mkdir(path.dirname(file), { recursive: true })
@@ -254,7 +258,7 @@ export class Library {
     try {
       root = await fs.realpath(root)
       const rootId = (await readFolder(root)).folderId
-      const dir = path.join(root, DATA_DIR, 'projects')
+      const dir = path.join(await resolveMetaDir(root), 'projects')
       for (const name of (await fs.readdir(dir))
         .filter((n) => /^[\w-]+\.json$/.test(n))
         .slice(0, 50)) {
@@ -285,12 +289,14 @@ export class Library {
   async link(root: string) {
     root = await fs.realpath(root)
     let record: FolderRecord
+    const rootMeta = await resolveMetaDir(root)
+    const rootFolderFile = path.join(rootMeta, 'folder.json')
     try {
       record = await readFolder(root)
     } catch (error) {
       if (isNewerFormat(error)) throw error
-      await safePath(root, `${folderFile(root)}.bak`)
-      if (!(await exists(`${folderFile(root)}.bak`))) {
+      await safePath(root, `${rootFolderFile}.bak`)
+      if (!(await exists(`${rootFolderFile}.bak`))) {
         if (missing(error)) {
           throw new Error(
             '這裡沒有可以重新連結的專案資訊或備份；如果專案已移除或清理，請重新新增專案，之前的設定不會自動還原'
@@ -298,11 +304,11 @@ export class Library {
         }
         throw new Error(fmt('專案資訊讀不出來，也沒有可復原的備份；原檔保留：{0}', message(error)))
       }
-      const backup = await readJson(`${folderFile(root)}.bak`)
+      const backup = await readJson(`${rootFolderFile}.bak`)
       validateFolder(backup)
       record = backup
     }
-    const dir = path.join(root, DATA_DIR, 'projects')
+    const dir = path.join(rootMeta, 'projects')
     await safePath(root, dir)
     const names = await fs.readdir(dir)
     const found: Project[] = []
@@ -506,6 +512,10 @@ export class Library {
     ) {
       throw new Error('根身分與清理排除須由受控操作修改')
     }
+    if (current.revision !== next.revision) {
+      throw new Error('版本衝突：資料已在別處改變，你還沒保存的修改保留，請重新載入後比較')
+    }
+    await migrateMetaDir(linked.root, this.hide)
     // R-510: the read-only look inside a game is gone; an older project drops it here.
     const { traversal: _traversal, ...kept } = next
     await atomicJson(
@@ -609,7 +619,7 @@ export class Library {
         { attributeId, key: allowed.get(attributeId)!, type: 'string', value, source: 'manual' },
       ]
     }
-    await saveFolder(row.path, record, revision)
+    await saveFolder(row.path, record, revision, { hide: this.hide })
     return this.scan()
   }
 
@@ -628,6 +638,7 @@ export class Library {
     const media = identified ? [identified.ext, identified.mime] : undefined
     if (!media) throw new Error('圖片格式未支援，請使用 PNG、JPEG、GIF、WebP、BMP、AVIF 或 ICO')
     if (record.revision !== revision) throw new Error('版本衝突，請重新載入後再選圖')
+    await migrateMetaDir(row.path, this.hide)
     const assetId = randomUUID()
     const relativePath = `assets/${assetId}.${media[0]}`
     const target = path.join(row.path, DATA_DIR, relativePath)
@@ -646,7 +657,7 @@ export class Library {
       record.details.cellImages[cell.attributeId ?? cell.cellId] = assetId
     }
     try {
-      await saveFolder(row.path, record, revision)
+      await saveFolder(row.path, record, revision, { hide: this.hide })
     } catch (e) {
       await fs.unlink(target)
       throw e
@@ -659,7 +670,7 @@ export class Library {
     const record = await readFolder(row.path)
     const asset = record.assets.find((a) => a.assetId === assetId)
     if (!asset) throw new Error('圖片不存在')
-    const file = path.join(row.path, DATA_DIR, asset.relativePath)
+    const file = path.join(await resolveMetaDir(row.path), asset.relativePath)
     await safePath(row.path, file)
     return { file, mediaType: asset.mediaType }
   }
@@ -673,6 +684,7 @@ export class Library {
       if (linked.project && !linked.error && within(linked.root, row.path)) {
         const p = await this.currentProject(linked)
         const rel = relPath(linked.root, row.path)
+        await migrateMetaDir(linked.root, this.hide)
         await atomicJson(
           projectFile(linked.root, p.projectId),
           {
@@ -697,6 +709,7 @@ export class Library {
     if (this.refs.some((r) => keyPath(r.root) === keyPath(row.path))) {
       throw new Error('副本本身是專案根；先取消此根專案連結，再於父專案處理副本')
     }
+    await migrateMetaDir(row.path, this.hide)
     record.folderId = randomUUID()
     record.revision++
     await atomicJson(folderFile(row.path), record, record.revision - 1)

@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
+import { DATA_DIR, LEGACY_DATA_DIR } from '../shared/model'
+
 import { safePath } from './files'
 
 // Limits apply to each read-only probe. Exceeding them stops the branch.
@@ -492,7 +494,7 @@ export async function detectGame(
       if (
         child.kind === 'dir' &&
         child.name !== products[0] &&
-        !['engine', '.media-viewer', '__macosx'].includes(child.name.toLowerCase())
+        !['engine', DATA_DIR, LEGACY_DATA_DIR, '__macosx'].includes(child.name.toLowerCase())
       ) {
         const siblings = await list(child.name)
         if (
@@ -517,7 +519,7 @@ export async function detectGame(
     for (const child of root.values()) {
       if (
         child.kind === 'dir' &&
-        !['engine', '.media-viewer'].includes(child.name.toLowerCase()) &&
+        !['engine', DATA_DIR, LEGACY_DATA_DIR].includes(child.name.toLowerCase()) &&
         (await unreal(child.name + '/'))
       ) {
         deployments.push(child.name)

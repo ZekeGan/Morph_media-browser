@@ -401,7 +401,7 @@ test('file overview preserves source identity, pagination, boundaries and portab
       .sort((a, b) => a.path.localeCompare(b.path))
       .map((row) => readFolder(row.path))
   )
-  await fs.unlink(path.join(unmanaged.path, '.media-viewer', 'folder.json'))
+  await fs.unlink(path.join(unmanaged.path, '.morph', 'folder.json'))
   await lib.scan()
   let cursor: string | undefined
   const entries = []
@@ -435,7 +435,7 @@ test('file overview preserves source identity, pagination, boundaries and portab
     ),
     before
   )
-  await assert.rejects(fs.stat(path.join(unmanaged.path, '.media-viewer', 'folder.json')))
+  await assert.rejects(fs.stat(path.join(unmanaged.path, '.morph', 'folder.json')))
 })
 test('saved queries keep field identities through alias changes and support number and calendar comparisons', async (t) => {
   const { media, lib, explorer } = await fixture(t)
@@ -643,10 +643,10 @@ test('source preview and fill/replace protect manual edits, preserve provenance,
   await fs.unlink(backup)
   await fs.mkdir(backup)
   const unchanged = await fs.readFile(folderFile(media))
-  const assets = await fs.readdir(path.join(media, '.media-viewer', 'assets'))
+  const assets = await fs.readdir(path.join(media, '.morph', 'assets'))
   await assert.rejects(apply(second.token, 'replace', true))
   assert.deepEqual(await fs.readFile(folderFile(media)), unchanged)
-  assert.deepEqual(await fs.readdir(path.join(media, '.media-viewer', 'assets')), assets)
+  assert.deepEqual(await fs.readdir(path.join(media, '.morph', 'assets')), assets)
   await fs.rmdir(backup)
   row = lib.snapshot().rows[0]
   await explorer.request({

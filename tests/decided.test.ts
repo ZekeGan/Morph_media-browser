@@ -132,7 +132,7 @@ test('new portable fields save through real library paths without changing schem
   })
   row = lib.snapshot().rows[0]
   assert.equal(fieldValue(row, 'flag'), false)
-  const bytes = await fs.readFile(path.join(media, '.media-viewer', 'folder.json'), 'utf8')
+  const bytes = await fs.readFile(path.join(media, '.morph', 'folder.json'), 'utf8')
   await assert.rejects(
     explorer.request({
       action: 'attributes',
@@ -145,7 +145,7 @@ test('new portable fields save through real library paths without changing schem
     }),
     /選項/
   )
-  assert.equal(await fs.readFile(path.join(media, '.media-viewer', 'folder.json'), 'utf8'), bytes)
+  assert.equal(await fs.readFile(path.join(media, '.morph', 'folder.json'), 'utf8'), bytes)
   await explorer.request({
     action: 'attributes',
     rowId: row.rowId,

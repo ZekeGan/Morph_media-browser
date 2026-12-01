@@ -5,7 +5,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 
 import { fmt } from '../shared/message'
-import { DATA_DIR, validateFolder, validateProject } from '../shared/model'
+import { DATA_DIR, isMetaDirName, validateFolder, validateProject } from '../shared/model'
 import {
   checkManifest,
   EXPORT_KIND,
@@ -13,6 +13,7 @@ import {
   type ExportManifest,
   exportPathRole,
   migrateRecord,
+  normalizeExportPath,
   type ProjectExportResult,
   type ProjectImportPreview,
 } from '../shared/project-export'
@@ -27,6 +28,8 @@ import {
   readFolder,
   readJson,
   relPath,
+  resolveFolderFile,
+  resolveMetaDir,
   safePath,
   within,
 } from './files'
@@ -48,6 +51,7 @@ export interface ImportPlan {
     role: 'folder' | 'project' | 'asset'
     sha256: string
     target: string
+    metaDir: string
     state: 'add' | 'same' | 'conflict'
     existing?: string
   }[]
@@ -77,10 +81,13 @@ export async function exportProject(
     const rel = relPath(root, file.path)
     const role = exportPathRole(rel)
     if (!role) return false
-    return role !== 'project' || rel === `${DATA_DIR}/projects/${projectId}.json`
+    return (
+      role !== 'project' || normalizeExportPath(rel) === `${DATA_DIR}/projects/${projectId}.json`
+    )
   })
   const projectPath = selected.find(
-    (file) => relPath(root, file.path) === `${DATA_DIR}/projects/${projectId}.json`
+    (file) =>
+      normalizeExportPath(relPath(root, file.path)) === `${DATA_DIR}/projects/${projectId}.json`
   )
   if (!projectPath) throw new Error('專案定義檔不存在或無法驗證，未匯出')
   const project = (await readJson(projectPath.path)) as { name?: unknown }
@@ -93,12 +100,13 @@ export async function exportProject(
     const files: ExportManifest['files'] = []
     for (const file of selected) {
       const rel = relPath(root, file.path)
+      const bundleRel = normalizeExportPath(rel)
       const bytes = await fs.readFile(file.path)
-      const target = inBundle(out, rel)
+      const target = inBundle(out, bundleRel)
       if (sha(bytes) !== file.hash) throw new Error(fmt('匯出期間檔案已改變，請重試：{0}', rel))
       await fs.mkdir(path.dirname(target), { recursive: true })
       await fs.writeFile(target, bytes, { flag: 'wx' })
-      files.push({ path: rel, sha256: file.hash, size: bytes.length })
+      files.push({ path: bundleRel, sha256: file.hash, size: bytes.length })
     }
     const manifest: ExportManifest = {
       kind: EXPORT_KIND,
@@ -177,10 +185,11 @@ export async function previewProjectImport(
       throw new Error(fmt('匯出資料已損壞：{0}', file.path))
     }
     const segments = file.path.split('/')
-    const meta = segments.findIndex((s) => s.toLowerCase() === DATA_DIR)
+    const meta = segments.findIndex((s) => isMetaDirName(s))
     const dir = path.join(targetRoot, ...segments.slice(0, meta))
     if (!(await usable(dir))) continue
-    const target = path.join(targetRoot, ...segments)
+    const activeMeta = await resolveMetaDir(dir)
+    const target = path.join(activeMeta, ...segments.slice(meta + 1))
     const role = exportPathRole(file.path)!
     if (role === 'project' && meta !== 0) continue
     await safePath(targetRoot, target)
@@ -191,7 +200,15 @@ export async function previewProjectImport(
       state = existing === file.sha256 ? 'same' : 'conflict'
     }
     if (state !== 'add' && role === 'folder') keptDirs.add(dir)
-    entries.push({ rel: file.path, role, sha256: file.sha256, target, state, existing })
+    entries.push({
+      rel: file.path,
+      role,
+      sha256: file.sha256,
+      target,
+      metaDir: activeMeta,
+      state,
+      existing,
+    })
   }
   if (!entries.some((entry) => entry.role === 'project')) {
     warnings.push('這個位置沒有可放入專案定義的資料夾，無法匯入')
@@ -253,6 +270,9 @@ export async function applyProjectImport(
     if (sha(data) !== entry.sha256) throw new Error(fmt('匯出資料已改變：{0}', entry.rel))
     bytes.set(entry.rel, data)
     await safePath(plan.root, entry.target)
+    if (keyPath(await resolveMetaDir(path.dirname(entry.metaDir))) !== keyPath(entry.metaDir)) {
+      throw new Error(fmt('目標檔案在預覽後已改變，請重新預覽：{0}', entry.rel))
+    }
     const now = (await exists(entry.target)) ? await fingerprint(entry.target) : undefined
     if (now !== entry.existing) {
       throw new Error(fmt('目標檔案在預覽後已改變，請重新預覽：{0}', entry.rel))
@@ -313,11 +333,7 @@ export async function applyProjectImport(
   const order = { asset: 0, folder: 1, project: 2 } as const
   try {
     for (const entry of [...todo].sort((a, b) => order[a.role] - order[b.role])) {
-      const segments = entry.rel.split('/')
-      const metaDir = path.join(
-        plan.root,
-        ...segments.slice(0, segments.findIndex((s) => s.toLowerCase() === DATA_DIR) + 1)
-      )
+      const metaDir = entry.metaDir
       const metaExisted = await exists(metaDir)
       // Anything this write could replace (the file and its last-known-good copy) is saved first.
       const existed = entry.state === 'conflict'
@@ -346,7 +362,7 @@ export async function applyProjectImport(
       const old = existed ? await revisionOf(entry.target) : undefined
       if (old !== undefined) value.revision = Math.max(old, value.revision) + 1
       if (entry.role === 'project') {
-        if (!(await exists(path.join(plan.root, DATA_DIR, 'folder.json')))) {
+        if (!(await exists(await resolveFolderFile(plan.root)))) {
           throw new Error('目標根資料夾沒有記錄，無法連結專案')
         }
         value.rootFolderId = (await readFolder(plan.root)).folderId

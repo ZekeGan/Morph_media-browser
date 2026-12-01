@@ -5,7 +5,7 @@ import { fmt } from '../shared/message'
 import type { FieldUnifyPreview, FolderRecord } from '../shared/model'
 import { textAsDate, unifyTarget } from '../shared/unifyDates'
 
-import { folderFile, keyPath, readFolder, safePath } from './files'
+import { keyPath, readFolder, resolveFolderFile, safePath } from './files'
 import type { Library } from './library'
 import { executeFieldPlan, stableRead } from './library-field-maintenance'
 import type { Change } from './maintenance'
@@ -38,12 +38,12 @@ export async function previewUnifyField(
   ]
   // Each record is fingerprinted before it is read and checked again after, so the plan never pairs old content
   // with the hash of a file saved in between (applying it would undo that save).
-  const records = new Map<string, { record: FolderRecord; hash: string }>()
+  const records = new Map<string, { file: string; record: FolderRecord; hash: string }>()
   for (const row of rows) {
-    const file = folderFile(row.path)
+    const file = await resolveFolderFile(row.path)
     await safePath(row.path, file)
     const { value: record, hash } = await stableRead(file, () => readFolder(row.path))
-    records.set(row.path, { record, hash })
+    records.set(row.path, { file, record, hash })
   }
   const found = [...records.values()].flatMap(({ record }) =>
     ownValues(record).filter((value) => value.attributeId === attributeId)
@@ -71,8 +71,8 @@ export async function previewUnifyField(
   }
   const changes: Change[] = []
   const guards: { root: string; path: string; hash: string }[] = []
-  for (const [folder, { record, hash }] of records) {
-    const guard = { root: folder, path: folderFile(folder), hash }
+  for (const [folder, { file, record, hash }] of records) {
+    const guard = { root: folder, path: file, hash }
     let changed = 0
     const convert = (values: FolderRecord['attributes']) =>
       values.map((value) => {

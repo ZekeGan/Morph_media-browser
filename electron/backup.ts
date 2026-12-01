@@ -15,10 +15,9 @@ import {
   checkBackupManifest,
 } from '../shared/backup'
 import { fmt } from '../shared/message'
-import { DATA_DIR } from '../shared/model'
 import type { ProjectImportPreview } from '../shared/project-export'
 
-import { exists, message, readJson, safePath, within } from './files'
+import { exists, message, readJson, resolveProjectFile, safePath, within } from './files'
 import type { Library } from './library'
 import { writeSettingsFile } from './settings-file'
 import type { WorkspaceStore } from './workspace'
@@ -133,7 +132,7 @@ async function previewProject(
     if (!path.isAbsolute(root) || /^[\\/]{2}/.test(root) || !(await isDirectory(root))) {
       return { ...base, state: 'missing' } as BackupProjectPreview
     }
-    const definition = path.join(root, DATA_DIR, 'projects', `${entry.projectId}.json`)
+    const definition = await resolveProjectFile(root, entry.projectId)
     if (!(await exists(definition))) return { ...base, state: 'missing' } as BackupProjectPreview
   } else if (!(await isDirectory(root))) {
     return { ...base, state: 'missing' } as BackupProjectPreview

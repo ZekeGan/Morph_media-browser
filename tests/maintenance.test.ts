@@ -101,7 +101,7 @@ test('full removal includes historical protected descendants and archives, repor
     name: 'Same root',
     depth: { mode: 'through', level: 1 },
   })
-  await fs.writeFile(path.join(media, '.media-viewer', 'unknown.txt'), 'KEEP')
+  await fs.writeFile(path.join(media, '.morph', 'unknown.txt'), 'KEEP')
   const preview = await lib.previewFullRemoval(id)
   assert.equal(preview.affectedProjects[0].name, 'Nested')
   assert.ok(preview.paths.some((file) => file === folderFile(path.join(media, 'A'))))
@@ -113,7 +113,7 @@ test('full removal includes historical protected descendants and archives, repor
   assert.equal(await exists(folderFile(path.join(media, 'A'))), false)
   assert.equal(await exists(projectFile(path.join(media, 'A'), nestedId)), false)
   assert.equal(lib.snapshot().projects.length, 0)
-  assert.equal(await fs.readFile(path.join(media, '.media-viewer', 'unknown.txt'), 'utf8'), 'KEEP')
+  assert.equal(await fs.readFile(path.join(media, '.morph', 'unknown.txt'), 'utf8'), 'KEEP')
   assert.equal(await fs.readFile(path.join(media, 'original.bin'), 'utf8'), 'ORIGINAL')
   assert.ok((await fs.readdir(local)).some((name) => name === 'maintenance-backups'))
   await lib.create(path.join(media, 'A'), {
@@ -127,7 +127,7 @@ test('full removal restores a pristine metadata tree and a recreated project get
   const old = (await readFolder(media)).folderId
   const preview = await lib.previewFullRemoval(lib.snapshot().projects[0].projectId)
   await lib.fullRemoveProject(preview.token)
-  assert.equal(await exists(path.join(media, '.media-viewer')), false)
+  assert.equal(await exists(path.join(media, '.morph')), false)
   await lib.create(media, {
     name: 'New',
     scanAll: true,
@@ -231,7 +231,7 @@ test('full removal invalidates changed bindings and added metadata, excludes anc
   const nested = lib.snapshot().projects[1].projectId
   const preview = await lib.previewFullRemoval(nested)
   assert.ok(preview.affectedProjects.some((p) => p.projectId === ancestor))
-  await fs.writeFile(path.join(media, 'A', '.media-viewer', 'unknown-after-preview'), 'KEEP')
+  await fs.writeFile(path.join(media, 'A', '.morph', 'unknown-after-preview'), 'KEEP')
   await assert.rejects(lib.fullRemoveProject(preview.token), /變更/)
   assert.ok(await exists(folderFile(path.join(media, 'A'))))
   const current = await lib.previewFullRemoval(nested)
@@ -380,7 +380,7 @@ test('full metadata inventory handles historical game records and archived defin
   const project = lib.snapshot().projects[0]
   const historical = path.join(media, 'A', 'resources', 'app', 'data')
   await fs.mkdir(historical, { recursive: true })
-  await fs.cp(path.join(media, 'A', '.media-viewer'), path.join(historical, '.media-viewer'), {
+  await fs.cp(path.join(media, 'A', '.morph'), path.join(historical, '.morph'), {
     recursive: true,
   })
   await fs.copyFile(

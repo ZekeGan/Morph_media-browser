@@ -1,6 +1,6 @@
 # 遊戲引擎辨識
 
-> 本頁只寫現行的辨識規則與邊界策略，不承擔畫面或工作進度。導覽能否進入依 [現行工作區](WORKSPACE_REVISION.md)，內容／動作見 [遊戲](GAME_VIEWER_DESIGN.md)；取捨與歷次診斷見 [DECISIONS](../DECISIONS.md)（C-80 起）。程式：`electron/game-detection.ts`；測試：`tests/game-detection.test.ts`；唯讀試跑：`pnpm detect <資料夾> [--children]`。最後確認：2026-11-28（R-543）。
+> 本頁只寫現行的辨識規則與邊界策略，不承擔畫面或工作進度。導覽能否進入依 [現行工作區](WORKSPACE_REVISION.md)，內容／動作見 [遊戲](GAME_VIEWER_DESIGN.md)；取捨與歷次診斷見 [DECISIONS](../DECISIONS.md)（C-80 起）。程式：`electron/game-detection.ts`；測試：`tests/game-detection.test.ts`；唯讀試跑：`pnpm detect <資料夾> [--children]`。最後確認：2026-12-01（R-587）。
 
 ## 目的與原則
 
@@ -114,7 +114,7 @@
 
 辨識與保護在 Windows 上就會執行；原生啟動 Mac App 尚未支援，契約見 [遊戲啟動條件](GAME_VIEWER_DESIGN.md#mac-遊戲執行條件未支援)。
 
-- Mac App 不以 `.exe` 為必要條件：`.app` 一律視為受保護的程式 bundle，不在根或 `Contents` 內建立 `.media-viewer`，遊戲記錄放在外層資料夾；不搬動、重包、改簽章。
+- Mac App 不以 `.exe` 為必要條件：`.app` 一律視為受保護的程式 bundle，不在根或 `Contents` 內建立 `.morph`，遊戲記錄放在外層資料夾；不搬動、重包、改簽章。
 - 目前只有 Unity 有 Mac 規則（plist 指向的主執行檔＋`UnityPlayer.dylib`＋`Resources/Data`）；尚未解析 plist 內容或驗證主機能否啟動。其他引擎的 Mac 輸出需樣本，不套用 Windows 規則。
 - 同款 Windows／Mac／Android 並列時分開記錄各平台目標，提出共同外層候選供確認；不跨平台拼湊標記，Windows 分支命中不代表 Mac 分支已受保護。
 - `__MACOSX`、`.DS_Store`、`._*` 只是包裝輔助線索；ZIP／DMG／APK 不自動解包、安裝或執行。

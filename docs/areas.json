@@ -714,6 +714,7 @@
       ],
       "code": [
         "electron/main.ts",
+        "electron/userdata.ts",
         "electron/ipc-requests.ts",
         "electron/library-dispatch.ts",
         "electron/preload.ts",
@@ -726,6 +727,7 @@
       ],
       "tests": [
         "ipc-requests.test.ts",
+        "morph-migration.test.ts",
         "routine-commands.test.ts",
         "test-report.test.ts"
       ]

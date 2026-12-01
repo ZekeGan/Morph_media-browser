@@ -586,6 +586,7 @@ try {
   await open('Polish Album')
   assert.equal(await page.locator('[aria-label="展示內容"]').count(), 1)
   for (const [file, bytes] of originals) assert.deepEqual(await fs.readFile(file), bytes, file)
+  await assert.rejects(fs.access(path.join(game, 'Game', 'Game_Data', '.morph')))
   await assert.rejects(fs.access(path.join(game, 'Game', 'Game_Data', '.media-viewer')))
   assert.deepEqual(errors, [])
   console.log(

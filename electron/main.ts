@@ -32,6 +32,7 @@ import { Library } from './library'
 import { libraryDispatcher } from './library-dispatch'
 import { THUMB_EDGE } from './media-files'
 import { decodeThumbnail, SHARP_TYPES } from './thumbnail-decode'
+import { resolveUserDataDir } from './userdata'
 import { WorkspaceStore } from './workspace'
 
 const directory = path.dirname(fileURLToPath(import.meta.url))
@@ -107,11 +108,20 @@ if (quietTest || watchTest) {
 // on its own: 1.0.0 has no -beta, so the sandbox is back.
 if (/-beta\.\d+$/.test(app.getVersion())) app.commandLine.appendSwitch('no-sandbox')
 
-// The product is called M:orph now, but its data stays in the original folder so no settings or index are lost.
+// R-587: store local app data in %APPDATA%/morph, migrating %APPDATA%/media-viewer on first launch.
 if (process.env.MEDIA_VIEWER_TEST_DATA) {
   app.setPath('userData', path.resolve(process.env.MEDIA_VIEWER_TEST_DATA))
 } else {
-  app.setPath('userData', path.join(app.getPath('appData'), 'media-viewer'))
+  const resolved = resolveUserDataDir(app.getPath('appData'))
+  if (resolved.conflict) {
+    console.warn('Both morph and legacy media-viewer userData folders exist; using morph.')
+  } else if (resolved.fallbackReason) {
+    console.warn(
+      'Failed to migrate legacy media-viewer userData folder; falling back to legacy:',
+      resolved.fallbackReason
+    )
+  }
+  app.setPath('userData', resolved.dir)
 }
 
 function createDesktopOperations(userData: string): DesktopOperations {

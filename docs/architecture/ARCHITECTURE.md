@@ -1,12 +1,12 @@
 # 現況架構與定位
 
-> 最後確認：2026-11-27（R-526）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
+> 最後確認：2026-12-01（R-587）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
 
 依目前程式整理；版本與依賴查 package.json。此頁只持有模組責任，功能規格由 [任務索引](../README.md) 導向。舊 Next.js／View／Cell／DataType／JsonStorage 原型不是目標資料模型。
 
 ## 名稱與識別字
 
-產品名稱是 **M:orph**（副標題 Media Browser）；套件名稱 `morph`、安裝檔名 `Morph`。為了相容既有資料，下列識別字**沿用舊名稱，不隨產品改名**：資料夾內的隱藏目錄 `.media-viewer`、記錄與設定的 `kind`（`media-viewer.folder`、`media-viewer.project`、`media-viewer.settings`）、使用者資料資料夾 `%APPDATA%\media-viewer`、拖放資料類型 `application/x-media-viewer-*`。這些是資料格式的一部分，更動需要遷移（見 [儲存安全](STORAGE_OPTIONS.md)）。
+產品名稱是 **M:orph**（副標題 Media Browser）；套件名稱 `morph`、安裝檔名 `Morph`。資料夾內的隱藏目錄為 `.morph`、使用者資料資料夾為 `%APPDATA%\morph`（R-587：啟動時自動將 `%APPDATA%\media-viewer` 遷移至 `%APPDATA%\morph`；資料夾記錄讀取雙相容 `.morph`／`.media-viewer`，於受控寫入時原子改名遷移）。為了相容既有資料格式，下列內部識別字**沿用舊名稱，不隨產品改名**：記錄與設定的 `kind`（`media-viewer.folder`、`media-viewer.project`、`media-viewer.settings`、`media-viewer.project-export`、`media-viewer.settings-backup`）、拖放資料類型 `application/x-media-viewer-*`。這些是資料格式的一部分，更動需要遷移（見 [儲存安全](STORAGE_OPTIONS.md)）。
 
 ## 資料流與邊界
 
@@ -14,7 +14,7 @@
 
 ```mermaid
 flowchart LR
-  F["Folders"] --> FR["Folder records<br/>.media-viewer"]
+  F["Folders"] --> FR["Folder records<br/>.morph"]
   PR["Project root"] --> PS["Project settings"]
   FR --> L["Project layout"]
   PS --> L
@@ -63,7 +63,7 @@ Renderer 負責畫面、草稿與互動；preload 只暴露受控 API；main 驗
 
 | 範圍 | 主要檔案／符號 | 責任 |
 | --- | --- | --- |
-| 啟動／IPC／協定／系統操作 | [main](../../electron/main.ts)、[preload](../../electron/preload.ts) | BrowserWindow、來源驗證、原生對話框、受控媒體串流 |
+| 啟動／IPC／協定／系統操作 | [main](../../electron/main.ts)、[userdata](../../electron/userdata.ts)、[preload](../../electron/preload.ts) | BrowserWindow、userData 啟動遷移、來源驗證、原生對話框、受控媒體串流 |
 | IPC 請求檢查與 library 分派 | [ipc-requests](../../electron/ipc-requests.ts)、[library-dispatch](../../electron/library-dispatch.ts) | 每個 IPC 入口先驗證呼叫來源，再檢查請求形狀（動作在允許清單、各欄位型別）；巢狀內容由寫入端驗證。library 請求在 library-dispatch 轉成 Library、備份與原生對話框呼叫，資料夾選擇以短期代號交給 renderer |
 | 專案與可攜記錄 | [library](../../electron/library.ts) `Library` | create/link/saveValues、身分、副本與復原；類別只保留協調與狀態，其餘函式在同層模組並由 `Library` 轉呼叫：[掃描與造訪](../../electron/library-scan.ts)、[欄位刪除](../../electron/library-field-removal.ts)、[專案移除](../../electron/library-removal.ts)、[清理與復原](../../electron/library-cleanup.ts)、[匯出](../../electron/library-export.ts)；移除與欄位刪除共用 [maintenance](../../electron/maintenance.ts) 的備份與回滾流程；[backup](../../electron/backup.ts) 管理備份資料夾 |
 | 原子檔案／路徑 | [files](../../electron/files.ts)、[hidden](../../electron/hidden.ts) | safePath/within、atomicJson、記錄備份／指紋、Windows 隱藏目錄 |
@@ -95,9 +95,9 @@ Renderer 負責畫面、草稿與互動；preload 只暴露受控 API；main 驗
 
 | 位置 | 用途／權威 |
 | --- | --- |
-| 各受管資料夾 `.media-viewer/folder.json` | 具版本／穩定 ID 的可攜記錄、屬性、覆寫及資產參照 |
-| ROOT 的 `.media-viewer/projects/<projectId>.json` | 可攜專案定義、欄位／版面與掃描邊界 |
-| `.media-viewer/` 內受管資產／字幕 | 以相對參照復原；不依賴舊絕對路徑 |
+| 各受管資料夾 `.morph/folder.json`（舊版 `.media-viewer/` 雙相容） | 具版本／穩定 ID 的可攜記錄、屬性、覆寫及資產參照 |
+| ROOT 的 `.morph/projects/<projectId>.json` | 可攜專案定義、欄位／版面與掃描邊界 |
+| `.morph/` 內受管資產／字幕 | 以相對參照復原；不依賴舊絕對路徑 |
 | Electron userData 的 `poc-projects.json`、`workspace-ui.json` | 本機連結登錄與 UI 偏好 |
 | userData 的 `site-keys.json` | 網站金鑰（R-285），以作業系統保護加密，只有 main 解密；不進設定包與備份 |
 | userData 的 `workspace-backups/` | 套用或還原設定前的本機設定備份，供「回到還原之前」 |

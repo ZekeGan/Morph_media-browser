@@ -243,7 +243,9 @@ export class Explorer {
     validateDetails(record.details)
     // R-474: a change that changes nothing (the reader saving the place it opened at) does not rewrite the
     // folder's record or raise its revision.
-    if (!sameData(before, record)) await saveFolder(row.path, record, revision)
+    if (!sameData(before, record)) {
+      await saveFolder(row.path, record, revision, { hide: this.library.hide })
+    }
     return this.library.refreshRecord(rowId)
   }
 
@@ -430,7 +432,7 @@ export class Explorer {
     }
     if (privateValues) record.projectOverrides[row.projectId] = target
     else record.attributes = target
-    await saveFolder(row.path, record, revision)
+    await saveFolder(row.path, record, revision, { hide: this.library.hide })
   }
 
   async droppedSubtitle(rowId: string, filePath: string) {

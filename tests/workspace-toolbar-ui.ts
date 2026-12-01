@@ -19,7 +19,7 @@ await library.create(media, {
   scanAll: true,
   depth: { mode: 'through', level: 5 },
 })
-const original = await fs.readFile(path.join(media, '.media-viewer', 'folder.json'))
+const original = await fs.readFile(path.join(media, '.morph', 'folder.json'))
 const env = Object.fromEntries(
   Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
     (entry): entry is [string, string] => entry[1] !== undefined
@@ -177,7 +177,7 @@ try {
   assert.ok(settings.x + settings.width <= bar.x + bar.width, 'the last button is not cut off')
   await page.screenshot({ path: path.join(root, 'narrow.png') })
   assert.ok((await page.locator('.workspace-file-tools').boundingBox())!.width < 700)
-  assert.deepEqual(await fs.readFile(path.join(media, '.media-viewer', 'folder.json')), original)
+  assert.deepEqual(await fs.readFile(path.join(media, '.morph', 'folder.json')), original)
   console.log(
     'PASS: inline CARD controls, TABLE visibility, accessible setting shortcut, theme headers and top file controls. Artifacts: ' +
       root

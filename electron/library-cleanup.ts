@@ -8,6 +8,8 @@ import {
   type CleanupResult,
   DATA_DIR,
   type FolderRecord,
+  isMetaDirName,
+  LEGACY_DATA_DIR,
   type Project,
   validateFolder,
   validateProject,
@@ -18,15 +20,18 @@ import {
   atomicJson,
   exists,
   fingerprint,
-  folderFile,
   keyPath,
+  legacyMetaDir,
   message,
+  metaDir,
+  migrateMetaDir,
   missing,
-  projectFile,
   readFolder,
   readJson,
   relPath,
   removeEmptiedDir,
+  resolveMetaDir,
+  resolveProjectFile,
   restoreJson,
   safePath,
   saveFolder,
@@ -63,15 +68,22 @@ export async function previewCleanup(
         skipped.push(fmt('{0}: 另一個專案的根目錄，保留', dir))
         return
       }
-      // An unlinked project's root keeps its definition too: it holds .media-viewer/projects/*.json.
+      // An unlinked project's root keeps its definition too: it holds .morph/projects/*.json (or legacy .media-viewer/projects/*.json).
       if (scope === 'tree' && dir !== root) {
-        const projects = path.join(dir, DATA_DIR, 'projects')
-        if (
-          await fs
-            .readdir(projects)
-            .then((names) => names.some((name) => /\.json$/i.test(name)))
-            .catch(() => false)
-        ) {
+        let hasProject = false
+        for (const name of [DATA_DIR, LEGACY_DATA_DIR]) {
+          const projects = path.join(dir, name, 'projects')
+          if (
+            await fs
+              .readdir(projects)
+              .then((names) => names.some((n) => /\.json$/i.test(n)))
+              .catch(() => false)
+          ) {
+            hasProject = true
+            break
+          }
+        }
+        if (hasProject) {
           skipped.push(fmt('{0}: 另一個專案的根目錄，保留', dir))
           return
         }
@@ -80,9 +92,9 @@ export async function previewCleanup(
         if (visited === 20001) skipped.push(fmt('{0}: 資料夾太多，之後的沒有列入', dir))
         return
       }
-      if (await exists(path.join(dir, DATA_DIR))) dirs.add(dir)
+      if ((await exists(metaDir(dir))) || (await exists(legacyMetaDir(dir)))) dirs.add(dir)
       for (const child of await fs.readdir(dir, { withFileTypes: true })) {
-        if (child.isDirectory() && !child.isSymbolicLink() && child.name !== DATA_DIR) {
+        if (child.isDirectory() && !child.isSymbolicLink() && !isMetaDirName(child.name)) {
           await walk(path.join(dir, child.name), root, others)
         }
       }
@@ -107,14 +119,15 @@ export async function previewCleanup(
         skipped.push(fmt('{0}: 有遊戲／工具的判定，保留', dir))
         continue
       }
-      const files = [folderFile(dir)]
+      const meta = await resolveMetaDir(dir)
+      const fFile = path.join(meta, 'folder.json')
+      const files = [fFile]
       const records = [record]
-      const meta = path.join(dir, DATA_DIR)
-      if (await exists(`${folderFile(dir)}.bak`)) {
-        await safePath(dir, `${folderFile(dir)}.bak`)
-        const b = await readJson(`${folderFile(dir)}.bak`)
+      if (await exists(`${fFile}.bak`)) {
+        await safePath(dir, `${fFile}.bak`)
+        const b = await readJson(`${fFile}.bak`)
         validateFolder(b)
-        files.push(`${folderFile(dir)}.bak`)
+        files.push(`${fFile}.bak`)
         records.push(b)
       }
       if (scope !== 'private') {
@@ -206,7 +219,7 @@ export async function cleanup(
     }
     const record = await readFolder(e.dir)
     delete record.projectOverrides[plan.projectId!]
-    await saveFolder(e.dir, record, record.revision)
+    await saveFolder(e.dir, record, record.revision, { hide: ex.hide })
     result.removed = 1
     await ex.scan()
     return result
@@ -222,7 +235,7 @@ export async function cleanup(
       if (!targets.length || (await ex.protectedAncestor(linked.root))) continue
       const p = await ex.currentProject(linked)
       await atomicJson(
-        projectFile(linked.root, p.projectId),
+        await resolveProjectFile(linked.root, p.projectId),
         {
           ...p,
           revision: p.revision + 1,
@@ -237,10 +250,8 @@ export async function cleanup(
   await ex.persistRefs()
   for (const entry of plan.entries) {
     try {
-      const ordered = [
-        ...entry.files.filter((f) => f.path !== folderFile(entry.dir)),
-        ...entry.files.filter((f) => f.path === folderFile(entry.dir)),
-      ]
+      const primary = entry.files.find((f) => path.basename(f.path) === 'folder.json')
+      const ordered = [...entry.files.filter((f) => f !== primary), ...(primary ? [primary] : [])]
       for (const f of ordered) {
         await safePath(entry.dir, f.path)
         if ((await fingerprint(f.path)) !== f.hash) {
@@ -249,8 +260,9 @@ export async function cleanup(
         await fs.unlink(f.path)
       }
       const gone = ordered.map((f) => f.path)
-      for (const child of ['assets', 'projects', '']) {
-        const dir = path.join(entry.dir, DATA_DIR, child)
+      const meta = primary ? path.dirname(primary.path) : await resolveMetaDir(entry.dir)
+      for (const child of ['assets', 'subtitles', 'projects', '']) {
+        const dir = path.join(meta, child)
         // Only a folder that is really gone counts as ours when its parent is removed next.
         if (await removeEmptiedDir(dir, gone).then(() => true, missing)) gone.push(dir)
       }
@@ -272,16 +284,18 @@ export async function cleanup(
 
 export async function restore(ex: Library, rowId: string) {
   const row = ex.row(rowId)
-  const file = folderFile(row.path)
   if (row.readonly || (await ex.protectedAncestor(row.path))) {
     throw new Error('這個資料夾在受保護的遊戲或 App 裡面')
   }
+  const meta = await resolveMetaDir(row.path)
+  const file = path.join(meta, 'folder.json')
   await restoreJson(
     ex.linked(row.projectId).root,
     file,
     validateFolder,
     (backup) => !row.record || backup.folderId === row.record.folderId
   )
+  await migrateMetaDir(row.path, ex.hide)
   return ex.scan()
 }
 
@@ -291,7 +305,9 @@ export async function restoreProject(ex: Library, projectId: string) {
   if (await ex.protectedAncestor(ref.root)) {
     throw new Error('專案在受保護的遊戲或 App 裡面，不能復原')
   }
-  const file = projectFile(ref.root, projectId)
+  const meta = await resolveMetaDir(ref.root)
+  const rootFolderFile = path.join(meta, 'folder.json')
+  const file = path.join(meta, 'projects', `${projectId}.json`)
   let project: Project
   let repairProject = false
   let repairRoot = false
@@ -311,8 +327,8 @@ export async function restoreProject(ex: Library, projectId: string) {
     rootRecord = await readFolder(ref.root)
   } catch (error) {
     if (isNewerFormat(error)) throw error
-    await safePath(ref.root, `${folderFile(ref.root)}.bak`)
-    const backup = await readJson(`${folderFile(ref.root)}.bak`)
+    await safePath(ref.root, `${rootFolderFile}.bak`)
+    const backup = await readJson(`${rootFolderFile}.bak`)
     validateFolder(backup)
     rootRecord = backup
     repairRoot = true
@@ -324,7 +340,7 @@ export async function restoreProject(ex: Library, projectId: string) {
   if (repairRoot) {
     await restoreJson(
       ref.root,
-      folderFile(ref.root),
+      rootFolderFile,
       validateFolder,
       (value) => value.folderId === project.rootFolderId
     )
@@ -337,5 +353,6 @@ export async function restoreProject(ex: Library, projectId: string) {
       (value) => value.projectId === projectId && value.rootFolderId === rootRecord.folderId
     )
   }
+  if (repairRoot || repairProject) await migrateMetaDir(ref.root, ex.hide)
   return ex.scan()
 }

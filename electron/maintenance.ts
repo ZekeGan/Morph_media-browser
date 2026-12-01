@@ -9,6 +9,8 @@ import {
   cellsWithoutField,
   DATA_DIR,
   type FolderRecord,
+  isMetaDirName,
+  LEGACY_DATA_DIR,
   type Project,
   validateFolder,
   validateProject,
@@ -121,10 +123,22 @@ export async function managedTree(root: string) {
     const dir = pending.pop()!
     await safePath(root, dir)
     const entries = await fs.readdir(dir, { withFileTypes: true })
-    const meta = entries.find(
+    const anyPrimary = entries.find((entry) => entry.name.toLowerCase() === DATA_DIR)
+    const primaryMeta =
+      anyPrimary && anyPrimary.isDirectory() && !anyPrimary.isSymbolicLink()
+        ? anyPrimary
+        : undefined
+    const legacyMeta = entries.find(
       (entry) =>
-        entry.isDirectory() && !entry.isSymbolicLink() && entry.name.toLowerCase() === DATA_DIR
+        entry.isDirectory() &&
+        !entry.isSymbolicLink() &&
+        entry.name.toLowerCase() === LEGACY_DATA_DIR
     )
+    // Never fall through to legacy .media-viewer when a conflicting .morph entry (even a symlink/file) exists.
+    const meta = anyPrimary ? primaryMeta : legacyMeta
+    if (anyPrimary && legacyMeta) {
+      skipped.push(fmt('{0}: 舊版記錄資料夾保留（已有 .morph）', path.join(dir, legacyMeta.name)))
+    }
     // Below a folder a newer version manages, nothing is offered either (the scan does not go there).
     if (meta && (await inspect(dir, path.join(dir, meta.name)))) continue
     for (const entry of entries) {
@@ -133,7 +147,7 @@ export async function managedTree(root: string) {
         skipped.push(fmt('{0}: 連結保留', file))
         continue
       }
-      if (entry.isDirectory() && entry !== meta) pending.push(file)
+      if (entry.isDirectory() && !isMetaDirName(entry.name)) pending.push(file)
     }
   }
   return {

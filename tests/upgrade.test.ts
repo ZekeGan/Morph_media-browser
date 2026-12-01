@@ -226,13 +226,13 @@ test('a scan shows a newer folder as needing an update and leaves it as it is', 
   const child = path.join(media, 'A')
   const newer = JSON.stringify({ ...(await raw(folderFile(child))), schemaVersion: 7 })
   await fs.writeFile(folderFile(child), newer)
-  await fs.rm(path.join(media, 'A', 'Inner', '.media-viewer'), { recursive: true, force: true })
+  await fs.rm(path.join(media, 'A', 'Inner', '.morph'), { recursive: true, force: true })
   await lib.scan()
   const row = lib.snapshot().rows.find((r) => r.path === child)
   assert.ok(row && isNewerFormat(row.error))
   assert.ok(lib.snapshot().problems.some((p) => p.includes('含較新版本的資料，唯讀且不深入')))
   assert.equal(await fs.readFile(folderFile(child), 'utf8'), newer)
-  await assert.rejects(fs.stat(path.join(media, 'A', 'Inner', '.media-viewer')), {
+  await assert.rejects(fs.stat(path.join(media, 'A', 'Inner', '.morph')), {
     code: 'ENOENT',
   })
 })
@@ -282,7 +282,7 @@ test('a project record from a newer version is not replaced by its backup', asyn
   await lib.create(media, { name: 'P', scanAll: true, depth: { mode: 'through', level: 1 } })
   const project = lib.snapshot().projects[0].project!
   await lib.saveProject({ ...project, name: 'P2' })
-  const file = path.join(media, '.media-viewer', 'projects', `${project.projectId}.json`)
+  const file = path.join(media, '.morph', 'projects', `${project.projectId}.json`)
   const newer = JSON.stringify({
     ...((await readJson(file)) as object),
     schemaVersion: FORMAT_VERSION.project + 1,
@@ -475,7 +475,7 @@ test('a v2 project is upgraded on read and written as v3 only on save; the v2 fi
   await lib.create(media, { name: 'P', scanAll: true, depth: { mode: 'through', level: 1 } })
   const created = lib.snapshot().projects[0].project!
   await lib.saveProject({ ...created, name: 'P2' })
-  const file = path.join(media, '.media-viewer', 'projects', `${created.projectId}.json`)
+  const file = path.join(media, '.morph', 'projects', `${created.projectId}.json`)
   const current = (await readJson(file)) as Record<string, unknown>
   const before = JSON.stringify({
     ...JSON.parse(await fs.readFile(path.resolve('tests/fixtures/project-v2.json'), 'utf8')),
@@ -514,7 +514,7 @@ test('an older project record is upgraded on read and written in the new format 
   await lib.create(media, { name: 'P', scanAll: true, depth: { mode: 'through', level: 1 } })
   const created = lib.snapshot().projects[0].project!
   await lib.saveProject({ ...created, name: 'P2' })
-  const file = path.join(media, '.media-viewer', 'projects', `${created.projectId}.json`)
+  const file = path.join(media, '.morph', 'projects', `${created.projectId}.json`)
   const fixture = JSON.parse(
     await fs.readFile(path.resolve('tests/fixtures/project-v1.json'), 'utf8')
   ) as Record<string, unknown>

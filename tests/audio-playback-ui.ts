@@ -115,7 +115,7 @@ await fs.writeFile(
 )
 const originals = new Map<string, Buffer>()
 for (const dir of [media, music]) {
-  for (const name of ['embedded.mp3', '.media-viewer/folder.json']) {
+  for (const name of ['embedded.mp3', '.morph/folder.json']) {
     originals.set(path.join(dir, name), await fs.readFile(path.join(dir, name)))
   }
 }

@@ -2,7 +2,13 @@ import type { ActionTemplate, FolderDetails } from './explorer'
 import type { Notice } from './notifications'
 import type { StableQuery } from './query'
 
-export const DATA_DIR = '.media-viewer'
+export const DATA_DIR = '.morph'
+export const LEGACY_DATA_DIR = '.media-viewer'
+
+export const isMetaDirName = (name: string) => {
+  const lower = name.toLowerCase()
+  return lower === DATA_DIR || lower === LEGACY_DATA_DIR
+}
 
 export type CellKind =
   | 'name'

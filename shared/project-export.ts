@@ -1,5 +1,5 @@
 import { fmt } from './message'
-import { DATA_DIR } from './model'
+import { DATA_DIR, isMetaDirName } from './model'
 
 // A project export is a folder: manifest.json plus files/<path relative to the project root> holding the
 // project's managed files (folder records, the project definition, images and subtitles). It carries no media.
@@ -78,21 +78,28 @@ export function migrateRecord(version: number, value: unknown, kind: 'folder' | 
   return value
 }
 
-// Every exported path must stay inside a .media-viewer directory and name a file the app itself creates.
+// Every exported path must stay inside a .morph (or legacy .media-viewer) directory and name a file the app itself creates.
 export function exportPathRole(rel: unknown): 'folder' | 'project' | 'asset' | undefined {
   if (typeof rel !== 'string' || !rel || rel.length > 1024) return undefined
   if (rel.includes('\\') || rel.includes(':') || rel.startsWith('/')) return undefined
   const segments = rel.split('/')
   if (segments.some((s) => !s || s === '.' || s === '..')) return undefined
-  const meta = segments.findIndex((s) => s.toLowerCase() === DATA_DIR)
+  const meta = segments.findIndex((s) => isMetaDirName(s))
   if (meta < 0) return undefined
-  if (segments.slice(0, meta).some((s) => s.toLowerCase() === DATA_DIR)) return undefined
   const tail = segments.slice(meta + 1).join('/')
   if (tail === 'folder.json') return 'folder'
   if (/^projects\/[\w-]+\.json$/.test(tail)) return 'project'
   if (/^assets\/[a-zA-Z0-9_-]+\.(png|jpg|webp|gif|bmp|avif|ico)$/.test(tail)) return 'asset'
   if (/^subtitles\/[\w-]+\.(srt|vtt)$/.test(tail)) return 'asset'
   return undefined
+}
+
+export function normalizeExportPath(rel: string): string {
+  const segments = rel.split('/')
+  const meta = segments.findIndex((s) => isMetaDirName(s))
+  if (meta < 0) return rel
+  segments[meta] = DATA_DIR
+  return segments.join('/')
 }
 
 export function checkManifest(value: unknown): ExportManifest {
@@ -125,7 +132,10 @@ export function checkManifest(value: unknown): ExportManifest {
   ) {
     throw new Error('匯出資料的檔案清單不合法')
   }
-  if (new Set(item.files.map((f) => f.path.toLowerCase())).size !== item.files.length) {
+  if (
+    new Set(item.files.map((f) => normalizeExportPath(f.path).toLowerCase())).size !==
+    item.files.length
+  ) {
     throw new Error('匯出資料的檔案清單有重複項目')
   }
   return item as ExportManifest

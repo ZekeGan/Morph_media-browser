@@ -2,9 +2,8 @@ import { spawn } from 'node:child_process'
 import path from 'node:path'
 
 import { fmt } from '../shared/message'
-import { DATA_DIR } from '../shared/model'
 
-import { message, safePath } from './files'
+import { message, resolveMetaDir, safePath } from './files'
 
 // Reading attributes needs PowerShell, whose start-up alone costs about half a second. One long-lived helper answers
 // every listing instead: it reads one JSON directory per line and writes one JSON line back. This does not change
@@ -139,7 +138,7 @@ export async function hideDirectories(dirs: string[]): Promise<{ dir: string; er
   const paths: string[] = []
   for (const dir of dirs) {
     try {
-      const meta = path.join(dir, DATA_DIR)
+      const meta = await resolveMetaDir(dir)
       await safePath(dir, meta)
       paths.push(meta)
     } catch (error) {

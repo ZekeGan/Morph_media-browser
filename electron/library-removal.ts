@@ -5,9 +5,9 @@ import path from 'node:path'
 import { fmt } from '../shared/message'
 import {
   type CleanupResult,
-  DATA_DIR,
   type FolderRecord,
   type FullRemovalPreview,
+  isMetaDirName,
   type ProjectRemovalPreview,
   validateFolder,
   validateProject,
@@ -18,15 +18,17 @@ import {
   atomicJson,
   exists,
   fingerprint,
-  folderFile,
   keyPath,
   message,
+  migrateMetaDir,
   missing,
-  projectFile,
   readFolder,
   readJson,
   relPath,
   removeEmptiedDir,
+  resolveFolderFile,
+  resolveMetaDir,
+  resolveProjectFile,
   safePath,
   saveFolder,
   within,
@@ -60,7 +62,7 @@ export async function previewFullRemoval(
   const guards: ManagedFile[] = []
   for (const ref of ex.refs) {
     if (within(ref.root, linked.root) && !within(linked.root, ref.root)) {
-      const file = projectFile(ref.root, ref.projectId)
+      const file = await resolveProjectFile(ref.root, ref.projectId)
       await safePath(ref.root, file)
       const value = await ex.currentProject(ref)
       guards.push({ root: ref.root, path: file, hash: await fingerprint(file) })
@@ -246,7 +248,7 @@ export async function removableRoot(
   ) {
     return
   }
-  const meta = path.join(root, DATA_DIR)
+  const meta = await resolveMetaDir(root)
   const files: { path: string; hash: string }[] = []
   const collect = async (file: string) => {
     await safePath(root, file)
@@ -299,10 +301,8 @@ export async function previewRemoveProject(
   const definitions: string[] = []
   const skipped: string[] = []
   const pending = [linked.root]
-  for (const file of [
-    projectFile(linked.root, projectId),
-    projectFile(linked.root, projectId) + '.bak',
-  ]) {
+  const rootProjectFile = await resolveProjectFile(linked.root, projectId)
+  for (const file of [rootProjectFile, rootProjectFile + '.bak']) {
     if (await exists(file)) {
       await safePath(linked.root, file)
       const value = await readJson(file)
@@ -327,8 +327,9 @@ export async function previewRemoveProject(
         throw e
       })
       if (record?.projectOverrides[projectId]) {
+        const fFile = await resolveFolderFile(dir)
         records.push({ dir, record })
-        files.push({ path: folderFile(dir), hash: await fingerprint(folderFile(dir)) })
+        files.push({ path: fFile, hash: await fingerprint(fFile) })
       }
       const boundary = record?.details?.boundary
       if (
@@ -340,11 +341,7 @@ export async function previewRemoveProject(
         continue
       }
       for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-        if (
-          entry.isDirectory() &&
-          !entry.isSymbolicLink() &&
-          entry.name.toLowerCase() !== DATA_DIR
-        ) {
+        if (entry.isDirectory() && !entry.isSymbolicLink() && !isMetaDirName(entry.name)) {
           pending.push(path.join(dir, entry.name))
         }
       }
@@ -354,16 +351,13 @@ export async function previewRemoveProject(
   }
   const rootFiles = await ex.removableRoot(linked.root, projectId)
   const token = randomUUID()
+  const recordFiles = await Promise.all(records.map((item) => resolveFolderFile(item.dir)))
   const preview: ProjectRemovalPreview = {
     token,
     projectId,
     name: project.name,
     paths: [
-      ...new Set([
-        ...definitions,
-        ...records.map((item) => folderFile(item.dir)),
-        ...(rootFiles?.map((file) => file.path) ?? []),
-      ]),
+      ...new Set([...definitions, ...recordFiles, ...(rootFiles?.map((file) => file.path) ?? [])]),
     ],
     skipped,
     privateCount: records.length,
@@ -422,11 +416,18 @@ export async function removeProject(ex: Library, token: string): Promise<Cleanup
       }
       const current = await readFolder(item.dir)
       delete current.projectOverrides[plan.preview.projectId]
-      await saveFolder(item.dir, current, item.record.revision)
+      const isRoot = keyPath(item.dir) === keyPath(plan.root)
+      const retiringRoot = !!plan.rootFiles && isRoot
+      // Never migrate plan.root before plan.definitions are archived below (paths in plan.definitions stay valid).
+      await saveFolder(item.dir, current, item.record.revision, {
+        hide: ex.hide,
+        migrate: !isRoot,
+      })
       result.removed++
-      if (plan.rootFiles && keyPath(item.dir) === keyPath(plan.root)) {
-        for (const file of plan.rootFiles) {
-          if (file.path === folderFile(item.dir) || file.path === folderFile(item.dir) + '.bak') {
+      if (retiringRoot) {
+        const rootFolder = await resolveFolderFile(item.dir)
+        for (const file of plan.rootFiles!) {
+          if (file.path === rootFolder || file.path === rootFolder + '.bak') {
             file.hash = await fingerprint(file.path)
           }
         }
@@ -465,6 +466,13 @@ export async function removeProject(ex: Library, token: string): Promise<Cleanup
     } catch (error) {
       result.failed.push(`${file}: ${message(error)}`)
     }
+  }
+  if (
+    !plan.rootFiles &&
+    !result.failed.length &&
+    plan.records.some((item) => keyPath(item.dir) === keyPath(plan.root))
+  ) {
+    await migrateMetaDir(plan.root, ex.hide).catch(() => {})
   }
   if (plan.rootFiles && !result.failed.length) {
     try {
@@ -519,9 +527,11 @@ export async function removeProject(ex: Library, token: string): Promise<Cleanup
         }
       }
       // Keep the primary identity until every other owned file has been retired.
+      const rootFolder = await resolveFolderFile(plan.root)
+      const rootMeta = path.dirname(rootFolder)
       for (const file of [
-        ...now.filter((file) => file.path !== folderFile(plan.root)),
-        ...now.filter((file) => file.path === folderFile(plan.root)),
+        ...now.filter((file) => file.path !== rootFolder),
+        ...now.filter((file) => file.path === rootFolder),
       ]) {
         await safePath(plan.root, file.path)
         if ((await fingerprint(file.path)) !== file.hash) {
@@ -530,10 +540,7 @@ export async function removeProject(ex: Library, token: string): Promise<Cleanup
         await fs.unlink(file.path)
       }
       const retired = now.map((file) => file.path)
-      for (const directory of [
-        path.join(plan.root, DATA_DIR, 'projects'),
-        path.join(plan.root, DATA_DIR),
-      ]) {
+      for (const directory of [path.join(rootMeta, 'projects'), rootMeta]) {
         await removeEmptiedDir(directory, retired).catch((error) => {
           if (!missing(error)) throw error
         })
@@ -544,9 +551,11 @@ export async function removeProject(ex: Library, token: string): Promise<Cleanup
       // A late directory/permission failure must not strand unknown data beside a
       // missing identity. Restore only our verified primary, never overwrite a file.
       try {
-        const primary = plan.rootFiles.find((file) => file.path === folderFile(plan.root))
-        const copy = path.join(plan.preview.recoveryPath!, DATA_DIR, 'folder.json')
-        if (primary && !(await exists(primary.path)) && (await exists(copy))) {
+        const primary = plan.rootFiles.find((file) => path.basename(file.path) === 'folder.json')
+        const copy = primary
+          ? path.join(plan.preview.recoveryPath!, relPath(plan.root, primary.path))
+          : undefined
+        if (primary && copy && !(await exists(primary.path)) && (await exists(copy))) {
           await safePath(ex.userData, copy)
           if ((await fingerprint(copy)) !== primary.hash) throw new Error('復原副本已變更')
           const bytes = await fs.readFile(copy)

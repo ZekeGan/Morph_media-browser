@@ -15,12 +15,12 @@ import { parseQuery, type QueryField, stabilizeQuery } from '../shared/query'
 
 import {
   exists,
-  folderFile,
   keyPath,
   message,
-  projectFile,
   readFolder,
   readJson,
+  resolveFolderFile,
+  resolveProjectFile,
   safePath,
   within,
 } from './files'
@@ -156,7 +156,7 @@ export async function previewDeleteField(
       preview.skipped.push(fmt('{0}: 專案不可用，保留', ref.root))
       continue
     }
-    const file = projectFile(ref.root, ref.projectId)
+    const file = await resolveProjectFile(ref.root, ref.projectId)
     await safePath(ref.root, file)
     const { value: project, hash } = await stableRead(file, () => ex.currentProject(ref))
     const guard = { root: ref.root, path: file, hash }
@@ -235,11 +235,10 @@ export async function previewDeleteField(
     ).values(),
   ]
   for (const row of rows) {
-    await safePath(row.path, folderFile(row.path))
-    const { value: record, hash } = await stableRead(folderFile(row.path), () =>
-      readFolder(row.path)
-    )
-    const guard = { root: row.path, path: folderFile(row.path), hash }
+    const fFile = await resolveFolderFile(row.path)
+    await safePath(row.path, fFile)
+    const { value: record, hash } = await stableRead(fFile, () => readFolder(row.path))
+    const guard = { root: row.path, path: fFile, hash }
     guards.push(guard)
     const attributes = [
       ...record.attributes,
@@ -283,7 +282,7 @@ export async function previewDeleteField(
       ).length
       changes.push({ ...guard, value: { ...strip(record), revision: record.revision + 1 } })
     }
-    const backup = folderFile(row.path) + '.bak'
+    const backup = fFile + '.bak'
     if (await exists(backup)) {
       await safePath(row.path, backup)
       const { value: old, hash: backupHash } = await stableRead(backup, () => readJson(backup))

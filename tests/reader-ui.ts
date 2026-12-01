@@ -447,7 +447,7 @@ try {
   )
   // R-522: leaving saves reading prefs asynchronously without marking the status bar busy; wait for disk + snapshot.
   {
-    const file = path.join(comic, '.media-viewer', 'folder.json')
+    const file = path.join(comic, '.morph', 'folder.json')
     for (let i = 0; i < 100; i++) {
       const text = await fs.readFile(file, 'utf8').catch(() => '')
       if (text && JSON.parse(text).details?.reading?.spread === true) break
@@ -492,7 +492,7 @@ try {
   // R-522: leaving saves the place without waiting for it, and the next save carries the record's revision, so the
   // reader is opened again only once the record holds that page (and the window has the new revision).
   const savedPage = async (index: number) => {
-    const file = path.join(comic, '.media-viewer', 'folder.json')
+    const file = path.join(comic, '.morph', 'folder.json')
     for (let i = 0; i < 100; i++) {
       const text = await fs.readFile(file, 'utf8').catch(() => '')
       if (text && JSON.parse(text).details?.reading?.page === index) break

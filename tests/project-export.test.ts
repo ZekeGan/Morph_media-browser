@@ -76,9 +76,7 @@ test('a project exports to a folder with a verified manifest and imports into an
   assert.equal(manifest.kind, 'media-viewer.project-export')
   assert.equal(manifest.projectId, src.projectId)
   assert.ok(manifest.files.some((f: { path: string }) => f.path === `${DATA_DIR}/folder.json`))
-  assert.ok(
-    manifest.files.some((f: { path: string }) => /^A\/\.media-viewer\/assets\//.test(f.path))
-  )
+  assert.ok(manifest.files.some((f: { path: string }) => /^A\/\.morph\/assets\//.test(f.path)))
   assert.ok(!manifest.files.some((f: { path: string }) => f.path.endsWith('.bak')))
   // Exporting changed nothing in the project.
   assert.equal((await readFolder(src.dir)).attributes[0].value, 'kept')

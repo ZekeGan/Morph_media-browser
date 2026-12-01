@@ -8,7 +8,7 @@ import { type Attribute, DATA_DIR, validateDetails } from '../shared/model'
 import { type MetadataSourceId, sourceFamily, sourceForUrl } from '../shared/sources'
 
 import type { Explorer } from './explorer'
-import { safePath, saveFolder } from './files'
+import { migrateMetaDir, safePath, saveFolder } from './files'
 import { fetchImageUrl } from './image-url'
 import { metadata } from './metadata'
 import { sourceImageName } from './source-images'
@@ -98,6 +98,7 @@ export async function applyImageUrl(
   const item = ex.imagePreviews.get(req.token)
   if (!item || item.expires < Date.now()) throw new Error('圖片預覽已過期，請重新取得')
   const { row, record } = await ex.record(req.rowId, req.revision)
+  await migrateMetaDir(row.path, ex.library.hide)
   const assetId = randomUUID()
   const relativePath = `assets/${assetId}.${item.ext}`
   const target = path.join(row.path, DATA_DIR, relativePath)
@@ -111,7 +112,7 @@ export async function applyImageUrl(
     validateDetails(record.details)
   }
   try {
-    await saveFolder(row.path, record, req.revision)
+    await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
   } catch (e) {
     await fs.unlink(target).catch(() => {})
     throw e
@@ -191,6 +192,7 @@ export async function applyMetadata(
   const added: string[] = []
   const provider = item.preview.provider ?? 'eh'
   try {
+    await migrateMetaDir(row.path, ex.library.hide)
     // The cover, and (R-449, MusicBrainz) the album's own cover beside the version's.
     for (const [wanted, cover, name] of [
       [req.image, item.cover, provider + '-cover.'],
@@ -236,7 +238,7 @@ export async function applyMetadata(
         role: image.role,
       })
     }
-    await saveFolder(row.path, record, req.revision)
+    await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
   } catch (e) {
     for (const file of added) await fs.unlink(file).catch(() => {})
     throw e

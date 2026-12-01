@@ -37,7 +37,7 @@ import { openArchive } from './archive-foreign'
 import * as embeddedFns from './embedded-subtitles'
 import { type Explorer, SUBTITLE_EXTENSIONS } from './explorer'
 import * as streamFns from './explorer-stream'
-import { readFolder, safePath, saveFolder } from './files'
+import { migrateMetaDir, readFolder, resolveMetaDir, safePath, saveFolder } from './files'
 import { detectGame } from './game-detection'
 import {
   bundledSuggestions,
@@ -184,7 +184,7 @@ export async function dispatchRequest(
       }
       ex.checkValue(restored, record)
       record.attributes[index] = restored
-      await saveFolder(row.path, record, req.revision)
+      await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
       return ex.after(await ex.library.refreshRecord(req.rowId))
     }
     case 'removeSource': {
@@ -214,7 +214,7 @@ export async function dispatchRequest(
       }
       if (!changed) return ex.after(ex.library.snapshot())
       record.attributes = kept
-      await saveFolder(row.path, record, req.revision)
+      await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
       return ex.after(await ex.library.refreshRecord(req.rowId))
     }
     case 'batch': {
@@ -526,7 +526,7 @@ export async function dispatchRequest(
       record.details.targets ??= {}
       record.details.targets[template.id] = target
       validateDetails(record.details)
-      await saveFolder(row.path, record, req.revision)
+      await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
       break
     }
     case 'runTarget': {
@@ -746,7 +746,7 @@ export async function dispatchRequest(
       record.details.targets ??= {}
       record.details.targets[template.id] = { kind, ...target, args: [] }
       validateDetails(record.details)
-      await saveFolder(row.path, record, req.revision)
+      await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
       return ex.after(await ex.library.refreshRecord(req.rowId))
     }
     case 'keyStatus':
@@ -1021,6 +1021,7 @@ export async function dispatchRequest(
       if (req.import && !portable) {
         const row = await ex.library.checkedRow(req.rowId, true)
         const r = await readFolder(row.path)
+        await migrateMetaDir(row.path, ex.library.hide)
         const id = randomUUID()
         const relativePath = `subtitles/${id}${path.extname(file).toLowerCase()}`
         const target = path.join(row.path, DATA_DIR, relativePath)
@@ -1031,7 +1032,7 @@ export async function dispatchRequest(
         r.details.subtitles ??= []
         r.details.subtitles.push({ id, name: path.basename(file), relativePath })
         try {
-          await saveFolder(row.path, r, r.revision)
+          await saveFolder(row.path, r, r.revision, { hide: ex.library.hide })
         } catch (e) {
           await fs.unlink(target)
           throw e
@@ -1062,7 +1063,7 @@ export async function dispatchRequest(
       record.details.cellImages ??= {}
       if (req.assetId === null) delete record.details.cellImages[cell.attributeId ?? cell.cellId]
       else record.details.cellImages[cell.attributeId ?? cell.cellId] = req.assetId
-      await saveFolder(row.path, record, req.revision)
+      await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
       break
     }
     case 'deleteImage': {
@@ -1070,8 +1071,8 @@ export async function dispatchRequest(
       const { row, record } = await ex.record(req.rowId, req.revision)
       const asset = record.assets.find((a) => a.assetId === req.assetId)
       if (typeof req.assetId !== 'string' || !asset) throw new Error('圖片不存在')
-      const file = path.join(row.path, DATA_DIR, asset.relativePath)
-      await safePath(row.path, file)
+      const beforeMeta = await resolveMetaDir(row.path)
+      await safePath(row.path, path.join(beforeMeta, asset.relativePath))
       record.assets = record.assets.filter((a) => a.assetId !== req.assetId)
       const cellImages = record.details?.cellImages
       if (cellImages) {
@@ -1081,7 +1082,8 @@ export async function dispatchRequest(
       }
       if (record.details?.bannerAssetId === req.assetId) delete record.details.bannerAssetId
       if (record.details) validateDetails(record.details)
-      await saveFolder(row.path, record, req.revision)
+      await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
+      const file = path.join(row.path, DATA_DIR, asset.relativePath)
       // Only a regular file inside this folder's own assets directory that no other entry shares.
       if (!record.assets.some((a) => a.relativePath === asset.relativePath)) {
         try {
