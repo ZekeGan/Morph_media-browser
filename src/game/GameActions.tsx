@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Select, Stack, Text, TextInput } from '@mantine/core'
+import { Badge, Button, Group, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useEffect, useState } from 'react'
 
 import {
@@ -556,15 +556,26 @@ export function GameActionTargets({
   return (
     <Stack gap="sm">
       {error && (
-        <Alert color="orange" withCloseButton onClose={() => setError('')}>
-          {error}
-        </Alert>
+        <div className="ui-banner is-warning" style={{ justifyContent: 'space-between' }}>
+          <Text size="xs">{error}</Text>
+          <TipIconButton
+            label={tr('關閉')}
+            size="xs"
+            variant="subtle"
+            color="gray"
+            onClick={() => setError('')}
+          >
+            <Icon name="close" size={13} />
+          </TipIconButton>
+        </div>
       )}
 
-      <section className="settings-section game-actions-panel">
-        <Group justify="space-between" wrap="nowrap" mb="xs">
+      <section className="ui-card game-actions-panel">
+        <div className="ui-card-header">
           <Group gap={4} wrap="nowrap">
-            <Text fw={600}>{tr('遊戲頁按鈕')}</Text>
+            <Text size="sm" fw={600}>
+              {tr('遊戲頁按鈕')}
+            </Text>
             <HelpTip text={tr('點選檔設定目標，按眼睛切換遊戲頁顯示。')} />
           </Group>
           {onAddAction && (
@@ -578,136 +589,137 @@ export function GameActionTargets({
               {tr('新增操作')}
             </Button>
           )}
-        </Group>
-
-        {showAdd && onAddAction && (
-          <Stack gap={6} className="game-add-inline" mb="xs">
-            <Text size="xs" c="dimmed">
-              {tr('此操作會加入專案共用清單，其他遊戲也能使用。')}
-            </Text>
-            <NewGameAction
-              disabled={!canAddAction}
-              onAdd={(template) => {
-                onAddAction(template)
-                setShowAdd(false)
-              }}
-            />
-          </Stack>
-        )}
-
-        <Stack gap={4} className="game-action-list">
-          {activeTemplates.map((template) =>
-            renderTemplateRow(template, !isBound(template) && template.id === primaryLaunchId)
+        </div>
+        <div className="ui-card-body">
+          {showAdd && onAddAction && (
+            <Stack gap={6} className="game-add-inline" mb="xs">
+              <Text size="xs" c="dimmed">
+                {tr('此操作會加入專案共用清單，其他遊戲也能使用。')}
+              </Text>
+              <NewGameAction
+                disabled={!canAddAction}
+                onAdd={(template) => {
+                  onAddAction(template)
+                  setShowAdd(false)
+                }}
+              />
+            </Stack>
           )}
 
-          {offeredExtras.map(({ extra, label, icon, meta, canRun, tip }) => {
-            const visible = !!row.record?.details?.shownExtras?.includes(extra)
-            return (
-              <div
-                key={'extra-' + extra}
-                className={'game-action-row extra' + (visible ? '' : ' hidden-row')}
-              >
-                <div className="game-action-main">
-                  <Icon name={icon} size={15} className="game-action-icon" />
-                  <div className="game-action-info">
-                    <Text size="sm" fw={500} truncate>
-                      {label}
-                    </Text>
-                    <Text size="xs" c="dimmed" truncate>
-                      {meta}
-                    </Text>
+          <Stack gap={4} className="game-action-list">
+            {activeTemplates.map((template) =>
+              renderTemplateRow(template, !isBound(template) && template.id === primaryLaunchId)
+            )}
+
+            {offeredExtras.map(({ extra, label, icon, meta, canRun, tip }) => {
+              const visible = !!row.record?.details?.shownExtras?.includes(extra)
+              return (
+                <div
+                  key={'extra-' + extra}
+                  className={'game-action-row extra' + (visible ? '' : ' hidden-row')}
+                >
+                  <div className="game-action-main">
+                    <Icon name={icon} size={15} className="game-action-icon" />
+                    <div className="game-action-info">
+                      <Text size="sm" fw={500} truncate>
+                        {label}
+                      </Text>
+                      <Text size="xs" c="dimmed" truncate>
+                        {meta}
+                      </Text>
+                    </div>
+                    <Group gap={4} wrap="nowrap" className="game-action-controls">
+                      <TipIconButton
+                        label={tip ?? tr('測試啟動')}
+                        size="sm"
+                        variant="subtle"
+                        aria-label={tr('測試啟動 {0}', label)}
+                        disabled={disabled || !canRun}
+                        onClick={() => void run({ action: 'runExtra', rowId: row.rowId, extra })}
+                      >
+                        <Icon name="external" size={14} />
+                      </TipIconButton>
+                      <TipIconButton
+                        label={visible ? tr('目前顯示，點一下隱藏') : tr('目前隱藏，點一下顯示')}
+                        size="sm"
+                        variant="subtle"
+                        color={visible ? undefined : 'gray'}
+                        aria-label={visible ? tr('隱藏按鈕 {0}', label) : tr('顯示按鈕 {0}', label)}
+                        aria-pressed={visible}
+                        disabled={disabled || !row.record}
+                        onClick={() =>
+                          void run({
+                            action: 'actionVisible',
+                            rowId: row.rowId,
+                            revision: row.record!.revision,
+                            templateId: 'extra-' + extra,
+                            visible: !visible,
+                          })
+                        }
+                      >
+                        <Icon name={visible ? 'eye' : 'eye-off'} size={14} />
+                      </TipIconButton>
+                    </Group>
                   </div>
-                  <Group gap={4} wrap="nowrap" className="game-action-controls">
-                    <TipIconButton
-                      label={tip ?? tr('測試啟動')}
-                      size="sm"
-                      variant="subtle"
-                      aria-label={tr('測試啟動 {0}', label)}
-                      disabled={disabled || !canRun}
-                      onClick={() => void run({ action: 'runExtra', rowId: row.rowId, extra })}
-                    >
-                      <Icon name="external" size={14} />
-                    </TipIconButton>
-                    <TipIconButton
-                      label={visible ? tr('目前顯示，點一下隱藏') : tr('目前隱藏，點一下顯示')}
-                      size="sm"
-                      variant="subtle"
-                      color={visible ? undefined : 'gray'}
-                      aria-label={visible ? tr('隱藏按鈕 {0}', label) : tr('顯示按鈕 {0}', label)}
-                      aria-pressed={visible}
-                      disabled={disabled || !row.record}
+                </div>
+              )
+            })}
+          </Stack>
+
+          {extras && extras.suggestions.length > 0 && row.record && (
+            <details className="game-action-disclosure" open>
+              <summary>{tr('可快速加入（{0}）', extras.suggestions.length)}</summary>
+              <Stack gap={4} mt={6}>
+                {extras.suggestions.map((item) => (
+                  <Group
+                    key={item.name}
+                    justify="space-between"
+                    wrap="nowrap"
+                    className="game-suggestion-row"
+                  >
+                    <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
+                      <Badge
+                        size="xs"
+                        variant="light"
+                        color={item.role === 'config' ? 'blue' : 'gray'}
+                      >
+                        {item.role === 'config' ? tr('設定程式') : tr('說明書')}
+                      </Badge>
+                      <Text size="xs" className="path" truncate title={item.name}>
+                        {item.name}
+                      </Text>
+                    </Group>
+                    <Button
+                      size="compact-xs"
+                      variant="light"
+                      disabled={disabled}
+                      aria-label={tr('加入 {0}', item.name)}
                       onClick={() =>
                         void run({
-                          action: 'actionVisible',
+                          action: 'addSuggestion',
                           rowId: row.rowId,
                           revision: row.record!.revision,
-                          templateId: 'extra-' + extra,
-                          visible: !visible,
+                          name: item.name,
                         })
                       }
                     >
-                      <Icon name={visible ? 'eye' : 'eye-off'} size={14} />
-                    </TipIconButton>
+                      {tr('加入')}
+                    </Button>
                   </Group>
-                </div>
-              </div>
-            )
-          })}
-        </Stack>
+                ))}
+              </Stack>
+            </details>
+          )}
 
-        {extras && extras.suggestions.length > 0 && row.record && (
-          <details className="game-action-disclosure" open>
-            <summary>{tr('可快速加入（{0}）', extras.suggestions.length)}</summary>
-            <Stack gap={4} mt={6}>
-              {extras.suggestions.map((item) => (
-                <Group
-                  key={item.name}
-                  justify="space-between"
-                  wrap="nowrap"
-                  className="game-suggestion-row"
-                >
-                  <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
-                    <Badge
-                      size="xs"
-                      variant="light"
-                      color={item.role === 'config' ? 'blue' : 'gray'}
-                    >
-                      {item.role === 'config' ? tr('設定程式') : tr('說明書')}
-                    </Badge>
-                    <Text size="xs" className="path" truncate title={item.name}>
-                      {item.name}
-                    </Text>
-                  </Group>
-                  <Button
-                    size="compact-xs"
-                    variant="light"
-                    disabled={disabled}
-                    aria-label={tr('加入 {0}', item.name)}
-                    onClick={() =>
-                      void run({
-                        action: 'addSuggestion',
-                        rowId: row.rowId,
-                        revision: row.record!.revision,
-                        name: item.name,
-                      })
-                    }
-                  >
-                    {tr('加入')}
-                  </Button>
-                </Group>
-              ))}
-            </Stack>
-          </details>
-        )}
-
-        {unboundTemplates.length > 0 && (
-          <details className="game-action-disclosure game-unbound-group">
-            <summary>{tr('未設定的專案操作（{0}）', unboundTemplates.length)}</summary>
-            <Stack gap={4} mt={6}>
-              {unboundTemplates.map((template) => renderTemplateRow(template))}
-            </Stack>
-          </details>
-        )}
+          {unboundTemplates.length > 0 && (
+            <details className="game-action-disclosure game-unbound-group">
+              <summary>{tr('未設定的專案操作（{0}）', unboundTemplates.length)}</summary>
+              <Stack gap={4} mt={6}>
+                {unboundTemplates.map((template) => renderTemplateRow(template))}
+              </Stack>
+            </details>
+          )}
+        </div>
       </section>
     </Stack>
   )

@@ -787,7 +787,7 @@ export function FolderPanel({
             </Text>
             <Group gap="xs">
               <Button size="compact-xs" disabled={disabled} onClick={() => boundary('root')}>
-                {tr('確認為遊戲主資料夾')}
+                {tr('確認為遊戲')}
               </Button>
               <Button
                 size="compact-xs"
@@ -795,7 +795,7 @@ export function FolderPanel({
                 disabled={disabled}
                 onClick={() => boundary('not-game')}
               >
-                {tr('這不是遊戲目錄')}
+                {tr('不是遊戲')}
               </Button>
               <Button size="compact-xs" variant="subtle" onClick={() => setTab('advanced')}>
                 {tr('更多選項')}

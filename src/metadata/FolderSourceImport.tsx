@@ -1,5 +1,4 @@
 import {
-  Alert,
   Badge,
   Button,
   Checkbox,
@@ -327,519 +326,535 @@ export function FolderSourceImport({
       </div>
       {shown && (
         <>
-          <section className="settings-section source-import-panel">
-            <Stack gap="xs">
-              <form
-                className="source-search"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  if (disabled || fieldDirty || busy || !trimmed || unknownUrl) return
-                  if (detected) {
-                    if (!missingKey) void loadPreview(trimmed)
-                  } else if (chosen.length && !searching) {
-                    void search(trimmed)
-                  }
-                }}
-              >
-                <TextInput
-                  id="folder-source-search"
-                  size="xs"
-                  disabled={busy}
-                  maxLength={500}
-                  aria-label={tr('搜尋名稱或貼上網址')}
-                  placeholder={tr('輸入作品名稱、網址或 Steam App ID')}
-                  error={unknownUrl ? tr('無法辨識這個網址的來源') : undefined}
-                  rightSectionWidth={detectedName ? 94 : undefined}
-                  rightSection={
-                    detectedName ? (
-                      <Badge
-                        size="xs"
-                        color="teal"
-                        variant="light"
-                        leftSection={<Icon name="check" size={10} />}
-                      >
-                        {detectedName}
-                      </Badge>
-                    ) : undefined
-                  }
-                  value={source}
-                  onChange={(event) => {
-                    setSource(event.currentTarget.value)
-                    if (preview) setPreview(undefined)
+          <section className="ui-card source-import-panel">
+            <div className="ui-card-body">
+              <Stack gap="xs">
+                <form
+                  className="source-search"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    if (disabled || fieldDirty || busy || !trimmed || unknownUrl) return
+                    if (detected) {
+                      if (!missingKey) void loadPreview(trimmed)
+                    } else if (chosen.length && !searching) {
+                      void search(trimmed)
+                    }
                   }}
-                  className="source-search-input"
-                />
-                <Popover position="bottom-end" withArrow shadow="md" width={310}>
-                  <Popover.Target>
-                    <Button
-                      size="xs"
-                      variant="default"
-                      className="source-search-sources"
-                      color={chosen.length ? undefined : 'red'}
-                      disabled={busy}
-                      rightSection={<Icon name="chevron-down" size={12} />}
-                      aria-label={tr(
-                        '搜尋的來源：{0}',
-                        chosen.map(sourceName).join('、') || tr('未選來源')
-                      )}
-                      data-empty={chosen.length ? undefined : ''}
-                      title={chosen.map(sourceName).join('、') || tr('未選來源')}
-                    >
-                      <span className="source-search-sources-text">{chosenLabel}</span>
-                    </Button>
-                  </Popover.Target>
-                  <Popover.Dropdown className="source-search-menu">
-                    {sourceGroups.map((group) => (
-                      <div key={group.label} className="source-search-group">
-                        <Text size="xs" fw={600}>
-                          {group.label}
-                        </Text>
-                        <Group gap="xs" mt={4} mb={8}>
-                          {group.ids.map((id) => (
-                            <Checkbox
-                              key={id}
-                              size="xs"
-                              label={
-                                needsKey(id)
-                                  ? tr('{0}（需要金鑰）', sourceName(id))
-                                  : sourceName(id)
-                              }
-                              checked={chosen.includes(id)}
-                              disabled={needsKey(id)}
-                              onChange={(event) => tick(id, event.currentTarget.checked)}
-                            />
-                          ))}
-                        </Group>
-                      </div>
-                    ))}
-                    <Group gap="xs" mb={8}>
-                      {keyless.length > 0 && (
+                >
+                  <TextInput
+                    id="folder-source-search"
+                    size="xs"
+                    disabled={busy}
+                    maxLength={500}
+                    aria-label={tr('搜尋名稱或貼上網址')}
+                    placeholder={tr('輸入作品名稱、網址或 Steam App ID')}
+                    error={unknownUrl ? tr('無法辨識這個網址的來源') : undefined}
+                    rightSectionWidth={detectedName ? 94 : undefined}
+                    rightSection={
+                      detectedName ? (
+                        <Badge
+                          size="xs"
+                          color="teal"
+                          variant="light"
+                          leftSection={<Icon name="check" size={10} />}
+                        >
+                          {detectedName}
+                        </Badge>
+                      ) : undefined
+                    }
+                    value={source}
+                    onChange={(event) => {
+                      setSource(event.currentTarget.value)
+                      if (preview) setPreview(undefined)
+                    }}
+                    className="source-search-input"
+                  />
+                  <Popover position="bottom-end" withArrow shadow="md" width={310}>
+                    <Popover.Target>
+                      <Button
+                        size="xs"
+                        variant="default"
+                        className="source-search-sources"
+                        color={chosen.length ? undefined : 'red'}
+                        disabled={busy}
+                        rightSection={<Icon name="chevron-down" size={12} />}
+                        aria-label={tr(
+                          '搜尋的來源：{0}',
+                          chosen.map(sourceName).join('、') || tr('未選來源')
+                        )}
+                        data-empty={chosen.length ? undefined : ''}
+                        title={chosen.map(sourceName).join('、') || tr('未選來源')}
+                      >
+                        <span className="source-search-sources-text">{chosenLabel}</span>
+                      </Button>
+                    </Popover.Target>
+                    <Popover.Dropdown className="source-search-menu">
+                      {sourceGroups.map((group) => (
+                        <div key={group.label} className="source-search-group">
+                          <Text size="xs" fw={600}>
+                            {group.label}
+                          </Text>
+                          <Group gap="xs" mt={4} mb={8}>
+                            {group.ids.map((id) => (
+                              <Checkbox
+                                key={id}
+                                size="xs"
+                                label={
+                                  needsKey(id)
+                                    ? tr('{0}（需要金鑰）', sourceName(id))
+                                    : sourceName(id)
+                                }
+                                checked={chosen.includes(id)}
+                                disabled={needsKey(id)}
+                                onChange={(event) => tick(id, event.currentTarget.checked)}
+                              />
+                            ))}
+                          </Group>
+                        </div>
+                      ))}
+                      <Group gap="xs" mb={8}>
+                        {keyless.length > 0 && (
+                          <Button
+                            size="compact-xs"
+                            variant="subtle"
+                            onClick={() =>
+                              window.dispatchEvent(
+                                new CustomEvent('morph:open-settings', {
+                                  detail: { tab: 'keys', site: keyless[0] },
+                                })
+                              )
+                            }
+                          >
+                            {tr('設定金鑰')}
+                          </Button>
+                        )}
                         <Button
                           size="compact-xs"
                           variant="subtle"
-                          onClick={() =>
-                            window.dispatchEvent(
-                              new CustomEvent('morph:open-settings', {
-                                detail: { tab: 'keys', site: keyless[0] },
-                              })
-                            )
-                          }
+                          onClick={() => chooseSources(defaultSearchSources(kind))}
                         >
-                          {tr('設定金鑰')}
+                          {tr('還原此類型預設')}
                         </Button>
-                      )}
-                      <Button
-                        size="compact-xs"
-                        variant="subtle"
-                        onClick={() => chooseSources(defaultSearchSources(kind))}
-                      >
-                        {tr('還原此類型預設')}
-                      </Button>
-                    </Group>
-                    <div className="source-supported-footer">
-                      <Text size="xs" fw={600} c="dimmed" mb={4}>
-                        {tr('支援的網站')}
-                      </Text>
-                      <dl className="source-site-list">
-                        {[...new Set(metadataSources.map((item) => item.group))].map((group) => (
-                          <div key={group}>
-                            <dt>{tr(group)}</dt>
+                      </Group>
+                      <div className="source-supported-footer">
+                        <Text size="xs" fw={600} c="dimmed" mb={4}>
+                          {tr('支援的網站')}
+                        </Text>
+                        <dl className="source-site-list">
+                          {[...new Set(metadataSources.map((item) => item.group))].map((group) => (
+                            <div key={group}>
+                              <dt>{tr(group)}</dt>
+                              <dd>
+                                {metadataSources
+                                  .filter((item) => item.group === group)
+                                  .map((item) => item.name)
+                                  .join('、')}
+                              </dd>
+                            </div>
+                          ))}
+                          <div>
+                            <dt>{tr('經 VNDB')}</dt>
                             <dd>
-                              {metadataSources
-                                .filter((item) => item.group === group)
-                                .map((item) => item.name)
-                                .join('、')}
+                              Getchu、{tr('批評空間')}、Melonbooks、{tr('虎之穴')}、FANZA
                             </dd>
                           </div>
-                        ))}
-                        <div>
-                          <dt>{tr('經 VNDB')}</dt>
-                          <dd>
-                            Getchu、{tr('批評空間')}、Melonbooks、{tr('虎之穴')}、FANZA
-                          </dd>
-                        </div>
-                      </dl>
-                    </div>
-                  </Popover.Dropdown>
-                </Popover>
-                <Button
-                  type="submit"
-                  size="xs"
-                  loading={detected ? busy : searching}
-                  disabled={
-                    disabled ||
-                    fieldDirty ||
-                    busy ||
-                    !trimmed ||
-                    unknownUrl ||
-                    (detected ? missingKey : !chosen.length)
-                  }
-                >
-                  {detected || unknownUrl ? tr('取得預覽') : tr('搜尋')}
-                </Button>
-              </form>
-              {found && (
-                <div className="source-candidates">
-                  {found.failed.length > 0 && (
-                    <Group gap="xs" align="center" wrap="wrap">
-                      <Text size="xs" c="orange">
-                        {(() => {
-                          const names = found.failed.map(sourceName).join('、')
-                          const kinds = [
-                            ...new Set(found.failed.map((id) => found.reasons[id]).filter(Boolean)),
-                          ]
-                          const reason =
-                            kinds.length === 1
-                              ? ({
-                                  busy: tr('來源暫時忙碌'),
-                                  slow: tr('回應逾時'),
-                                  offline: tr('無法連線'),
-                                  restricted: tr('需要權限或金鑰'),
-                                  format: tr('回應格式變更'),
-                                }[kinds[0]] ?? '')
-                              : ''
-                          return reason
-                            ? tr('{0} 搜尋失敗（{1}）', names, reason)
-                            : tr('{0} 搜尋失敗', names)
-                        })()}
-                      </Text>
-                      <Button
-                        size="compact-xs"
-                        variant="subtle"
-                        disabled={disabled || fieldDirty || busy || searching || !trimmed}
-                        onClick={() => void search(trimmed)}
-                      >
-                        {tr('再試一次')}
-                      </Button>
-                    </Group>
-                  )}
-                  {!found.list.length && found.failed.length < found.asked && (
-                    <Text size="xs" c="dimmed">
-                      {tr('沒有找到結果，可以改個名稱再搜尋，或直接貼上網址。')}
-                    </Text>
-                  )}
-                  <ul>
-                    {found.list.map((item) => (
-                      <li key={item.url}>
-                        <button
-                          type="button"
-                          disabled={disabled || fieldDirty || busy}
-                          onClick={() => {
-                            setSource(item.url)
-                            void loadPreview(item.url)
-                          }}
+                        </dl>
+                      </div>
+                    </Popover.Dropdown>
+                  </Popover>
+                  <Button
+                    type="submit"
+                    size="xs"
+                    loading={detected ? busy : searching}
+                    disabled={
+                      disabled ||
+                      fieldDirty ||
+                      busy ||
+                      !trimmed ||
+                      unknownUrl ||
+                      (detected ? missingKey : !chosen.length)
+                    }
+                  >
+                    {detected || unknownUrl ? tr('取得預覽') : tr('搜尋')}
+                  </Button>
+                </form>
+                {found && (
+                  <div className="source-candidates">
+                    {found.failed.length > 0 && (
+                      <Group gap="xs" align="center" wrap="wrap">
+                        <Text size="xs" c="orange">
+                          {(() => {
+                            const names = found.failed.map(sourceName).join('、')
+                            const kinds = [
+                              ...new Set(
+                                found.failed.map((id) => found.reasons[id]).filter(Boolean)
+                              ),
+                            ]
+                            const reason =
+                              kinds.length === 1
+                                ? ({
+                                    busy: tr('來源暫時忙碌'),
+                                    slow: tr('回應逾時'),
+                                    offline: tr('無法連線'),
+                                    restricted: tr('需要權限或金鑰'),
+                                    format: tr('回應格式變更'),
+                                  }[kinds[0]] ?? '')
+                                : ''
+                            return reason
+                              ? tr('{0} 搜尋失敗（{1}）', names, reason)
+                              : tr('{0} 搜尋失敗', names)
+                          })()}
+                        </Text>
+                        <Button
+                          size="compact-xs"
+                          variant="subtle"
+                          disabled={disabled || fieldDirty || busy || searching || !trimmed}
+                          onClick={() => void search(trimmed)}
                         >
-                          <span className="candidate-title">{item.title}</span>
-                          {item.detail && <span className="candidate-detail">{item.detail}</span>}
-                          {item.adult && (
-                            <Badge variant="light" size="sm" color="red">
-                              {tr('成人')}
+                          {tr('再試一次')}
+                        </Button>
+                      </Group>
+                    )}
+                    {!found.list.length && found.failed.length < found.asked && (
+                      <Text size="xs" c="dimmed">
+                        {tr('沒有找到結果，可以改個名稱再搜尋，或直接貼上網址。')}
+                      </Text>
+                    )}
+                    <ul>
+                      {found.list.map((item) => (
+                        <li key={item.url}>
+                          <button
+                            type="button"
+                            disabled={disabled || fieldDirty || busy}
+                            onClick={() => {
+                              setSource(item.url)
+                              void loadPreview(item.url)
+                            }}
+                          >
+                            <span className="candidate-title">{item.title}</span>
+                            {item.detail && <span className="candidate-detail">{item.detail}</span>}
+                            {item.adult && (
+                              <Badge variant="light" size="sm" color="red">
+                                {tr('成人')}
+                              </Badge>
+                            )}
+                            <Badge variant="light" size="sm">
+                              {sourceName(item.provider)}
                             </Badge>
-                          )}
-                          <Badge variant="light" size="sm">
-                            {sourceName(item.provider)}
-                          </Badge>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </Stack>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </Stack>
+            </div>
           </section>
 
           {keyed &&
             (missingKey ||
               (keyed.need === 'optional' && keyStatus && !keyStatus[keyed.id]?.set)) && (
-              <Alert color={missingKey ? 'orange' : 'gray'}>
-                <Group justify="space-between" wrap="nowrap">
-                  <span>
+              <div className={`ui-banner ${missingKey ? 'is-warning' : ''}`}>
+                <Group justify="space-between" wrap="wrap" gap="xs" style={{ width: '100%' }}>
+                  <Text size="xs">
                     {missingKey
                       ? tr('{0} 需要你自己的金鑰才能查資料。', keyed.name)
                       : tr('{0} 可以加上你的金鑰：{1}', keyed.name, tr(keyed.purpose))}
-                  </span>
-                  <Button size="xs" variant="light" onClick={openKeys}>
+                  </Text>
+                  <Button size="compact-xs" variant="light" onClick={openKeys}>
                     {tr('前往設定')}
                   </Button>
                 </Group>
-              </Alert>
+              </div>
             )}
-          {importer.result && <Alert color="teal">{importer.result}</Alert>}
+          {importer.result && (
+            <div className="ui-banner is-safe">
+              <Text size="xs">{importer.result}</Text>
+            </div>
+          )}
           {preview && (
-            <section className="settings-section source-preview">
-              <div className="source-preview-head">
-                {preview.image && (
-                  <img className="metadata-cover" src={preview.image} alt={tr('可選的封面')} />
-                )}
-                <div className="source-preview-title">
-                  <Text fw={600} size="sm">
-                    {preview.title}
-                  </Text>
-                  <Text size="xs" c="dimmed" className="path">
-                    {preview.source}
-                  </Text>
+            <section className="ui-card source-preview">
+              <div className="ui-card-body">
+                <div className="source-preview-head">
                   {preview.image && (
-                    <Checkbox
-                      size="xs"
-                      mt={6}
-                      label={
-                        preview.albumImage ? tr('同時保存這個版本的封面') : tr('同時保存封面圖片')
-                      }
-                      checked={cover}
-                      onChange={(e) => setCover(e.currentTarget.checked)}
-                    />
+                    <img className="metadata-cover" src={preview.image} alt={tr('可選的封面')} />
                   )}
-                  {preview.albumImage && (
-                    <Group gap="xs" mt={4} wrap="nowrap">
-                      <img
-                        className="metadata-cover small"
-                        src={preview.albumImage}
-                        alt={tr('專輯封面')}
-                      />
+                  <div className="source-preview-title">
+                    <Text fw={600} size="sm">
+                      {preview.title}
+                    </Text>
+                    <Text size="xs" c="dimmed" className="path">
+                      {preview.source}
+                    </Text>
+                    {preview.image && (
                       <Checkbox
                         size="xs"
-                        label={tr('同時保存專輯的封面')}
-                        checked={albumCover}
-                        onChange={(e) => setAlbumCover(e.currentTarget.checked)}
+                        mt={6}
+                        label={
+                          preview.albumImage ? tr('同時保存這個版本的封面') : tr('同時保存封面圖片')
+                        }
+                        checked={cover}
+                        onChange={(e) => setCover(e.currentTarget.checked)}
                       />
-                    </Group>
-                  )}
-                </div>
-              </div>
-              {preview.versions && (
-                <Stack gap={4} mt="xs">
-                  <Select
-                    size="xs"
-                    label={tr('版本')}
-                    allowDeselect={false}
-                    disabled={disabled || busy}
-                    value={preview.version ?? ''}
-                    data={[
-                      ...preview.versions.map((version) => ({
-                        value: version.id,
-                        label: versionLabel(version),
-                      })),
-                      { value: '', label: tr('不選版本，只用專輯資料') },
-                    ]}
-                    onChange={(value) =>
-                      value !== null &&
-                      value !== (preview.version ?? '') &&
-                      void loadPreview(
-                        String(
-                          preview.values.find((v) => v.key === 'RELEASE_GROUP_URL')?.value ??
-                            preview.source
-                        ),
-                        value || null
-                      )
-                    }
-                  />
-                  {preview.versionPick === 'fallback' && !!row.contents?.audio && (
-                    <Text size="xs" c="orange">
-                      {tr(
-                        '沒有曲數與資料夾（{0} 首）相符的版本，先選了最早的正式版。',
-                        row.contents.audio
-                      )}
-                    </Text>
-                  )}
-                </Stack>
-              )}
-              {preview.related && (
-                <Alert color="blue" mt="xs" className="source-related">
-                  <Group gap="xs" justify="space-between" wrap="nowrap">
-                    <Text size="xs">
-                      {tr('VNDB 也有這部作品：{0}', preview.related.title || preview.related.url)}
-                    </Text>
-                    <Button
-                      size="compact-xs"
-                      variant="light"
-                      disabled={disabled}
-                      onClick={() => {
-                        const url = preview.related!.url
-                        setSource(url)
-                        void loadPreview(url)
-                      }}
-                    >
-                      {tr('改看 VNDB 的資料')}
-                    </Button>
-                  </Group>
-                </Alert>
-              )}
-              {importableValues.length > 0 && (
-                <div className="source-preview-fields">
-                  <div className="source-preview-fields-header">
-                    <Text size="xs" fw={600} c="dimmed">
-                      {tr('可匯入欄位 ({0}/{1})', keys.length, importableValues.length)}
-                    </Text>
-                    <Button
-                      size="compact-xs"
-                      variant="subtle"
-                      onClick={() =>
-                        setKeys(allSelected ? [] : importableValues.map((item) => item.key))
-                      }
-                    >
-                      {allSelected ? tr('取消全選') : tr('全選')}
-                    </Button>
+                    )}
+                    {preview.albumImage && (
+                      <Group gap="xs" mt={4} wrap="nowrap">
+                        <img
+                          className="metadata-cover small"
+                          src={preview.albumImage}
+                          alt={tr('專輯封面')}
+                        />
+                        <Checkbox
+                          size="xs"
+                          label={tr('同時保存專輯的封面')}
+                          checked={albumCover}
+                          onChange={(e) => setAlbumCover(e.currentTarget.checked)}
+                        />
+                      </Group>
+                    )}
                   </div>
-                  <div className="source-preview-list">
-                    {importableValues.map((v) => {
-                      const next = Array.isArray(v.value) ? v.value.join('、') : String(v.value)
-                      const existing = row.record?.attributes.find(
-                        (attribute) =>
-                          attribute.attributeId ===
-                          (preview.provider ?? 'eh') + '-' + v.key.toLowerCase()
-                      )
-                      const current = existing
-                        ? Array.isArray(existing.value)
-                          ? existing.value.join('、')
-                          : String(existing.value)
-                        : ''
-                      const same = !!existing && current === next
-                      const label = fieldLabel(v.key)
-                      return (
-                        <div
-                          key={v.key}
-                          className={'source-preview-item' + (same ? ' is-same' : '')}
-                        >
-                          <Checkbox
-                            size="xs"
-                            aria-label={label}
-                            checked={keys.includes(v.key)}
-                            onChange={(e) =>
-                              setKeys((list) =>
-                                e.currentTarget.checked
-                                  ? [...list, v.key]
-                                  : list.filter((k) => k !== v.key)
-                              )
-                            }
-                          />
-                          <div className="source-preview-item-body">
-                            <div className="source-preview-item-top">
-                              <span className="source-preview-label">{label}</span>
-                              {same && (
-                                <Badge size="xs" variant="light" color="gray">
-                                  {tr('相同')}
-                                </Badge>
+                </div>
+                {preview.versions && (
+                  <Stack gap={4} mt="xs">
+                    <Select
+                      size="xs"
+                      label={tr('版本')}
+                      allowDeselect={false}
+                      disabled={disabled || busy}
+                      value={preview.version ?? ''}
+                      data={[
+                        ...preview.versions.map((version) => ({
+                          value: version.id,
+                          label: versionLabel(version),
+                        })),
+                        { value: '', label: tr('不選版本，只用專輯資料') },
+                      ]}
+                      onChange={(value) =>
+                        value !== null &&
+                        value !== (preview.version ?? '') &&
+                        void loadPreview(
+                          String(
+                            preview.values.find((v) => v.key === 'RELEASE_GROUP_URL')?.value ??
+                              preview.source
+                          ),
+                          value || null
+                        )
+                      }
+                    />
+                    {preview.versionPick === 'fallback' && !!row.contents?.audio && (
+                      <Text size="xs" c="orange">
+                        {tr(
+                          '沒有曲數與資料夾（{0} 首）相符的版本，先選了最早的正式版。',
+                          row.contents.audio
+                        )}
+                      </Text>
+                    )}
+                  </Stack>
+                )}
+                {preview.related && (
+                  <div className="ui-banner is-info source-related" style={{ marginTop: 8 }}>
+                    <Group gap="xs" justify="space-between" wrap="wrap" style={{ width: '100%' }}>
+                      <Text size="xs">
+                        {tr('VNDB 也有這部作品：{0}', preview.related.title || preview.related.url)}
+                      </Text>
+                      <Button
+                        size="compact-xs"
+                        variant="light"
+                        disabled={disabled}
+                        onClick={() => {
+                          const url = preview.related!.url
+                          setSource(url)
+                          void loadPreview(url)
+                        }}
+                      >
+                        {tr('改看 VNDB 的資料')}
+                      </Button>
+                    </Group>
+                  </div>
+                )}
+                {importableValues.length > 0 && (
+                  <div className="source-preview-fields">
+                    <div className="source-preview-fields-header">
+                      <Text size="xs" fw={600} c="dimmed">
+                        {tr('可匯入欄位 ({0}/{1})', keys.length, importableValues.length)}
+                      </Text>
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        onClick={() =>
+                          setKeys(allSelected ? [] : importableValues.map((item) => item.key))
+                        }
+                      >
+                        {allSelected ? tr('取消全選') : tr('全選')}
+                      </Button>
+                    </div>
+                    <div className="source-preview-list">
+                      {importableValues.map((v) => {
+                        const next = Array.isArray(v.value) ? v.value.join('、') : String(v.value)
+                        const existing = row.record?.attributes.find(
+                          (attribute) =>
+                            attribute.attributeId ===
+                            (preview.provider ?? 'eh') + '-' + v.key.toLowerCase()
+                        )
+                        const current = existing
+                          ? Array.isArray(existing.value)
+                            ? existing.value.join('、')
+                            : String(existing.value)
+                          : ''
+                        const same = !!existing && current === next
+                        const label = fieldLabel(v.key)
+                        return (
+                          <div
+                            key={v.key}
+                            className={'source-preview-item' + (same ? ' is-same' : '')}
+                          >
+                            <Checkbox
+                              size="xs"
+                              aria-label={label}
+                              checked={keys.includes(v.key)}
+                              onChange={(e) =>
+                                setKeys((list) =>
+                                  e.currentTarget.checked
+                                    ? [...list, v.key]
+                                    : list.filter((k) => k !== v.key)
+                                )
+                              }
+                            />
+                            <div className="source-preview-item-body">
+                              <div className="source-preview-item-top">
+                                <span className="source-preview-label">{label}</span>
+                                {same && (
+                                  <Badge size="xs" variant="light" color="gray">
+                                    {tr('相同')}
+                                  </Badge>
+                                )}
+                              </div>
+                              {!same && (
+                                <div className="source-preview-value">
+                                  <LongValue text={next} />
+                                </div>
+                              )}
+                              {current && !same && (
+                                <div className="source-preview-old">{tr('原：{0}', current)}</div>
                               )}
                             </div>
-                            {!same && (
-                              <div className="source-preview-value">
-                                <LongValue text={next} />
-                              </div>
-                            )}
-                            {current && !same && (
-                              <div className="source-preview-old">{tr('原：{0}', current)}</div>
-                            )}
                           </div>
-                        </div>
-                      )
-                    })}
+                        )
+                      })}
+                    </div>
                   </div>
-                </div>
-              )}
-              {preview.values.find((v) => v.key === 'COVER_STATUS') && (
-                <Alert color="orange" mt="xs">
-                  {String(preview.values.find((v) => v.key === 'COVER_STATUS')!.value)}
-                </Alert>
-              )}
-              {languageNotice(preview.values.find((v) => v.key === 'LANGUAGE_NOTICE')?.value) && (
-                <Alert color="orange" mt="xs">
-                  {languageNotice(preview.values.find((v) => v.key === 'LANGUAGE_NOTICE')!.value)}
-                </Alert>
-              )}
-              {!!preview.images?.length && (
-                <details className="source-images-fold">
-                  <summary>
-                    <span>{tr('更多圖片 ({0})', preview.images.length)}</span>
-                    {images.length > 0 && (
-                      <Badge size="xs" variant="light" color="blue">
-                        {tr('已選 {0}', images.length)}
-                      </Badge>
-                    )}
-                  </summary>
-                  <div className="source-images-grid">
-                    {preview.images.map((image, index) => {
-                      const picked = images.includes(index)
-                      const label = imageLabel(image)
-                      return (
-                        <button
-                          key={index}
-                          type="button"
-                          className={'source-image-tile' + (picked ? ' picked' : '')}
-                          aria-pressed={picked}
-                          aria-label={label}
-                          onClick={() =>
-                            setImages((list) =>
-                              picked ? list.filter((i) => i !== index) : [...list, index]
-                            )
-                          }
-                        >
-                          <img src={image.image} alt="" />
-                          {picked && (
-                            <span className="source-image-check" aria-hidden="true">
-                              <Icon name="check" size={11} />
-                            </span>
-                          )}
-                          <span className="source-image-caption">{label}</span>
-                        </button>
-                      )
-                    })}
+                )}
+                {preview.values.find((v) => v.key === 'COVER_STATUS') && (
+                  <div className="ui-banner is-warning" style={{ marginTop: 8 }}>
+                    <Text size="xs">
+                      {String(preview.values.find((v) => v.key === 'COVER_STATUS')!.value)}
+                    </Text>
                   </div>
-                </details>
-              )}
-              <Text size="xs" c="dimmed" mt="xs">
-                {tr('日期依網站標示；你手動改過的欄位不會被覆蓋。')}
-                {preview.provider === 'tmdb' &&
-                  ' ' + tr('本產品使用 TMDB API，但未經 TMDB 認可或認證。')}
-                {preview.provider === 'fanza' && ' Powered by FANZA Webサービス'}
-              </Text>
-              <div className="settings-savebar source-preview-bar">
-                <Checkbox
-                  size="xs"
-                  label={tr('更新已從網站匯入的欄位')}
-                  checked={importer.replace}
-                  onChange={(event) => importer.setReplace(event.currentTarget.checked)}
-                />
-                <Group gap="xs" wrap="nowrap">
-                  <Button
+                )}
+                {languageNotice(preview.values.find((v) => v.key === 'LANGUAGE_NOTICE')?.value) && (
+                  <div className="ui-banner is-warning" style={{ marginTop: 8 }}>
+                    <Text size="xs">
+                      {languageNotice(
+                        preview.values.find((v) => v.key === 'LANGUAGE_NOTICE')!.value
+                      )}
+                    </Text>
+                  </div>
+                )}
+                {!!preview.images?.length && (
+                  <details className="source-images-fold">
+                    <summary>
+                      <span>{tr('更多圖片 ({0})', preview.images.length)}</span>
+                      {images.length > 0 && (
+                        <Badge size="xs" variant="light" color="blue">
+                          {tr('已選 {0}', images.length)}
+                        </Badge>
+                      )}
+                    </summary>
+                    <div className="source-images-grid">
+                      {preview.images.map((image, index) => {
+                        const picked = images.includes(index)
+                        const label = imageLabel(image)
+                        return (
+                          <button
+                            key={index}
+                            type="button"
+                            className={'source-image-tile' + (picked ? ' picked' : '')}
+                            aria-pressed={picked}
+                            aria-label={label}
+                            onClick={() =>
+                              setImages((list) =>
+                                picked ? list.filter((i) => i !== index) : [...list, index]
+                              )
+                            }
+                          >
+                            <img src={image.image} alt="" />
+                            {picked && (
+                              <span className="source-image-check" aria-hidden="true">
+                                <Icon name="check" size={11} />
+                              </span>
+                            )}
+                            <span className="source-image-caption">{label}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </details>
+                )}
+                <Text size="xs" c="dimmed" mt="xs">
+                  {tr('日期依網站標示；你手動改過的欄位不會被覆蓋。')}
+                  {preview.provider === 'tmdb' &&
+                    ' ' + tr('本產品使用 TMDB API，但未經 TMDB 認可或認證。')}
+                  {preview.provider === 'fanza' && ' Powered by FANZA Webサービス'}
+                </Text>
+                <div className="settings-savebar source-preview-bar">
+                  <Checkbox
                     size="xs"
-                    variant="default"
-                    disabled={busy}
-                    onClick={() => setPreview(undefined)}
-                  >
-                    {tr('取消預覽')}
-                  </Button>
-                  <Button
-                    size="xs"
-                    disabled={
-                      disabled ||
-                      fieldDirty ||
-                      (!keys.length &&
-                        !(preview.image && cover) &&
-                        !(preview.albumImage && albumCover) &&
-                        !images.length)
-                    }
-                    onClick={async () => {
-                      if (
-                        await run({
-                          action: 'metadataApply',
-                          rowId: row.rowId,
-                          revision: row.record!.revision,
-                          token: preview.token,
-                          keys,
-                          image: !!preview.image && cover,
-                          ...(preview.albumImage && albumCover ? { albumImage: true } : {}),
-                          mode: importer.replace ? 'replace' : 'fill',
-                          ...(images.length ? { images } : {}),
-                        })
-                      ) {
-                        importer.setResult(tr('已匯入選定資料，可至「資料」查看。'))
-                        setPreview(undefined)
+                    label={tr('更新已從網站匯入的欄位')}
+                    checked={importer.replace}
+                    onChange={(event) => importer.setReplace(event.currentTarget.checked)}
+                  />
+                  <Group gap="xs" wrap="nowrap">
+                    <Button
+                      size="xs"
+                      variant="default"
+                      disabled={busy}
+                      onClick={() => setPreview(undefined)}
+                    >
+                      {tr('取消預覽')}
+                    </Button>
+                    <Button
+                      size="xs"
+                      disabled={
+                        disabled ||
+                        fieldDirty ||
+                        (!keys.length &&
+                          !(preview.image && cover) &&
+                          !(preview.albumImage && albumCover) &&
+                          !images.length)
                       }
-                    }}
-                  >
-                    {tr('匯入選定資料')}
-                  </Button>
-                </Group>
+                      onClick={async () => {
+                        if (
+                          await run({
+                            action: 'metadataApply',
+                            rowId: row.rowId,
+                            revision: row.record!.revision,
+                            token: preview.token,
+                            keys,
+                            image: !!preview.image && cover,
+                            ...(preview.albumImage && albumCover ? { albumImage: true } : {}),
+                            mode: importer.replace ? 'replace' : 'fill',
+                            ...(images.length ? { images } : {}),
+                          })
+                        ) {
+                          importer.setResult(tr('已匯入選定資料，可至「資料」查看。'))
+                          setPreview(undefined)
+                        }
+                      }}
+                    >
+                      {tr('匯入選定資料')}
+                    </Button>
+                  </Group>
+                </div>
               </div>
             </section>
           )}

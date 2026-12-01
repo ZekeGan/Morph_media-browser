@@ -330,8 +330,6 @@ button.breadcrumb-current > svg { flex:none; }
 .application-settings .mantine-Tabs-tab,
 .folder-settings .mantine-Tabs-tab { flex-shrink:0; white-space:nowrap; padding-inline:10px; font-size:13px; }
 .folder-settings-intro .path { margin:0 0 8px; }
-.settings-section { border:1px solid var(--line); border-radius:8px; padding:14px; }
-.settings-section pre { max-height:280px; overflow:auto; }
 /* R-592: shared UI primitives (design guideline) — neutral cards, divider lists, low-saturation banners, and inline confirm bars. */
 .ui-card { border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; background:var(--surface); }
 .ui-card-header { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; background:var(--soft); border-bottom:1px solid var(--line); }

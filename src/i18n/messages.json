@@ -1505,12 +1505,6 @@
     "en": "Confirm as the game's main folder",
     "es": "Confirmar como carpeta principal del juego"
   },
-  "這不是遊戲": {
-    "ja": "ゲームではない",
-    "zh-CN": "这不是游戏",
-    "en": "This is not a game",
-    "es": "Esto no es un juego"
-  },
   "標記為遊戲主資料夾": {
     "ja": "ゲームのメインフォルダーにする",
     "zh-CN": "标记为游戏主文件夹",
@@ -4156,12 +4150,6 @@
     "en": "Fallback fields",
     "ja": "代替フィールド",
     "es": "Campos alternativos"
-  },
-  "這不是遊戲目錄": {
-    "zh-CN": "这不是游戏目录",
-    "en": "This is not a game folder",
-    "ja": "ゲームフォルダーではありません",
-    "es": "Esta no es una carpeta de juego"
   },
   "原作": {
     "zh-CN": "原作",

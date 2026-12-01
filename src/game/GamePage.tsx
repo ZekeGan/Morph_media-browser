@@ -123,7 +123,7 @@ export function GamePage({
                     })
                   }
                 >
-                  {tr('這不是遊戲目錄')}
+                  {tr('不是遊戲')}
                 </Button>
               </Group>
             )}

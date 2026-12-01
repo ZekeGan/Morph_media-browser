@@ -112,33 +112,11 @@ export function GameExtraSettings({
   const revision = row.record.revision
   const engines = engineComparison(row)
   return (
-    <section className="settings-section">
-      <Group justify="space-between" wrap="wrap" align="flex-start" gap="xs">
-        <div style={{ minWidth: 0, flex: '1 1 180px' }}>
-          <Text fw={600} size="sm">
-            {tr('存檔資料夾')}
-          </Text>
-          <Text size="xs" c="dimmed">
-            {extras.save === 'engine'
-              ? tr('依引擎推算（{0}）', extras.saveEngine ?? '')
-              : extras.save === 'pending'
-                ? tr('還沒有存檔（預計位置：{0}）', extras.saveEngine ?? '')
-                : extras.save === 'user'
-                  ? tr('你指定的資料夾')
-                  : tr('推算不出來；可以自己指定')}
-          </Text>
-          {engines && (
-            <Text size="xs" c={engines.differs ? 'orange' : 'dimmed'} mt={2}>
-              {tr(
-                '{0}：{1}｜本機：{2}',
-                engines.site,
-                engines.value,
-                engines.local.join('／') || tr('未偵測到')
-              )}
-              {engines.differs && ' · ' + tr('兩邊的引擎名稱不同，請確認')}
-            </Text>
-          )}
-        </div>
+    <section className="ui-card">
+      <div className="ui-card-header">
+        <Text fw={600} size="sm">
+          {tr('存檔資料夾')}
+        </Text>
         <Group gap={6} wrap="wrap">
           {extras.save !== 'none' && (
             <Button
@@ -171,7 +149,29 @@ export function GameExtraSettings({
             </Button>
           )}
         </Group>
-      </Group>
+      </div>
+      <div className="ui-card-body">
+        <Text size="xs" c="dimmed">
+          {extras.save === 'engine'
+            ? tr('依引擎推算（{0}）', extras.saveEngine ?? '')
+            : extras.save === 'pending'
+              ? tr('還沒有存檔（預計位置：{0}）', extras.saveEngine ?? '')
+              : extras.save === 'user'
+                ? tr('你指定的資料夾')
+                : tr('推算不出來；可以自己指定')}
+        </Text>
+        {engines && (
+          <Text size="xs" c={engines.differs ? 'orange' : 'dimmed'} mt={4}>
+            {tr(
+              '{0}：{1}｜本機：{2}',
+              engines.site,
+              engines.value,
+              engines.local.join('／') || tr('未偵測到')
+            )}
+            {engines.differs && ' · ' + tr('兩邊的引擎名稱不同，請確認')}
+          </Text>
+        )}
+      </div>
     </section>
   )
 }

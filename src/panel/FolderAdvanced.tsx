@@ -75,7 +75,7 @@ export function FolderBoundary({
         disabled={disabled}
         onClick={() => boundary('not-game')}
       >
-        {tool ? tr('這不是工具') : tr('這不是遊戲目錄')}
+        {tool ? tr('這不是工具') : tr('不是遊戲')}
       </Button>
     </Tooltip>
   )
@@ -130,7 +130,7 @@ export function FolderBoundary({
                   disabled={disabled}
                   onClick={() => boundary('root')}
                 >
-                  {tr('確認為遊戲主資料夾')}
+                  {tr('確認為遊戲')}
                 </Button>
               </Tooltip>
               {!row.boundary.tool && toolButton}
