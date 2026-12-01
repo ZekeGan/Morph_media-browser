@@ -1035,8 +1035,9 @@ export function Reader({
   }
   const toolButton = (tool: ReaderTool, position?: 'right') => (
     <TipIconButton
+      key={tool.icon}
       label={tool.label + (tool.key ? ' · ' + tool.key : '')}
-      tooltipProps={{ key: tool.icon, zIndex: 510, position: position }}
+      tooltipProps={{ zIndex: 510, position: position }}
       aria-label={tool.label}
       aria-pressed={tool.pressed}
       size="lg"

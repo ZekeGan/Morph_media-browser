@@ -1,6 +1,7 @@
 import { startTransition, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
+import type { ReadingPrefs } from '../shared/explorer'
 import type { Snapshot } from '../shared/model'
 
 import { keepUnchanged } from './common/keepUnchanged'
@@ -66,5 +67,23 @@ export function useSnapshot() {
   }, [])
   // Scan progress only replaces the progress part.
   const takeProgress = (progress: Snapshot['progress']) => setSnapshot((s) => ({ ...s, progress }))
-  return { snapshot, takeSnapshot, takeLater, takeProgress }
+  // Optimistically mirror a manga reading save into the current snapshot while the IPC write is in flight,
+  // so reopening the reader immediately never latches stale prefs (spread/rtl/page) and overwrites them on exit.
+  const patchReading = (rowId: string, prefs: ReadingPrefs) =>
+    setSnapshot((s) => {
+      let changed = false
+      const rows = s.rows.map((row) => {
+        if (row.rowId !== rowId || !row.record) return row
+        changed = true
+        return {
+          ...row,
+          record: {
+            ...row.record,
+            details: { schemaVersion: 1 as const, ...row.record.details, reading: prefs },
+          },
+        }
+      })
+      return changed ? { ...s, rows } : s
+    })
+  return { snapshot, takeSnapshot, takeLater, takeProgress, patchReading }
 }

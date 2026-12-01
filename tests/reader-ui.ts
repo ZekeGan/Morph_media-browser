@@ -445,6 +445,16 @@ try {
   await page.waitForFunction(() =>
     document.querySelector('.statusbar')?.textContent?.includes('就緒')
   )
+  // R-522: leaving saves reading prefs asynchronously without marking the status bar busy; wait for disk + snapshot.
+  {
+    const file = path.join(comic, '.media-viewer', 'folder.json')
+    for (let i = 0; i < 100; i++) {
+      const text = await fs.readFile(file, 'utf8').catch(() => '')
+      if (text && JSON.parse(text).details?.reading?.spread === true) break
+      await page.waitForTimeout(50)
+    }
+    await page.waitForTimeout(150)
+  }
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].maximize())
   // R-272: images never start the browser's own drag (a ghost copy that swallows the pointer), on thumbnails or pages.
   await page.evaluate(() => {

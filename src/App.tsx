@@ -52,7 +52,7 @@ interface AppSettingsStart {
 export function App() {
   useLocale()
 
-  const { snapshot, takeSnapshot, takeLater, takeProgress } = useSnapshot()
+  const { snapshot, takeSnapshot, takeLater, takeProgress, patchReading } = useSnapshot()
   const [selectedProjectId, setSelectedProjectId] = useState('')
   const [selectedRowId, setSelectedRowId] = useState<string>()
   const [isBusy, setIsBusy] = useState(false)
@@ -286,6 +286,7 @@ export function App() {
       busyRef.current = true
       setIsBusy(true)
     }
+    if (request.action === 'reading') patchReading(request.rowId, request.prefs)
     try {
       const result = await window.explorer.request(request)
       const nextSnapshot = result.snapshot
