@@ -29,11 +29,14 @@ export function SortMenu({
   const label = (field: string) => columns.find((c) => c.id === field)?.label ?? field
   const arrow = (asc: boolean) => (asc ? '↑' : '↓')
   const shown = keys.filter((k) => columns.some((c) => c.id === k.field))
+  // R-588: button shows at most 1 sort key (+N for additional keys); tooltip still lists the full order.
   const summary = !shown.length
     ? `${label('name')} ${arrow(true)}`
     : `${label(shown[0].field)} ${arrow(shown[0].asc)}` +
-      (shown[1] ? ` · ${label(shown[1].field)} ${arrow(shown[1].asc)}` : '') +
-      (shown.length > 2 ? ` +${shown.length - 2}` : '')
+      (shown.length > 1 ? ` +${shown.length - 1}` : '')
+  const fullSummary = !shown.length
+    ? `${label('name')} ${arrow(true)}`
+    : shown.map((k) => `${label(k.field)} ${arrow(k.asc)}`).join(' · ')
   const set = (next: SortKey[]) => onChange(next, foldersFirst)
   const move = (from: number, to: number) => {
     if (to < 0 || to >= shown.length || from === to) return
@@ -47,8 +50,8 @@ export function SortMenu({
   return (
     <Popover position="bottom-start" shadow="md" trapFocus>
       <Popover.Target>
-        {/* R-578: on a narrow pane only the icon shows, so the order is also a tooltip. */}
-        <Tooltip label={tr('排序：{0}', summary)} withArrow>
+        {/* R-578: on a narrow pane only the icon shows, so the full order is also a tooltip. */}
+        <Tooltip label={tr('排序：{0}', fullSummary)} withArrow>
           <Button
             className="sort-menu-button"
             size="xs"

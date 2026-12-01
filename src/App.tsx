@@ -622,13 +622,23 @@ export function App() {
           }
         }}
         title={tr('專案設定 · ') + (savedProjectForDraft?.project?.name ?? '')}
-        size="lg"
+        size="md"
       >
         {projectSettingsDraft && (
           <ProjectSettings
             key={projectSettingsDraft.projectId}
             project={projectSettingsDraft}
             root={savedProjectForDraft?.root ?? ''}
+            stats={{
+              rootRowId: (snapshot.structure ?? snapshot.rows).find(
+                (r) => r.projectId === projectSettingsDraft.projectId && r.depth === 1
+              )?.rowId,
+              folders: snapshot.rows.filter(
+                (r) => r.projectId === projectSettingsDraft.projectId && !r.stopped && !!r.record
+              ).length,
+              excluded: projectSettingsDraft.excludedRelativePaths.length,
+              fields: projectSettingsDraft.fieldBindings.length,
+            }}
             busy={isBusy}
             dirty={isProjectSettingsDirty}
             change={setProjectSettingsDraft}

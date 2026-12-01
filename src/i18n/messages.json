@@ -5207,12 +5207,6 @@
     "ja": "コンポーネントを複製",
     "es": "Duplicar componente"
   },
-  "專案設定尚未保存": {
-    "ja": "プロジェクト設定はまだ保存されていません",
-    "zh-CN": "项目设定尚未保存",
-    "en": "Project settings not saved yet",
-    "es": "Los ajustes del proyecto aún no se han guardado"
-  },
   "技術細節（原始資料）": {
     "ja": "技術的な詳細（元データ）",
     "zh-CN": "技术细节（原始数据）",
@@ -13672,5 +13666,29 @@
     "en": "Folder record is missing, but legacy .media-viewer data still exists; originals kept, please inspect first",
     "ja": "フォルダ情報が見つかりませんが、旧 .media-viewer のデータが残っています。元のファイルは保持しました。確認してから再試行してください",
     "es": "Falta el registro de la carpeta, pero aún existen datos heredados en .media-viewer; se conservan los archivos, revísalos antes de reintentar"
+  },
+  "複製路徑": {
+    "zh-CN": "复制路径",
+    "en": "Copy path",
+    "ja": "パスをコピー",
+    "es": "Copiar ruta"
+  },
+  "已收錄資料夾": {
+    "zh-CN": "已收录文件夹",
+    "en": "Indexed folders",
+    "ja": "登録フォルダ",
+    "es": "Carpetas indexadas"
+  },
+  "已排除資料夾": {
+    "zh-CN": "已排除文件夹",
+    "en": "Excluded folders",
+    "ja": "除外フォルダ",
+    "es": "Carpetas excluidas"
+  },
+  "自訂欄位": {
+    "zh-CN": "自定义字段",
+    "en": "Custom fields",
+    "ja": "カスタム項目",
+    "es": "Campos personalizados"
   }
 }

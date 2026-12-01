@@ -261,11 +261,10 @@ try {
     }
   }
   if (args.includes('--project-settings')) {
-    // The project's Backup and removal tab; "delete" also opens the delete-info step.
+    // R-589: single-page project settings; "delete" also opens the delete-info step.
     await page.getByRole('button', { name: '開啟專案 Shot', exact: true }).first().hover()
     await page.getByRole('button', { name: '專案選單 Shot', exact: true }).click()
     await page.getByRole('menuitem', { name: '專案設定', exact: true }).click()
-    await page.getByRole('tab', { name: '移除', exact: true }).click()
     if (option('project-settings') === 'delete') {
       await page.getByRole('button', { name: '刪除這個專案的資訊…', exact: true }).click()
     }

@@ -85,7 +85,6 @@ try {
   await page.getByRole('button', { name: '專案選單 Portable', exact: true }).click({ force: true })
   await page.getByRole('menuitem', { name: '專案設定', exact: true }).click()
   const projectSettings = page.getByRole('dialog', { name: '專案設定 · Portable', exact: true })
-  await projectSettings.getByRole('tab', { name: '移除', exact: true }).click()
   await projectSettings.getByRole('button', { name: '從清單移除', exact: true }).click()
   await projectSettings.waitFor({ state: 'hidden' })
   assert.equal(await page.locator('.sidebar-project').filter({ hasText: 'Portable' }).count(), 0)

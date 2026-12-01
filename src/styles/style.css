@@ -337,6 +337,20 @@ button.breadcrumb-current > svg { flex:none; }
 .source-preview .metadata-cover { max-width:140px; max-height:100px; object-fit:contain; }
 .source-preview .metadata-cover.small { max-width:64px; max-height:64px; }
 .cleanup-section .file-list { max-height:200px; }
+/* R-589: single-page compact project settings. */
+.project-settings-name-row { display:flex; align-items:flex-end; gap:8px; }
+.project-settings-name-row .mantine-TextInput-root { flex:1; min-width:0; }
+.project-settings-inline-save { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+.project-settings-path { display:flex; align-items:center; gap:8px; padding:7px 10px; border:1px solid var(--line); border-radius:var(--radius); background:var(--inset); }
+.project-settings-path-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.project-settings-stats { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
+.project-settings-stat { display:flex; flex-direction:column; gap:2px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius); background:var(--soft); }
+.project-settings-stat-value { font-size:18px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; }
+.project-settings-danger { border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+.project-settings-danger-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; }
+.project-settings-danger-row + .project-settings-danger-row { border-top:1px solid var(--line); }
+.project-settings-danger-row.is-destructive { background:color-mix(in srgb, var(--mantine-color-red-6) 6%, transparent); }
+.project-settings-danger-preview { padding:12px 14px; border-top:1px solid var(--line); background:color-mix(in srgb, var(--mantine-color-red-6) 5%, transparent); }
 /* Branches are removed from the rendered graph and layout, not merely hidden. */
 .tree-node-label { display:flex; align-items:center; gap:6px; height:100%; }
 .tree-node-label>div { flex:1; min-width:0; }

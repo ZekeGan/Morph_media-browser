@@ -228,7 +228,6 @@ try {
     await savebar.waitFor({ state: 'hidden' })
   }
   assert.equal(await page.locator('.app-toasts [data-level="error"]').count(), 0)
-  await page.getByRole('tab', { name: '移除', exact: true }).click()
   const beforeRemoval = await fs.readFile(folderFile(media), 'utf8')
   const settings = page.getByRole('dialog', { name: '專案設定 · Pending Manga', exact: true })
   // Removing from the list keeps everything; deleting info removes only this project's own info unless
