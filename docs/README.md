@@ -41,11 +41,11 @@
 - 版本階段、tag、發布：[RELEASING](architecture/RELEASING.md)、[CHANGELOG](../CHANGELOG.md)
 - 需求清單與狀態：[WORK_ITEMS](WORK_ITEMS.md)，`pnpm status` 印出狀態區塊
 
-產品邊界見 [PRODUCT](PRODUCT.md)，體驗與互動原則見 [UX_PRINCIPLES](specs/UX_PRINCIPLES.md)，找畫面可用 [畫面索引](specs/UI_SCREEN_CATALOG.md)；皆按需讀。音樂播放器等排程／未決細節見 [OPEN_DECISIONS](OPEN_DECISIONS.md)。
+產品邊界見 [PRODUCT](PRODUCT.md)，體驗與互動原則見 [UX_PRINCIPLES](specs/UX_PRINCIPLES.md)，UI 元件與樣式尺規見 [UI_RULES 設計規範](specs/UI_RULES.md#設計規範)，找畫面可用 [畫面索引](specs/UI_SCREEN_CATALOG.md)；皆按需讀。音樂播放器等排程／未決細節見 [OPEN_DECISIONS](OPEN_DECISIONS.md)。
 
 文件目錄分工：`docs/` 根目錄留入口與工作狀態；`docs/specs/` 放功能與介面規格；`docs/architecture/` 放架構、資料格式與開發流程；`docs/guides/` 放使用者與貢獻者指南；`docs/design/`、`docs/decisions/`、`docs/archive/`、`docs/history/` 為探索與歷史紀錄。
 
-使用者文件：[使用指南](guides/USER_GUIDE.zh-TW.md)（[English](guides/USER_GUIDE.md)）；資料格式：[DATA_FORMAT](architecture/DATA_FORMAT.md)；貢獻者英文概覽：[OVERVIEW](guides/OVERVIEW.md)。
+使用者文件：[使用指南](guides/USER_GUIDE.zh-TW.md)（[English](guides/USER_GUIDE.md) · [日本語](guides/USER_GUIDE.ja.md)）；資料格式：[DATA_FORMAT](architecture/DATA_FORMAT.md)；貢獻者英文概覽：[OVERVIEW](guides/OVERVIEW.md)。
 
 ## 維護分工
 

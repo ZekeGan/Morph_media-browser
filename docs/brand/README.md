@@ -1,6 +1,6 @@
 # M:orph brand assets
 
-M:orph is the product name; **Media Browser** is the subtitle and **The same collection, shown a different way.** is the tagline. The package is named `morph` (product name "Morph" for file names, because a colon cannot be used in them). The hidden `.media-viewer` folder inside managed folders is part of the portable data format, and the application's data folder in `%APPDATA%` is still `media-viewer`, so neither is renamed. The name and artwork follow the name and logo terms in [LICENSE](../../LICENSE).
+M:orph is the product name; **Media Browser** is the subtitle and **The same collection, shown a different way.** is the tagline. The package is named `morph` (product name "Morph" for file names, because a colon cannot be used in them). Managed folders store portable data in a hidden `.morph` directory and app data lives in `%APPDATA%\morph` (R-587; legacy `.media-viewer` paths are read and migrated automatically, while internal JSON `kind` identifiers keep `media-viewer.*` for format compatibility). The name and artwork follow the name and logo terms in [LICENSE](../../LICENSE).
 
 ## The mark
 

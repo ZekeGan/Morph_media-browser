@@ -7,7 +7,7 @@ M:orph (Media Browser) is a Windows-first desktop app (Electron + React + Vite, 
 ## Principles
 
 - **View only.** It never moves, renames or deletes original files just for browsing.
-- **Portable records are the source of truth.** Each managed folder keeps a `.media-viewer/folder.json`; the SQLite search index is a rebuildable copy. See [DATA_FORMAT](../architecture/DATA_FORMAT.md).
+- **Portable records are the source of truth.** Each managed folder keeps a `.morph/folder.json` (legacy `.media-viewer/` is read seamlessly and upgraded on write); the SQLite search index is a rebuildable copy. See [DATA_FORMAT](../architecture/DATA_FORMAT.md).
 - **Data and appearance are separate.** Projects define a card layout once; folders only carry data.
 - **Game roots are protected.** No records are created inside a detected game.
 - **Strict Electron boundary.** `contextIsolation` and sandbox are on, `nodeIntegration` is off (Beta versions run without the Chromium process sandbox, see decision C-149); only `main` touches the file system.
@@ -30,4 +30,4 @@ Module responsibilities: [ARCHITECTURE](../architecture/ARCHITECTURE.md#按問�
 
 ## Naming
 
-The product name is M:orph, but identifiers kept for data compatibility still say `media-viewer` (hidden `.media-viewer` folders, `kind` values, `%APPDATA%\media-viewer`).
+The product name is M:orph, with hidden `.morph` folders and `%APPDATA%\morph` (legacy `.media-viewer` paths migrate automatically, R-587); internal JSON `kind` values and custom drag MIME types keep `media-viewer` for data compatibility.
