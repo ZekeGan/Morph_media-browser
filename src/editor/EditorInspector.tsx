@@ -682,7 +682,7 @@ export function EditorInspector(props: EditorInspectorProps) {
           <section className="ui-card">
             <div className="ui-card-header">
               <Group gap={6} wrap="nowrap">
-                <Text size="sm" fw={600}>
+                <Text component="h3" size="sm" fw={600} m={0}>
                   {tr('整張卡片')}
                 </Text>
                 <Badge size="xs" variant="light" color="gray">
