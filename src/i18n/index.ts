@@ -7,6 +7,7 @@ import { getLocaleTable, loadLocaleTable } from './loader'
 
 let language: LocaleId = 'en'
 let pendingLocale: LocaleId = 'en'
+let revision = 0
 const listeners = new Set<() => void>()
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
@@ -18,6 +19,7 @@ export const currentLocale = () => language
 
 const applyLocale = (locale: LocaleId) => {
   language = locale
+  revision++
   if (typeof document !== 'undefined') document.documentElement.lang = locale
   for (const listener of listeners) listener()
 }
@@ -33,7 +35,10 @@ export function setLocale(locale: LocaleId): Promise<void> {
   })
 }
 
-export const useLocale = () => useSyncExternalStore(subscribe, currentLocale)
+export const useLocale = () => {
+  useSyncExternalStore(subscribe, () => revision)
+  return language
+}
 
 export function t(source: string, ...values: unknown[]): string {
   // Main-process messages sent with their values (R-281): translate each sentence, then fill its values in.
