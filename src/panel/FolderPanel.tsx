@@ -1094,11 +1094,12 @@ export function FolderPanel({
                       <Button
                         size="compact-xs"
                         variant="default"
+                        aria-label={tr('卡片版面配置…')}
                         disabled={busy || fieldDirty}
                         leftSection={<Icon name="layout" size={12} />}
                         onClick={() => onLayoutConfig('card')}
                       >
-                        {tr('卡片版面配置…')}
+                        {tr('配置…')}
                       </Button>
                     )}
                   </div>
@@ -1120,11 +1121,12 @@ export function FolderPanel({
                       <Button
                         size="compact-xs"
                         variant="default"
+                        aria-label={tr('詳情版面配置…')}
                         disabled={busy || fieldDirty}
                         leftSection={<Icon name="layout" size={12} />}
                         onClick={() => onLayoutConfig('panel')}
                       >
-                        {tr('詳情版面配置…')}
+                        {tr('配置…')}
                       </Button>
                     )}
                   </div>

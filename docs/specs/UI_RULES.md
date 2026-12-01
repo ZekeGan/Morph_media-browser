@@ -1,8 +1,36 @@
 # 共用 UI 規則
 
-> 最後確認：2026-12-01（R-592）。介面共用規則（狀態、焦點、說明文字、用詞、外觀與語言）。實際尺寸與色碼以 `src/styles/style.css` 與元件為準。
+> 最後確認：2026-12-01（R-596、R-597）。本頁持有跨畫面的 **UI 設計規範（尺寸密度、容器原語、按鈕字長、語意色）**、互動焦點、介面文案用詞與三主題對比度；產品哲學、心智模型與任務流見 [UX_PRINCIPLES](UX_PRINCIPLES.md)，工作區版型與手勢見 [WORKSPACE_REVISION](WORKSPACE_REVISION.md)，各頁面入口見 [畫面索引](UI_SCREEN_CATALOG.md)。實際像素與色碼以 `src/themes/themes.css` 與 `src/styles/style.css` 為準。
 
-此頁只持有跨畫面的互動原則。工作區位置／手勢只改 [WORKSPACE_REVISION](WORKSPACE_REVISION.md)，各媒體規則改專項文件；[畫面索引](UI_SCREEN_CATALOG.md) 用於找入口。現有三套主題與共用 UI 規則已定；品牌／專屬字型延後。
+## 設計規範
+
+以 R-589～R-596 確立的柔和卡片語言為全站基準。所有新增或翻新的介面皆須遵守以下七條規則，具體像素與色票統一放在 `src/themes/themes.css` 與 `src/styles/style.css`：
+
+1. **雙密度標準**
+   - **彈窗與獨立設定頁（Modal）**：主要輸入框與主按鈕用 `size="sm"`；次要按鈕、列內動作與輔助控制用 `size="xs"` 或 `size="compact-sm"`。
+   - **側欄與檢視器（專案側欄、右側詳情面板、版面編輯右側欄）**：全面緊湊密度——所有 `TextInput`、`Select`、`NumberInput`、`ColorInput`、`SegmentedControl` 一律 `size="xs"`，列內動作一律 `size="compact-xs"`；同一個側欄或檢視器內禁止混用預設 `sm`（36px）與 `xs`。
+2. **排版角色**
+   - 視窗標題由 Modal／Drawer 標題持有；區塊標題用 `Text size="sm" fw={600}`；欄位標籤與正文用 `size="sm"`（緊湊檢視器用 `size="xs"`）；輔助說明用 `size="xs" c="dimmed"`。
+   - 路徑與技術診斷文字一律加 `.path` 並附全文 Tooltip；統計數字與計數加 `font-variant-numeric: tabular-nums`。
+3. **按鈕主次與圖示**
+   - 每個操作區最多 1 個主動作（`variant="filled"`）；一般／次要動作 `variant="default"`；列內或工具列輕量動作 `variant="subtle"` 或 `variant="light"`；破壞性動作保留 `color="red"`（預覽入口 `variant="light"`，最終確認 `variant="filled"`）。
+   - 純圖示按鈕一律使用 `TipIconButton`（自帶 Tooltip 與 `aria-label`）；表單內圖示 `14–15px`，緊湊列內圖示 `12–13px`。
+4. **統一容器原語（取代舊 `.settings-section`）**
+   - 所有設定區塊、群組清單與狀態提示條共用 `src/styles/style.css` 的 `.ui-*` 原語：
+     - `.ui-card`（中性外框卡，`border: 1px solid var(--line)`、`border-radius: var(--radius)`、`background: var(--surface)`）搭配 `.ui-card-header`（`var(--soft)` 底與底線）與 `.ui-card-body`。
+     - `.ui-list` 與 `.ui-list-row`（分隔線緊湊列表，列間以 `1px solid var(--line)` 分隔，窄空間自動換行）。
+     - `.ui-banner`（`.is-safe`／`.is-info`／`.is-warning`／`.is-danger`，採 `color-mix` 6–8% 低飽和底色與柔和邊框）與 `.ui-dot`（嚴重度色點）。
+     - `.ui-confirm-bar`（行內兩步驟確認條）。
+   - 既有畫面翻新時逐步將 `.settings-section` 遷移至 `.ui-card`，不再新增 `.settings-section` 用法。
+5. **克制的語意色與確認流程**
+   - 除不可忽略的系統級錯誤外，不堆疊整塊紅／橘色 Mantine `Alert`；多分類狀態以「`.ui-dot` 色點＋輕量 `Badge`」區分。
+   - 不可逆、清除、還原或改寫資料夾身分的操作，一律使用**行內兩步驟確認**（`.ui-confirm-bar` 或預覽展開區），禁止新增原生 `window.confirm`。
+6. **視窗尺寸與長清單階梯**
+   - Modal 尺寸分級：單一簡短輸入 `sm`、單頁精巧設定 `md`（如專案設定）、多群組清單 `lg`（如問題與復原）、雙欄工作台 `xl`（如版面配置／編輯器）。
+   - 單一群組超過 5 筆時預設折疊並提供展開切換；長內容彈窗的底部主動作列固定於視窗底部，不隨內容捲動消失。
+7. **按鈕文案長度與多語系防跑版（R-596）**
+   - 按鈕只寫「動詞＋短賓語」，中文建議 **2–6 字**、英／西文盡量 **≤ 24 字元**；不得將範圍條件或解釋塞進按鈕文字，細節改放卡片副標、預覽摘要、Tooltip 或 `aria-label`。
+   - 除純圖示群組外，列內文字＋按鈕與多按鈕列（`.ui-list-row`、`.ui-confirm-bar` 等）一律允許 `flex-wrap: wrap`，並維持 `.mantine-Button-root { max-width: 100% }` 防止西文等長語系撐爆窄欄。
 
 ## 保存、焦點與狀態
 
@@ -21,8 +49,7 @@
 - 欄位或區塊的說明不佔版面：標籤後放「?」圖示，滑過顯示說明（`HelpTip`／`HelpLabel`）。表單標籤內的「?」只供滑鼠，不進入控制項的名稱；獨立標題旁的「?」可用鍵盤聚焦。
 - 會造成資料遺失的操作（移除、清除）的後果說明保持可見，不收進提示。
 - 遊戲邊界一律用旗子圖示（`BoundaryFlag`），文字只在提示中；卡片上改由類型徽章表示（R-343）。
-- 資料夾類型（R-343）：樹狀、表格與詳情面板標題的資料夾圖示換成類型圖示（遊戲、小說、漫畫、音樂、影片；一般仍是資料夾，書籍依內容分小說或漫畫）；卡片右上角一律有類型徽章（一般資料夾是資料夾圖示），滑過顯示「類型 · 自動判斷／你指定的 — 顯示資料夾內容」，點一下打開詳情面板顯示該資料夾內容（R-344，取代原本的「顯示資料夾內容」按鈕）；改類型在資料夾設定；手動選「遊戲」同時標記為遊戲主資料夾，內容直接變成遊戲畫面（R-380）。疑似遊戲用虛線徽章表示未確認。自動判斷依掃描時記下的內容（R-340），打開過的資料夾改用更精確的內容樣本。
-- 類型的自動判斷（R-387，`shared/kind.ts`）：類型有遊戲、書籍（小說或漫畫）、音樂、影片、一般。由上往下，第一個符合的算數：①使用者指定的類型；②遊戲（偵測到的或標記的遊戲資料夾）；③有影片且影片數不少於圖片數 → 影片；④音樂檔超過一半 → 音樂（cue、歌詞 lrc、播放清單 m3u／m3u8、log 不算進總數；圖片不多於音樂檔時當成封面，也不算）；⑤有 EPUB，或 TXT 佔一半以上 → 書籍；⑥沒有影片也沒有音樂，且圖片 3 張以上並超過一半、圖片檔名是頁碼（見本條末，或用漫畫閱讀器讀過（記錄裡有閱讀方向 `reading.rtl`，或舊版的 `reading.mode` 是 manga）、匯入過漫畫網站資料；上一層是音樂或影片資料夾，或資料夾名整個是 scans、scan、booklet、artwork、artworks、cover、covers、bk、ジャケット、特典、スキャン 之一、後面可接空白、底線與數字，例如「Scans 1」，不分大小寫時，圖片不算數），或有 CBZ／CBR／CB7 → 書籍（漫畫）；⑦其他 → 一般。PDF 與一般 ZIP 不決定類型；圖片和影片或音樂混放、又不符合影片或音樂的條件時，判斷不出來，算一般（例如附大量掃圖的專輯、附廣播劇音軌的漫畫）。上一層的類型只用上一層自己的檔案數量判斷，只看一層，找不到上一層的地方照原規則；只看資料夾直接包含的檔案的副檔名與數量，不開啟檔案或壓縮檔；掃描與打開資料夾用同一套計數。頁碼檔名（R-479）：純數字、p／page 前綴，或所有圖片前綴相同、尾端數字遞增（如 Pixiv 的 id_p0、id_p1）；補零不影響（01＝001＝1，可混用）；cover、credit、info 等附帶檔不列入；001a／001b 算同一頁，002-003 算跨頁；最小頁碼是 0 或 1，排序後頁碼大多連續（缺漏不超過兩成），且至少八成圖片符合同一種寫法。圖站命名（danbooru_、yande.re、konachan、gelbooru）、相機命名（IMG_、DSC_、DSCN、DSCF、DSC0…、PXL_）與日期時間（含 2024-01-02 這類只有日期的檔名）不算頁碼。不符合的圖片資料夾是一般；「匯入過」指 E-Hentai、ExHentai、Hitomi、nhentai、MangaDex、MangaUpdates 的資料（Pixiv 照檔名規則）。頁碼張數掃描時才算，只放在執行中的計數，不存檔。音樂與影片目前共用同一個內容頁，專案的類型預設版面與內容模板也共用一組（「音樂／影片」）。
+- 資料夾類型徽章與圖示（R-343）：樹狀、表格與詳情面板標題以類型圖示代表資料夾（遊戲、小說、漫畫、音樂、影片；一般仍是資料夾）；卡片右上角一律有類型徽章，點一下打開詳情面板（R-344），疑似遊戲以虛線徽章表示未確認。手動選「遊戲」同時標記為遊戲主資料夾（R-380）；自動判斷與頁碼檔名規則以 `shared/kind.ts` 為準（R-387、R-479），音樂與影片共用「音樂／影片」預設版面與內容模板。
 - 會決定「影響哪些東西」的說明（範圍、保留什麼）直接顯示在標題下方或勾選框的說明列，不收進「?」。
 
 ## 介面文字
@@ -71,33 +98,6 @@
 ## 對比度
 
 三個主題的文字與背景組合由 `tests/theme-contrast.test.ts` 檢查：一般文字至少 4.5:1（WCAG AA），強調色按鈕上的粗體文字至少 3:1。改色票時先跑這個測試。
-
-## 設計規範
-
-以 R-589～R-591 確立的柔和卡片語言為全站基準（R-592）。所有新增或翻新的介面皆須遵守以下六條規則，具體像素與色票統一放在 `src/themes/themes.css` 與 `src/styles/style.css`：
-
-1. **雙密度標準**
-   - **彈窗與獨立設定頁（Modal）**：主要輸入框與主按鈕用 `size="sm"`；次要按鈕、列內動作與輔助控制用 `size="xs"` 或 `size="compact-sm"`。
-   - **側欄與檢視器（專案側欄、右側詳情面板、版面編輯右側欄）**：全面緊湊密度——所有 `TextInput`、`Select`、`NumberInput`、`ColorInput`、`SegmentedControl` 一律 `size="xs"`，列內動作一律 `size="compact-xs"`；同一個側欄或檢視器內禁止混用預設 `sm`（36px）與 `xs`。
-2. **排版角色**
-   - 視窗標題由 Modal／Drawer 標題持有；區塊標題用 `Text size="sm" fw={600}`；欄位標籤與正文用 `size="sm"`（緊湊檢視器用 `size="xs"`）；輔助說明用 `size="xs" c="dimmed"`。
-   - 路徑與技術診斷文字一律加 `.path` 並附全文 Tooltip；統計數字與計數加 `font-variant-numeric: tabular-nums`。
-3. **按鈕主次與圖示**
-   - 每個操作區最多 1 個主動作（`variant="filled"`）；一般／次要動作 `variant="default"`；列內或工具列輕量動作 `variant="subtle"` 或 `variant="light"`；破壞性動作保留 `color="red"`（預覽入口 `variant="light"`，最終確認 `variant="filled"`）。
-   - 純圖示按鈕一律使用 `TipIconButton`（自帶 Tooltip 與 `aria-label`）；表單內圖示 `14–15px`，緊湊列內圖示 `12–13px`。
-4. **統一容器原語（取代舊 `.settings-section`）**
-   - 所有設定區塊、群組清單與狀態提示條共用 `src/styles/style.css` 的 `.ui-*` 原語：
-     - `.ui-card`（中性外框卡，`border: 1px solid var(--line)`、`border-radius: var(--radius)`、`background: var(--surface)`）搭配 `.ui-card-header`（`var(--soft)` 底與底線）與 `.ui-card-body`。
-     - `.ui-list` 與 `.ui-list-row`（分隔線緊湊列表，列間以 `1px solid var(--line)` 分隔）。
-     - `.ui-banner`（`.is-safe`／`.is-info`／`.is-warning`／`.is-danger`，採 `color-mix` 6–8% 低飽和底色與柔和邊框）與 `.ui-dot`（嚴重度色點）。
-     - `.ui-confirm-bar`（行內兩步驟確認條）。
-   - 既有畫面翻新時逐步將 `.settings-section` 遷移至 `.ui-card`，不再新增 `.settings-section` 用法。
-5. **克制的語意色與確認流程**
-   - 除不可忽略的系統級錯誤外，不堆疊整塊紅／橘色 Mantine `Alert`；多分類狀態以「`.ui-dot` 色點＋輕量 `Badge`」區分。
-   - 不可逆、清除、還原或改寫資料夾身分的操作，一律使用**行內兩步驟確認**（`.ui-confirm-bar` 或預覽展開區），禁止新增原生 `window.confirm`。
-6. **視窗尺寸與長清單階梯**
-   - Modal 尺寸分級：單一簡短輸入 `sm`、單頁精巧設定 `md`（如專案設定）、多群組清單 `lg`（如問題與復原）、雙欄工作台 `xl`（如版面配置／編輯器）。
-   - 單一群組超過 5 筆時預設折疊並提供展開切換；長內容彈窗的底部主動作列固定於視窗底部，不隨內容捲動消失。
 
 ## 共用呈現基線（可調）
 

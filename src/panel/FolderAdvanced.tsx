@@ -290,7 +290,7 @@ export function FolderAdvanced({
                         )
                       }
                     >
-                      {tr('這筆是副本，另配新 ID')}
+                      {tr('另配新 ID')}
                     </Button>
                   )}
                   {row.error && !row.duplicate && !isNewerFormat(row.error) && (
@@ -302,7 +302,7 @@ export function FolderAdvanced({
                         setConfirmAction((current) => (current === 'restore' ? null : 'restore'))
                       }
                     >
-                      {tr('從上一版備份恢復')}
+                      {tr('從備份恢復')}
                     </Button>
                   )}
                 </Group>
@@ -422,7 +422,7 @@ export function FolderAdvanced({
                 disabled={busy || fieldDirty || row.readonly}
                 onClick={() => void previewCleanup('folder')}
               >
-                {tr('預覽清除此資料夾資料')}
+                {tr('清除此資料夾…')}
               </Button>
               {/* R-464: this folder and every folder below it (another project's root inside is left alone). */}
               <Button
@@ -432,7 +432,7 @@ export function FolderAdvanced({
                 disabled={busy || fieldDirty || row.readonly}
                 onClick={() => void previewCleanup('tree')}
               >
-                {tr('預覽清除此資料夾與底下所有資料夾的資料')}
+                {tr('清除含子資料夾…')}
               </Button>
               {!!row.record?.projectOverrides[row.projectId]?.length && (
                 <Button
@@ -442,7 +442,7 @@ export function FolderAdvanced({
                   disabled={busy || fieldDirty}
                   onClick={() => void previewCleanup('private')}
                 >
-                  {tr('只清除這個專案的資訊')}
+                  {tr('只清此專案…')}
                 </Button>
               )}
             </Group>
@@ -525,7 +525,7 @@ export function FolderAdvanced({
                       }
                     }}
                   >
-                    {tr('確認清除列出的 M:orph 資訊')}
+                    {tr('確認清除')}
                   </Button>
                 </Group>
               </Stack>

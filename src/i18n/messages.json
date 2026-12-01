@@ -287,12 +287,6 @@
     "en": "Issues and recovery",
     "es": "Problemas y recuperación"
   },
-  "重新掃描並重建列表": {
-    "ja": "再スキャンして一覧を更新",
-    "zh-CN": "重新扫描并重建列表",
-    "en": "Rescan and rebuild list",
-    "es": "Volver a escanear y reconstruir la lista"
-  },
   "預覽：你的檔案不會被刪": {
     "ja": "消去プレビュー：元のメディアは削除されません",
     "zh-CN": "预览：你的文件不会被删",
@@ -346,12 +340,6 @@
     "zh-CN": "清除后继续记录这个文件夹",
     "en": "Keep recording this folder after clearing",
     "es": "Seguir registrando esta carpeta tras limpiarla"
-  },
-  "確認清除列出的 M:orph 資訊": {
-    "ja": "一覧の M:orph の情報を消去する",
-    "zh-CN": "确认清除列出的 M:orph 信息",
-    "en": "Confirm clearing the listed M:orph info",
-    "es": "Confirmar el borrado de la información de M:orph indicada"
   },
   "應用程式設定": {
     "ja": "アプリ設定",
@@ -1553,18 +1541,6 @@
     "en": "Clear M:orph's info from this folder",
     "es": "Borrar la información de M:orph de esta carpeta"
   },
-  "預覽清除此資料夾資料": {
-    "ja": "このフォルダーの消去をプレビュー",
-    "zh-CN": "预览清除此文件夹数据",
-    "en": "Preview folder data cleanup",
-    "es": "Previsualizar limpieza de datos de carpeta"
-  },
-  "只清除這個專案的資訊": {
-    "ja": "このプロジェクトだけの情報を消去",
-    "zh-CN": "只清除此项目的信息",
-    "en": "Clear only this project's own info",
-    "es": "Borrar solo la información propia de este proyecto"
-  },
   "清理預覽": {
     "ja": "消去プレビュー",
     "zh-CN": "清理预览",
@@ -1643,23 +1619,11 @@
     "en": "Is this a copied folder? Both keep their info and are separate from now on.",
     "es": "¿Es una carpeta copiada? Las dos conservan su información y desde ahora son independientes."
   },
-  "這筆是副本，另配新 ID": {
-    "ja": "コピーとして新しいIDを割り当て",
-    "zh-CN": "这笔是副本，另配新 ID",
-    "en": "Assign a new ID to this copy",
-    "es": "Asignar otro ID a esta copia"
-  },
   "從上一個有效備份恢復？原檔會保留。": {
     "ja": "直前の有効なバックアップから復元しますか？元のファイルは保持されます。",
     "zh-CN": "从上一个有效备份恢复？原档会保留。",
     "en": "Restore the last valid backup? Original files will be preserved.",
     "es": "¿Restaurar la última copia válida? Se conservarán los originales."
-  },
-  "從上一版備份恢復": {
-    "ja": "直前のバックアップから復元",
-    "zh-CN": "从上一版备份恢复",
-    "en": "Restore previous backup",
-    "es": "Restaurar copia anterior"
   },
   "按鈕文字": {
     "zh-CN": "按钮文字",
@@ -12623,12 +12587,6 @@
     "ja": "これはプロジェクトのルートフォルダーです。プロジェクト全体の情報を消すには、プロジェクトの「完全に削除」を使ってください",
     "es": "Esta es la carpeta raíz del proyecto; para borrar todo el proyecto, usa Eliminar por completo en el proyecto"
   },
-  "預覽清除此資料夾與底下所有資料夾的資料": {
-    "zh-CN": "预览清除此文件夹与下面所有文件夹的数据",
-    "en": "Preview clearing this folder and every folder below it",
-    "ja": "このフォルダーと配下のすべてのフォルダーのデータ削除をプレビュー",
-    "es": "Previsualizar la limpieza de esta carpeta y de todas las que contiene"
-  },
   "移除此資料夾與底下所有資料夾的資訊與圖片（底下另一個專案的根目錄保留）": {
     "zh-CN": "移除此文件夹与下面所有文件夹的信息与图片（下面另一个项目的根目录保留）",
     "en": "Removes the information and pictures of this folder and every folder below it (another project's root folder below it is kept)",
@@ -13762,5 +13720,53 @@
     "en": "Show less",
     "ja": "折りたたむ",
     "es": "Mostrar menos"
+  },
+  "不是遊戲": {
+    "zh-CN": "不是游戏",
+    "en": "Not a game",
+    "ja": "ゲームではない",
+    "es": "No es un juego"
+  },
+  "確認清除": {
+    "zh-CN": "确认清除",
+    "en": "Confirm clear",
+    "ja": "消去を実行",
+    "es": "Confirmar borrado"
+  },
+  "另配新 ID": {
+    "zh-CN": "另配新 ID",
+    "en": "Assign new ID",
+    "ja": "新 ID を割当",
+    "es": "Asignar nuevo ID"
+  },
+  "從備份恢復": {
+    "zh-CN": "从备份恢复",
+    "en": "Restore backup",
+    "ja": "バックアップから復元",
+    "es": "Restaurar copia"
+  },
+  "清除此資料夾…": {
+    "zh-CN": "清除此文件夹…",
+    "en": "Clear folder…",
+    "ja": "このフォルダー…",
+    "es": "Limpiar carpeta…"
+  },
+  "清除含子資料夾…": {
+    "zh-CN": "清除含子文件夹…",
+    "en": "Clear with subfolders…",
+    "ja": "配下も含めて…",
+    "es": "Limpiar subcarpetas…"
+  },
+  "只清此專案…": {
+    "zh-CN": "只清此项目…",
+    "en": "This project only…",
+    "ja": "このプロジェクトのみ…",
+    "es": "Solo este proyecto…"
+  },
+  "配置…": {
+    "zh-CN": "配置…",
+    "en": "Configure…",
+    "ja": "設定…",
+    "es": "Configurar…"
   }
 }

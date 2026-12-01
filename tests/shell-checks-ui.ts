@@ -142,7 +142,7 @@ try {
   await evidenceToggle.click()
   assert.equal(await evidenceToggle.getAttribute('aria-expanded'), 'true')
   await problemsDialog
-    .getByRole('button', { name: /^確認為遊戲主資料夾/ })
+    .getByRole('button', { name: /^確認為遊戲/ })
     .first()
     .click()
   await problemsDialog.getByText('待確認的遊戲', { exact: true }).waitFor({ state: 'detached' })

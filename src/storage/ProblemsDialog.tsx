@@ -257,7 +257,7 @@ export function ProblemsDialog({
             )}
           </div>
           {actions && (
-            <Group gap="xs" wrap="nowrap" className="problems-row-actions">
+            <Group gap="xs" wrap="wrap" className="problems-row-actions">
               {actions}
             </Group>
           )}
@@ -516,7 +516,7 @@ export function ProblemsDialog({
                           setConfirmKey((current) => (current === row.rowId ? null : row.rowId))
                         }
                       >
-                        {tr('這筆是副本，另配新 ID')}
+                        {tr('另配新 ID')}
                       </Button>,
                       {
                         prompt: tr('確定這是複製出來的資料夾？兩邊的資料都保留，之後各自獨立。'),
@@ -543,7 +543,7 @@ export function ProblemsDialog({
                           setConfirmKey((current) => (current === row.rowId ? null : row.rowId))
                         }
                       >
-                        {tr('從上一版備份恢復')}
+                        {tr('從備份恢復')}
                       </Button>,
                       {
                         prompt: tr('從上一個有效備份恢復？原檔會保留。'),
@@ -604,7 +604,7 @@ export function ProblemsDialog({
                             })
                           }
                         >
-                          {tr('確認為遊戲主資料夾')}
+                          {tr('確認為遊戲')}
                         </Button>
                         <Button
                           size="compact-sm"
@@ -619,7 +619,7 @@ export function ProblemsDialog({
                             })
                           }
                         >
-                          {tr('這不是遊戲目錄')}
+                          {tr('不是遊戲')}
                         </Button>
                       </>
                     ),
@@ -691,7 +691,7 @@ export function ProblemsDialog({
             loading={busy}
             onClick={() => void act({ action: 'scan' })}
           >
-            {tr('重新掃描並重建列表')}
+            {tr('重新掃描')}
           </Button>
         </div>
       </div>

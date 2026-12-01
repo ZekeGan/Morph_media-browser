@@ -718,7 +718,7 @@ export function App() {
                 }
               }}
             >
-              {tr('確認清除列出的 M:orph 資訊')}
+              {tr('確認清除')}
             </Button>
           </Stack>
         )}
