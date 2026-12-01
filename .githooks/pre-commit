@@ -12,14 +12,8 @@ else
     pnpm exec eslint $lint_files
   fi
 fi
-# UI tests must not look for buttons or text the app no longer has (about 0.3 s).
-node scripts/check-ui-names.mjs
-# Interface text goes through translation; main-process messages without a key may not grow (R-277).
-node scripts/check-i18n.mjs
-# The renderer, shared logic and main process do not import across their layers (R-248).
-node scripts/check-layers.mjs
-# Every source file belongs to an area in docs/areas.json, and the tests it names exist.
-node scripts/areas.mjs check
+# Shared static checks (UI names, i18n, layers, areas, doc file refs, unused i18n keys).
+node scripts/check-static.mjs
 docs=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.md$' || true)
 if [ -n "$docs" ]; then
   node scripts/check-docs.mjs $docs

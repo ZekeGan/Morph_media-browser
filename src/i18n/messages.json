@@ -3839,12 +3839,6 @@
     "ja": "配置",
     "es": "Alineación"
   },
-  "長文字換行顯示": {
-    "zh-CN": "长文本换行显示",
-    "en": "Wrap long text",
-    "ja": "長い文字を折り返す",
-    "es": "Ajustar texto largo"
-  },
   "沒有權限完成這個操作": {
     "zh-CN": "没有权限完成这个操作",
     "en": "You do not have permission for this operation",
@@ -6532,12 +6526,6 @@
     "en": "Hide when empty",
     "ja": "値がないときは隠す",
     "es": "Ocultar si está vacío"
-  },
-  "其他選項": {
-    "zh-CN": "其他选项",
-    "en": "More options",
-    "ja": "その他のオプション",
-    "es": "Más opciones"
   },
   "點選畫布上的組件，就能在這裡調整內容與樣式。": {
     "zh-CN": "点选画布上的组件，就能在这里调整内容与样式。",
@@ -11117,12 +11105,6 @@
     "ja": "{0} 曲",
     "es": "{0} pistas"
   },
-  "已用這張專輯取代播放佇列（原本 {0} 項）": {
-    "zh-CN": "已用这张专辑取代播放队列（原本 {0} 项）",
-    "en": "The play queue is now this album (it had {0} items)",
-    "ja": "再生キューをこのアルバムに置き換えました（元は {0} 件）",
-    "es": "La cola de reproducción ahora es este álbum (tenía {0} elementos)"
-  },
   "第 {0} 片": {
     "zh-CN": "第 {0} 张",
     "en": "Disc {0}",
@@ -11338,12 +11320,6 @@
     "en": "The comic archive reading record is not valid",
     "ja": "漫画アーカイブの閲覧記録が正しくありません",
     "es": "El registro de lectura del archivo de cómic no es válido"
-  },
-  "內容過高時自動加高": {
-    "zh-CN": "内容过高时自动加高",
-    "en": "Grow when content is too tall",
-    "ja": "内容が高いとき自動で高くする",
-    "es": "Crecer si el contenido es alto"
   },
   "最多加高幾列": {
     "zh-CN": "最多加高几行",
@@ -12442,18 +12418,6 @@
     "en": "Details: the page a comic was read to",
     "ja": "詳細：マンガの読んだページ",
     "es": "Detalles: página hasta la que se leyó el cómic"
-  },
-  "詳情：播放影片，影片中斷過時改為繼續觀看": {
-    "zh-CN": "详情：播放视频，视频中断过时改为继续观看",
-    "en": "Details: play the videos, or continue watching one left partway",
-    "ja": "詳細：動画を再生（途中のものがあれば続きを再生）",
-    "es": "Detalles: reproducir los vídeos o seguir viendo uno a medias"
-  },
-  "詳情：繼續閱讀或開始閱讀": {
-    "zh-CN": "详情：继续阅读或开始阅读",
-    "en": "Details: continue or start reading",
-    "ja": "詳細：続きを読む／読み始める",
-    "es": "Detalles: seguir o empezar a leer"
   },
   "專輯名稱": {
     "zh-CN": "专辑名称",

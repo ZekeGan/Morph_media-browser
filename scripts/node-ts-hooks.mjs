@@ -86,7 +86,7 @@ registerHooks({
     return nextResolve(specifier, context)
   },
   load(url, context, nextLoad) {
-    if (url.startsWith('file:') && url.endsWith('.json')) {
+    if (url.startsWith('file:') && url.endsWith('.json') && !url.includes('/node_modules/')) {
       const raw = readFileSync(fileURLToPath(url), 'utf8')
       const parsed = JSON.parse(raw)
       const named =

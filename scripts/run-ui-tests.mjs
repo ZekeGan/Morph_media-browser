@@ -73,10 +73,15 @@ const buildInputs = [
 const builtAt = newestMtime('out/main') && newestMtime('out/renderer') ? newestMtime('out') : 0
 if (!builtAt || buildInputs.some((path) => newestMtime(path) > builtAt)) {
   console.log(
-    `Build is ${builtAt ? 'older than the sources' : 'missing'}; running pnpm build first.`
+    `Build is ${builtAt ? 'older than the sources' : 'missing'}; running typecheck and build first.`
   )
   const started = Date.now()
-  const build = spawnSync('pnpm', ['build'], { encoding: 'utf8', shell: true })
+  const tscBin = resolve('node_modules/typescript/bin/tsc')
+  const viteBin = resolve('node_modules/electron-vite/bin/electron-vite.js')
+  let build = spawnSync(process.execPath, [tscBin, '--noEmit'], { encoding: 'utf8' })
+  if (build.status === 0) {
+    build = spawnSync(process.execPath, [viteBin, 'build'], { encoding: 'utf8' })
+  }
   if (build.status !== 0) {
     console.log(
       plain((build.stdout ?? '') + (build.stderr ?? ''))
@@ -84,7 +89,7 @@ if (!builtAt || buildInputs.some((path) => newestMtime(path) > builtAt)) {
         .slice(-60)
         .join('\n')
     )
-    console.log('pnpm build failed; UI tests not run.')
+    console.log('Build failed; UI tests not run.')
     process.exit(1)
   }
   console.log(`Built in ${Math.round((Date.now() - started) / 1000)}s.`)
@@ -162,16 +167,20 @@ const results = []
 // A test that has not finished in UI_TEST_TIMEOUT seconds (default 240; the slowest normally takes under a minute)
 // is stuck, usually on a prompt nobody answers: it is stopped, reported as TIMEOUT and not run again.
 const limit = Number(process.env.UI_TEST_TIMEOUT || 240) * 1000
-const tsxCli = resolve('node_modules/tsx/dist/cli.mjs')
+const tsHook = './scripts/node-ts-hooks.mjs'
 const execute = (name, workerId = 0) =>
   new Promise((resolveRun) => {
     let stdout = ''
     let stderr = ''
     let timedOut = false
-    const child = spawn(process.execPath, [tsxCli, `tests/${name}.ts`], {
-      env: { ...process.env, UI_TEST_WORKER: String(workerId) },
-      detached: process.platform !== 'win32',
-    })
+    const child = spawn(
+      process.execPath,
+      ['--experimental-transform-types', '--import', tsHook, `tests/${name}.ts`],
+      {
+        env: { ...process.env, UI_TEST_WORKER: String(workerId) },
+        detached: process.platform !== 'win32',
+      }
+    )
     child.stdout.on('data', (chunk) => {
       stdout += String(chunk)
     })

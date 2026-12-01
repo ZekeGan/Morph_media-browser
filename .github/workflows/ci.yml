@@ -22,6 +22,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
+      - run: node scripts/check-static.mjs
       - run: pnpm test
 
   # R-220 step 1: the data tests on macOS show which code assumes Windows (paths, attributes, shell). Informational
