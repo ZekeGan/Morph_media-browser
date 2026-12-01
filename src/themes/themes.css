@@ -50,7 +50,7 @@ button, input, select, textarea { font-family: inherit; }
 .window-controls { border-left: 1px solid var(--line); }
 .window-controls button { display: grid; place-items: center; }
 .folder-card, .sidebar-project, .home-projects > button, .home-empty, .sidebar-section, .search-launcher,
-.media-thumbnail, .card-display-section, .display-summary, .palette-data-group, .video-tile { border-radius: var(--radius); }
+.media-thumbnail, .video-tile { border-radius: var(--radius); }
 .sidebar-project.selected, .folder-card.selected { color: var(--selected-text); }
 .sidebar-project.selected:hover { background: var(--selected); }
 .center-mode .mantine-SegmentedControl-label { display: flex; gap: 6px; align-items: center; }

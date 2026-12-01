@@ -29,13 +29,7 @@
     flex: 1 1 auto;
 }
 
-.media-toolbar-controls {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-}
-
+.media-toolbar-controls,
 .media-toolbar-view-group {
     display: flex;
     align-items: center;
@@ -384,6 +378,8 @@
     flex-direction: column;
     background: var(--panel);
     border-left: 1px solid var(--line);
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 .media-queue-slot {
@@ -562,13 +558,6 @@
     opacity: 1;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .media-viewer-layout>.media-queue-slot.queue-edge,
-    .media-viewer-layout>.media-queue-slot.queue-edge>.media-queue {
-        transition: none;
-    }
-}
-
 .media-viewer-content>.video-viewer {
     height: 100%;
     display: flex;
@@ -697,12 +686,6 @@
     padding-right: 32px;
 }
 
-.card-inline-controls {
-    align-items: center;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-}
-
 .card-inline-controls .mantine-NumberInput-root {
     display: flex;
     align-items: center;
@@ -730,17 +713,6 @@
 @media(max-width:800px) {
     .reader-embedded .reader-info>span:last-child {
         display: none;
-    }
-}
-
-@media(prefers-reduced-motion:reduce) {
-    .game-action-item {
-        animation: none;
-        transition: none;
-    }
-
-    .media-queue-slot {
-        transition: none;
     }
 }
 
@@ -776,6 +748,7 @@
     inset: 0;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
 }
 
 .global-playback>header {
@@ -786,6 +759,7 @@
     min-height: 48px;
     background: var(--panel);
     touch-action: none;
+    user-select: none;
 }
 
 .global-playback>header strong {
@@ -809,21 +783,25 @@
 }
 
 .playback-layout>aside {
+    position: absolute;
+    right: 0;
+    top: 48px;
+    bottom: 0;
     width: min(340px, 40vw);
     padding: 8px;
     display: flex;
     flex-direction: column;
     overflow: auto;
+    background: var(--panel);
     border-left: 1px solid var(--line);
+    z-index: 1;
+    transform: translateX(100%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform .18s ease, opacity .18s ease;
 }
 
-.playback-tabs {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-}
-
+.playback-tabs,
 .playback-tabs>.mantine-Tabs-panel {
     flex: 1;
     min-height: 0;
@@ -835,6 +813,8 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 .playback-items>div {
@@ -918,8 +898,7 @@
     min-height: 0;
 }
 
-.playback-mini .video-controls,
-.playback-mini .video-filename {
+.playback-mini .video-controls {
     display: none;
 }
 
@@ -927,47 +906,14 @@
     transition: left .18s ease, top .18s ease;
 }
 
-@media(prefers-reduced-motion:reduce) {
-    .playback-mini {
-        transition: none;
-    }
-}
-
 .playback-mini footer .mantine-Slider-track::before {
     background: color-mix(in srgb, var(--muted) 32%, var(--viewer-bg));
-}
-
-.global-playback>header {
-    user-select: none;
-}
-
-.playback-full {
-    overflow: hidden;
-}
-
-.playback-layout>aside {
-    position: absolute;
-    right: 0;
-    top: 48px;
-    bottom: 0;
-    background: var(--panel);
-    z-index: 1;
-    transform: translateX(100%);
-    opacity: 0;
-    pointer-events: none;
-    transition: transform .18s ease, opacity .18s ease;
 }
 
 .playback-layout>aside.playback-queue-open {
     transform: translateX(0);
     opacity: 1;
     pointer-events: auto;
-}
-
-@media(prefers-reduced-motion:reduce) {
-    .playback-layout>aside {
-        transition: none;
-    }
 }
 
 .gallery-tile.picked,
@@ -1257,25 +1203,9 @@
     width: 100%;
 }
 
-@container center (max-width: 620px) {
-    .card-display-summary {
-        display: none;
-    }
-}
-
 .panel-scrim {
     display: none;
-}
-
-@media (max-width: 1100px) {
-    /* The content panel overlays the folder list on narrow windows: dim what it covers and let a click dismiss it. */
-    .panel-scrim {
-        display: block;
-        position: absolute;
-        inset: 0;
-        z-index: 4;
-        background: var(--overlay);
-    }
+    animation: fade-in var(--motion) var(--ease);
 }
 
 .empty-folder small {
@@ -1298,8 +1228,12 @@
         display: inline-flex;
     }
 
-    /* A lighter veil: enough to show the center is inactive, not enough to hide it. */
+    /* The content panel overlays the folder list on narrow windows: a light veil dims what it covers and dismisses on click. */
     .panel-scrim {
+        display: block;
+        position: absolute;
+        inset: 0;
+        z-index: 4;
         background: color-mix(in srgb, var(--overlay) 60%, transparent);
     }
 }
@@ -1317,26 +1251,25 @@
 .kind-batch-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .kind-batch-bar .mantine-Select-root { width: 150px; }
 .folder-card.marked, .folder-table tr.marked { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--selected); }
-.folder-card, .folder-table tr { user-select: none; }
+.folder-table tr { user-select: none; }
 
-/* The kind badge (R-344) sits in the card's corner and opens the right panel for it. */
-.folder-card { position: relative; }
-.row-info { margin-left: 8px; padding: 2px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; vertical-align: middle; opacity: 0; }
+.row-info, .folder-table th .column-hide { padding: 2px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity var(--motion-fast) var(--ease); }
+.row-info { margin-left: 8px; vertical-align: middle; }
 .folder-table tr:hover .row-info, .folder-table tr:focus-within .row-info, .row-info:focus-visible { opacity: 1; }
-.row-info:hover { color: var(--text); background: var(--soft); }
+.row-info:hover, .folder-table th .column-hide:hover { color: var(--text); background: var(--soft); }
 .panel-switch-alert { margin-bottom: 10px; }
 @media (hover: none) { .row-info { opacity: 1; } }
 
 .content-switch-label { display: inline-flex; align-items: center; gap: 5px; }
-.file-overview-group { grid-column: 1 / -1; text-align: left; border: 0; background: transparent; color: var(--text); font-size: 12px; font-weight: 600; padding: 4px 0; cursor: pointer; }
+.file-overview-group { grid-column: 1 / -1; align-self: end; margin-bottom: 8px; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font-size: 12px; font-weight: 600; padding: 4px 0 6px; cursor: pointer; }
 .file-overview-group:disabled { cursor: default; color: var(--muted); }
 .file-overview-group:not(:disabled):hover { text-decoration: underline; }
 
 /* One toolbar for both views, so the same controls stay in the same places.
    Left: content switch, view mode, tools of the current view. Right: scope, extras, folder settings. */
-.workspace-toolbar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px 10px; padding: 6px 10px; min-height: 48px; }
 .workspace-toolbar .toolbar-left { flex: 0 0 auto; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px 8px; min-width: 0; }
 .workspace-toolbar .toolbar-right { flex: 0 0 auto; display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
+.workspace-file-tools { padding: 8px; border-bottom: 1px solid var(--line); }
 .workspace-file-tools, .workspace-file-scope { display: flex; align-items: center; gap: 6px 8px; min-width: 0; }
 .workspace-toolbar .mantine-Input-input { height: 30px; min-height: 30px; font-size: 12px; }
 .workspace-toolbar .mantine-SegmentedControl-label { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; }
@@ -1355,25 +1288,20 @@
 .folder-details-full dd { flex-wrap: wrap; }
 .folder-details-full dd > span { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 
-/* Table column drag: the dragged column dims, the drop line fades in, the moved column flashes once. */
-.folder-table th { padding-right: 26px; }
-/* The sort/drag button covers the whole header cell (the hide button and the resizer stay on top of it), so a
+/* Table column drag: the dragged column dims, the drop line fades in, the moved column flashes once.
+   The sort/drag button covers the whole header cell (the hide button and the resizer stay on top of it), so a
    column can be picked up anywhere on its header, not only on its text. */
 .folder-table th .column-head { display: block; box-sizing: border-box; width: calc(100% + 36px); margin: -10px -26px -10px -10px; padding: 10px 26px 10px 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; }
 .folder-table th .column-head:disabled { cursor: default; }
 .folder-table th.column-dragging { opacity: 0.45; }
-.folder-table th.column-insert-before::before, .folder-table th.column-insert-after::after { width: 3px; animation: column-insert-in 0.12s ease-out; }
 @keyframes column-insert-in { from { opacity: 0; transform: scaleY(0.6); } to { opacity: 1; transform: none; } }
 .folder-table th.column-dropped { animation: column-dropped 0.7s ease-out; }
 @keyframes column-dropped { from { background: color-mix(in srgb, var(--accent) 35%, transparent); } to { background: transparent; } }
-.folder-table th .column-hide { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); padding: 2px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; opacity: 0; }
+.folder-table th .column-hide { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
 .folder-table th:hover .column-hide, .folder-table th .column-hide:focus-visible { opacity: 1; }
-.folder-table th .column-hide:hover { color: var(--text); background: var(--soft); }
-@media (prefers-reduced-motion: reduce) { .folder-table th.column-dropped, .folder-table th.column-insert-before::before, .folder-table th.column-insert-after::after { animation: none; } }
 
-/* Files view: air between list rows and between groups. */
+/* Files view: air between list rows. */
 .file-overview-row { padding-bottom: 8px; box-sizing: border-box; }
-.file-overview-group { align-self: end; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 
 .boundary-evidence { margin-top: 10px; font-size: 12px; color: var(--muted); }
 .boundary-evidence summary { cursor: pointer; }
@@ -1392,7 +1320,6 @@
 .panel-skeleton > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
 .panel-skeleton > div i { height: 96px; }
 @keyframes skeleton-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .panel-skeleton i { animation: none; } }
 
 .template-card { display: flex; flex-direction: column; gap: 4px; width: 170px; padding: 10px 12px; text-align: left; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; }
 .template-card:hover { border-color: var(--accent); background: var(--hover); }
@@ -1436,14 +1363,11 @@
 }
 
 .sort-key {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 2px;
     border-radius: var(--radius);
-}
-
-.sort-key {
-    position: relative;
 }
 
 .sort-key.drop-before::before,
@@ -1507,5 +1431,22 @@
 @container center (max-width: 760px) {
     .sort-menu-summary {
         max-width: 110px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .media-queue-slot,
+    .media-viewer-layout>.media-queue-slot.queue-edge,
+    .media-viewer-layout>.media-queue-slot.queue-edge>.media-queue,
+    .playback-mini,
+    .playback-layout>aside {
+        transition: none;
+    }
+
+    .folder-table th.column-dropped,
+    .folder-table th.column-insert-before::before,
+    .folder-table th.column-insert-after::after,
+    .panel-skeleton i {
+        animation: none;
     }
 }

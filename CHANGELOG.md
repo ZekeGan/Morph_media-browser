@@ -20,6 +20,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Deduplicated selectors and rules across `style.css` and `media-workspace.css` (merged 43 duplicate selectors including 12 cross-file overrides, consolidated scattered `prefers-reduced-motion` blocks, and removed 35 confirmed unused CSS classes; bundled CSS reduced by 7.6 KB) (R-585).
 - The strip a narrowing side pane leaves during a drag now looks like more of the center pane (same background, toolbar and pagination lines carried across) instead of a cut-off gap (R-580).
 - While the right panel or project sidebar is dragged, it now slides over the center pane instead of squeezing it, so the folder cards are not laid out again (no stutter when the column count would step) until the drag ends (R-579, replacing R-577).
 - Kept the browse toolbar to a single row at every width and depth: every folder in the path stays clickable, folders fold behind "…" only when names get too short, the current folder (and "…") opens a menu with the whole path, and other controls step down to icons and, at the narrowest, one "View" menu instead of wrapping (R-578).
