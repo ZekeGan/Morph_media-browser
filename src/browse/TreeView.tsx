@@ -1,9 +1,7 @@
-import dagre from '@dagrejs/dagre'
 import {
   Background,
   ControlButton,
   Controls,
-  type Edge,
   Handle,
   MiniMap,
   type Node,
@@ -11,15 +9,9 @@ import {
   ReactFlow,
   type ReactFlowInstance,
 } from '@xyflow/react'
-import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import {
-  defaultTreeCollapsed,
-  parentPath,
-  pathKey,
-  treeStructure,
-  visibleTreeRows,
-} from '../../shared/browse'
+import { defaultTreeCollapsed, pathKey, treeStructure, visibleTreeRows } from '../../shared/browse'
 import type { FolderRow, Project } from '../../shared/model'
 
 import { Icon } from '../common/icons'
@@ -27,14 +19,15 @@ import { BoundaryFlag } from '../game/BoundaryFlag'
 import { t as tr, useLocale } from '../i18n'
 import { KindIcon } from './folderKind'
 import { TREE_CARD_WIDTH, treeCardHeight, TreeCardNode } from './TreeCardNode'
+import {
+  computeLeftTreeLayout,
+  computeRadialLayout,
+  LEAF_GROUP_PREFIX,
+  type TreeLayoutMode,
+} from './TreeViewLayout'
 
 import '@xyflow/react/dist/style.css'
 
-const LEAF_GROUP_PREFIX = '__leaf_group:'
-const LEAF_GRID_THRESHOLD = 6
-const LEAF_GRID_MAX_COLS = 8
-const LEAF_GAP = 16
-const LEAF_PAD = 14
 const EXPAND_ALL_CONFIRM_THRESHOLD = 300
 
 // R-607: non-interactive decorative container framing packed leaf nodes so a single edge connects parent → grid.
@@ -97,14 +90,12 @@ export default function Tree({
   const canvas = useRef<HTMLDivElement>(null)
   const [initialView, setInitialView] = useState(viewport)
   const [flow, setFlow] = useState<ReactFlowInstance>()
+  const [layoutMode, setLayoutMode] = useState<TreeLayoutMode>('tree')
   const [confirmExpandAll, setConfirmExpandAll] = useState(false)
   const lastFocus = useRef<string | undefined>(undefined)
+  const prevLayoutMode = useRef<TreeLayoutMode>('tree')
   const { nodes, edges } = useMemo(() => {
-    const graph = new dagre.graphlib.Graph()
-      .setGraph({ rankdir: 'LR', ranksep: 80, nodesep: 22 })
-      .setDefaultEdgeLabel(() => ({}))
-    const byPath = new Map(visible.map((r) => [pathKey(r.path), r.rowId]))
-    const edges: Edge[] = []
+    const cellW = cards ? TREE_CARD_WIDTH : 240
     // Each node's size: the fixed label, or the card's width and the height of its card layout.
     const sizes = new Map(
       visible.map((row) => [
@@ -117,127 +108,29 @@ export default function Tree({
           : { width: 240, height: 76 },
       ])
     )
-    // R-607: group direct leaf children of the same visible parent into a compact multi-column grid when >= threshold.
-    const leavesByParent = new Map<string, FolderRow[]>()
-    for (const row of visible) {
-      if ((structure.children.get(row.rowId)?.length ?? 0) > 0) continue
-      const above = byPath.get(pathKey(parentPath(row.path)))
-      if (!above) continue
-      const list = leavesByParent.get(above) ?? []
-      list.push(row)
-      leavesByParent.set(above, list)
-    }
+    const laid =
+      layoutMode === 'radial'
+        ? computeRadialLayout(visible, sizes)
+        : computeLeftTreeLayout(visible, sizes, cellW)
 
-    type LeafGroupPlan = {
-      groupId: string
-      parentId: string
-      leaves: FolderRow[]
-      cols: number
-      cellW: number
-      rowTops: number[]
-      width: number
-      height: number
-    }
+    const groupNodes: Node[] = laid.groups.map((group) => ({
+      id: group.id,
+      type: 'leafGroup',
+      initialWidth: group.width,
+      initialHeight: group.height,
+      position: { x: group.x, y: group.y },
+      targetPosition: 'left' as Node['targetPosition'],
+      selectable: false,
+      focusable: false,
+      zIndex: -1,
+      data: { count: group.count },
+      style: { width: group.width, height: group.height, pointerEvents: 'none' },
+    }))
 
-    const leafGroups: LeafGroupPlan[] = []
-    const packedLeafSlot = new Map<string, { group: LeafGroupPlan; col: number; row: number }>()
-    for (const [parentId, leaves] of leavesByParent) {
-      if (leaves.length < LEAF_GRID_THRESHOLD) continue
-      const cols = Math.min(LEAF_GRID_MAX_COLS, Math.max(2, Math.ceil(Math.sqrt(leaves.length))))
-      const cellW = cards ? TREE_CARD_WIDTH : 240
-      const rowCount = Math.ceil(leaves.length / cols)
-      const rowHeights = Array.from({ length: rowCount }, () => 0)
-      leaves.forEach((leaf, index) => {
-        const r = Math.floor(index / cols)
-        rowHeights[r] = Math.max(rowHeights[r], sizes.get(leaf.rowId)!.height)
-      })
-      const rowTops: number[] = []
-      let cursorY = LEAF_PAD
-      for (const h of rowHeights) {
-        rowTops.push(cursorY)
-        cursorY += h + LEAF_GAP
-      }
-      const width = LEAF_PAD * 2 + cols * cellW + (cols - 1) * LEAF_GAP
-      const height = cursorY - LEAF_GAP + LEAF_PAD
-      const group: LeafGroupPlan = {
-        groupId: LEAF_GROUP_PREFIX + parentId,
-        parentId,
-        leaves,
-        cols,
-        cellW,
-        rowTops,
-        width,
-        height,
-      }
-      leafGroups.push(group)
-      leaves.forEach((leaf, index) => {
-        packedLeafSlot.set(leaf.rowId, {
-          group,
-          col: index % cols,
-          row: Math.floor(index / cols),
-        })
-      })
-    }
-
-    for (const row of visible) {
-      if (!packedLeafSlot.has(row.rowId)) graph.setNode(row.rowId, sizes.get(row.rowId)!)
-    }
-    for (const group of leafGroups) {
-      graph.setNode(group.groupId, { width: group.width, height: group.height })
-      graph.setEdge(group.parentId, group.groupId)
-      edges.push({
-        id: group.parentId + '/' + group.groupId,
-        source: group.parentId,
-        target: group.groupId,
-        type: 'smoothstep',
-      })
-    }
-    for (const row of visible) {
-      if (packedLeafSlot.has(row.rowId)) continue
-      const above = byPath.get(pathKey(parentPath(row.path)))
-      if (above) {
-        graph.setEdge(above, row.rowId)
-        edges.push({
-          id: above + '/' + row.rowId,
-          source: above,
-          target: row.rowId,
-          type: 'smoothstep',
-        })
-      }
-    }
-    dagre.layout(graph)
-    const groupNodes: Node[] = leafGroups.map((group) => {
-      const pos = graph.node(group.groupId)
-      return {
-        id: group.groupId,
-        type: 'leafGroup',
-        initialWidth: group.width,
-        initialHeight: group.height,
-        position: { x: pos.x - group.width / 2, y: pos.y - group.height / 2 },
-        targetPosition: 'left' as Node['targetPosition'],
-        selectable: false,
-        focusable: false,
-        zIndex: -1,
-        data: { count: group.leaves.length },
-        style: { width: group.width, height: group.height, pointerEvents: 'none' },
-      }
-    })
-    const groupOrigin = new Map(groupNodes.map((n) => [n.id, n.position]))
     const rowNodes: Node[] = visible.map((r) => {
       const size = sizes.get(r.rowId)!
-      const slot = packedLeafSlot.get(r.rowId)
-      const position = slot
-        ? {
-            x:
-              groupOrigin.get(slot.group.groupId)!.x +
-              LEAF_PAD +
-              slot.col * (slot.group.cellW + LEAF_GAP),
-            y: groupOrigin.get(slot.group.groupId)!.y + slot.group.rowTops[slot.row],
-          }
-        : (() => {
-            const pos = graph.node(r.rowId)
-            return { x: pos.x - size.width / 2, y: pos.y - size.height / 2 }
-          })()
+      const position = laid.positions.get(r.rowId) ?? { x: 0, y: 0 }
+      const packed = laid.packedIds.has(r.rowId)
       const count = structure.children.get(r.rowId)?.length ?? 0
       const isClosed = closed.includes(r.rowId)
       // The branch toggle, on the label and (R-466) on a card node.
@@ -265,7 +158,7 @@ export default function Tree({
       )
       return {
         id: r.rowId,
-        ...(slot ? { className: 'tree-leaf-item' } : {}),
+        ...(packed ? { className: 'tree-leaf-item' } : {}),
         initialWidth: size.width,
         initialHeight: size.height,
         position,
@@ -324,8 +217,18 @@ export default function Tree({
         }
       })
     }
-    return { nodes: [...groupNodes, ...rowNodes], edges }
-  }, [visible, structure, closed, locale, cards])
+    return { nodes: [...groupNodes, ...rowNodes], edges: laid.edges }
+  }, [visible, structure, closed, locale, cards, layoutMode])
+
+  // Reframe the canvas smoothly when toggling between Tree and Radial modes.
+  useEffect(() => {
+    if (prevLayoutMode.current === layoutMode) return
+    prevLayoutMode.current = layoutMode
+    const frame = requestAnimationFrame(() => {
+      void flow?.fitView({ duration: 220, padding: 0.12 })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [layoutMode, flow])
   useLayoutEffect(() => {
     const focus = rows.find((r) => r.rowId === focusId)
     if (!focus) return
@@ -387,8 +290,24 @@ export default function Tree({
     return () => observer.disconnect()
   }, [initialView, nodes, save])
   return (
-    <div className="tree-canvas" ref={canvas}>
+    <div className={'tree-canvas' + (layoutMode === 'radial' ? ' is-radial' : '')} ref={canvas}>
       <div className="tree-actions">
+        <span className="tree-layout-switch" role="group" aria-label={tr('版面')}>
+          <button
+            className={layoutMode === 'tree' ? 'is-active' : undefined}
+            aria-pressed={layoutMode === 'tree'}
+            onClick={() => setLayoutMode('tree')}
+          >
+            {tr('樹狀')}
+          </button>
+          <button
+            className={layoutMode === 'radial' ? 'is-active' : undefined}
+            aria-pressed={layoutMode === 'radial'}
+            onClick={() => setLayoutMode('radial')}
+          >
+            {tr('星圖')}
+          </button>
+        </span>
         <button
           onClick={() => {
             setConfirmExpandAll(false)

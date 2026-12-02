@@ -95,3 +95,31 @@
     color: var(--accent-ink);
     font-weight: 600;
 }
+
+.tree-layout-switch {
+    display: inline-flex;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--line);
+}
+
+.tree-layout-switch button {
+    border: 0 !important;
+    border-radius: 0 !important;
+}
+
+.tree-layout-switch button.is-active {
+    background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+    color: var(--accent-ink);
+    font-weight: 600;
+}
+
+.tree-canvas.is-radial .react-flow__handle {
+    left: 50% !important;
+    top: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    opacity: 0;
+    pointer-events: none;
+}

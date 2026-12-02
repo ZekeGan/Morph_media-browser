@@ -13810,5 +13810,17 @@
     "en": "Expand anyway",
     "ja": "展開する",
     "es": "Expandir"
+  },
+  "樹狀": {
+    "zh-CN": "树状",
+    "en": "Tree",
+    "ja": "ツリー",
+    "es": "Árbol"
+  },
+  "星圖": {
+    "zh-CN": "星图",
+    "en": "Radial",
+    "ja": "放射状",
+    "es": "Radial"
   }
 }
