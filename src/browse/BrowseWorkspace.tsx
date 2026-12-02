@@ -933,6 +933,7 @@ function BrowseWorkspaceBody({
     if (presetId) {
       const matchPreset = (row: FolderRow) =>
         cardChoice(project, row, isLayoutWork(works, row.rowId)).id === presetId
+      if (currentFolder && matchPreset(currentFolder)) return currentFolder.rowId
       const sample = filtered.find(matchPreset) ?? all.find(matchPreset)
       if (sample) return sample.rowId
     }
