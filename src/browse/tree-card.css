@@ -114,6 +114,22 @@
     font-weight: 600;
 }
 
+.tree-canvas .react-flow__edges {
+    z-index: 0 !important;
+}
+
+.tree-canvas .react-flow__nodes {
+    z-index: 2 !important;
+}
+
+.tree-canvas.is-radial .react-flow__edge-path {
+    stroke-opacity: 0.45;
+}
+
+.tree-canvas.is-radial .react-flow__edge.selected .react-flow__edge-path {
+    stroke-opacity: 0.9;
+}
+
 .tree-canvas.is-radial .react-flow__handle {
     left: 50% !important;
     top: 50% !important;

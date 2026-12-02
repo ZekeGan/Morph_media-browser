@@ -365,6 +365,7 @@ export default function Tree({
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable
+          elevateEdgesOnSelect={false}
           deleteKeyCode={null}
           fitView={false}
           defaultViewport={initialView}
