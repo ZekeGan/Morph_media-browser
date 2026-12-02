@@ -319,22 +319,20 @@ export function App() {
       editorSession?.preset
     )
 
-  // R-444: the card editor opened from the layout window at a layout other than the default one edits that layout and
-  // leaves the default as it was (unless another layout is picked in the editor, which makes that one the default).
   const isEditingNonDefaultCardPreset =
     !panelEditorKind &&
     !!editorSession?.preset &&
     editorSession.preset !== selectedProject?.activeLayoutId &&
     !!selectedProject?.layoutPresets?.some((preset) => preset.id === editorSession.preset)
 
+  // R-603: editing card layouts never silently changes the project's default layout unless the default preset was deleted.
   const preserveDefaultCardLayout = (draft: Project) => {
     const synced = syncPresetDraft(draft)
-    const original = synced.layoutPresets?.find(
-      (preset) => preset.id === selectedProject!.activeLayoutId
-    )
-    return isEditingNonDefaultCardPreset &&
-      draft.activeLayoutId === editorSession?.preset &&
-      original
+    const originalId = selectedProject?.activeLayoutId
+    const original = originalId
+      ? synced.layoutPresets?.find((preset) => preset.id === originalId)
+      : undefined
+    return !panelEditorKind && original
       ? { ...synced, activeLayoutId: original.id, cells: structuredClone(original.cells) }
       : synced
   }

@@ -131,20 +131,14 @@ page.setDefaultTimeout(15000)
 let locale: LocaleId = 'zh-TW'
 const tr = (text: string) => catalog[locale][text] ?? text
 const button = (text: string) => page.getByRole('button', { name: tr(text), exact: true })
-// R-445: the editor opens from the layout window; the names follow the language the test switched to.
+// R-603: the editor opens from the split layout button's edit-layout menu; names follow the active language.
 const edit = async () => {
   await page
-    .getByRole('button', {
-      name: new RegExp(
-        '^' +
-          tr('編輯目前版面：{0}')
-            .replace('{0}', '')
-            .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      ),
-    })
+    .getByRole('button', { name: tr('編輯版面'), exact: true })
     .filter({ visible: true })
     .first()
     .click()
+  await page.getByRole('menuitem').first().click()
 }
 const open = async (name: string) => {
   await page

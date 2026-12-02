@@ -198,6 +198,7 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 .toolbar-nav .view-count { margin-left:4px; }
 .layout-split-button { flex-shrink:0; }
 .layout-split-arrow { padding-inline:5px; }
+.layout-menu-hint { font-size:11px; color:var(--mantine-color-dimmed); margin-left:8px; }
 .layout-config-single-hint { margin:0 0 8px; padding:8px 10px; font-size:12px; line-height:1.45; color:var(--muted); border:1px dashed var(--line); border-radius:8px; }
 .breadcrumb-path { display:flex; align-items:center; flex:0 1 auto; min-width:0; overflow:hidden; white-space:nowrap; color:var(--text); font-size:12px; padding:5px 0; }
 /* R-578: each folder of the path shrinks to a short name with an ellipsis, the current one last; BrowseNav folds

@@ -98,23 +98,23 @@ export async function withoutFlush<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-// R-544: the split layout button's main click opens the card editor directly on the current folder's layout.
+// R-603: opens the card layout editor from the split button's edit-layout dropdown.
 export async function openLayoutEditor(page: Page) {
   await page
-    .getByRole('button', { name: /^編輯目前版面：/ })
+    .getByRole('button', { name: '編輯版面', exact: true })
     .filter({ visible: true })
     .first()
     .click()
+  await page.getByRole('menuitem').first().click()
 }
 
-// R-544: opens the LayoutConfig dialog from the split button's arrow menu.
+// R-603: opens the LayoutConfig dialog directly from the split layout button's main click.
 export async function openLayoutConfig(page: Page) {
   await page
-    .getByRole('button', { name: '版面選單', exact: true })
+    .getByRole('button', { name: '版面配置', exact: true })
     .filter({ visible: true })
     .first()
     .click()
-  await page.getByRole('menuitem', { name: '版面配置…', exact: true }).click()
 }
 
 // R-533: a fresh project starts with the detail panel closed; tests that inspect it open it explicitly.

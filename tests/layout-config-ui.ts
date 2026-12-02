@@ -173,7 +173,7 @@ try {
   await page.locator('.folder-panel-header strong').getByText('Artist', { exact: true }).waitFor()
   assert.equal(
     (await page
-      .getByRole('button', { name: /^編輯目前版面：/ })
+      .getByRole('button', { name: '版面配置', exact: true })
       .filter({ visible: true })
       .count()) > 0,
     true

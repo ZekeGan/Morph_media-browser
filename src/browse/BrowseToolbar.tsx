@@ -15,6 +15,7 @@ import type { ReactNode } from 'react'
 
 import { cardDisplay } from '../../shared/browse'
 import type { BrowseMode, BrowseState } from '../../shared/explorer'
+import type { FolderKind } from '../../shared/kind'
 import { cardPresets } from '../../shared/layouts'
 import { type FolderRow, type Project } from '../../shared/model'
 
@@ -46,10 +47,8 @@ type Props = {
   openConfig: (id: string, tab?: string) => void
   orderedColumns: { id: string; label: string }[]
   persist: (next: BrowseState) => void
-  // R-544: the layout the current folder uses; main button edits it, arrow opens layout menu & configuration.
-  layoutLabel: string
-  editCurrentLayout: () => void
-  setDefaultLayout: (id: string) => void
+  // R-603: split layout button — main button opens LayoutConfig, arrow menu opens card layout editor directly.
+  editLayout: (id: string) => void
   openLayouts: () => void
   project: Project
   ready: boolean
@@ -74,7 +73,38 @@ function contentLabel(icon: IconName, text: string) {
   )
 }
 
-// R-547, R-536, R-544: single-row main toolbar (with inline root nav on wide panes), unified view switcher,
+const kindLabels: Record<FolderKind, string> = {
+  game: '遊戲',
+  book: '書籍',
+  music: '音樂',
+  video: '影片',
+  general: '一般',
+}
+
+// R-603: short dimmed hint showing which card rules currently reference a preset.
+function layoutRuleHint(project: Project, id: string, defaultLayoutId: string): string {
+  const rule = project.layoutRules?.card
+  const tags: string[] = []
+  if (rule?.types) {
+    for (const [kind, target] of Object.entries(rule.types)) {
+      if (target === id) tags.push(tr(kindLabels[kind as FolderKind] ?? kind))
+    }
+  }
+  if (rule?.levels) {
+    rule.levels.forEach((target, index) => {
+      if (target === id) tags.push(tr('第 {0} 層', index + 1))
+    })
+  }
+  if (rule?.folders && Object.values(rule.folders).includes(id)) {
+    tags.push(tr('專屬'))
+  }
+  if (id === defaultLayoutId) tags.push(tr('預設'))
+  if (!tags.length) return ''
+  if (tags.length <= 2) return tags.join(' · ')
+  return `${tags[0]} +${tags.length - 1}`
+}
+
+// R-547, R-536, R-603: single-row main toolbar (with inline root nav on wide panes), unified view switcher,
 // split layout button, and one View Options popover for density/depth/tree-cards/table-columns.
 export function BrowseToolbar(props: Props) {
   const {
@@ -94,9 +124,7 @@ export function BrowseToolbar(props: Props) {
     openConfig,
     orderedColumns,
     persist,
-    layoutLabel,
-    editCurrentLayout,
-    setDefaultLayout,
+    editLayout,
     openLayouts,
     project,
     ready,
@@ -206,29 +234,29 @@ export function BrowseToolbar(props: Props) {
           />
         )}
         {folderMode && browse.mode !== 'TABLE' && (
-          // R-544: main button opens the editor on the current layout directly; split arrow switches default or opens LayoutConfig.
+          // R-603: main button opens LayoutConfig; split arrow opens the card layout editor for any preset without changing rules.
           <Button.Group className="layout-split-button">
-            <Tooltip label={tr('編輯目前版面：{0}', layoutLabel)} withArrow>
+            <Tooltip label={tr('版面配置')} withArrow>
               <Button
                 size="xs"
                 variant="default"
                 className="layout-config-button"
                 leftSection={<Icon name="layout" size={15} />}
-                aria-label={tr('編輯目前版面：{0}', layoutLabel)}
+                aria-label={tr('版面配置')}
                 disabled={busy}
-                onClick={editCurrentLayout}
+                onClick={openLayouts}
               >
-                <span className="layout-config-label">{layoutLabel}</span>
+                <span className="layout-config-label">{tr('版面配置')}</span>
               </Button>
             </Tooltip>
-            <Menu position="bottom-end" shadow="md" width={210}>
+            <Menu position="bottom-end" shadow="md" width={240}>
               <Menu.Target>
-                <Tooltip label={tr('版面選單')} withArrow>
+                <Tooltip label={tr('編輯版面')} withArrow>
                   <Button
                     size="xs"
                     variant="default"
                     className="layout-split-arrow"
-                    aria-label={tr('版面選單')}
+                    aria-label={tr('編輯版面')}
                     disabled={busy}
                   >
                     <Icon name="chevron-down" size={14} />
@@ -236,27 +264,23 @@ export function BrowseToolbar(props: Props) {
                 </Tooltip>
               </Menu.Target>
               <Menu.Dropdown>
-                <Menu.Label>{tr('預設卡片版面')}</Menu.Label>
-                {presets.map((preset) => (
-                  <Menu.Item
-                    key={preset.id}
-                    disabled={busy}
-                    leftSection={
-                      preset.id === defaultLayoutId ? (
-                        <Icon name="check" size={14} />
-                      ) : (
-                        <span className="folder-menu-blank" />
-                      )
-                    }
-                    onClick={() => preset.id !== defaultLayoutId && setDefaultLayout(preset.id)}
-                  >
-                    {layoutName(preset)}
-                  </Menu.Item>
-                ))}
-                <Menu.Divider />
-                <Menu.Item leftSection={<Icon name="sliders" size={14} />} onClick={openLayouts}>
-                  {tr('版面配置…')}
-                </Menu.Item>
+                <Menu.Label>{tr('編輯卡片版面')}</Menu.Label>
+                {presets.map((preset) => {
+                  const hint = layoutRuleHint(project, preset.id, defaultLayoutId)
+                  return (
+                    <Menu.Item
+                      key={preset.id}
+                      disabled={busy}
+                      leftSection={<Icon name="edit" size={14} />}
+                      rightSection={
+                        hint ? <span className="layout-menu-hint">{hint}</span> : undefined
+                      }
+                      onClick={() => editLayout(preset.id)}
+                    >
+                      {layoutName(preset)}
+                    </Menu.Item>
+                  )
+                })}
               </Menu.Dropdown>
             </Menu>
           </Button.Group>

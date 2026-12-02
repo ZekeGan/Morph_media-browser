@@ -31,7 +31,7 @@ import type {
   OverviewEntry,
   ReadingPrefs,
 } from '../../shared/explorer'
-import { cardChoice, cardPresets } from '../../shared/layouts'
+import { cardChoice } from '../../shared/layouts'
 import { isGameFolder } from '../../shared/media'
 import type { FolderRow, Project, Request, Response } from '../../shared/model'
 import type { FolderNavigation } from '../../shared/workspace'
@@ -39,7 +39,6 @@ import type { FolderNavigation } from '../../shared/workspace'
 import { Card } from '../cells/Card'
 import { Icon } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
-import { layoutName } from '../editor/layoutName'
 import { FileOverview } from '../files/FileOverview'
 import { playValue, usePlaytimes } from '../game/playtime'
 import { currentLocale, t as tr, useLocale } from '../i18n'
@@ -913,23 +912,12 @@ function BrowseWorkspaceBody({
     const timer = setTimeout(() => delete panelSlot.current?.dataset.instant, 600)
     return () => clearTimeout(timer)
   }, [ready])
-  // R-544: the layout the folder being browsed uses; the split button's main click edits it directly.
-  const activeCardLayout = (() => {
-    const presets = cardPresets(project)
-    const id = currentFolder
-      ? cardChoice(project, currentFolder, isLayoutWork(works, currentFolder.rowId)).id
-      : (project.activeLayoutId ?? presets[0].id)
-    const preset = presets.find((p) => p.id === id) ?? presets[0]
-    return { id: preset.id, label: layoutName(preset) }
-  })()
-  const editCurrentLayout = () => edit(undefined, activeCardLayout.id, currentFolder?.rowId)
-  const setDefaultLayout = (id: string) => {
-    const preset = cardPresets(project).find((p) => p.id === id)
-    if (!preset) return
-    void act({
-      action: 'saveProject',
-      project: { ...project, activeLayoutId: preset.id, cells: preset.cells },
-    })
+  // R-603: open the card layout editor for a chosen preset, using a matching folder as preview sample when available.
+  const editLayout = (id: string) => {
+    const match = (row: FolderRow) =>
+      cardChoice(project, row, isLayoutWork(works, row.rowId)).id === id
+    const sample = filtered.find(match) ?? all.find(match) ?? currentFolder
+    edit(undefined, id, sample?.rowId)
   }
   const switchMode = async (mode: BrowseMode) => {
     if (busy || !ready) return
@@ -1115,9 +1103,7 @@ function BrowseWorkspaceBody({
           openConfig={openConfig}
           orderedColumns={orderedColumns}
           persist={persist}
-          layoutLabel={activeCardLayout.label}
-          editCurrentLayout={editCurrentLayout}
-          setDefaultLayout={setDefaultLayout}
+          editLayout={editLayout}
           openLayouts={() => setLayoutsOpen(true)}
           project={project}
           ready={ready}
