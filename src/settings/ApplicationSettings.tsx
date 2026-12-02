@@ -62,6 +62,15 @@ export function ApplicationSettings({
   const [restoreSettings, setRestoreSettings] = useState(true)
   const [restoreProjects, setRestoreProjects] = useState<string[]>([])
   const [backups, setBackups] = useState<BackupEntry[]>([])
+  const [pending, setPending] = useState<string | null>(null)
+  const runPending = async <T,>(key: string, fn: () => Promise<T>): Promise<T> => {
+    setPending(key)
+    try {
+      return await fn()
+    } finally {
+      setPending((current) => (current === key ? null : current))
+    }
+  }
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [undo, setUndo] = useState(readUndo)
   const [applied, setApplied] = useState(false)
@@ -108,17 +117,24 @@ export function ApplicationSettings({
   // Without an id the user picks a backup folder (one made on another computer, or exported).
   const chooseBackup = async (id?: string) => {
     setError('')
-    const result = await act({ action: 'previewBackup', id })
+    const result = await runPending(id ? 'preview:' + id : 'choose', () =>
+      act({ action: 'previewBackup', id })
+    )
     if (result?.backup) showRestore(result.backup)
   }
   const createBackup = async () => {
-    const result = await act({ action: 'createBackup' })
+    const result = await runPending('create', () => act({ action: 'createBackup' }))
     if (result?.backups) setBackups(result.backups)
   }
   const removeBackup = async (entry: BackupEntry) => {
     setConfirmDeleteId(null)
-    const result = await act({ action: 'deleteBackup', id: entry.id })
+    const result = await runPending('delete:' + entry.id, () =>
+      act({ action: 'deleteBackup', id: entry.id })
+    )
     if (result?.backups) setBackups(result.backups)
+  }
+  const exportBackup = async (entry: BackupEntry) => {
+    await runPending('export:' + entry.id, () => act({ action: 'exportBackup', id: entry.id }))
   }
   const when = (date: string) =>
     new Date(date).toLocaleString(appearance.locale, { dateStyle: 'medium', timeStyle: 'short' })
@@ -137,12 +153,14 @@ export function ApplicationSettings({
   }
   const applyRestore = async () => {
     if (!restorePreview) return
-    const result = await act({
-      action: 'restoreBackup',
-      token: restorePreview.token,
-      settings: restoreSettings && restorePreview.settings !== undefined,
-      projects: restoreProjects,
-    })
+    const result = await runPending('restore', () =>
+      act({
+        action: 'restoreBackup',
+        token: restorePreview.token,
+        settings: restoreSettings && restorePreview.settings !== undefined,
+        projects: restoreProjects,
+      })
+    )
     if (!result?.restored) return
     // Restored settings change groups, theme and language: reload so every part of the window reads them again.
     flushSync(() => {
@@ -330,7 +348,8 @@ export function ApplicationSettings({
                 <Group gap="xs" wrap="wrap">
                   <Button
                     size="xs"
-                    disabled={busy || !!restorePreview}
+                    loading={pending === 'create'}
+                    disabled={(busy && pending !== 'create') || !!restorePreview}
                     onClick={() => void createBackup()}
                   >
                     {tr('建立備份')}
@@ -338,7 +357,8 @@ export function ApplicationSettings({
                   <Button
                     size="xs"
                     variant="default"
-                    disabled={busy || !!restorePreview}
+                    loading={pending === 'choose'}
+                    disabled={(busy && pending !== 'choose') || !!restorePreview}
                     onClick={() => void chooseBackup()}
                   >
                     {tr('從檔案還原')}
@@ -448,10 +468,11 @@ export function ApplicationSettings({
                       </Button>
                       <Button
                         size="xs"
-                        loading={busy}
+                        loading={pending === 'restore'}
                         disabled={
-                          !restoreProjects.length &&
-                          !(restoreSettings && restorePreview.settings !== undefined)
+                          (busy && pending !== 'restore') ||
+                          (!restoreProjects.length &&
+                            !(restoreSettings && restorePreview.settings !== undefined))
                         }
                         onClick={() => void applyRestore()}
                       >
@@ -476,7 +497,8 @@ export function ApplicationSettings({
                               size="compact-xs"
                               variant="default"
                               aria-label={tr('還原 {0} 的備份', when(entry.createdAt))}
-                              disabled={busy}
+                              loading={pending === 'preview:' + entry.id}
+                              disabled={busy && pending !== 'preview:' + entry.id}
                               onClick={() => void chooseBackup(entry.id)}
                             >
                               {tr('還原')}
@@ -485,8 +507,9 @@ export function ApplicationSettings({
                               size="compact-xs"
                               variant="subtle"
                               aria-label={tr('匯出 {0} 的備份', when(entry.createdAt))}
-                              disabled={busy}
-                              onClick={() => void act({ action: 'exportBackup', id: entry.id })}
+                              loading={pending === 'export:' + entry.id}
+                              disabled={busy && pending !== 'export:' + entry.id}
+                              onClick={() => void exportBackup(entry)}
                             >
                               {tr('匯出')}
                             </Button>
@@ -495,7 +518,8 @@ export function ApplicationSettings({
                               variant="subtle"
                               color="red"
                               aria-label={tr('刪除 {0} 的備份', when(entry.createdAt))}
-                              disabled={busy}
+                              loading={pending === 'delete:' + entry.id}
+                              disabled={busy && pending !== 'delete:' + entry.id}
                               onClick={() =>
                                 setConfirmDeleteId((current) =>
                                   current === entry.id ? null : entry.id

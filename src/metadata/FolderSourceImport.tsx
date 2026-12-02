@@ -132,6 +132,7 @@ export function FolderSourceImport({
   const imageLabel = (image: { n?: number }) => tr('截圖 {0}', image.n ?? 0)
   // R-562: single smart input holds either a search keyword (defaults to folder name) or a pasted URL/App ID.
   const [searching, setSearching] = useState(false)
+  const [applying, setApplying] = useState(false)
   const [found, setFound] = useState<{
     list: MetadataCandidate[]
     failed: string[]
@@ -824,8 +825,9 @@ export function FolderSourceImport({
                     </Button>
                     <Button
                       size="xs"
+                      loading={applying}
                       disabled={
-                        disabled ||
+                        (disabled && !applying) ||
                         fieldDirty ||
                         (!keys.length &&
                           !(preview.image && cover) &&
@@ -833,21 +835,26 @@ export function FolderSourceImport({
                           !images.length)
                       }
                       onClick={async () => {
-                        if (
-                          await run({
-                            action: 'metadataApply',
-                            rowId: row.rowId,
-                            revision: row.record!.revision,
-                            token: preview.token,
-                            keys,
-                            image: !!preview.image && cover,
-                            ...(preview.albumImage && albumCover ? { albumImage: true } : {}),
-                            mode: importer.replace ? 'replace' : 'fill',
-                            ...(images.length ? { images } : {}),
-                          })
-                        ) {
-                          importer.setResult(tr('已匯入選定資料，可至「資料」查看。'))
-                          setPreview(undefined)
+                        setApplying(true)
+                        try {
+                          if (
+                            await run({
+                              action: 'metadataApply',
+                              rowId: row.rowId,
+                              revision: row.record!.revision,
+                              token: preview.token,
+                              keys,
+                              image: !!preview.image && cover,
+                              ...(preview.albumImage && albumCover ? { albumImage: true } : {}),
+                              mode: importer.replace ? 'replace' : 'fill',
+                              ...(images.length ? { images } : {}),
+                            })
+                          ) {
+                            importer.setResult(tr('已匯入選定資料，可至「資料」查看。'))
+                            setPreview(undefined)
+                          }
+                        } finally {
+                          setApplying(false)
                         }
                       }}
                     >

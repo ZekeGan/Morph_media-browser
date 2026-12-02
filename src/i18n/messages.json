@@ -13696,5 +13696,59 @@
     "en": "Configure…",
     "ja": "設定…",
     "es": "Configurar…"
+  },
+  "正在建立備份…": {
+    "zh-CN": "正在创建备份…",
+    "en": "Creating backup…",
+    "ja": "バックアップを作成中…",
+    "es": "Creando copia de seguridad…"
+  },
+  "正在還原備份…": {
+    "zh-CN": "正在还原备份…",
+    "en": "Restoring backup…",
+    "ja": "バックアップを復元中…",
+    "es": "Restaurando copia de seguridad…"
+  },
+  "正在匯出備份…": {
+    "zh-CN": "正在导出备份…",
+    "en": "Exporting backup…",
+    "ja": "バックアップを書き出し中…",
+    "es": "Exportando copia de seguridad…"
+  },
+  "正在讀取備份…": {
+    "zh-CN": "正在读取备份…",
+    "en": "Reading backup…",
+    "ja": "バックアップを読み込み中…",
+    "es": "Leyendo copia de seguridad…"
+  },
+  "正在刪除備份…": {
+    "zh-CN": "正在删除备份…",
+    "en": "Deleting backup…",
+    "ja": "バックアップを削除中…",
+    "es": "Eliminando copia de seguridad…"
+  },
+  "正在清理資料夾…": {
+    "zh-CN": "正在清理文件夹…",
+    "en": "Cleaning folder data…",
+    "ja": "フォルダー情報を整理中…",
+    "es": "Limpiando datos de la carpeta…"
+  },
+  "正在移除專案資訊…": {
+    "zh-CN": "正在移除项目信息…",
+    "en": "Removing project data…",
+    "ja": "プロジェクト情報を削除中…",
+    "es": "Eliminando datos del proyecto…"
+  },
+  "正在變更類型…": {
+    "zh-CN": "正在更改类型…",
+    "en": "Updating folder types…",
+    "ja": "種類を変更中…",
+    "es": "Cambiando tipos…"
+  },
+  "正在處理…": {
+    "zh-CN": "正在处理…",
+    "en": "Working…",
+    "ja": "処理中…",
+    "es": "Procesando…"
   }
 }

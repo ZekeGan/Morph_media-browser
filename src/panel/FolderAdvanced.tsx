@@ -221,6 +221,15 @@ export function FolderAdvanced({
   const [confirmAction, setConfirmAction] = useState<'copyIdentity' | 'restore' | null>(null)
   const [rawOpen, setRawOpen] = useState(false)
   const [copiedJson, setCopiedJson] = useState(false)
+  const [pending, setPending] = useState<string | null>(null)
+  const runPending = async <T,>(key: string, fn: () => Promise<T>): Promise<T> => {
+    setPending(key)
+    try {
+      return await fn()
+    } finally {
+      setPending((current) => (current === key ? null : current))
+    }
+  }
 
   useEffect(() => {
     setConfirmAction(null)
@@ -246,7 +255,9 @@ export function FolderAdvanced({
   const previewCleanup = async (scope: 'folder' | 'private' | 'tree') => {
     setCleanupResult(undefined)
     setRestart(false)
-    const result = await act({ action: 'cleanupPreview', rowId: row.rowId, scope })
+    const result = await runPending('preview:' + scope, () =>
+      act({ action: 'cleanupPreview', rowId: row.rowId, scope })
+    )
     if (result?.preview) setCleanup(result.preview)
   }
 
@@ -419,7 +430,8 @@ export function FolderAdvanced({
                 size="compact-xs"
                 variant="default"
                 color="red"
-                disabled={busy || fieldDirty || row.readonly}
+                loading={pending === 'preview:folder'}
+                disabled={(busy && pending !== 'preview:folder') || fieldDirty || row.readonly}
                 onClick={() => void previewCleanup('folder')}
               >
                 {tr('清除此資料夾…')}
@@ -429,7 +441,8 @@ export function FolderAdvanced({
                 size="compact-xs"
                 variant="default"
                 color="red"
-                disabled={busy || fieldDirty || row.readonly}
+                loading={pending === 'preview:tree'}
+                disabled={(busy && pending !== 'preview:tree') || fieldDirty || row.readonly}
                 onClick={() => void previewCleanup('tree')}
               >
                 {tr('清除含子資料夾…')}
@@ -439,7 +452,8 @@ export function FolderAdvanced({
                   size="compact-xs"
                   variant="subtle"
                   color="red"
-                  disabled={busy || fieldDirty}
+                  loading={pending === 'preview:private'}
+                  disabled={(busy && pending !== 'preview:private') || fieldDirty}
                   onClick={() => void previewCleanup('private')}
                 >
                   {tr('只清此專案…')}
@@ -508,14 +522,16 @@ export function FolderAdvanced({
                   <Button
                     size="compact-xs"
                     color="red"
-                    disabled={busy || fieldDirty}
-                    loading={busy}
+                    loading={pending === 'cleanup'}
+                    disabled={(busy && pending !== 'cleanup') || fieldDirty}
                     onClick={async () => {
-                      const result = await act({
-                        action: 'cleanup',
-                        token: cleanup.token,
-                        restart,
-                      })
+                      const result = await runPending('cleanup', () =>
+                        act({
+                          action: 'cleanup',
+                          token: cleanup.token,
+                          restart,
+                        })
+                      )
                       if (result?.cleanup) {
                         setCleanupResult(result.cleanup)
                         setCleanup(undefined)

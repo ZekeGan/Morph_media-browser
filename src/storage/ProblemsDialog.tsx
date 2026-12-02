@@ -105,6 +105,15 @@ export function ProblemsDialog({
   const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({})
   const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({})
   const [confirmKey, setConfirmKey] = useState<string | null>(null)
+  const [pending, setPending] = useState<string | null>(null)
+  const runPending = async <T,>(key: string, fn: () => Promise<T>): Promise<T> => {
+    setPending(key)
+    try {
+      return await fn()
+    } finally {
+      setPending((current) => (current === key ? null : current))
+    }
+  }
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
   useEffect(() => {
@@ -280,7 +289,8 @@ export function ProblemsDialog({
               <Button
                 size="compact-xs"
                 color={confirm.color}
-                loading={busy}
+                loading={pending === 'confirm:' + key}
+                disabled={busy && pending !== 'confirm:' + key}
                 onClick={() => {
                   setConfirmKey(null)
                   confirm.onConfirm()
@@ -514,7 +524,8 @@ export function ProblemsDialog({
                         size="compact-sm"
                         color="orange"
                         variant="light"
-                        disabled={busy}
+                        loading={pending === 'confirm:' + row.rowId}
+                        disabled={busy && pending !== 'confirm:' + row.rowId}
                         onClick={() =>
                           setConfirmKey((current) => (current === row.rowId ? null : row.rowId))
                         }
@@ -525,7 +536,10 @@ export function ProblemsDialog({
                         prompt: tr('確定這是複製出來的資料夾？兩邊的資料都保留，之後各自獨立。'),
                         confirmLabel: tr('確定另配新 ID'),
                         color: 'orange',
-                        onConfirm: () => void act({ action: 'copyIdentity', rowId: row.rowId }),
+                        onConfirm: () =>
+                          void runPending('confirm:' + row.rowId, () =>
+                            act({ action: 'copyIdentity', rowId: row.rowId })
+                          ),
                       }
                     )
                   )
@@ -541,7 +555,8 @@ export function ProblemsDialog({
                       <Button
                         size="compact-sm"
                         variant="default"
-                        disabled={busy}
+                        loading={pending === 'confirm:' + row.rowId}
+                        disabled={busy && pending !== 'confirm:' + row.rowId}
                         onClick={() =>
                           setConfirmKey((current) => (current === row.rowId ? null : row.rowId))
                         }
@@ -552,7 +567,10 @@ export function ProblemsDialog({
                         prompt: tr('從上一個有效備份恢復？原檔會保留。'),
                         confirmLabel: tr('確定恢復'),
                         color: 'orange',
-                        onConfirm: () => void act({ action: 'restore', rowId: row.rowId }),
+                        onConfirm: () =>
+                          void runPending('confirm:' + row.rowId, () =>
+                            act({ action: 'restore', rowId: row.rowId })
+                          ),
                       }
                     )
                   )
@@ -568,8 +586,13 @@ export function ProblemsDialog({
                       <Button
                         size="compact-sm"
                         variant="default"
-                        disabled={busy}
-                        onClick={() => void act({ action: 'resume', rowId: row.rowId })}
+                        loading={pending === 'resume:' + row.rowId}
+                        disabled={busy && pending !== 'resume:' + row.rowId}
+                        onClick={() =>
+                          void runPending('resume:' + row.rowId, () =>
+                            act({ action: 'resume', rowId: row.rowId })
+                          )
+                        }
                       >
                         {tr('重新啟用記錄')}
                       </Button>
@@ -597,14 +620,17 @@ export function ProblemsDialog({
                       <>
                         <Button
                           size="compact-sm"
-                          disabled={busy}
+                          loading={pending === 'root:' + row.rowId}
+                          disabled={busy && pending !== 'root:' + row.rowId}
                           onClick={() =>
-                            void run({
-                              action: 'boundary',
-                              rowId: row.rowId,
-                              revision: row.record!.revision,
-                              state: 'root',
-                            })
+                            void runPending('root:' + row.rowId, () =>
+                              run({
+                                action: 'boundary',
+                                rowId: row.rowId,
+                                revision: row.record!.revision,
+                                state: 'root',
+                              })
+                            )
                           }
                         >
                           {tr('確認為遊戲')}
@@ -612,14 +638,17 @@ export function ProblemsDialog({
                         <Button
                           size="compact-sm"
                           variant="default"
-                          disabled={busy}
+                          loading={pending === 'not-game:' + row.rowId}
+                          disabled={busy && pending !== 'not-game:' + row.rowId}
                           onClick={() =>
-                            void run({
-                              action: 'boundary',
-                              rowId: row.rowId,
-                              revision: row.record!.revision,
-                              state: 'not-game',
-                            })
+                            void runPending('not-game:' + row.rowId, () =>
+                              run({
+                                action: 'boundary',
+                                rowId: row.rowId,
+                                revision: row.record!.revision,
+                                state: 'not-game',
+                              })
+                            )
                           }
                         >
                           {tr('不是遊戲')}
@@ -691,8 +720,9 @@ export function ProblemsDialog({
             size="xs"
             variant="default"
             leftSection={<Icon name="refresh" size={14} />}
-            loading={busy}
-            onClick={() => void act({ action: 'scan' })}
+            loading={pending === 'scan'}
+            disabled={busy && pending !== 'scan'}
+            onClick={() => void runPending('scan', () => act({ action: 'scan' }))}
           >
             {tr('重新掃描')}
           </Button>

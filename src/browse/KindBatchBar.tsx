@@ -1,4 +1,5 @@
-import { Select, Text } from '@mantine/core'
+import { Loader, Select, Text } from '@mantine/core'
+import { useState } from 'react'
 
 import type { ExplorerRequest, ExplorerResponse } from '../../shared/explorer'
 import { type FolderKind, folderKinds } from '../../shared/kind'
@@ -21,6 +22,7 @@ export function KindBatchBar({
   run: (request: ExplorerRequest) => Promise<ExplorerResponse | undefined>
   clear: () => void
 }) {
+  const [pending, setPending] = useState(false)
   const writable = rows.filter((row) => row.record && !row.readonly && !row.stopped && !row.error)
   const labels: Record<FolderKind, string> = {
     game: tr('遊戲'),
@@ -41,18 +43,22 @@ export function KindBatchBar({
         aria-label={tr('指定類型')}
         placeholder={tr('指定類型…')}
         value={null}
-        disabled={busy || !writable.length}
+        disabled={busy || pending || !writable.length}
+        rightSection={pending ? <Loader size={12} /> : undefined}
         data={[
           { value: 'auto', label: tr('自動偵測') },
           ...folderKinds.map((kind) => ({ value: kind, label: labels[kind] })),
         ]}
         onChange={(value) => {
           if (!value) return
+          setPending(true)
           void run({
             action: 'folderKinds',
             rows: writable.map((row) => ({ rowId: row.rowId, revision: row.record!.revision })),
             kind: value === 'auto' ? null : (value as FolderKind),
-          }).then((result) => result && clear())
+          })
+            .then((result) => result && clear())
+            .finally(() => setPending(false))
         }}
       />
       <TipIconButton label={tr('取消選取')} variant="subtle" onClick={clear}>

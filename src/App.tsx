@@ -56,6 +56,8 @@ export function App() {
   const [selectedProjectId, setSelectedProjectId] = useState('')
   const [selectedRowId, setSelectedRowId] = useState<string>()
   const [isBusy, setIsBusy] = useState(false)
+  const [busyAction, setBusyAction] = useState<string | null>(null)
+  const [showSlowBusy, setShowSlowBusy] = useState(false)
   const busyRef = useRef(false)
   const [notice, setNoticeState] = useState<Notice>()
   const [noticeVersion, setNoticeVersion] = useState(0)
@@ -109,6 +111,7 @@ export function App() {
       if (ownBusy) {
         busyRef.current = true
         setIsBusy(true)
+        setBusyAction(request.action)
       }
       try {
         const result = await window.media.request(request)
@@ -126,11 +129,51 @@ export function App() {
         if (ownBusy) {
           busyRef.current = false
           setIsBusy(false)
+          setBusyAction(null)
         }
       }
     },
     [notifyError, setNotice]
   )
+
+  // R-606: show a subtle top bar and progress toast when a non-scan busy request takes longer than 400ms.
+  useEffect(() => {
+    if (!isBusy || snapshot.progress.active) {
+      setShowSlowBusy(false)
+      return
+    }
+    const timer = window.setTimeout(() => setShowSlowBusy(true), 400)
+    return () => window.clearTimeout(timer)
+  }, [isBusy, snapshot.progress.active])
+
+  const busyMessage = (() => {
+    switch (busyAction) {
+      case 'createBackup':
+        return tr('正在建立備份…')
+      case 'restoreBackup':
+        return tr('正在還原備份…')
+      case 'exportBackup':
+        return tr('正在匯出備份…')
+      case 'previewBackup':
+      case 'locateBackup':
+        return tr('正在讀取備份…')
+      case 'deleteBackup':
+        return tr('正在刪除備份…')
+      case 'cleanupPreview':
+      case 'cleanup':
+        return tr('正在清理資料夾…')
+      case 'removeProjectPreview':
+      case 'fullRemovalPreview':
+      case 'removeProject':
+      case 'fullRemoval':
+      case 'unlink':
+        return tr('正在移除專案資訊…')
+      case 'folderKinds':
+        return tr('正在變更類型…')
+      default:
+        return tr('正在處理…')
+    }
+  })()
 
   useEffect(() => {
     requestLibrary({ action: 'snapshot' })
@@ -286,6 +329,7 @@ export function App() {
     if (ownBusy) {
       busyRef.current = true
       setIsBusy(true)
+      setBusyAction(request.action)
     }
     if (request.action === 'reading') patchReading(request.rowId, request.prefs)
     try {
@@ -303,6 +347,7 @@ export function App() {
       if (ownBusy) {
         busyRef.current = false
         setIsBusy(false)
+        setBusyAction(null)
       }
     }
   }
@@ -363,6 +408,9 @@ export function App() {
 
   return (
     <>
+      {showSlowBusy && !snapshot.progress.active && (
+        <div className="app-busy-bar" role="progressbar" aria-label={busyMessage} />
+      )}
       <Toasts
         notice={notice}
         version={noticeVersion}
@@ -383,6 +431,8 @@ export function App() {
                 {tr('取消掃描')}
               </Button>
             </>
+          ) : showSlowBusy ? (
+            busyMessage
           ) : null
         }
       />
