@@ -1,6 +1,6 @@
 # 共用 UI 規則
 
-> 最後確認：2026-12-01（R-596、R-597）。本頁持有跨畫面的 **UI 設計規範（尺寸密度、容器原語、按鈕字長、語意色）**、互動焦點、介面文案用詞與三主題對比度；產品哲學、心智模型與任務流見 [UX_PRINCIPLES](UX_PRINCIPLES.md)，工作區版型與手勢見 [WORKSPACE_REVISION](WORKSPACE_REVISION.md)，各頁面入口見 [畫面索引](UI_SCREEN_CATALOG.md)。實際像素與色碼以 `src/themes/themes.css` 與 `src/styles/style.css` 為準。
+> 最後確認：2026-12-03（R-596、R-597）。本頁持有跨畫面的 **UI 設計規範（尺寸密度、容器原語、按鈕字長、語意色）**、互動焦點、介面文案用詞與三主題對比度；產品哲學、心智模型與任務流見 [UX_PRINCIPLES](UX_PRINCIPLES.md)，工作區版型與手勢見 [WORKSPACE_REVISION](WORKSPACE_REVISION.md)，各頁面入口見 [畫面索引](UI_SCREEN_CATALOG.md)。實際像素與色碼以 `src/themes/themes.css` 與 `src/styles/style.css` 為準。
 
 ## 設計規範
 

@@ -6,6 +6,7 @@ The application version is independent of portable record `schemaVersion`.
 
 | Versions | Theme |
 | --- | --- |
+| 0.43 (0.43.0-beta.1) | `.morph` directory migration, left-aligned TreeView & Radial Star-Map, unified Layout popover & inspector redesign, GPU-composited panel slide & infinite scroll, two-layer loading feedback, `pnpm stress`, and browse/reader/theme polish |
 | 0.42 (0.42.0-beta.1) | Comprehensive UX redesign: full-width browsing & single-click detail panel, unified view switcher, split layout button, focused Layout Editor with starter templates, single-row detail header & 80/20 media toolbar, redesigned Folder Settings Data tab & click-to-edit imported fields with restore, unified smart website import, redesigned Game Actions with Steam-style launch args, unified Reader toolbar & click-center immersive HUD, cross-subfolder image viewer, command-palette search, 4-tab App Settings, consolidated UI test suites |
 | 0.41 (0.41.0-beta.1 – 0.41.2-beta.1) | First Beta: name search across online sources with per-kind choices and keys, music / video / manga folder types (manga by page-number names), one layout window with Details layouts, novel reader, webtoon, CBR / CB7, embedded and picture subtitles, sort menu and file list toolbar, thumbnails twice as fast (sharp) |
 | 0.40 | Media queue previews and covers, one play-order button; reader icon toolbar, immersive edge panels (tools, progress with previews, queue), sliding page turns, swipe to turn, resume reading, next book; src grouped by feature |
@@ -19,6 +20,10 @@ The application version is independent of portable record `schemaVersion`.
 | 0.20 – 0.21 | Japanese visual-novel engine detection, video failure help, UI audit fixes |
 
 ## Unreleased
+
+## 0.43.0-beta.1 — 2026-12-03
+
+Feature and polish beta release.
 
 - Unified the Layout Editor button content inspector (`ButtonContentSettings`) into a single `按鈕顯示` segmented control (`圖示＋文字` / `只顯示圖示`) with an inline text input right below when text is enabled (R-616).
 - Fixed clicking "繼續閱讀／開始閱讀" on center folder cards so it opens the manga/book reader directly (both when the right panel is closed—keeping the right panel closed via a `readerOnly` host—and when the same book is already open in the right panel) without pushing the center browse location into the folder (R-615).

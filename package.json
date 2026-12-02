@@ -1,7 +1,7 @@
 {
   "name": "morph",
   "productName": "Morph",
-  "version": "0.42.2-beta",
+  "version": "0.43.0-beta.1",
   "description": "M:orph (Media Browser): a local-first folder viewer where you decide how each folder is shown.",
   "license": "SEE LICENSE IN LICENSE",
   "author": "Zeke Gan",
@@ -28,7 +28,7 @@
     "test": "node scripts/run-unit-tests.mjs",
     "test:ui:changed": "node scripts/run-ui-tests.mjs --changed",
     "test:ui:smoke": "node scripts/run-ui-tests.mjs --smoke",
-    "test:ui:all": "node scripts/run-ui-tests.mjs",
+    "test:ui:all": "node scripts/run-ui-tests.mjs --jobs 3",
     "test:workspace": "node scripts/run-ui-tests.mjs workspace-ui",
     "bench": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/bench.ts",
     "stress": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/stress.ts",

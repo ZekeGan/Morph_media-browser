@@ -65,7 +65,7 @@ Includes **Dark**, **Frosted Glass**, and **Warm Paper** themes in five language
 
 > **New to M:orph? Start here: [5-Minute User Guide](docs/guides/USER_GUIDE.md)**
 
-Download the Windows builds from [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) (currently **0.42 Beta**):
+Download the Windows builds from [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) (currently **0.43 Beta**):
 
 | Build | Description |
 | :--- | :--- |
@@ -113,6 +113,6 @@ Tech stack: Electron, React 19, Vite 8, TypeScript, Mantine 8, Node SQLite, Play
 
 ## Status & License
 
-- **Status**: **0.42 Beta** (see [CHANGELOG.md](CHANGELOG.md) and [WORK_ITEMS.md](docs/WORK_ITEMS.md)) · **Human-led, AI-built**
+- **Status**: **0.43 Beta** (see [CHANGELOG.md](CHANGELOG.md) and [WORK_ITEMS.md](docs/WORK_ITEMS.md)) · **Human-led, AI-built**
 - **Docs**: [User Guide](docs/guides/USER_GUIDE.md) · [Documentation Index](docs/README.md) · [Security Policy](SECURITY.md)
 - **License**: Copyright (C) 2024–2026 **Zeke Gan** ([GitHub](https://github.com/ZekeGan)). Released under a custom source-available license: free to use, modify, and share; reselling unmodified or superficially modified copies requires written permission from the author. See [LICENSE](LICENSE) for full terms.
