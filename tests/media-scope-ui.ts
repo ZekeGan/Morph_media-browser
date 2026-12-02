@@ -164,6 +164,9 @@ try {
   await page.getByRole('button', { name: '切換媒體佇列', exact: true }).click()
   // R-559: when "Include subfolders" is active, image viewer browses all 5 filtered images across subfolders continuously.
   assert.equal(await page.locator('.media-queue-scroll button').count(), 5)
+  // Close the overlay queue drawer before clicking the right third of the stage (the drawer overlays the right 280px).
+  await page.getByRole('button', { name: '切換媒體佇列', exact: true }).click()
+  await page.locator('.media-queue-slot:not(.queue-open)').waitFor({ state: 'attached' })
   // R-559: clicking the right/left third of the image viewer turns to the next/previous image.
   const stage = page.locator('.media-viewer-shell .reader-stage')
   const box = await stage.boundingBox()
