@@ -131,14 +131,14 @@ page.setDefaultTimeout(15000)
 let locale: LocaleId = 'zh-TW'
 const tr = (text: string) => catalog[locale][text] ?? text
 const button = (text: string) => page.getByRole('button', { name: tr(text), exact: true })
-// R-603: the editor opens from the split layout button's edit-layout menu; names follow the active language.
+// R-603: the editor opens from the single Layout popover's edit button; names follow the active language.
 const edit = async () => {
   await page
-    .getByRole('button', { name: tr('編輯版面'), exact: true })
+    .getByRole('button', { name: tr('版面'), exact: true })
     .filter({ visible: true })
     .first()
     .click()
-  await page.getByRole('menuitem').first().click()
+  await page.getByRole('button', { name: tr('編輯預設版面'), exact: true }).click()
 }
 const open = async (name: string) => {
   await page

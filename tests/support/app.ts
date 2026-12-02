@@ -98,23 +98,24 @@ export async function withoutFlush<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-// R-603: opens the card layout editor from the split button's edit-layout dropdown.
+// R-603: opens the card layout editor from the single Layout popover's default edit pencil.
 export async function openLayoutEditor(page: Page) {
   await page
-    .getByRole('button', { name: '編輯版面', exact: true })
+    .getByRole('button', { name: '版面', exact: true })
     .filter({ visible: true })
     .first()
     .click()
-  await page.getByRole('menuitem').first().click()
+  await page.getByRole('button', { name: '編輯預設版面', exact: true }).click()
 }
 
-// R-603: opens the LayoutConfig dialog directly from the split layout button's main click.
+// R-603: opens the LayoutConfig dialog from the single Layout popover's footer button.
 export async function openLayoutConfig(page: Page) {
   await page
-    .getByRole('button', { name: '版面配置', exact: true })
+    .getByRole('button', { name: '版面', exact: true })
     .filter({ visible: true })
     .first()
     .click()
+  await page.getByRole('button', { name: '版面配置…', exact: true }).click()
 }
 
 // R-533: a fresh project starts with the detail panel closed; tests that inspect it open it explicitly.

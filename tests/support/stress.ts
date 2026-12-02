@@ -336,7 +336,7 @@ async function launch() {
     Object.entries({
       ...process.env,
       MEDIA_VIEWER_TEST_DATA: LOCAL,
-      MEDIA_VIEWER_TEST_VISIBLE: '1',
+      MEDIA_VIEWER_TEST_INTERACTIVE: '1',
     }).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
   )
   delete env.ELECTRON_RUN_AS_NODE

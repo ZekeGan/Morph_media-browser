@@ -5,9 +5,13 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import { type ExplorerRequest, type ExplorerResponse, panelEditorStart } from '../shared/explorer'
 import { type FolderKind, isFolderKind } from '../shared/kind'
+import { editLayoutRules } from '../shared/layoutRules'
 import {
+  addPreset,
+  cardPresets,
   fromPanelEditor,
   panelEditorProject,
+  presetDraft,
   saveCardPreset,
   selectPreset,
   syncPresetDraft,
@@ -16,6 +20,7 @@ import {
 import type { CleanupPreview, Project, Request, Response } from '../shared/model'
 import type { Notice } from '../shared/notifications'
 
+import type { CardLayoutTarget } from './browse/BrowseToolbar'
 import { BrowseWorkspace } from './browse/BrowseWorkspace'
 import { RefreshContext } from './browse/refresh'
 import { usePlayback } from './media/Playback'
@@ -42,6 +47,10 @@ interface EditorSession {
   preset?: string
   // R-460: the folder the editor was opened for, used as its first preview.
   previewRowId?: string
+  // R-603: creating a new card layout from the toolbar popover; saving assigns it to this target automatically.
+  createFor?: CardLayoutTarget
+  createId?: string
+  createName?: string
 }
 
 interface AppSettingsStart {
@@ -370,9 +379,48 @@ export function App() {
     editorSession.preset !== selectedProject?.activeLayoutId &&
     !!selectedProject?.layoutPresets?.some((preset) => preset.id === editorSession.preset)
 
-  // R-603: editing card layouts never silently changes the project's default layout unless the default preset was deleted.
-  const preserveDefaultCardLayout = (draft: Project) => {
+  const createPresetName = (project: Project, target: CardLayoutTarget) => {
+    const kindLabels: Record<FolderKind, string> = {
+      game: '遊戲',
+      book: '書籍',
+      music: '音樂',
+      video: '影片',
+      general: '一般',
+    }
+    const base = 'kind' in target ? tr('{0}版面', tr(kindLabels[target.kind])) : tr('卡片版面')
+    const taken = new Set(cardPresets(project).map((p) => p.name.toLocaleLowerCase()))
+    if (!taken.has(base.toLocaleLowerCase())) return base
+    for (let n = 2; n < 100; n++) {
+      const candidate = `${base} ${n}`
+      if (!taken.has(candidate.toLocaleLowerCase())) return candidate
+    }
+    return `${base} ${Date.now()}`
+  }
+
+  // R-603: editing card layouts never silently changes the project's default layout unless the default preset was deleted;
+  // when creating a new layout for a specific kind or default from the toolbar popover, assign it automatically on save.
+  const applyCardLayoutSave = (draft: Project): Project => {
     const synced = syncPresetDraft(draft)
+    const createdId = editorSession?.createId
+    const createdExists =
+      !!createdId && !!synced.layoutPresets?.some((preset) => preset.id === createdId)
+    if (editorSession?.createFor && createdExists) {
+      if ('default' in editorSession.createFor) {
+        const created = synced.layoutPresets!.find((preset) => preset.id === createdId)!
+        return { ...synced, activeLayoutId: created.id, cells: structuredClone(created.cells) }
+      }
+      const originalId = selectedProject?.activeLayoutId
+      const original = originalId
+        ? synced.layoutPresets?.find((preset) => preset.id === originalId)
+        : undefined
+      const base = original
+        ? { ...synced, activeLayoutId: original.id, cells: structuredClone(original.cells) }
+        : synced
+      const targetKind = editorSession.createFor.kind
+      return editLayoutRules(base, (rules) => {
+        rules.card.types = { ...rules.card.types, [targetKind]: createdId }
+      })
+    }
     const originalId = selectedProject?.activeLayoutId
     const original = originalId
       ? synced.layoutPresets?.find((preset) => preset.id === originalId)
@@ -390,7 +438,7 @@ export function App() {
       const nextProject = panelEditorKind
         ? fromPanelEditor(selectedProject!, draft, panelEditorKind, !!editorSession?.preset)
         : draft.layoutPresets
-          ? preserveDefaultCardLayout(draft)
+          ? applyCardLayoutSave(draft)
           : saveCardPreset(
               draft,
               preset ?? { name: tr('預設版面'), asNew: false },
@@ -398,8 +446,23 @@ export function App() {
               selectedProject!
             )
       const result = await requestLibrary({ action: 'saveProject', project: nextProject })
-      return result?.snapshot.projects.find((ref) => ref.projectId === nextProject.projectId)
-        ?.project
+      const saved = result?.snapshot.projects.find(
+        (ref) => ref.projectId === nextProject.projectId
+      )?.project
+      if (saved && editorSession?.createFor) {
+        setEditorSession((current) =>
+          current
+            ? {
+                ...current,
+                preset: current.createId,
+                createFor: undefined,
+                createId: undefined,
+                createName: undefined,
+              }
+            : current
+        )
+      }
+      return saved
     } catch (error) {
       notifyError(String(error))
       return undefined
@@ -488,7 +551,7 @@ export function App() {
           {isEditorOpen && selectedProject ? (
             <Suspense fallback={null}>
               <Editor
-                key={`${selectedProject.projectId}:${editorSession.category ?? 'card'}:${editorSession.preset ?? ''}`}
+                key={`${selectedProject.projectId}:${editorSession.category ?? 'card'}:${editorSession.createId ?? editorSession.preset ?? ''}`}
                 act={requestLibrary}
                 presets={!panelEditorKind}
                 presetTools={!!panelEditorKind}
@@ -512,9 +575,16 @@ export function App() {
                 project={
                   panelEditorKind
                     ? buildPanelEditorProject(selectedProject)
-                    : isEditingNonDefaultCardPreset
-                      ? selectPreset(selectedProject, editorSession.preset!)
-                      : { ...selectedProject, cells: visibleCells(selectedProject) }
+                    : editorSession.createId && editorSession.createName
+                      ? addPreset(
+                          presetDraft(selectedProject),
+                          editorSession.createName,
+                          editorSession.createId,
+                          false
+                        )
+                      : isEditingNonDefaultCardPreset
+                        ? selectPreset(selectedProject, editorSession.preset!)
+                        : { ...selectedProject, cells: visibleCells(selectedProject) }
                 }
                 rows={(snapshot.structure ?? snapshot.rows).filter(
                   (row) => row.projectId === selectedProjectId && !row.readonly
@@ -546,12 +616,22 @@ export function App() {
               onDirty={setDetailDirty}
               onOverlay={setHasBrowseOverlay}
               notify={notifyError}
-              edit={(category, preset, rowId) => {
+              edit={(category, preset, rowId, createFor) => {
                 if (
                   !detailDirty ||
                   window.confirm(tr('還有沒保存的修改，要放棄並去編輯版面嗎？'))
                 ) {
-                  setEditorSession({ category, preset, previewRowId: rowId })
+                  setEditorSession(
+                    createFor
+                      ? {
+                          category,
+                          previewRowId: rowId,
+                          createFor,
+                          createId: crypto.randomUUID(),
+                          createName: createPresetName(selectedProject, createFor),
+                        }
+                      : { category, preset, previewRowId: rowId }
+                  )
                 }
               }}
               resume={resumeProjectId === selectedProject.projectId}

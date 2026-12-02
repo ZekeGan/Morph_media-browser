@@ -11,7 +11,7 @@ import {
   TextInput,
   Tooltip,
 } from '@mantine/core'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { cardDisplay } from '../../shared/browse'
 import type { BrowseMode, BrowseState } from '../../shared/explorer'
@@ -29,6 +29,7 @@ import { SortMenu } from './SortMenu'
 import '../media/media-workspace.css'
 
 export type ViewAxis = 'step' | 'works' | 'files'
+export type CardLayoutTarget = { kind: FolderKind } | { default: true }
 
 type Props = {
   nav: ReactNode
@@ -47,8 +48,12 @@ type Props = {
   openConfig: (id: string, tab?: string) => void
   orderedColumns: { id: string; label: string }[]
   persist: (next: BrowseState) => void
-  // R-603: split layout button — main button opens LayoutConfig, arrow menu opens card layout editor directly.
-  editLayout: (id: string) => void
+  // R-603: single Layout popover — lists project work kinds + default, each with edit pencil and layout dropdown (+ new layout), plus LayoutConfig footer.
+  presentKinds: FolderKind[]
+  editLayout: (id: string, kind?: FolderKind) => void
+  setKindLayout: (kind: FolderKind, id?: string) => void
+  setDefaultLayout: (id: string) => void
+  createLayout: (target: CardLayoutTarget) => void
   openLayouts: () => void
   project: Project
   ready: boolean
@@ -81,31 +86,8 @@ const kindLabels: Record<FolderKind, string> = {
   general: '一般',
 }
 
-// R-603: short dimmed hint showing which card rules currently reference a preset.
-function layoutRuleHint(project: Project, id: string, defaultLayoutId: string): string {
-  const rule = project.layoutRules?.card
-  const tags: string[] = []
-  if (rule?.types) {
-    for (const [kind, target] of Object.entries(rule.types)) {
-      if (target === id) tags.push(tr(kindLabels[kind as FolderKind] ?? kind))
-    }
-  }
-  if (rule?.levels) {
-    rule.levels.forEach((target, index) => {
-      if (target === id) tags.push(tr('第 {0} 層', index + 1))
-    })
-  }
-  if (rule?.folders && Object.values(rule.folders).includes(id)) {
-    tags.push(tr('專屬'))
-  }
-  if (id === defaultLayoutId) tags.push(tr('預設'))
-  if (!tags.length) return ''
-  if (tags.length <= 2) return tags.join(' · ')
-  return `${tags[0]} +${tags.length - 1}`
-}
-
 // R-547, R-536, R-603: single-row main toolbar (with inline root nav on wide panes), unified view switcher,
-// split layout button, and one View Options popover for density/depth/tree-cards/table-columns.
+// single layout popover button, and one View Options popover for density/depth/tree-cards/table-columns.
 export function BrowseToolbar(props: Props) {
   const {
     nav,
@@ -124,7 +106,11 @@ export function BrowseToolbar(props: Props) {
     openConfig,
     orderedColumns,
     persist,
+    presentKinds,
     editLayout,
+    setKindLayout,
+    setDefaultLayout,
+    createLayout,
     openLayouts,
     project,
     ready,
@@ -136,8 +122,12 @@ export function BrowseToolbar(props: Props) {
     state,
     switchMode,
   } = props
+  const [layoutMenuOpen, setLayoutMenuOpen] = useState(false)
   const presets = cardPresets(project)
   const defaultLayoutId = project.activeLayoutId ?? presets[0].id
+  const defaultPreset = presets.find((p) => p.id === defaultLayoutId) ?? presets[0]
+  const defaultPresetName = layoutName(defaultPreset)
+  const cardRule = project.layoutRules?.card
   const axes: { value: ViewAxis; icon: IconName; label: string }[] = [
     { value: 'step', icon: 'folder', label: tr('逐層瀏覽') },
     { value: 'works', icon: 'layers', label: tr('所有作品') },
@@ -234,56 +224,182 @@ export function BrowseToolbar(props: Props) {
           />
         )}
         {folderMode && browse.mode !== 'TABLE' && (
-          // R-603: main button opens LayoutConfig; split arrow opens the card layout editor for any preset without changing rules.
-          <Button.Group className="layout-split-button">
-            <Tooltip label={tr('版面配置')} withArrow>
-              <Button
-                size="xs"
-                variant="default"
-                className="layout-config-button"
-                leftSection={<Icon name="layout" size={15} />}
-                aria-label={tr('版面配置')}
-                disabled={busy}
-                onClick={openLayouts}
-              >
-                <span className="layout-config-label">{tr('版面配置')}</span>
-              </Button>
-            </Tooltip>
-            <Menu position="bottom-end" shadow="md" width={240}>
-              <Menu.Target>
-                <Tooltip label={tr('編輯版面')} withArrow>
-                  <Button
-                    size="xs"
-                    variant="default"
-                    className="layout-split-arrow"
-                    aria-label={tr('編輯版面')}
-                    disabled={busy}
-                  >
-                    <Icon name="chevron-down" size={14} />
-                  </Button>
-                </Tooltip>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Label>{tr('編輯卡片版面')}</Menu.Label>
-                {presets.map((preset) => {
-                  const hint = layoutRuleHint(project, preset.id, defaultLayoutId)
+          // R-603: single Layout button opening a popover with per-kind & default rows (edit pencil + layout dropdown w/ new layout) and LayoutConfig.
+          <Popover
+            position="bottom-end"
+            withArrow
+            shadow="md"
+            width={300}
+            opened={layoutMenuOpen}
+            onChange={setLayoutMenuOpen}
+            transitionProps={{ transition: 'fade' }}
+          >
+            <Popover.Target>
+              <Tooltip label={tr('版面')} withArrow>
+                <Button
+                  size="xs"
+                  variant="default"
+                  className="layout-config-button"
+                  leftSection={<Icon name="layout" size={15} />}
+                  rightSection={<Icon name="chevron-down" size={13} />}
+                  aria-label={tr('版面')}
+                  disabled={busy}
+                  onClick={() => setLayoutMenuOpen((v) => !v)}
+                >
+                  <span className="layout-config-label">{tr('版面')}</span>
+                </Button>
+              </Tooltip>
+            </Popover.Target>
+            <Popover.Dropdown className="layout-popover">
+              <div className="layout-popover-title">{tr('卡片版面')}</div>
+              <div className="layout-popover-rows">
+                {presentKinds.map((kind) => {
+                  const label = tr(kindLabels[kind])
+                  const explicit = cardRule?.types?.[kind]
+                  const explicitPreset = explicit
+                    ? presets.find((p) => p.id === explicit)
+                    : undefined
+                  const effectivePreset = explicitPreset ?? defaultPreset
+                  const isInherited = !explicitPreset
                   return (
-                    <Menu.Item
-                      key={preset.id}
-                      disabled={busy}
-                      leftSection={<Icon name="edit" size={14} />}
-                      rightSection={
-                        hint ? <span className="layout-menu-hint">{hint}</span> : undefined
-                      }
-                      onClick={() => editLayout(preset.id)}
-                    >
-                      {layoutName(preset)}
-                    </Menu.Item>
+                    <div className="layout-popover-row" key={kind}>
+                      <TipIconButton
+                        label={tr('編輯 {0} 版面', label)}
+                        size="sm"
+                        variant="subtle"
+                        disabled={busy}
+                        onClick={() => {
+                          setLayoutMenuOpen(false)
+                          editLayout(effectivePreset.id, kind)
+                        }}
+                      >
+                        <Icon name="edit" size={14} />
+                      </TipIconButton>
+                      <span className="layout-popover-kind">{label}</span>
+                      <Menu position="bottom-end" shadow="md" width={210} withinPortal>
+                        <Menu.Target>
+                          <Button
+                            size="compact-xs"
+                            variant="default"
+                            className={
+                              'layout-popover-select' + (isInherited ? ' is-inherited' : '')
+                            }
+                            rightSection={<Icon name="chevron-down" size={12} />}
+                            disabled={busy}
+                            aria-label={tr('{0}的版面', label)}
+                          >
+                            <span className="layout-popover-select-label">
+                              {isInherited
+                                ? tr('沿用預設（{0}）', defaultPresetName)
+                                : layoutName(effectivePreset)}
+                            </span>
+                          </Button>
+                        </Menu.Target>
+                        <Menu.Dropdown>
+                          <Menu.Item
+                            leftSection={check(isInherited)}
+                            onClick={() => !isInherited && setKindLayout(kind, undefined)}
+                          >
+                            {tr('沿用預設（{0}）', defaultPresetName)}
+                          </Menu.Item>
+                          {presets.map((preset) => (
+                            <Menu.Item
+                              key={preset.id}
+                              leftSection={check(!isInherited && explicitPreset?.id === preset.id)}
+                              onClick={() =>
+                                (isInherited || explicitPreset?.id !== preset.id) &&
+                                setKindLayout(kind, preset.id)
+                              }
+                            >
+                              {layoutName(preset)}
+                            </Menu.Item>
+                          ))}
+                          <Menu.Divider />
+                          <Menu.Item
+                            leftSection={<Icon name="plus" size={14} />}
+                            onClick={() => {
+                              setLayoutMenuOpen(false)
+                              createLayout({ kind })
+                            }}
+                          >
+                            {tr('新增版面…')}
+                          </Menu.Item>
+                        </Menu.Dropdown>
+                      </Menu>
+                    </div>
                   )
                 })}
-              </Menu.Dropdown>
-            </Menu>
-          </Button.Group>
+                <div className="layout-popover-row is-default">
+                  <TipIconButton
+                    label={tr('編輯預設版面')}
+                    size="sm"
+                    variant="subtle"
+                    disabled={busy}
+                    onClick={() => {
+                      setLayoutMenuOpen(false)
+                      editLayout(defaultPreset.id)
+                    }}
+                  >
+                    <Icon name="edit" size={14} />
+                  </TipIconButton>
+                  <span className="layout-popover-kind">{tr('預設')}</span>
+                  <Menu position="bottom-end" shadow="md" width={210} withinPortal>
+                    <Menu.Target>
+                      <Button
+                        size="compact-xs"
+                        variant="default"
+                        className="layout-popover-select"
+                        rightSection={<Icon name="chevron-down" size={12} />}
+                        disabled={busy}
+                        aria-label={tr('預設版面')}
+                      >
+                        <span className="layout-popover-select-label">{defaultPresetName}</span>
+                      </Button>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                      {presets.map((preset) => (
+                        <Menu.Item
+                          key={preset.id}
+                          leftSection={check(preset.id === defaultLayoutId)}
+                          onClick={() =>
+                            preset.id !== defaultLayoutId && setDefaultLayout(preset.id)
+                          }
+                        >
+                          {layoutName(preset)}
+                        </Menu.Item>
+                      ))}
+                      <Menu.Divider />
+                      <Menu.Item
+                        leftSection={<Icon name="plus" size={14} />}
+                        onClick={() => {
+                          setLayoutMenuOpen(false)
+                          createLayout({ default: true })
+                        }}
+                      >
+                        {tr('新增版面…')}
+                      </Menu.Item>
+                    </Menu.Dropdown>
+                  </Menu>
+                </div>
+              </div>
+              <div className="layout-popover-footer">
+                <Button
+                  size="xs"
+                  variant="subtle"
+                  fullWidth
+                  justify="flex-start"
+                  leftSection={<Icon name="sliders" size={14} />}
+                  disabled={busy}
+                  onClick={() => {
+                    setLayoutMenuOpen(false)
+                    openLayouts()
+                  }}
+                >
+                  {tr('版面配置…')}
+                </Button>
+              </div>
+            </Popover.Dropdown>
+          </Popover>
         )}
       </div>
       <div className="toolbar-right">

@@ -89,11 +89,16 @@ function assertTrustedSender(event: Electron.IpcMainInvokeEvent): void {
 // Automated UI tests run the real app. Unless MEDIA_VIEWER_TEST_VISIBLE=1 their window stays out of the way:
 // fully transparent, click-through, never activated and not in the taskbar. It is still a normal visible window to
 // Chromium, so rendering and screenshots keep their normal speed (an off-screen window was ten times slower). Real use and `pnpm dev` are unaffected.
+// R-604: MEDIA_VIEWER_TEST_INTERACTIVE=1 isolates userData for manual stress testing while keeping a normal window.
+const interactiveTest =
+  !!process.env.MEDIA_VIEWER_TEST_DATA && process.env.MEDIA_VIEWER_TEST_INTERACTIVE === '1'
 const quietTest =
-  !!process.env.MEDIA_VIEWER_TEST_DATA && process.env.MEDIA_VIEWER_TEST_VISIBLE !== '1'
+  !!process.env.MEDIA_VIEWER_TEST_DATA &&
+  !interactiveTest &&
+  process.env.MEDIA_VIEWER_TEST_VISIBLE !== '1'
 // MEDIA_VIEWER_TEST_VISIBLE=1 lets you watch: half transparent, click-through and never activated, so the window
 // you are working in keeps the focus and the clicks.
-const watchTest = !!process.env.MEDIA_VIEWER_TEST_DATA && !quietTest
+const watchTest = !!process.env.MEDIA_VIEWER_TEST_DATA && !interactiveTest && !quietTest
 
 if (quietTest || watchTest) {
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')

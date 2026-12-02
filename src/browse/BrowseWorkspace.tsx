@@ -31,7 +31,9 @@ import type {
   OverviewEntry,
   ReadingPrefs,
 } from '../../shared/explorer'
-import { cardChoice } from '../../shared/layouts'
+import { effectiveKind, type FolderKind, folderKinds } from '../../shared/kind'
+import { editLayoutRules } from '../../shared/layoutRules'
+import { cardChoice, cardPresets } from '../../shared/layouts'
 import { isGameFolder } from '../../shared/media'
 import type { FolderRow, Project, Request, Response } from '../../shared/model'
 import type { FolderNavigation } from '../../shared/workspace'
@@ -44,7 +46,7 @@ import { playValue, usePlaytimes } from '../game/playtime'
 import { currentLocale, t as tr, useLocale } from '../i18n'
 import { BrowseNav } from './BrowseNav'
 import { BrowsePanel } from './BrowsePanel'
-import { BrowseToolbar, type ViewAxis } from './BrowseToolbar'
+import { BrowseToolbar, type CardLayoutTarget, type ViewAxis } from './BrowseToolbar'
 import { FolderCards } from './FolderCards'
 import { isLayoutWork, KindRowsContext, LayoutWorksContext } from './folderKind'
 import { FolderMenu, type FolderMenuAt } from './FolderMenu'
@@ -95,7 +97,7 @@ interface Props {
   run: Run
   onDirty: (v: boolean) => void
   // `rowId`: the folder the editor is opened for (its preview, R-460).
-  edit: (category?: string, preset?: string, rowId?: string) => void
+  edit: (category?: string, preset?: string, rowId?: string, createFor?: CardLayoutTarget) => void
   notify: (message: string) => void
   onOverlay: (v: boolean) => void
   // R-459: coming back from the layout editor: stay where the browser was, keeping the selected folder selected
@@ -912,12 +914,52 @@ function BrowseWorkspaceBody({
     const timer = setTimeout(() => delete panelSlot.current?.dataset.instant, 600)
     return () => clearTimeout(timer)
   }, [ready])
-  // R-603: open the card layout editor for a chosen preset, using a matching folder as preview sample when available.
-  const editLayout = (id: string) => {
-    const match = (row: FolderRow) =>
-      cardChoice(project, row, isLayoutWork(works, row.rowId)).id === id
-    const sample = filtered.find(match) ?? all.find(match) ?? currentFolder
-    edit(undefined, id, sample?.rowId)
+  // R-603: work kinds present anywhere in this project, in canonical kind order.
+  const presentKinds = useMemo(() => {
+    const found = new Set<FolderKind>()
+    for (const row of all) {
+      if (row.depth <= 1 || !isLayoutWork(works, row.rowId)) continue
+      found.add(effectiveKind(row, row.contents))
+    }
+    return folderKinds.filter((k) => found.has(k))
+  }, [all, works])
+  const previewForKind = (kind?: FolderKind, presetId?: string) => {
+    if (kind) {
+      const matchKind = (row: FolderRow) =>
+        isLayoutWork(works, row.rowId) && effectiveKind(row, row.contents) === kind
+      const sample = filtered.find(matchKind) ?? all.find(matchKind)
+      if (sample) return sample.rowId
+    }
+    if (presetId) {
+      const matchPreset = (row: FolderRow) =>
+        cardChoice(project, row, isLayoutWork(works, row.rowId)).id === presetId
+      const sample = filtered.find(matchPreset) ?? all.find(matchPreset)
+      if (sample) return sample.rowId
+    }
+    return currentFolder?.rowId
+  }
+  const editLayout = (id: string, kind?: FolderKind) =>
+    edit(undefined, id, previewForKind(kind, id))
+  const setKindLayout = (kind: FolderKind, id?: string) => {
+    const next = editLayoutRules(project, (rules) => {
+      const types = { ...rules.card.types }
+      if (id) types[kind] = id
+      else delete types[kind]
+      rules.card.types = types
+    })
+    void act({ action: 'saveProject', project: next })
+  }
+  const setDefaultLayout = (id: string) => {
+    const preset = cardPresets(project).find((p) => p.id === id)
+    if (!preset) return
+    void act({
+      action: 'saveProject',
+      project: { ...project, activeLayoutId: preset.id, cells: preset.cells },
+    })
+  }
+  const createLayout = (target: CardLayoutTarget) => {
+    const sampleRowId = 'kind' in target ? previewForKind(target.kind) : currentFolder?.rowId
+    edit(undefined, undefined, sampleRowId, target)
   }
   const switchMode = async (mode: BrowseMode) => {
     if (busy || !ready) return
@@ -1103,7 +1145,11 @@ function BrowseWorkspaceBody({
           openConfig={openConfig}
           orderedColumns={orderedColumns}
           persist={persist}
+          presentKinds={presentKinds}
           editLayout={editLayout}
+          setKindLayout={setKindLayout}
+          setDefaultLayout={setDefaultLayout}
+          createLayout={createLayout}
           openLayouts={() => setLayoutsOpen(true)}
           project={project}
           ready={ready}

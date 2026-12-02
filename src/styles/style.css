@@ -196,9 +196,18 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 .toolbar-nav { display:flex; align-items:center; gap:4px; min-width:0; flex:1 1 auto; margin-right:auto; overflow:hidden; }
 .toolbar-nav .breadcrumb-path { padding:2px 2px; font-weight:600; font-size:13px; }
 .toolbar-nav .view-count { margin-left:4px; }
-.layout-split-button { flex-shrink:0; }
-.layout-split-arrow { padding-inline:5px; }
-.layout-menu-hint { font-size:11px; color:var(--mantine-color-dimmed); margin-left:8px; }
+.layout-popover { padding:10px; }
+.layout-popover-title { font-size:11px; font-weight:600; color:var(--mantine-color-dimmed); padding:0 4px 6px; }
+.layout-popover-rows { display:flex; flex-direction:column; gap:6px; }
+.layout-popover-row { display:grid; grid-template-columns:auto 54px minmax(0, 1fr); align-items:center; gap:6px; }
+.layout-popover-row.is-default { padding-top:6px; margin-top:2px; border-top:1px solid var(--line); }
+.layout-popover-kind { font-size:12px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.layout-popover-select { width:100%; justify-content:space-between; font-weight:400; }
+.layout-popover-select.is-inherited { color:var(--mantine-color-dimmed); }
+.layout-popover-select .mantine-Button-inner { justify-content:space-between; width:100%; }
+.layout-popover-select .mantine-Button-label { overflow:hidden; text-overflow:ellipsis; }
+.layout-popover-select-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.layout-popover-footer { margin-top:8px; padding-top:8px; border-top:1px solid var(--line); }
 .layout-config-single-hint { margin:0 0 8px; padding:8px 10px; font-size:12px; line-height:1.45; color:var(--muted); border:1px dashed var(--line); border-radius:8px; }
 .breadcrumb-path { display:flex; align-items:center; flex:0 1 auto; min-width:0; overflow:hidden; white-space:nowrap; color:var(--text); font-size:12px; padding:5px 0; }
 /* R-578: each folder of the path shrinks to a short name with an ellipsis, the current one last; BrowseNav folds

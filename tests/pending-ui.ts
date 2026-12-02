@@ -149,8 +149,8 @@ try {
   await body.evaluate((element) => element.querySelector('#controlled-scroll-content')?.remove())
   const toolbar = page.locator('.workspace-toolbar')
   const mode = toolbar.locator('.center-mode')
-  // R-544: the layout picker became a split button (edit current layout + options menu).
-  const preset = toolbar.locator('.layout-split-button')
+  // R-603: the toolbar has a single Layout button opening the layout popover.
+  const preset = toolbar.locator('.layout-config-button')
   const modeBox = (await mode.boundingBox())!
   const presetBox = (await preset.boundingBox())!
   assert.ok(Math.abs(modeBox.y - presetBox.y) < 12)

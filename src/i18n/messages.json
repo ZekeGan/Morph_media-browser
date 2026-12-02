@@ -13750,5 +13750,47 @@
     "en": "Working…",
     "ja": "処理中…",
     "es": "Procesando…"
+  },
+  "版面": {
+    "zh-CN": "版面",
+    "en": "Layout",
+    "ja": "レイアウト",
+    "es": "Diseño"
+  },
+  "卡片版面": {
+    "zh-CN": "卡片版面",
+    "en": "Card layouts",
+    "ja": "カードレイアウト",
+    "es": "Diseños de tarjeta"
+  },
+  "新增版面…": {
+    "zh-CN": "新建版面…",
+    "en": "New layout…",
+    "ja": "新しいレイアウト…",
+    "es": "Nuevo diseño…"
+  },
+  "編輯 {0} 版面": {
+    "zh-CN": "编辑 {0} 版面",
+    "en": "Edit {0} layout",
+    "ja": "{0} のレイアウトを編集",
+    "es": "Editar diseño de {0}"
+  },
+  "編輯預設版面": {
+    "zh-CN": "编辑默认版面",
+    "en": "Edit default layout",
+    "ja": "既定のレイアウトを編集",
+    "es": "Editar diseño predeterminado"
+  },
+  "版面配置…": {
+    "zh-CN": "版面配置…",
+    "en": "Layout configuration…",
+    "ja": "レイアウト設定…",
+    "es": "Configuración de diseño…"
+  },
+  "{0}版面": {
+    "zh-CN": "{0}版面",
+    "en": "{0} layout",
+    "ja": "{0}レイアウト",
+    "es": "Diseño de {0}"
   }
 }
