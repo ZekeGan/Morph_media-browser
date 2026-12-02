@@ -13822,5 +13822,17 @@
     "en": "Radial",
     "ja": "放射状",
     "es": "Radial"
+  },
+  "根目錄": {
+    "zh-CN": "根目录",
+    "en": "Root folder",
+    "ja": "ルートフォルダー",
+    "es": "Carpeta raíz"
+  },
+  "根目錄的版面": {
+    "zh-CN": "根目录的版面",
+    "en": "Root folder layout",
+    "ja": "ルートフォルダーのレイアウト",
+    "es": "Diseño de la carpeta raíz"
   }
 }

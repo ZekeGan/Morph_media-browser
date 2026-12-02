@@ -144,8 +144,12 @@ export function LayoutConfig({
       return []
     }
   })
+  const rootFolderId =
+    rows.find((row) => row.depth === 1)?.record?.folderId ??
+    (project.rootFolderId && project.rootFolderId !== 'pending' ? project.rootFolderId : undefined)
   const foldLevelsIfEmpty = (rule: LayoutRule) => {
-    const hasLevels = !!rule.levels?.some(Boolean)
+    const hasLevels =
+      !!rule.levels?.some(Boolean) || (!!rootFolderId && !!rule.folders?.[rootFolderId])
     setFolded((now) =>
       hasLevels
         ? now.filter((id) => id !== 'levels')
@@ -582,35 +586,62 @@ export function LayoutConfig({
                   </div>
                 ))}
           </section>
-          {/* R-444: only the levels that hold folders the level rules apply to (none: no section). */}
-          {levelsShown.length > 0 && (
+          {/* R-444, R-608: root folder shortcut (maps directly to folders[rootFolderId]) + levels that hold folders. */}
+          {(!!rootFolderId || levelsShown.length > 0) && (
             <section>
               {ruleHead('levels', tr('依層級'))}
-              {!folded.includes('levels') &&
-                levelsShown.map((i) => (
-                  <div className={'layout-config-rule'} key={i}>
-                    <span>{tr('第 {0} 層', i + 1)}</span>
-                    <NativeSelect
-                      size="xs"
-                      aria-label={tr('第 {0} 層的版面', i + 1)}
-                      className={draft.levels?.[i] ? 'set from-level' : 'inherited'}
-                      value={draft.levels?.[i] ?? ''}
-                      data={inherit(followDefault)}
-                      onChange={(e) => {
-                        const id = e.currentTarget.value
-                        setRule((rule) => {
-                          const levels = [...(rule.levels ?? [])]
-                          while (levels.length <= i) levels.push('')
-                          levels[i] = id
-                          rule.levels = levels
-                        })
-                      }}
-                    />
-                    <span className="layout-config-reach">
-                      {ruleReach(reach.levels[i], reach.levelTotals[i])}
-                    </span>
-                  </div>
-                ))}
+              {!folded.includes('levels') && (
+                <>
+                  {rootFolderId && (
+                    <div className={'layout-config-rule'} key="root">
+                      <span>{tr('根目錄')}</span>
+                      <NativeSelect
+                        size="xs"
+                        aria-label={tr('根目錄的版面')}
+                        className={draft.folders?.[rootFolderId] ? 'set from-own' : 'inherited'}
+                        value={draft.folders?.[rootFolderId] ?? ''}
+                        data={inherit(followDefault)}
+                        onChange={(e) => {
+                          const id = e.currentTarget.value
+                          setRule((rule) => {
+                            const folders = { ...rule.folders }
+                            if (id) folders[rootFolderId] = id
+                            else delete folders[rootFolderId]
+                            rule.folders = folders
+                          })
+                        }}
+                      />
+                      <span className="layout-config-reach">
+                        {draft.folders?.[rootFolderId] ? tr('專屬') : tr('預設')}
+                      </span>
+                    </div>
+                  )}
+                  {levelsShown.map((i) => (
+                    <div className={'layout-config-rule'} key={i}>
+                      <span>{tr('第 {0} 層', i + 1)}</span>
+                      <NativeSelect
+                        size="xs"
+                        aria-label={tr('第 {0} 層的版面', i + 1)}
+                        className={draft.levels?.[i] ? 'set from-level' : 'inherited'}
+                        value={draft.levels?.[i] ?? ''}
+                        data={inherit(followDefault)}
+                        onChange={(e) => {
+                          const id = e.currentTarget.value
+                          setRule((rule) => {
+                            const levels = [...(rule.levels ?? [])]
+                            while (levels.length <= i) levels.push('')
+                            levels[i] = id
+                            rule.levels = levels
+                          })
+                        }}
+                      />
+                      <span className="layout-config-reach">
+                        {ruleReach(reach.levels[i], reach.levelTotals[i])}
+                      </span>
+                    </div>
+                  ))}
+                </>
+              )}
             </section>
           )}
           <section className="layout-config-fallback">

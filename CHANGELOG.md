@@ -20,6 +20,8 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Kept the project root node in `TreeView` card-node mode as a clean compact node unless an explicit own card layout is assigned (avoiding empty default work-card clutter), and added a `根目錄` shortcut row at the top of the "By level" (`依層級`) section in `LayoutConfig` mapped directly to `folders[rootFolderId]` without altering the project schema (R-608).
+
 - Replaced Dagre centering in `TreeView` with a fast left-aligned recursive tree layout that guarantees zero edge/box overlap and packs contiguous runs of 6+ unexpanded siblings into inline 2–8 column grids (keeping expanded siblings in their exact natural order), added a `樹狀 / 星圖` (Tree / Radial Star-Map) layout toggle with multi-ring concentric packing for large flat libraries, and added an "Expand all" (`展開全部`) button with an inline confirmation guard above 300 folders (R-607).
 
 - Added `pnpm stress` (`--fresh`, `--build-only`) to generate and launch an isolated interactive high-load test environment under `.test-output/stress-env` with six pre-indexed projects: 360 music albums, 240 games covering all 54 supported engine signatures, heavy gallery (500-image gallery, 240-page manga, 10×40 multi-volume artbook, 30× `800×4000` webtoon strips, 4K/ultra-wide/corrupt images, 200-page CBZ), mixed multi-kind 5–6 level deep tree (15 custom fields, 64 tags, long synopses, multi-layout rules), giant single folder (3,500 mixed files + 200-chapter 2MB TXT novel), and anomalies/edge cases (duplicate IDs, corrupt records with `.bak`, stopped folders, game candidates, empty & ultra-long paths) (R-604).

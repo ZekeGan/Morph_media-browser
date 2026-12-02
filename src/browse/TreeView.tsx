@@ -12,6 +12,7 @@ import {
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { defaultTreeCollapsed, pathKey, treeStructure, visibleTreeRows } from '../../shared/browse'
+import { cardChoice } from '../../shared/layouts'
 import type { FolderRow, Project } from '../../shared/model'
 
 import { Icon } from '../common/icons'
@@ -96,14 +97,18 @@ export default function Tree({
   const prevLayoutMode = useRef<TreeLayoutMode>('tree')
   const { nodes, edges } = useMemo(() => {
     const cellW = cards ? TREE_CARD_WIDTH : 240
+    // R-608: in card-node mode, keep the project root (depth === 1) as a clean compact node unless it has an explicit own card layout.
+    const useCardNode = (row: FolderRow) =>
+      !!cards &&
+      (row.depth > 1 || cardChoice(cards.project, row, cards.isWork(row.rowId)).source === 'folder')
     // Each node's size: the fixed label, or the card's width and the height of its card layout.
     const sizes = new Map(
       visible.map((row) => [
         row.rowId,
-        cards
+        useCardNode(row)
           ? {
               width: TREE_CARD_WIDTH,
-              height: treeCardHeight(cards.project, row, cards.isWork(row.rowId)),
+              height: treeCardHeight(cards!.project, row, cards!.isWork(row.rowId)),
             }
           : { width: 240, height: 76 },
       ])
@@ -209,6 +214,7 @@ export default function Tree({
     })
     if (cards) {
       rowNodes.forEach((node, i) => {
+        if (!useCardNode(visible[i])) return
         node.type = 'card'
         node.data = {
           card: cards.card(visible[i], () => actions.current.onOpen(visible[i].rowId)),
