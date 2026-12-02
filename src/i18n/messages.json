@@ -13792,5 +13792,23 @@
     "en": "{0} layout",
     "ja": "{0}レイアウト",
     "es": "Diseño de {0}"
+  },
+  "展開全部": {
+    "zh-CN": "展开全部",
+    "en": "Expand all",
+    "ja": "すべて展開",
+    "es": "Expandir todo"
+  },
+  "共 {0} 個資料夾，全部展開可能較慢，要繼續嗎？": {
+    "zh-CN": "共 {0} 个文件夹，全部展开可能较慢，要继续吗？",
+    "en": "{0} folders in total — expanding all may be slow. Continue?",
+    "ja": "合計 {0} 個のフォルダーがあります。すべて展開すると重くなる場合があります。続けますか？",
+    "es": "Hay {0} carpetas en total; expandir todo puede ser lento. ¿Continuar?"
+  },
+  "確定展開": {
+    "zh-CN": "确定展开",
+    "en": "Expand anyway",
+    "ja": "展開する",
+    "es": "Expandir"
   }
 }
