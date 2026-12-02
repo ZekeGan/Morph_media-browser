@@ -83,8 +83,13 @@ export function computeLeftTreeLayout(
   const runsByParent = new Map<string, Run[]>()
   const subtreeHeight = new Map<string, number>()
 
-  const buildGridRun = (parentId: string, leaves: FolderRow[], seq: number): Run => {
-    const cols = Math.min(LEAF_GRID_MAX_COLS, Math.max(2, Math.ceil(Math.sqrt(leaves.length))))
+  const buildGridRun = (
+    parentId: string,
+    leaves: FolderRow[],
+    seq: number,
+    sharedCols: number
+  ): Run => {
+    const cols = Math.min(sharedCols, leaves.length)
     const rowCount = Math.ceil(leaves.length / cols)
     const rowHeights = Array.from({ length: rowCount }, () => 0)
     leaves.forEach((leaf, index) => {
@@ -116,15 +121,23 @@ export function computeLeftTreeLayout(
       subtreeHeight.set(row.rowId, selfH)
       return selfH
     }
-    // Partition children into consecutive runs: unexpanded siblings (no visible children) pack into inline grids
-    // when a contiguous run reaches LEAF_GRID_THRESHOLD, keeping expanded siblings in their exact natural order.
+    // Check total unexpanded children under this parent so an expanded sibling never causes
+    // a short adjacent run (< 6) of unexpanded leaves to detach into loose single-column nodes.
+    const totalUnexpanded = kids.filter(
+      (kid) => (children.get(kid.rowId)?.length ?? 0) === 0
+    ).length
+    const useGrid = totalUnexpanded >= LEAF_GRID_THRESHOLD
+    const sharedCols = Math.min(
+      LEAF_GRID_MAX_COLS,
+      Math.max(2, Math.ceil(Math.sqrt(totalUnexpanded)))
+    )
     const runs: Run[] = []
     let buffer: FolderRow[] = []
     let seq = 0
     const flush = () => {
       if (!buffer.length) return
-      if (buffer.length >= LEAF_GRID_THRESHOLD) {
-        runs.push(buildGridRun(row.rowId, buffer, seq++))
+      if (useGrid) {
+        runs.push(buildGridRun(row.rowId, buffer, seq++, sharedCols))
       } else {
         for (const item of buffer) runs.push({ kind: 'single', row: item })
       }
