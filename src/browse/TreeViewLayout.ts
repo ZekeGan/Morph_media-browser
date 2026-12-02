@@ -121,32 +121,24 @@ export function computeLeftTreeLayout(
       subtreeHeight.set(row.rowId, selfH)
       return selfH
     }
-    // Decide grid mode from total direct children under this parent (not only currently-unexpanded ones),
-    // so expanding one or more siblings never drops the count below threshold and detaches the remaining leaves.
-    const useGrid = kids.length >= LEAF_GRID_THRESHOLD
-    const sharedCols = Math.min(LEAF_GRID_MAX_COLS, Math.max(2, Math.ceil(Math.sqrt(kids.length))))
-    const runs: Run[] = []
-    let buffer: FolderRow[] = []
-    let seq = 0
-    const flush = () => {
-      if (!buffer.length) return
-      if (useGrid) {
-        runs.push(buildGridRun(row.rowId, buffer, seq++, sharedCols))
-      } else {
-        for (const item of buffer) runs.push({ kind: 'single', row: item })
-      }
-      buffer = []
-    }
+    // Partition into expanded branches first and ALL unexpanded siblings together below, so expanded items
+    // (e.g. albums with an expanded `scan/` folder) never fragment unexpanded siblings into 1-card mini-grids.
+    const expanded: FolderRow[] = []
+    const unexpanded: FolderRow[] = []
     for (const kid of kids) {
-      const kidHasVisibleKids = (children.get(kid.rowId)?.length ?? 0) > 0
-      if (kidHasVisibleKids) {
-        flush()
-        runs.push({ kind: 'single', row: kid })
-      } else {
-        buffer.push(kid)
-      }
+      if ((children.get(kid.rowId)?.length ?? 0) > 0) expanded.push(kid)
+      else unexpanded.push(kid)
     }
-    flush()
+    const runs: Run[] = expanded.map((kid) => ({ kind: 'single', row: kid }))
+    if (unexpanded.length >= LEAF_GRID_THRESHOLD) {
+      const sharedCols = Math.min(
+        LEAF_GRID_MAX_COLS,
+        Math.max(2, Math.ceil(Math.sqrt(unexpanded.length)))
+      )
+      runs.push(buildGridRun(row.rowId, unexpanded, 0, sharedCols))
+    } else {
+      for (const item of unexpanded) runs.push({ kind: 'single', row: item })
+    }
     runsByParent.set(row.rowId, runs)
 
     let totalKidsH = 0
