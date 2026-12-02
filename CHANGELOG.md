@@ -20,6 +20,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Added `pnpm stress` (`--fresh`, `--build-only`) to generate and launch an isolated high-load interactive test environment under `.test-output/stress-env` with three pre-indexed projects: 360 music albums, 240 games covering all 54 supported engine signatures, and a heavy gallery project (500-image gallery, 240-page manga, and 10×40 multi-volume artbook) (R-604).
 - Added two-layer loading feedback for blocking operations: precise per-button `loading` spinners on backup/restore/export/delete, project unlink/removal preview, folder cleanup preview, batch kind updates, problem recovery actions, and metadata apply, plus a 400ms-delayed top indeterminate progress bar and status toast for long-running non-scan operations (R-606).
 - Redesigned the browse toolbar split layout button so the main button always opens Layout Configuration (`版面配置`) and the arrow dropdown (`編輯版面`) opens the card layout editor for any preset directly with dimmed rule-usage hints and a matching folder preview sample; saving in the card layout editor no longer silently overwrites the project's default layout (R-603).
 - Changed right-panel open/close animation from in-flow `width` transition to a GPU-composited `transform: translateX` overlay slide that settles into side-by-side layout once complete, reducing center-pane card reflows from every animation frame down to a single reflow (R-602).

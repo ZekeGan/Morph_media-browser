@@ -31,6 +31,7 @@
     "test:ui:all": "node scripts/run-ui-tests.mjs",
     "test:workspace": "node scripts/run-ui-tests.mjs workspace-ui",
     "bench": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/bench.ts",
+    "stress": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/stress.ts",
     "verify:old": "node scripts/verify-old.mjs",
     "clean:test": "node scripts/clean-test-output.mjs",
     "preshot": "node scripts/clean-test-output.mjs --older-than 24 || exit 0",
