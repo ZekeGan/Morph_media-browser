@@ -199,7 +199,7 @@ export class MediaFacts {
       })
       fresh.album = agreed(tags.map((tag) => text(tag?.album)))
       fresh.artist =
-        agreed(tags.map((tag) => text(tag?.albumartist))) ??
+        agreed(tags.map((tag) => text(tag?.albumArtist))) ??
         agreed(tags.map((tag) => text(tag?.artist)))
       const year = agreed(tags.map((tag) => tag?.year))
       fresh.year = typeof year === 'number' && year >= 1 && year <= 9999 ? year : undefined

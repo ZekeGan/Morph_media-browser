@@ -41,6 +41,7 @@ export function VideoPlayButton({
       size="xs"
       leftSection={<Icon name="play" size={14} />}
       title={resume?.video.name}
+      style={{ maxWidth: '100%' }}
       onClick={() => playback.replace({ row, project, entries }, videos, resume?.index ?? 0, true)}
     >
       {resume

@@ -608,10 +608,10 @@ function BrowseWorkspaceBody({
     cancelClear()
     const closed = state.current.panelVisible === false
     hideAfterExpand.current = closed
-    if (closed) {
-      clearCollapse()
-      instantPanel()
-    }
+    // R-613: double-clicking into a work enters full-width immediately without a width transition.
+    clearCollapse()
+    clearSlide()
+    instantPanel()
     setHighlight(id)
     persist({ ...state.current, panelVisible: true })
     setExpanded(true)

@@ -20,6 +20,10 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Upgraded `music-metadata` from `12.8.5` to `13.0.4` (`^13.0.2`, PR #18) and updated audio tag extraction to use the v13 `albumArtist`, `trackNumber`, and `discNumber` fields (R-611).
+- Aligned `.album-actions` to `flex-start` with `max-width: 100%` on `VideoPlayButton` so the folder detail video play button keeps its natural button width instead of stretching across the panel width (R-612).
+- Removed the 180ms width transition when entering full-width work details (`.content-expanded`) and always cleared pending panel transitions on double-click so opening a work enters full-width directly (R-613).
+
 - Reset the browse location back to the project ROOT whenever leaving and re-entering a project (or reopening the app), while preserving the project's view mode, sorting, and tree/zoom preferences; direct jumps from search/problems and returning from the layout editor still land on their target folder (R-610).
 
 - Cached each project's `BrowseState` across `BrowseWorkspace` remounts and deferred initial view rendering until preferences are known, preventing a brief `CARD` view flash when switching back to a `TREE` or `TABLE` project (R-609).

@@ -52,11 +52,11 @@ export async function audioTags(ex: Explorer, rowId: string, fileIds: string[]) 
         return {
           title: tagText(common.title),
           artist: tagText(common.artist),
-          albumArtist: tagText(common.albumartist),
+          albumArtist: tagText(common.albumArtist),
           album: tagText(common.album),
           year: tagNumber(common.year, 9999),
-          track: tagNumber(common.track?.no, 9999),
-          disc: tagNumber(common.disk?.no, 99),
+          track: tagNumber(common.trackNumber, 9999),
+          disc: tagNumber(common.discNumber, 99),
           duration:
             typeof duration === 'number' && Number.isFinite(duration) && duration > 0
               ? duration

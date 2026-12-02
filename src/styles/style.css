@@ -655,10 +655,13 @@ button.breadcrumb-current > svg { flex:none; }
 .content-panel-slot[data-resizing='true'] { position:relative; overflow:visible; z-index:5; }
 .content-panel-slot[data-resizing='true'] > .folder-panel { position:absolute; top:0; bottom:0; right:0; width:var(--panel-drag) !important; box-shadow:-10px 0 30px var(--shadow); }
 .content-panel-slot[data-resizing='true'] > .panel-resizer { position:absolute; top:0; bottom:0; right:var(--panel-drag); z-index:1; }
-/* Overlay-style expand/collapse: keep center-pane at its half-open width so cards do not reflow while the panel expands leftward or narrows rightward. */
+/* R-613: entering full-width work details switches directly without a width transition; only collapsing back to the side panel animates when allowed. */
 .content-expanded > .content-panel-slot[data-open='true'],
-.content-collapsing > .content-panel-slot[data-open='true'] { position:absolute; right:0; top:0; bottom:0; z-index:5; box-shadow:-10px 0 30px var(--shadow); transition:width 180ms ease; }
-.content-expanded > .content-panel-slot[data-open='true'] { width:100%; box-shadow:none; }
+.content-collapsing > .content-panel-slot[data-open='true'] { position:absolute; right:0; top:0; bottom:0; z-index:5; box-shadow:-10px 0 30px var(--shadow); }
+.content-collapsing > .content-panel-slot[data-open='true'] { transition:width 180ms ease; }
+.content-expanded > .content-panel-slot[data-open='true'] { width:100%; box-shadow:none; transition:none; }
+.content-expanded > .content-panel-slot[data-instant='true'],
+.content-collapsing > .content-panel-slot[data-instant='true'] { transition:none; animation:none; }
 .content-expanded > .content-panel-slot > .panel-resizer { display:none; }
 .content-collapsing > .content-panel-slot > .panel-resizer { pointer-events:none; }
 .content-expanded > .center-pane,

@@ -288,6 +288,15 @@ try {
   await header().getByText('B', { exact: true }).waitFor()
   // R-534 & R-537: double-clicking a leaf folder expands details full-width; Esc returns to TREE.
   await page.locator('.project-workspace.content-expanded').waitFor()
+  // R-613: double-clicking into a work enters full-width without playing a width transition.
+  const expandTransition = await page.locator('.content-panel-slot').evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return { instant: el.getAttribute('data-instant'), transition: cs.transitionDuration }
+  })
+  assert.ok(
+    expandTransition.instant === 'true' || expandTransition.transition === '0s',
+    `expected instant full-width expand, got ${JSON.stringify(expandTransition)}`
+  )
   await page.keyboard.press('Escape')
   await page.locator('.project-workspace.content-expanded').waitFor({ state: 'detached' })
   assert.deepEqual(

@@ -197,7 +197,17 @@ try {
       // R-390, R-469: with a video among its files this is a video folder; its panel counts the videos and offers to
       // play.
       await page.locator('.media-info-template').filter({ hasText: '1 部影片' }).waitFor()
-      await page.getByRole('button', { name: '播放影片', exact: true }).waitFor()
+      const playVideoBtn = page.getByRole('button', { name: '播放影片', exact: true })
+      await playVideoBtn.waitFor()
+      // R-612: video play button keeps natural button width instead of stretching across the panel.
+      const btnWidths = await playVideoBtn.evaluate((el) => ({
+        button: el.getBoundingClientRect().width,
+        container: el.parentElement?.getBoundingClientRect().width ?? 0,
+      }))
+      assert.ok(
+        btnWidths.button > 0 && btnWidths.button < btnWidths.container - 40,
+        `video play button should not stretch to container width: ${JSON.stringify(btnWidths)}`
+      )
     }
     if (name === 'Audio legacy') {
       assert.equal(
