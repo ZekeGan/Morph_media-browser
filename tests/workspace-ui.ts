@@ -570,6 +570,23 @@ try {
   })
   assert.equal(flashedCards, false, 'switching back to TREE project must not flash CARD view')
   console.log('PASS switching back to TREE project does not flash CARD view')
+  // R-610: leaving a project from a subfolder and coming back resets location to ROOT while keeping view mode.
+  await mode('TABLE')
+  await page.locator('.folder-table').waitFor()
+  await page.locator('.folder-table tbody tr').filter({ hasText: 'A' }).first().dblclick()
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="資料夾路徑"] [aria-current="page"]')?.textContent === 'A'
+  )
+  await open('新專案')
+  await page.locator('.cards').waitFor()
+  await open('相簿收藏')
+  await page.locator('.folder-table').waitFor()
+  assert.equal(
+    await page.locator('[aria-label="資料夾路徑"] [aria-current="page"]').innerText(),
+    'Album'
+  )
+  console.log('PASS leaving a project and returning resets location to ROOT')
   await mode('CARD')
   await page.locator('.cards').waitFor()
   await page.setViewportSize({ width: 800, height: 650 })

@@ -20,6 +20,8 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Reset the browse location back to the project ROOT whenever leaving and re-entering a project (or reopening the app), while preserving the project's view mode, sorting, and tree/zoom preferences; direct jumps from search/problems and returning from the layout editor still land on their target folder (R-610).
+
 - Cached each project's `BrowseState` across `BrowseWorkspace` remounts and deferred initial view rendering until preferences are known, preventing a brief `CARD` view flash when switching back to a `TREE` or `TABLE` project (R-609).
 
 - Kept the project root node in `TreeView` card-node mode as a clean compact node unless an explicit own card layout is assigned (avoiding empty default work-card clutter), and added a `根目錄` shortcut row at the top of the "By level" (`依層級`) section in `LayoutConfig` mapped directly to `folders[rootFolderId]` without altering the project schema (R-608).

@@ -154,7 +154,13 @@ function BrowseWorkspaceBody({
   const [layoutsFrom, setLayoutsFrom] = useState<{ row: FolderRow; target: 'card' | 'panel' }>()
 
   const cachedBrowse = browseCache.get(project.projectId)
-  const [browse, setBrowse] = useState<BrowseState>(() => cachedBrowse ?? initial)
+  const [browse, setBrowse] = useState<BrowseState>(() =>
+    cachedBrowse
+      ? resume
+        ? cachedBrowse
+        : { ...cachedBrowse, location: '', detailId: selected }
+      : initial
+  )
   const [readNext, setReadNext] = useState<{
     id: string
     immersive: boolean
@@ -234,7 +240,10 @@ function BrowseWorkspaceBody({
           browseCache.set(id, value)
         }
         const saved = r.prefs.browse?.[project.projectId] ?? initial
-        const target = all.find((r) => r.rowId === (selected ?? saved.detailId)) ?? rootRow
+        const explicitTarget = selected ? all.find((r) => r.rowId === selected) : undefined
+        const target = resume
+          ? (all.find((r) => r.rowId === (selected ?? saved.detailId)) ?? rootRow)
+          : (explicitTarget ?? rootRow)
         // If the user already navigated before workspace prefs finished loading, keep their live location/selection.
         const userActed =
           navigation.current !== startNav || state.current.location !== startLocation
@@ -248,10 +257,13 @@ function BrowseWorkspaceBody({
             }
           : {
               ...saved,
-              location:
-                !resume && target && pathKey(target.path) !== pathKey(root)
-                  ? target.path
-                  : saved.location || '',
+              // R-610: entering a project starts at ROOT unless returning from the layout editor (`resume`)
+              // or jumping straight to a specific folder (`selected`, e.g. from search or problems).
+              location: resume
+                ? saved.location || ''
+                : explicitTarget && pathKey(explicitTarget.path) !== pathKey(root)
+                  ? explicitTarget.path
+                  : '',
               locations: undefined,
               detailId: target?.rowId,
               panelVisible: saved.panelVisible ?? false,

@@ -278,7 +278,7 @@ export function App() {
     closeActiveEditors()
     setIsCreateDialogOpen(false)
     setSelectedProjectId(projectId)
-    if (rowId) setSelectedRowId(rowId)
+    if (rowId !== undefined || projectId !== selectedProjectId) setSelectedRowId(rowId)
     return true
   }
 
