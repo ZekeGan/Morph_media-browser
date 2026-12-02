@@ -596,6 +596,38 @@ try {
   assert.equal((await native()).maximized, true)
   await page.keyboard.press('Escape')
   await reader().waitFor({ state: 'hidden' })
+  // R-615: triggering card "繼續閱讀" opens the manga reader without opening the right panel when closed,
+  // and also works when the same folder is already mounted in the open right panel.
+  const closePanelBtn = page.getByRole('button', { name: '關閉資料夾內容', exact: true })
+  if (await closePanelBtn.isVisible()) {
+    await closePanelBtn.click()
+    await page.locator('.folder-panel').waitFor({ state: 'hidden' })
+  }
+  const bookRowId = await page.evaluate(async () => {
+    const snap = (await window.media.request({ action: 'snapshot' })).snapshot
+    return snap.rows.find((row) => (row.contents?.images ?? 0) > 0)!.rowId
+  })
+  await page.evaluate((rowId) => {
+    window.dispatchEvent(new CustomEvent('morph:card-read', { detail: { rowId } }))
+  }, bookRowId)
+  await reader().waitFor()
+  assert.equal(
+    await page.locator('.folder-panel').count(),
+    0,
+    'card continue-reading must not open the closed right panel'
+  )
+  await page.keyboard.press('Escape')
+  await reader().waitFor({ state: 'hidden' })
+  assert.equal(await page.locator('.folder-panel').count(), 0)
+  // Open the right panel on the same folder, then trigger card read again: must still open the reader.
+  await page.getByRole('button', { name: '切換詳情內容', exact: true }).click()
+  await page.locator('.folder-panel').waitFor()
+  await page.evaluate((rowId) => {
+    window.dispatchEvent(new CustomEvent('morph:card-read', { detail: { rowId } }))
+  }, bookRowId)
+  await reader().waitFor()
+  await page.keyboard.press('Escape')
+  await reader().waitFor({ state: 'hidden' })
   assert.deepEqual(errors, [])
   assert.equal(
     await page.evaluate(

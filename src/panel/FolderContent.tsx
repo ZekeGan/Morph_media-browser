@@ -64,6 +64,8 @@ export function FolderContent({
   autoRead,
   autoReadSettings,
   onAutoRead,
+  readerOnly,
+  onReaderClose,
 }: {
   row: FolderRow
   project: Project
@@ -86,6 +88,9 @@ export function FolderContent({
   // R-430: the reading settings of the previous book, used by this one while it has none of its own.
   autoReadSettings?: ReadingPrefs
   onAutoRead?: () => void
+  // R-615: render only the reader/document overlay without mounting the right panel UI.
+  readerOnly?: boolean
+  onReaderClose?: () => void
 }) {
   useLocale()
   const parentKind = useParentKind(row)
@@ -257,10 +262,15 @@ export function FolderContent({
     setFileReader(false)
     setDocumentFile(undefined)
   }, [row.rowId, selectedFileId])
-  // Opened as the next book: go straight to reading from its first image. Remembered from the first render, since
-  // the workspace drops the request as soon as the panel has switched.
+  // Opened as the next book (or from a card's read button, R-615): go straight to reading once content is ready.
   const readFirst = useRef(autoRead)
   const inherited = useRef(autoReadSettings)
+  useEffect(() => {
+    if (autoRead) {
+      readFirst.current = autoRead
+      inherited.current = autoReadSettings
+    }
+  }, [autoRead, autoReadSettings])
   useEffect(() => {
     if (!readFirst.current || !content) return
     const mode = readFirst.current
@@ -285,6 +295,8 @@ export function FolderContent({
         setGalleryImmersive(false)
         setGalleryResume(true)
         setGalleryFile(first)
+      } else if (readerOnly) {
+        onReaderClose?.()
       }
       onAutoRead?.()
       return
@@ -294,11 +306,62 @@ export function FolderContent({
       setGalleryImmersive(immersive)
       setGalleryResume(false)
       setGalleryFile(first)
-    } else if (immersive && document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => {})
+    } else {
+      if (immersive && document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {})
+      }
+      if (readerOnly) onReaderClose?.()
     }
     onAutoRead?.()
-  }, [content])
+  }, [content, autoRead])
+  if (readerOnly) {
+    if (!content) return null
+    const visibleEntries = content.entries.filter((entry) => visibleFile(entry))
+    const kind = templateKind(
+      effectiveKind(row, content.sample ?? sampleOf(content.entries), parentKind)
+    )
+    return (
+      <>
+        {galleryFile && (
+          <MediaViewer
+            row={row}
+            project={project}
+            file={galleryFile}
+            entries={visibleEntries}
+            loading={!!content.nextCursor}
+            run={run}
+            act={act}
+            busy={busy}
+            manga={kind === 'book'}
+            close={() => {
+              setGalleryFile(undefined)
+              setGalleryImmersive(false)
+              onReaderClose?.()
+            }}
+            nextBook={nextBook}
+            startImmersive={galleryImmersive}
+            inheritedPrefs={inherited.current}
+            resume={galleryResume}
+          />
+        )}
+        {documentFile && (
+          <Suspense fallback={null}>
+            <DocumentViewer
+              rowId={row.rowId}
+              file={documentFile}
+              close={() => {
+                setDocumentFile(undefined)
+                onReaderClose?.()
+              }}
+              row={row}
+              run={run}
+              next={nextText(documentFile)}
+            />
+          </Suspense>
+        )}
+      </>
+    )
+  }
   if (error && !content) {
     return (
       <p role="alert" className="media-content-error">

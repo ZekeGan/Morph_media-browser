@@ -64,6 +64,9 @@ import '../media/media-workspace.css'
 const FolderPanel = lazy(() =>
   import('../panel/FolderPanel').then((m) => ({ default: m.FolderPanel }))
 )
+const HeadlessReaderContent = lazy(() =>
+  import('../panel/FolderContent').then((m) => ({ default: m.FolderContent }))
+)
 const Tree = lazy(() => import('./TreeView'))
 const initial: BrowseState = {
   mode: 'CARD',
@@ -162,6 +165,12 @@ function BrowseWorkspaceBody({
       : initial
   )
   const [readNext, setReadNext] = useState<{
+    id: string
+    immersive: boolean
+    resume?: boolean
+    settings?: ReadingPrefs
+  }>()
+  const [headlessRead, setHeadlessRead] = useState<{
     id: string
     immersive: boolean
     resume?: boolean
@@ -490,7 +499,9 @@ function BrowseWorkspaceBody({
       ? following
       : undefined
   // The folder to open straight into reading is only good for the switch it was asked for.
-  useEffect(() => setReadNext(undefined), [detail?.rowId])
+  useEffect(() => {
+    setReadNext((current) => (current && current.id === detail?.rowId ? current : undefined))
+  }, [detail?.rowId])
   // Returns false when the switch was not started (nothing to wait for).
   const previewDetail = (id: string) => {
     const target = all.find((r) => r.rowId === id)
@@ -1037,17 +1048,26 @@ function BrowseWorkspaceBody({
       changedCard()
     }
   }
-  // R-572: clicking a card's "繼續閱讀 / 開始閱讀" button selects that folder and opens its reader on load.
+  // R-572, R-615: clicking a card's "繼續閱讀 / 開始閱讀" button opens the reader directly without
+  // pushing the center browse location; when the right panel is closed it stays closed.
   useEffect(() => {
     const onCardRead = (event: Event) => {
       const rowId = (event as CustomEvent<{ rowId?: string }>).detail?.rowId
       if (!rowId) return
+      cancelClear()
+      setHighlight(rowId)
+      if (state.current.panelVisible === false) {
+        setHeadlessRead({ id: rowId, immersive: false, resume: true })
+        return
+      }
       setReadNext({ id: rowId, immersive: false, resume: true })
-      void open(rowId)
+      if (state.current.detailId !== rowId) {
+        previewDetail(rowId)
+      }
     }
     window.addEventListener('morph:card-read', onCardRead)
     return () => window.removeEventListener('morph:card-read', onCardRead)
-  }, [open])
+  }, [previewDetail])
   // opening does not wait for it.
   const preloadPanel = () => {
     void import('../panel/FolderContent')
@@ -1391,6 +1411,50 @@ function BrowseWorkspaceBody({
         togglePanel={togglePanel}
         history={history}
       />
+      {!panelOpen &&
+        headlessRead &&
+        (() => {
+          const headlessRow = all.find((row) => row.rowId === headlessRead.id)
+          if (!headlessRow) return null
+          const idx = filtered.findIndex((row) => row.rowId === headlessRow.rowId)
+          const nextCandidate = idx >= 0 ? filtered[idx + 1] : undefined
+          const headlessNext =
+            nextCandidate?.record &&
+            !nextCandidate.error &&
+            !nextCandidate.stopped &&
+            !nextCandidate.readonly
+              ? nextCandidate
+              : undefined
+          return (
+            <Suspense fallback={null}>
+              <HeadlessReaderContent
+                key={headlessRow.rowId}
+                row={headlessRow}
+                project={project}
+                run={run}
+                act={act}
+                busy={busy}
+                configure={() => {}}
+                sourceRows={all}
+                onSource={(id) => void open(id)}
+                onChild={() => {}}
+                autoRead={
+                  headlessRead.resume ? 'resume' : headlessRead.immersive ? 'immersive' : 'normal'
+                }
+                autoReadSettings={headlessRead.settings}
+                readerOnly
+                onReaderClose={() => setHeadlessRead(undefined)}
+                nextBook={
+                  headlessNext && {
+                    name: headlessNext.name,
+                    open: (immersive: boolean, settings?: ReadingPrefs) =>
+                      setHeadlessRead({ id: headlessNext.rowId, immersive, settings }),
+                  }
+                }
+              />
+            </Suspense>
+          )
+        })()}
     </div>
   )
 }

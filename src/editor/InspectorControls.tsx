@@ -1,12 +1,4 @@
-import {
-  Button,
-  Checkbox,
-  NumberInput,
-  SegmentedControl,
-  Stack,
-  Text,
-  TextInput,
-} from '@mantine/core'
+import { Button, NumberInput, SegmentedControl, Stack, Text, TextInput } from '@mantine/core'
 import { useEffect, useState } from 'react'
 
 import { MAX_GROW_ROWS } from '../../shared/cardGrid'
@@ -26,7 +18,7 @@ import { t as tr } from '../i18n'
 import { ConditionEditor } from './ConditionEditor'
 import { yesNo } from './fieldTypes'
 
-// R-571, R-572, R-575: shared button text / icon-only settings for all 7 card action buttons.
+// R-571, R-572, R-575, R-616: unified button display mode (icon+text vs icon-only) with inline text input.
 export function ButtonContentSettings({
   cell,
   updateCell,
@@ -35,17 +27,27 @@ export function ButtonContentSettings({
   updateCell: (update: Partial<Cell>) => void
 }) {
   return (
-    <Stack gap="xs">
-      <Checkbox
-        size="xs"
-        label={tr('只顯示圖示')}
-        checked={!!cell.iconOnly}
-        onChange={(event) => updateCell({ iconOnly: event.currentTarget.checked || undefined })}
-      />
+    <Stack gap={6}>
+      <div className="style-row">
+        <Text size="xs" c="dimmed">
+          {tr('按鈕顯示')}
+        </Text>
+        <SegmentedControl
+          size="xs"
+          fullWidth
+          aria-label={tr('按鈕顯示')}
+          value={cell.iconOnly ? 'icon' : 'both'}
+          data={[
+            { value: 'both', label: tr('圖示＋文字') },
+            { value: 'icon', label: tr('只顯示圖示') },
+          ]}
+          onChange={(value) => updateCell({ iconOnly: value === 'icon' ? true : undefined })}
+        />
+      </div>
       {!cell.iconOnly && (
         <TextInput
           size="xs"
-          label={tr('按鈕文字')}
+          aria-label={tr('按鈕文字')}
           placeholder={tr('留空使用預設文字')}
           maxLength={60}
           value={cell.text ?? ''}

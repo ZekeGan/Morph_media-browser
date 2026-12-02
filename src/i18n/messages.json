@@ -13834,5 +13834,17 @@
     "en": "Root folder layout",
     "ja": "ルートフォルダーのレイアウト",
     "es": "Diseño de la carpeta raíz"
+  },
+  "按鈕顯示": {
+    "zh-CN": "按钮显示",
+    "en": "Button display",
+    "ja": "ボタン表示",
+    "es": "Visualización del botón"
+  },
+  "圖示＋文字": {
+    "zh-CN": "图标＋文字",
+    "en": "Icon & text",
+    "ja": "アイコン＋文字",
+    "es": "Icono y texto"
   }
 }

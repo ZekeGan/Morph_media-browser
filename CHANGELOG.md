@@ -20,6 +20,9 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Unified the Layout Editor button content inspector (`ButtonContentSettings`) into a single `按鈕顯示` segmented control (`圖示＋文字` / `只顯示圖示`) with an inline text input right below when text is enabled (R-616).
+- Fixed clicking "繼續閱讀／開始閱讀" on center folder cards so it opens the manga/book reader directly (both when the right panel is closed—keeping the right panel closed via a `readerOnly` host—and when the same book is already open in the right panel) without pushing the center browse location into the folder (R-615).
+
 - Added theme-aware `TreeView` canvas background (`--tree-bg`) and dot pattern (`--tree-dots`) tokens across Dark, Glass, and Paper themes, fixing ReactFlow v12's `--xy-background-color` (replacing the default `#141414` black canvas) and `--xy-background-pattern-color` variables (R-614).
 
 - Upgraded `music-metadata` from `12.8.5` to `13.0.4` (`^13.0.2`, PR #18) and updated audio tag extraction to use the v13 `albumArtist`, `trackNumber`, and `discNumber` fields (R-611).
