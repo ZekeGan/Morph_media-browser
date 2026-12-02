@@ -73,6 +73,9 @@ const initial: BrowseState = {
   // R-533: a project starts with the list using the full width; a click on a folder slides the panel out.
   panelVisible: false,
 }
+// R-609: remembers each project's last known BrowseState across remounts so switching projects
+// never flashes the default CARD view while workspace prefs reload asynchronously.
+const browseCache = new Map<string, BrowseState>()
 
 const anyShown = (selector: string) =>
   Array.from(document.querySelectorAll(selector)).some(
@@ -150,7 +153,8 @@ function BrowseWorkspaceBody({
   // R-409: the layout window opened from a folder's settings starts at that folder, on cards or the right panel.
   const [layoutsFrom, setLayoutsFrom] = useState<{ row: FolderRow; target: 'card' | 'panel' }>()
 
-  const [browse, setBrowse] = useState(initial)
+  const cachedBrowse = browseCache.get(project.projectId)
+  const [browse, setBrowse] = useState<BrowseState>(() => cachedBrowse ?? initial)
   const [readNext, setReadNext] = useState<{
     id: string
     immersive: boolean
@@ -158,6 +162,7 @@ function BrowseWorkspaceBody({
     settings?: ReadingPrefs
   }>()
   const [ready, setReady] = useState(false)
+  const viewReady = ready || cachedBrowse !== undefined
   const [visibleCount, setVisibleCount] = useState(BROWSE_BATCH)
   const [highlight, setHighlight] = useState<string>()
   const [configId, setConfigId] = useState<string>()
@@ -220,14 +225,19 @@ function BrowseWorkspaceBody({
   useEffect(() => {
     let alive = true
     const startNav = navigation.current
+    const startLocation = state.current.location
     window.desktop
       .workspace()
       .then((r) => {
         if (!alive) return
+        for (const [id, value] of Object.entries(r.prefs.browse ?? {})) {
+          browseCache.set(id, value)
+        }
         const saved = r.prefs.browse?.[project.projectId] ?? initial
         const target = all.find((r) => r.rowId === (selected ?? saved.detailId)) ?? rootRow
         // If the user already navigated before workspace prefs finished loading, keep their live location/selection.
-        const userActed = navigation.current !== startNav || !!state.current.location
+        const userActed =
+          navigation.current !== startNav || state.current.location !== startLocation
         const next = userActed
           ? {
               ...saved,
@@ -248,6 +258,7 @@ function BrowseWorkspaceBody({
             }
         setBrowse(next)
         state.current = next
+        browseCache.set(project.projectId, next)
         if (!userActed) {
           const history = { items: [next.location], index: 0 }
           histories.current = { CARD: history, TABLE: history, TREE: history }
@@ -270,6 +281,7 @@ function BrowseWorkspaceBody({
     state.current = next
     setBrowse(next)
     if (ready) {
+      browseCache.set(project.projectId, next)
       void window.desktop
         .updateWorkspace({ action: 'browse', projectId: project.projectId, value: next })
         .catch((e) => notify(String(e)))
@@ -1191,7 +1203,7 @@ function BrowseWorkspaceBody({
               clear={() => setMarked([])}
             />
           )}
-          {!folderMode && overviewRoot ? (
+          {!viewReady ? null : !folderMode && overviewRoot ? (
             <FileOverview
               toolbarTarget={overviewTools}
               scopeTarget={overviewScope}
@@ -1275,7 +1287,7 @@ function BrowseWorkspaceBody({
               act={act}
             />
           )}
-          {!current.length && browse.mode !== 'TREE' && (
+          {viewReady && !current.length && browse.mode !== 'TREE' && (
             <div className="empty-folder">
               {tr('此資料夾沒有子資料夾')}
               <small>{tr('資料夾的內容顯示在詳情面板。')}</small>

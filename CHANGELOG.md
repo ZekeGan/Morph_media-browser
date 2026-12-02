@@ -20,6 +20,8 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Cached each project's `BrowseState` across `BrowseWorkspace` remounts and deferred initial view rendering until preferences are known, preventing a brief `CARD` view flash when switching back to a `TREE` or `TABLE` project (R-609).
+
 - Kept the project root node in `TreeView` card-node mode as a clean compact node unless an explicit own card layout is assigned (avoiding empty default work-card clutter), and added a `根目錄` shortcut row at the top of the "By level" (`依層級`) section in `LayoutConfig` mapped directly to `folders[rootFolderId]` without altering the project schema (R-608).
 
 - Replaced Dagre centering in `TreeView` with a fast left-aligned recursive tree layout that guarantees zero edge/box overlap and packs contiguous runs of 6+ unexpanded siblings into inline 2–8 column grids (keeping expanded siblings in their exact natural order), added a `樹狀 / 星圖` (Tree / Radial Star-Map) layout toggle with multi-ring concentric packing for large flat libraries, and added an "Expand all" (`展開全部`) button with an inline confirmation guard above 300 folders (R-607).

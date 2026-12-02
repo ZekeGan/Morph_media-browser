@@ -534,6 +534,44 @@ try {
   console.log('PASS staged native folder choice and create defaults')
   // R-533: the newly created project already starts with the detail panel closed.
   assert.equal(await page.locator('.folder-panel').count(), 0)
+  // R-609: switching from a TREE project to another project and back must not flash CARD first.
+  await open('相簿收藏')
+  await mode('TREE')
+  await page.locator('.tree-canvas').waitFor()
+  await open('新專案')
+  await page.locator('.cards').waitFor()
+  await page.evaluate(() => {
+    const win = window as unknown as {
+      __r609CardsAdded?: boolean
+      __r609Observer?: MutationObserver
+    }
+    win.__r609CardsAdded = false
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof Element && (node.matches('.cards') || node.querySelector('.cards'))) {
+            win.__r609CardsAdded = true
+          }
+        }
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    win.__r609Observer = observer
+  })
+  await open('相簿收藏')
+  await page.locator('.tree-canvas').waitFor()
+  const flashedCards = await page.evaluate(() => {
+    const win = window as unknown as {
+      __r609CardsAdded?: boolean
+      __r609Observer?: MutationObserver
+    }
+    win.__r609Observer?.disconnect()
+    return !!win.__r609CardsAdded
+  })
+  assert.equal(flashedCards, false, 'switching back to TREE project must not flash CARD view')
+  console.log('PASS switching back to TREE project does not flash CARD view')
+  await mode('CARD')
+  await page.locator('.cards').waitFor()
   await page.setViewportSize({ width: 800, height: 650 })
   await page.screenshot({ path: path.join(screens, 'narrow.png') })
   assert.equal(
