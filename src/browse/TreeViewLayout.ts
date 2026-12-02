@@ -121,16 +121,10 @@ export function computeLeftTreeLayout(
       subtreeHeight.set(row.rowId, selfH)
       return selfH
     }
-    // Check total unexpanded children under this parent so an expanded sibling never causes
-    // a short adjacent run (< 6) of unexpanded leaves to detach into loose single-column nodes.
-    const totalUnexpanded = kids.filter(
-      (kid) => (children.get(kid.rowId)?.length ?? 0) === 0
-    ).length
-    const useGrid = totalUnexpanded >= LEAF_GRID_THRESHOLD
-    const sharedCols = Math.min(
-      LEAF_GRID_MAX_COLS,
-      Math.max(2, Math.ceil(Math.sqrt(totalUnexpanded)))
-    )
+    // Decide grid mode from total direct children under this parent (not only currently-unexpanded ones),
+    // so expanding one or more siblings never drops the count below threshold and detaches the remaining leaves.
+    const useGrid = kids.length >= LEAF_GRID_THRESHOLD
+    const sharedCols = Math.min(LEAF_GRID_MAX_COLS, Math.max(2, Math.ceil(Math.sqrt(kids.length))))
     const runs: Run[] = []
     let buffer: FolderRow[] = []
     let seq = 0
