@@ -8,6 +8,7 @@
   --warning: #e4b76e; --warning-bg: #332c22; --error: #ff9890;
   --viewer-bg: #111316; --overlay: #202428ed; --shadow: #0005;
   --radius: 9px; --workspace-bg: transparent; --edge: #6f827b; --glass-blur: none;
+  --tree-bg: var(--inset); --tree-dots: var(--line);
   --source-type: #6aa6e6; --source-level: #e0b04f; --source-default: #9aa0a8; --source-own: #d77ad1; --source-on: #101214;
   --app-backdrop: var(--app-bg);
 }
@@ -21,6 +22,7 @@
   --warning: #916116; --warning-bg: #fff2dce8; --error: #ba3939;
   --viewer-bg: #e4eaf3; --overlay: #f8fbffeb; --shadow: #7890b51c;
   --radius: 12px; --workspace-bg: #ffffff7d; --edge: #9aaec6; --glass-blur: blur(20px);
+  --tree-bg: var(--inset); --tree-dots: color-mix(in srgb, var(--edge) 45%, transparent);
   --source-type: #2a63c9; --source-level: #9a6100; --source-default: #667388; --source-own: #a52a9b; --source-on: #ffffff;
   --app-backdrop: radial-gradient(ellipse at 4% 90%,#cfdefb80,transparent 60%),radial-gradient(ellipse at 92% 0%,#fff,transparent 60%),#eef2f8;
 }
@@ -34,6 +36,7 @@
   --warning: #885619; --warning-bg: #f6e6c9; --error: #ae3321;
   --viewer-bg: #e7e0cf; --overlay: #f3efe3f2; --shadow: #46351a14;
   --radius: 2px; --workspace-bg: #f3efe3; --edge: #454138; --glass-blur: none;
+  --tree-bg: var(--inset); --tree-dots: color-mix(in srgb, var(--text) 18%, transparent);
   --source-type: #1d63a8; --source-level: #9a5f00; --source-default: #706b5e; --source-own: #a8208a; --source-on: #ffffff;
   --app-backdrop: var(--app-bg);
 }
@@ -65,7 +68,8 @@ button, input, select, textarea { font-family: inherit; }
 .mantine-ActionIcon-root:disabled { opacity: .45; }
 .mantine-Modal-content, .mantine-Drawer-content,
 .mantine-Menu-dropdown, .mantine-Popover-dropdown { background: var(--panel); color: var(--text); }
-.tree-canvas { --xy-edge-stroke: var(--edge); --xy-background-pattern-dots-color: var(--line); --xy-minimap-background-color: var(--inset); --xy-minimap-mask-background-color: var(--surface); --xy-minimap-node-background-color: var(--accent); }
+/* R-614: theme-aware canvas background and dot pattern (replaces ReactFlow's default #141414 dark canvas and fixes the v12 pattern variable name). */
+.tree-canvas { border-radius: var(--radius); overflow: hidden; --xy-background-color: var(--tree-bg); --xy-background-pattern-color: var(--tree-dots); --xy-background-pattern-dots-color: var(--tree-dots); --xy-edge-stroke: var(--edge); --xy-minimap-background-color: var(--inset); --xy-minimap-mask-background-color: var(--surface); --xy-minimap-node-background-color: var(--accent); }
 .tree-canvas .react-flow__node-default { border-radius: var(--radius); background: var(--surface); color: var(--text); border-color: var(--line); }
 .tree-canvas .react-flow__node-default.selected { background: var(--selected); color: var(--selected-text); border-color: var(--accent); }
 .react-flow__node-default.selected small { color: inherit; }

@@ -216,6 +216,14 @@ try {
       if (mode === 'TREE') {
         await page.locator('.react-flow__node').first().waitFor()
         await button('重設縮放').click()
+        // R-614: TreeView canvas uses the active theme's inset background instead of ReactFlow's default #141414.
+        const treeBg = await page
+          .locator('.tree-canvas .react-flow')
+          .evaluate((el) => getComputedStyle(el).backgroundColor)
+        assert.notEqual(treeBg, 'rgb(20, 20, 20)')
+        if (theme === 'dark') assert.equal(treeBg, 'rgb(27, 29, 32)')
+        if (theme === 'glass') assert.ok(treeBg.startsWith('rgba(232, 238, 246,'))
+        if (theme === 'paper') assert.equal(treeBg, 'rgb(234, 228, 214)')
       }
       await page.screenshot({
         animations: 'disabled',

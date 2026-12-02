@@ -20,6 +20,8 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Added theme-aware `TreeView` canvas background (`--tree-bg`) and dot pattern (`--tree-dots`) tokens across Dark, Glass, and Paper themes, fixing ReactFlow v12's `--xy-background-color` (replacing the default `#141414` black canvas) and `--xy-background-pattern-color` variables (R-614).
+
 - Upgraded `music-metadata` from `12.8.5` to `13.0.4` (`^13.0.2`, PR #18) and updated audio tag extraction to use the v13 `albumArtist`, `trackNumber`, and `discNumber` fields (R-611).
 - Aligned `.album-actions` to `flex-start` with `max-width: 100%` on `VideoPlayButton` so the folder detail video play button keeps its natural button width instead of stretching across the panel width (R-612).
 - Removed the 180ms width transition when entering full-width work details (`.content-expanded`) and always cleared pending panel transitions on double-click so opening a work enters full-width directly (R-613).
