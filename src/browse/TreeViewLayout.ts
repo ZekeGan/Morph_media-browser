@@ -221,9 +221,10 @@ export function computeLeftTreeLayout(
   return { positions, packedIds, groups, edges }
 }
 
-// Radial star-map layout: places root at center and radiates descendants along concentric circles.
-// When a single parent has many leaf children (e.g. 360 music albums), distributes them across staggered
-// concentric rings so the full library forms a compact circular galaxy with zero overlapping nodes.
+// Galaxy-cluster radial layout (R-607):
+// - Unexpanded leaf siblings under any parent pack tightly into staggered concentric inner rings.
+// - Expanded sub-branches each form their own circular sub-cluster and orbit outside the inner core,
+//   sized via exact chord-angle packing (zero card overlap, dramatically smaller radius than single-ring radial).
 export function computeRadialLayout(
   visible: FolderRow[],
   sizes: Map<string, BoxSize>
@@ -235,118 +236,137 @@ export function computeRadialLayout(
 
   if (!visible.length) return { positions, packedIds, groups: [], edges }
 
-  // Estimate maximum node footprint for spacing.
-  let maxW = 240
-  let maxH = 76
-  for (const s of sizes.values()) {
-    if (s.width > maxW) maxW = s.width
-    if (s.height > maxH) maxH = s.height
+  const PAD = 26
+  const selfRadius = (id: string) => {
+    const s = sizes.get(id)!
+    return Math.hypot(s.width, s.height) / 2
   }
-  const ringStep = Math.max(maxW, maxH) + 70
-  const nodeArc = Math.hypot(maxW, maxH) * 0.88 + 24
 
-  // Special case: single root with many direct leaf children and no deeper branches (e.g. 360 music / 240 games).
-  const isFlatStar =
-    roots.length === 1 &&
-    (children.get(roots[0].rowId)?.length ?? 0) > 12 &&
-    (children.get(roots[0].rowId) ?? []).every((c) => (children.get(c.rowId)?.length ?? 0) === 0)
+  type Cluster = {
+    row: FolderRow
+    radius: number
+    nodes: { id: string; dx: number; dy: number }[]
+  }
 
-  if (isFlatStar) {
-    const root = roots[0]
-    const rootSize = sizes.get(root.rowId)!
-    positions.set(root.rowId, { x: -rootSize.width / 2, y: -rootSize.height / 2 })
-    const kids = children.get(root.rowId) ?? []
-    let cursor = 0
-    let ring = 1
-    while (cursor < kids.length) {
-      const radius = ring * ringStep + 140
-      const capacity = Math.max(6, Math.floor((2 * Math.PI * radius) / nodeArc))
-      const slice = kids.slice(cursor, cursor + capacity)
-      const angleOffset = (ring % 2) * (Math.PI / slice.length)
-      slice.forEach((kid, idx) => {
-        const angle = -Math.PI / 2 + angleOffset + (idx / slice.length) * 2 * Math.PI
-        const s = sizes.get(kid.rowId)!
-        positions.set(kid.rowId, {
-          x: Math.cos(angle) * radius - s.width / 2,
-          y: Math.sin(angle) * radius - s.height / 2,
-        })
-        edges.push({
-          id: `${root.rowId}/${kid.rowId}`,
-          source: root.rowId,
-          target: kid.rowId,
-          type: 'straight',
-        })
-      })
-      cursor += slice.length
-      ring++
+  // Exact minimum orbit radius so circles of radii `radii` with gap `gap` fit around (0,0) outside `minR`.
+  const solveOrbitRadius = (radii: number[], minR: number, gap: number): number => {
+    if (radii.length === 0) return minR
+    let lo = Math.max(minR, ...radii.map((r) => minR + r + gap))
+    if (radii.length === 1) return lo
+    const angleSum = (R: number) =>
+      radii.reduce((sum, r) => sum + 2 * Math.asin(Math.min(1, (r + gap / 2) / R)), 0)
+    if (angleSum(lo) <= 2 * Math.PI) return lo
+    let hi = lo * 2
+    while (angleSum(hi) > 2 * Math.PI) hi *= 2
+    for (let iter = 0; iter < 24; iter++) {
+      const mid = (lo + hi) / 2
+      if (angleSum(mid) > 2 * Math.PI) lo = mid
+      else hi = mid
     }
-    return { positions, packedIds, groups: [], edges }
+    return hi
   }
 
-  // General multi-level radial tree: angular wedge proportional to leaf weight, depth radii scaled to avoid overlap.
-  const weight = new Map<string, number>()
-  const depthOf = new Map<string, number>()
-  const countAtDepth = new Map<number, number>()
-
-  const measureWeight = (row: FolderRow, depth: number): number => {
-    depthOf.set(row.rowId, depth)
-    countAtDepth.set(depth, (countAtDepth.get(depth) ?? 0) + 1)
+  const layoutCluster = (row: FolderRow): Cluster => {
+    const coreR = selfRadius(row.rowId)
     const kids = children.get(row.rowId) ?? []
-    if (!kids.length) {
-      weight.set(row.rowId, 1)
-      return 1
-    }
-    let sum = 0
-    for (const kid of kids) sum += measureWeight(kid, depth + 1)
-    weight.set(row.rowId, sum)
-    return sum
-  }
+    const nodes: { id: string; dx: number; dy: number }[] = [{ id: row.rowId, dx: 0, dy: 0 }]
+    if (!kids.length) return { row, radius: coreR, nodes }
 
-  let totalWeight = 0
-  for (const root of roots) totalWeight += measureWeight(root, 0)
-
-  const maxDepth = Math.max(0, ...countAtDepth.keys())
-  const radiusAtDepth = new Map<number, number>()
-  radiusAtDepth.set(0, roots.length > 1 ? ringStep : 0)
-  for (let d = 1; d <= maxDepth; d++) {
-    const prev = radiusAtDepth.get(d - 1) ?? 0
-    const count = countAtDepth.get(d) ?? 1
-    const needed = (count * nodeArc) / (2 * Math.PI)
-    radiusAtDepth.set(d, Math.max(prev + ringStep, needed))
-  }
-
-  const placeRadial = (row: FolderRow, startAngle: number, endAngle: number) => {
-    const d = depthOf.get(row.rowId) ?? 0
-    const r = radiusAtDepth.get(d) ?? 0
-    const mid = (startAngle + endAngle) / 2
-    const s = sizes.get(row.rowId)!
-    positions.set(row.rowId, {
-      x: Math.cos(mid) * r - s.width / 2,
-      y: Math.sin(mid) * r - s.height / 2,
-    })
-
-    const kids = children.get(row.rowId) ?? []
-    if (!kids.length) return
-    const parentW = weight.get(row.rowId) ?? 1
-    let angle = startAngle
+    const leaves: FolderRow[] = []
+    const branches: Cluster[] = []
     for (const kid of kids) {
-      const span = ((weight.get(kid.rowId) ?? 1) / parentW) * (endAngle - startAngle)
+      if ((children.get(kid.rowId)?.length ?? 0) > 0) {
+        branches.push(layoutCluster(kid))
+      } else {
+        leaves.push(kid)
+      }
       edges.push({
         id: `${row.rowId}/${kid.rowId}`,
         source: row.rowId,
         target: kid.rowId,
         type: 'straight',
       })
-      placeRadial(kid, angle, angle + span)
-      angle += span
     }
+
+    let occupiedR = coreR
+
+    // 1. Pack direct leaves into tight staggered concentric rings around this parent.
+    if (leaves.length > 0) {
+      const maxLeafR = Math.max(...leaves.map((l) => selfRadius(l.rowId)))
+      const ringStep = maxLeafR * 2 + PAD
+      let ringR = occupiedR + PAD + maxLeafR
+      let cursor = 0
+      let ringIndex = 0
+      while (cursor < leaves.length) {
+        const halfChord = Math.min(1, (maxLeafR + PAD / 2) / ringR)
+        const capacity = Math.max(1, Math.floor(Math.PI / Math.asin(halfChord)))
+        const slice = leaves.slice(cursor, cursor + capacity)
+        const offset = (ringIndex % 2) * (Math.PI / slice.length)
+        slice.forEach((leaf, idx) => {
+          const angle = -Math.PI / 2 + offset + (idx / slice.length) * 2 * Math.PI
+          nodes.push({
+            id: leaf.rowId,
+            dx: Math.cos(angle) * ringR,
+            dy: Math.sin(angle) * ringR,
+          })
+        })
+        occupiedR = ringR + maxLeafR
+        cursor += slice.length
+        ringR += ringStep
+        ringIndex++
+      }
+    }
+
+    // 2. Orbit expanded sub-clusters outside the inner leaf core with proportional angular wedges.
+    if (branches.length > 0) {
+      const radii = branches.map((b) => b.radius)
+      const orbitR = solveOrbitRadius(radii, occupiedR + PAD, PAD)
+      const spans = radii.map((r) => 2 * Math.asin(Math.min(1, (r + PAD / 2) / orbitR)))
+      const totalSpan = spans.reduce((a, b) => a + b, 0)
+      const scale = totalSpan > 0 ? (2 * Math.PI) / totalSpan : 1
+      let cursorAngle = -Math.PI / 2
+      let outerR = occupiedR
+      branches.forEach((branch, idx) => {
+        const wedge = spans[idx] * scale
+        const angle = cursorAngle + wedge / 2
+        cursorAngle += wedge
+        const bx = Math.cos(angle) * orbitR
+        const by = Math.sin(angle) * orbitR
+        for (const n of branch.nodes) {
+          nodes.push({ id: n.id, dx: bx + n.dx, dy: by + n.dy })
+        }
+        outerR = Math.max(outerR, orbitR + branch.radius)
+      })
+      occupiedR = outerR
+    }
+
+    return { row, radius: occupiedR, nodes }
   }
 
-  let cursorAngle = -Math.PI / 2
-  for (const root of roots) {
-    const span = ((weight.get(root.rowId) ?? 1) / Math.max(1, totalWeight)) * 2 * Math.PI
-    placeRadial(root, cursorAngle, cursorAngle + span)
-    cursorAngle += span
+  const rootClusters = roots.map(layoutCluster)
+  if (rootClusters.length === 1) {
+    for (const n of rootClusters[0].nodes) {
+      const s = sizes.get(n.id)!
+      positions.set(n.id, { x: n.dx - s.width / 2, y: n.dy - s.height / 2 })
+    }
+  } else {
+    const radii = rootClusters.map((c) => c.radius)
+    const orbitR = solveOrbitRadius(radii, PAD, PAD * 2)
+    const spans = radii.map((r) => 2 * Math.asin(Math.min(1, (r + PAD) / orbitR)))
+    const totalSpan = spans.reduce((a, b) => a + b, 0)
+    const scale = totalSpan > 0 ? (2 * Math.PI) / totalSpan : 1
+    let cursorAngle = -Math.PI / 2
+    rootClusters.forEach((cluster, idx) => {
+      const wedge = spans[idx] * scale
+      const angle = cursorAngle + wedge / 2
+      cursorAngle += wedge
+      const rx = Math.cos(angle) * orbitR
+      const ry = Math.sin(angle) * orbitR
+      for (const n of cluster.nodes) {
+        const s = sizes.get(n.id)!
+        positions.set(n.id, { x: rx + n.dx - s.width / 2, y: ry + n.dy - s.height / 2 })
+      }
+    })
   }
 
   return { positions, packedIds, groups: [], edges }
