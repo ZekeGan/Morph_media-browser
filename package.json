@@ -58,7 +58,7 @@
     "@mantine/core": "8.3.18",
     "@mantine/hooks": "8.3.18",
     "@stylistic/eslint-plugin": "^6.0.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@videojs/react": "10.2.0",
