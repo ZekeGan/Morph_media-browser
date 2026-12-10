@@ -38,7 +38,9 @@ function inline(tokens: Token[], open: Open, key: string): ReactNode[] {
     const id = key + '-' + index
     if (token.type === 'text') push(token.content)
     else if (token.type === 'code_inline') push(<code key={id}>{token.content}</code>)
-    else if (token.type === 'softbreak') push('\n')
+    // A single line break shows as one, as in Obsidian and Typora: novels and notes are written a line at a time
+    // without blank lines between them (standard Markdown would run the lines together into one paragraph).
+    else if (token.type === 'softbreak') push(<br key={id} />)
     else if (token.type === 'hardbreak') push(<br key={id} />)
     else if (token.type === 'image') push(token.content ? `[${token.content}]` : '')
     else if (token.type === 'link_open') {

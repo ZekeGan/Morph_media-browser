@@ -1,6 +1,6 @@
 # ZIP／CBZ 與 PDF 唯讀觀看
 
-> 最後確認：2026-12-10（R-622）。ZIP／CBZ／PDF 檢視的現行規則；TXT／EPUB 文字書由同一個入口轉給 [小說閱讀器](NOVEL_READER.md)。程式：`src/documents/DocumentViewer.tsx`、`electron/archive.ts`。
+> 最後確認：2026-12-10（R-622）。ZIP／CBZ、RAR／7z、PDF 與 Markdown 檢視的現行規則；TXT／EPUB 文字書由同一個入口轉給 [小說閱讀器](NOVEL_READER.md)。程式：`src/documents/DocumentViewer.tsx`、`src/documents/MarkdownDocument.tsx`、`electron/archive.ts`、`electron/archive-foreign.ts`。
 
 入口為資料夾內容的書架（每本一列，附閱讀進度與「開始閱讀／繼續閱讀」，R-338），或中央「檔案」總覽選取後檔案頁的主要按鈕（R-337）。不修改原始文件、不解壓到媒體目錄、不為壓縮檔內部建立可攜記錄。
 
@@ -11,7 +11,7 @@
 - 支援 store／deflate 及現有圖片解碼種類；內部資料夾作為頁面路徑，不向檔案系統解壓。
 - 拒絕加密、不支援壓縮法、分卷、ZIP64、損壞／截斷目錄、重複路徑、符號連結、不安全相對路徑及超限圖片。目錄最多 20,000 項／8 MiB，單張解壓上限 64 MiB，另限制壓縮比例與總宣告大小。具體值以程式碼為準。
 - 資料夾裡的 CBZ 讀到最後一頁，依檔名順序接到下一個 CBZ（與文字書相同的「下一本：…再按一次下一頁開啟」，R-415）；最後一本只提示已是最後一頁。
-- **RAR／CBR 與 7z／CB7**（R-407、R-620）：由 `electron/archive-foreign.ts` 以自行編譯的 libarchive WebAssembly 版（`electron/vendor/libarchive.mjs`，BSD；只編入 RAR、RAR5、7-Zip，只讀，只在主程序；編法見 C-151）讀取。格式以檔案開頭位元組判斷，不看副檔名（所以內容其實是 ZIP 的 .cbr 照 ZIP 讀）。檔案先整個複製進 WASM 記憶體（上限 512 MiB），列目錄後每次只在記憶體中解開一張圖給閱讀器，不寫到磁碟、不碰媒體資料夾；路徑規則、單張 64 MiB、總宣告大小 2 GiB、項目 20,000 與 ZIP 相同，另拒絕加密、符號連結，名稱以 `-`、`@` 開頭或含 `:` 者視為不安全；中日文等非 ASCII 檔名以 UTF-8 讀出。目錄損壞或截斷時拒絕開啟。解壓與校驗（大小、libarchive 解碼時的 CRC、影像簽名）在主程序同步進行；RAR 未壓縮（stored）的項目 libarchive 不驗 CRC，只靠大小與影像簽名，實心（solid）大檔每張圖要解開前面的區塊，會較慢；暫不支援密碼與分卷。
+- **RAR／CBR 與 7z／CB7**（R-407、R-620）：由 `electron/archive-foreign.ts` 以自行編譯的 libarchive WebAssembly 版（`electron/vendor/libarchive.mjs`，BSD；只編入 RAR、RAR5、7-Zip，只讀，只在主程序；編法見 C-151）讀取。格式以檔案開頭位元組判斷，不看副檔名（所以內容其實是 ZIP 的 .cbr 照 ZIP 讀）。檔案先整個複製進 WASM 記憶體（上限 512 MiB），列目錄後每次只在記憶體中解開一張圖給閱讀器，不寫到磁碟、不碰媒體資料夾；路徑規則、單張 64 MiB、總宣告大小 2 GiB、項目 20,000 與 ZIP 相同，另拒絕加密的圖片項目，符號連結、資料夾與加密的非圖片項目略過不列，名稱以 `-`、`@` 開頭或含 `:` 者視為不安全；中日文等非 ASCII 檔名以 UTF-8 讀出。目錄損壞或截斷時拒絕開啟。解壓與校驗（大小、libarchive 解碼時的 CRC、影像簽名）在主程序同步進行；RAR 未壓縮（stored）的項目 libarchive 不驗 CRC，只靠大小與影像簽名，實心（solid）大檔每張圖要解開前面的區塊，會較慢；暫不支援密碼與分卷。
 - 資料夾裡的漫畫壓縮檔（CBZ、CBR、CB7）沿用資料夾的閱讀設定，並各自記住讀到的頁（`volumes`），再開時從該頁繼續。
 - 壓縮檔變更需重新開啟，失敗顯示錯誤並保留原檔。更多檔名編碼另排。
 
@@ -20,8 +20,8 @@
 Markdown 筆記（`.md`，R-622）以文件方式顯示（`src/documents/MarkdownDocument.tsx`），不是書：
 
 - 固定橫排、跟介面一致的主題與字型，內文限一欄寬（約 48em）置中；不套小說閱讀器的直排、字型、紙張底色等設定，不顯示章節、部分或閱讀進度，也不記讀到哪裡。
-- 嵌在媒體檢視器裡時沒有自己的標題列，只用外層那一條（檔名、佇列、關閉）；單獨開啟時有檔名與「關閉」。Esc 關閉（搜尋框有字時先清空）。
-- 工具列：「Markdown 排版」切換排版／原始文字；搜尋框（Ctrl+F）標出所有符合處，顯示「第幾個／共幾個」，Enter／Shift+Enter 或上下箭頭切換並捲到該處。標示用 CSS highlight，不改寫排好的內容。
+- 嵌在媒體檢視器裡時沒有自己的標題列，只用外層那一條（檔名、佇列、關閉）；單獨開啟時有檔名與「關閉」。Esc 關閉；焦點在搜尋框且有字時先清空。
+- 工具列：「Markdown 排版」切換排版／原始文字；搜尋框（Ctrl+F）標出所有符合處，顯示「第幾個／共幾個」，Enter／Shift+Enter 或「上一個結果／下一個結果」按鈕切換並捲到該處。標示用 CSS highlight，不改寫排好的內容。
 - 排版與安全規則同 [NOVEL_READER](NOVEL_READER.md)：不執行 HTML、不載圖片、只有 http／https 連結可點。
 
 ## PDF

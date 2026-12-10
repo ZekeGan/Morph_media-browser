@@ -18,7 +18,7 @@ As permitted by section 7 of the GNU GPL version 3, the following additional ter
 The dependencies used by the application are licensed under MIT, Apache-2.0, BSD-3-Clause, ISC or the LGPL, which are compatible with the GPL. Two need a note:
 
 - **sharp** (`@img/sharp-win32-x64`) bundles libvips under the LGPL-3.0-or-later.
-- **libarchive** reads RAR and 7z comic archives. M:orph builds it to WebAssembly itself (`scripts/libarchive-wasm/`, output `electron/vendor/libarchive.mjs`) from libarchive (BSD-2-Clause; its RAR readers are its own implementation, not unRAR code), xz's liblzma (0BSD), zlib (zlib license) and bzip2 (bzip2 license).
+- **libarchive** reads RAR and 7z comic archives. M:orph builds it to WebAssembly itself (`scripts/libarchive-wasm/`, output `electron/vendor/libarchive.mjs`) from libarchive (BSD-2-Clause; its RAR readers are its own implementation, not unRAR code), xz's liblzma (0BSD), zlib (zlib license) and bzip2 (bzip2 license). Their copyright notices and license texts ship with the application as `LICENSES-libarchive.txt` (source: `electron/vendor/libarchive-LICENSES.txt`).
 
 Their license texts are available in the installed packages (`pnpm licenses list`). The Electron runtime bundles Chromium and Node.js under their own licenses.
 

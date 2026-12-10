@@ -59,3 +59,10 @@ test('R-399: a .md file is one text chapter (named by its first heading, R-623) 
   countFile(sample, 'text', 'a.txt')
   assert.equal(sample.texts, 1)
 })
+
+test('a single line break shows as a line break, as novels and notes are written; a blank line starts a paragraph', () => {
+  assert.equal(
+    html('約莫一刻鐘後，灰渣溝的另一端。\n一名青年正緩步走出暗巷。\n\n白塔魔導鑑識首席。'),
+    '<div class="novel-md"><p>約莫一刻鐘後，灰渣溝的另一端。<br/>一名青年正緩步走出暗巷。</p><p>白塔魔導鑑識首席。</p></div>'
+  )
+})
