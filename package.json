@@ -3,7 +3,7 @@
   "productName": "Morph",
   "version": "0.43.0-beta.1",
   "description": "M:orph (Media Browser): a local-first folder viewer where you decide how each folder is shown.",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "GPL-3.0-or-later",
   "author": "Zeke Gan",
   "repository": {
     "type": "git",
@@ -143,6 +143,10 @@
       {
         "from": "LICENSE",
         "to": "LICENSE.txt"
+      },
+      {
+        "from": "NOTICE.md",
+        "to": "NOTICE.txt"
       }
     ]
   }

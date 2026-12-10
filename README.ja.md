@@ -115,4 +115,4 @@ pnpm dev
 
 - **ステータス**：**0.42 Beta**（変更履歴は [CHANGELOG.md](CHANGELOG.md) と [WORK_ITEMS.md](docs/WORK_ITEMS.md)）· **Human-led, AI-built**
 - **ドキュメント**：[ユーザーガイド](docs/guides/USER_GUIDE.ja.md) · [ドキュメント索引](docs/README.md) · [セキュリティポリシー](SECURITY.md)
-- **ライセンス**：Copyright (C) 2024–2026 **Zeke Gan**（[GitHub](https://github.com/ZekeGan)）。独自のソース公開ライセンスを採用しています。個人・非営利での利用、改変、共有は自由ですが、そのまままたは表面的な改変のみでの再販には作者の書面による許可が必要です。詳細は [LICENSE](LICENSE) をご確認ください。
+- **ライセンス**：Copyright (C) 2024–2026 **Zeke Gan**（[GitHub](https://github.com/ZekeGan)）。**GNU GPL v3 以降**で公開しています。利用、改変、共有は自由です。「M:orph」の名称とロゴはこの許諾の対象外です。詳細は [TRADEMARK.md](TRADEMARK.md) と [NOTICE.md](NOTICE.md) をご確認ください。

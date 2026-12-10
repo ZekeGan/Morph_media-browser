@@ -115,4 +115,4 @@ pnpm dev
 
 - **狀態**：**0.42 Beta**（變動記錄見 [CHANGELOG.md](CHANGELOG.md) 與 [WORK_ITEMS.md](docs/WORK_ITEMS.md)）· **Human-led, AI-built**
 - **文件**：[使用指南](docs/guides/USER_GUIDE.zh-TW.md) · [文件索引](docs/README.md) · [安全政策](SECURITY.md)
-- **授權**：Copyright (C) 2024–2026 **Zeke Gan**（[GitHub](https://github.com/ZekeGan)）。採用自訂原始碼公開授權：可免費使用、修改與分享；原樣或僅有表面修改的版本轉售須經作者書面許可，完整條款見 [LICENSE](LICENSE)。
+- **授權**：Copyright (C) 2024–2026 **Zeke Gan**（[GitHub](https://github.com/ZekeGan)）。採用 **GNU GPL v3 或更新版本**授權：可自由使用、修改與分享。「M:orph」名稱與標誌不在授權範圍內，見 [TRADEMARK.md](TRADEMARK.md) 與 [NOTICE.md](NOTICE.md)。

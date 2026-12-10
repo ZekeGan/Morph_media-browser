@@ -21,6 +21,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Licensing: return to GPL-3.0-or-later (`LICENSE`, `NOTICE.md`) so the project qualifies for free code signing; the name "M:orph" and the logo stay reserved by `TRADEMARK.md`.
 - Closing the window during a scan (such as the one started on coming back to the window) now cancels the scan, lets records already being written finish and closes; only an active save still keeps the window open (R-618).
 
 ## 0.43.0-beta.1 — 2026-12-03

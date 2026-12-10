@@ -16,6 +16,9 @@
 - **R-618** 掃描中可直接關閉程式：按關閉時自動取消掃描、等手上的寫入完成後結束 ｜小｜資料寫入｜無｜領域：shell、core｜依賴：無
   驗收：開專案後切到別的視窗再切回來，趁「處理進度」還在跑時按右上角關閉：視窗應直接關掉、不跳「操作仍在進行」；重新開啟後再掃描一次應正常、沒有錯誤
 
+- **R-619** 授權改為 OSI 認可授權（免費＋贊助路線），以符合 SignPath 免費簽章 ｜小｜一般｜無｜領域：core｜依賴：無
+  驗收：1) 開 LICENSE 首行是 GNU GENERAL PUBLIC LICENSE Version 3；2) package.json 的 license 是 GPL-3.0-or-later；3) 三份 README 的授權段落提到 GPL v3 與 TRADEMARK.md；4) NOTICE.md、TRADEMARK.md 存在；5) 安裝目錄會多 NOTICE.txt（下次打包才看得到）
+
 ## 進行中
 
 ## 已核定（未做）

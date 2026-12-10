@@ -115,4 +115,4 @@ Tech stack: Electron, React 19, Vite 8, TypeScript, Mantine 8, Node SQLite, Play
 
 - **Status**: **0.43 Beta** (see [CHANGELOG.md](CHANGELOG.md) and [WORK_ITEMS.md](docs/WORK_ITEMS.md)) · **Human-led, AI-built**
 - **Docs**: [User Guide](docs/guides/USER_GUIDE.md) · [Documentation Index](docs/README.md) · [Security Policy](SECURITY.md)
-- **License**: Copyright (C) 2024–2026 **Zeke Gan** ([GitHub](https://github.com/ZekeGan)). Released under a custom source-available license: free to use, modify, and share; reselling unmodified or superficially modified copies requires written permission from the author. See [LICENSE](LICENSE) for full terms.
+- **License**: Copyright (C) 2024–2026 **Zeke Gan** ([GitHub](https://github.com/ZekeGan)). Released under the **GNU GPL v3 or later**: free to use, modify, and share. The name "M:orph" and the logo are not part of that grant, see [TRADEMARK.md](TRADEMARK.md) and [NOTICE.md](NOTICE.md).
