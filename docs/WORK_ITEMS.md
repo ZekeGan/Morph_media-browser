@@ -16,6 +16,7 @@
 ## 進行中
 
 - **R-621** 申請 SignPath 免費簽章：README 加程式碼簽章政策、GitHub Actions 發布與簽章流程 ｜中｜安全邊界｜無｜領域：core｜依賴：R-620
+  進度：2026-12-10 README 簽章政策與 CI 發布流程完成，0.44.0-beta.1 由 CI 建置發布；SignPath 申請已送出，等審核。核准後：使用者建帳號＋兩步驟驗證、API 金鑰存成 GitHub Secret；發布流程加簽章步驟；恢復程序沙箱（R-SIGN）。
   使用者要做：GitHub／SignPath 開兩步驟驗證、到 signpath.org/apply 填表、每次簽章按核准。簽章順序：Morph.exe → 安裝檔與解除安裝程式。發行者顯示 SignPath Foundation。
 
 ## 已核定（未做）
