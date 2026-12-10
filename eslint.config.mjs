@@ -11,6 +11,7 @@ export default [
       'node_modules/**',
       'out/**',
       '.test-output/**',
+      'electron/vendor/libarchive.mjs',
       '.claude/**',
       '.local-backups/**',
       '.next/**',

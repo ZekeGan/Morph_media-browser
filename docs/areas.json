@@ -309,7 +309,8 @@
       ],
       "code": [
         "src/documents/DocumentViewer*",
-        "electron/archive*"
+        "electron/archive*",
+        "electron/vendor/libarchive*"
       ],
       "ui": [
         "reader-ui",

@@ -1,67 +1,32 @@
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import SevenZip, { type SevenZipModule } from '7z-wasm'
 
 import { identifyImage, imageTypes } from '../shared/images'
 
-import { type ArchiveImage, archiveImage, type ArchiveIndex, archiveIndex, crc32 } from './archive'
+import createLibarchive, { type LibarchiveModule } from './vendor/libarchive.mjs'
+import { type ArchiveImage, archiveImage, type ArchiveIndex, archiveIndex } from './archive'
 import { probeFile } from './media-files'
 
-// R-407: comic archives that are RAR (CBR) or 7z (CB7). They are read by 7-Zip compiled to WebAssembly (7z-wasm), which
-// runs in the main process on its own in-memory file system: the archive is copied into that memory, listed, and one
-// picture at a time is extracted into memory and handed to the reader. Nothing is written to the media tree or to any
-// real disk path, and nothing is executed. Zip files (also CBZ/CBR with a misleading name) keep using archive.ts.
+// R-407, R-620: comic archives that are RAR (CBR) or 7z (CB7). They are read by M:orph's own WebAssembly build of
+// libarchive (scripts/libarchive-wasm, BSD licensed; RAR, RAR5 and 7-Zip only), in the main process: the archive is
+// copied into its memory once, listed, and one picture at a time is decoded there and handed to the reader. Nothing is
+// written to the media tree or to any real disk path, and nothing is executed. Zip files (also CBZ/CBR with a
+// misleading name) keep using archive.ts.
 const maxArchive = 512 * 1024 * 1024
 const maxEntry = 64 * 1024 * 1024
 const maxEntries = 20000
 const maxTotal = 2 * 1024 * 1024 * 1024
 
-type Engine = { module: SevenZipModule; log: string[] }
+// libarchive's status codes (archive.h).
+const archiveEof = 1
+const archiveWarn = -20
 
-let engine: Promise<Engine> | undefined
-const started = () =>
-  (engine ??= (async () => {
-    const log: string[] = []
-    const module = await SevenZip({
-      print: (line) => log.push(line),
-      printErr: (line) => log.push(line),
-    })
-    module.FS.mkdir('/arc')
-    module.FS.mkdir('/out')
-    return { module, log }
-  })())
+let engine: Promise<LibarchiveModule> | undefined
+const started = () => (engine ??= createLibarchive({ print: () => {}, printErr: () => {} }))
 
-// One 7-Zip command; its console lines come back. A failing command throws or prints an error.
-function run(engine: Engine, args: string[]) {
-  engine.log.length = 0
-  // The runtime sets the process exit code from 7-Zip's exit status; a damaged archive must not change ours.
-  const code = process.exitCode
-  try {
-    engine.module.callMain(args)
-  } catch {
-    // A non-zero exit is reported as an exception; the console lines say what went wrong.
-  } finally {
-    process.exitCode = code
-  }
-  return [...engine.log]
-}
-
-const isOk = (lines: string[]) =>
-  lines.some((line) => /Everything is Ok/.test(line)) &&
-  !lines.some((line) => /^(ERROR|Open ERROR|WARNING)/.test(line))
-
-function removeTree(module: SevenZipModule, dir: string) {
-  try {
-    for (const name of module.FS.readdir(dir)) {
-      if (name === '.' || name === '..') continue
-      const child = dir + '/' + name
-      if (module.FS.isDir(module.FS.stat(child).mode)) removeTree(module, child)
-      else module.FS.unlink(child)
-    }
-    module.FS.rmdir(dir)
-  } catch {}
-}
+// Archives listed and not disposed yet: their bytes stay in the WebAssembly memory, so turning a page copies nothing.
+const loaded = new Map<string, { pointer: number; size: number }>()
 
 // Same path rules as the ZIP reader: nothing absolute, no drive letters, no parent steps, no control characters.
 const safeName = (name: string) =>
@@ -77,75 +42,86 @@ const safeName = (name: string) =>
     .split('/')
     .some((part) => part === '..' || part === '.')
 
-// Parses `7z l -slt`: an archive header block, a dashed line, then one "Key = Value" block per entry.
-export function parseListing(lines: string[]): { type: string; entries: Record<string, string>[] } {
-  const dash = lines.findIndex((line) => /^-{5,}$/.test(line))
-  if (dash < 0) throw new Error('無法讀取壓縮檔目錄')
-  const type = lines
-    .slice(0, dash)
-    .map((line) => /^Type = (.*)$/.exec(line)?.[1])
-    .find(Boolean)
-  const entries: Record<string, string>[] = []
-  let current: Record<string, string> = {}
-  for (const line of lines.slice(dash + 1)) {
-    if (!line.trim()) {
-      if (current.Path !== undefined) entries.push(current)
-      current = {}
-      continue
-    }
-    const match = /^([A-Za-z ]+?) = ?(.*)$/.exec(line)
-    if (match) current[match[1]] = match[2]
+function openReader(lib: LibarchiveModule, data: { pointer: number; size: number }) {
+  const archive = lib._morph_open(data.pointer, data.size)
+  if (!archive) throw new Error('無法讀取壓縮檔目錄')
+  if (lib._morph_status() < archiveWarn) {
+    lib._morph_close(archive)
+    throw new Error('無法讀取壓縮檔目錄')
   }
-  if (current.Path !== undefined) entries.push(current)
-  return { type: type ?? '', entries }
+  return archive
+}
+
+// Every entry in order; a damaged or cut archive throws instead of ending early.
+function* entries(lib: LibarchiveModule, archive: number) {
+  for (;;) {
+    const entry = lib._morph_next(archive)
+    if (!entry) {
+      if (lib._morph_status() !== archiveEof) throw new Error('無法讀取壓縮檔目錄')
+      return
+    }
+    yield entry
+  }
 }
 
 export async function foreignIndex(file: string, format: 'rar' | '7z'): Promise<ArchiveIndex> {
   const stat = await fs.stat(file)
   if (stat.size > maxArchive) throw new Error('RAR／7z 壓縮檔超過大小上限（512 MiB）')
-  const engine = await started()
-  const id = randomUUID()
-  const memory = `/arc/${id}`
-  const data = await fs.readFile(file)
-  if (data.length !== stat.size) throw new Error('壓縮檔已變更，請重新開啟')
-  engine.module.FS.writeFile(memory, data)
+  const lib = await started()
+  const bytes = await fs.readFile(file)
+  if (bytes.length !== stat.size) throw new Error('壓縮檔已變更，請重新開啟')
+  // The build caps the WebAssembly memory at 2 GB, so a pointer is positive; 0 means it is full.
+  const data = { pointer: lib._malloc(bytes.length), size: bytes.length }
+  if (data.pointer <= 0) throw new Error('RAR／7z 壓縮檔超過大小上限（512 MiB）')
   try {
-    const lines = run(engine, ['l', '-slt', '-bd', memory])
-    const { type, entries } = parseListing(lines)
-    if (!(format === 'rar' ? /^Rar5?$/ : /^7z$/).test(type)) throw new Error('壓縮檔格式不符')
+    lib.HEAPU8.set(bytes, data.pointer)
+    const archive = openReader(lib, data)
     const images: ArchiveImage[] = []
-    const names = new Set<string>()
-    let total = 0
-    if (entries.length > maxEntries) throw new Error('壓縮檔目錄超出限制')
-    for (const entry of entries) {
-      const name = entry.Path
-      if (!safeName(name)) throw new Error('壓縮檔包含不安全路徑')
-      if (names.has(name)) throw new Error('壓縮檔包含重複路徑')
-      names.add(name)
-      const attributes = entry.Attributes ?? ''
-      if (entry.Folder === '+' || /^D/.test(attributes) || name.endsWith('/')) continue
-      if (/(^|\s)l[rwx-]{9}/.test(attributes)) continue
-      const mime = imageTypes[path.extname(name).slice(1).toLowerCase()]
-      if (!mime) continue
-      if (entry.Encrypted === '+') throw new Error('壓縮檔已加密，無法開啟')
-      const size = Number(entry.Size)
-      if (!Number.isInteger(size) || size <= 0 || size > maxEntry || (total += size) > maxTotal) {
-        throw new Error('壓縮圖片大小超出限制')
+    try {
+      const names = new Set<string>()
+      let total = 0
+      let count = 0
+      for (const entry of entries(lib, archive)) {
+        if (++count > maxEntries) throw new Error('壓縮檔目錄超出限制')
+        if (count === 1) {
+          const name = lib.UTF8ToString(lib._morph_format(archive))
+          if (!(format === 'rar' ? /^RAR/ : /^7-Zip/).test(name)) throw new Error('壓縮檔格式不符')
+        }
+        const name = lib.UTF8ToString(lib._morph_entry_name(entry))
+        if (!safeName(name)) throw new Error('壓縮檔包含不安全路徑')
+        if (names.has(name)) throw new Error('壓縮檔包含重複路徑')
+        names.add(name)
+        // Folders and links are skipped; only regular files can be pages.
+        if (lib._morph_entry_kind(entry) !== 1) continue
+        // Every file counts toward the total, pages or not: in a solid archive the files before a page are decoded
+        // to reach it, so a small file claiming a huge size would otherwise stall each page turn.
+        const size = lib._morph_entry_size(entry)
+        if (!Number.isInteger(size) || size < 0 || (total += size) > maxTotal) {
+          throw new Error('壓縮圖片大小超出限制')
+        }
+        const mime = imageTypes[path.extname(name).slice(1).toLowerCase()]
+        if (!mime) continue
+        if (lib._morph_entry_encrypted(entry)) throw new Error('壓縮檔已加密，無法開啟')
+        if (size <= 0 || size > maxEntry) throw new Error('壓縮圖片大小超出限制')
+        images.push({
+          name,
+          rawName: Buffer.from(name),
+          offset: 0,
+          packed: 0,
+          size,
+          // libarchive checks each entry's CRC itself while decoding it.
+          crc: -1,
+          method: 0,
+          flags: 0,
+          mime,
+        })
       }
-      const crc = entry.CRC ? Number.parseInt(entry.CRC, 16) : undefined
-      images.push({
-        name,
-        rawName: Buffer.from(name),
-        offset: 0,
-        packed: 0,
-        size,
-        crc: crc !== undefined && Number.isFinite(crc) ? crc : -1,
-        method: 0,
-        flags: 0,
-        mime,
-      })
+    } finally {
+      lib._morph_close(archive)
     }
     images.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    const memory = randomUUID()
+    loaded.set(memory, data)
     return {
       size: stat.size,
       modified: stat.mtimeMs,
@@ -155,45 +131,53 @@ export async function foreignIndex(file: string, format: 'rar' | '7z'): Promise<
       memory,
     }
   } catch (error) {
-    try {
-      engine.module.FS.unlink(memory)
-    } catch {}
+    lib._free(data.pointer)
     throw error
   }
 }
 
 // Frees the in-memory copy of an archive that is no longer listed.
 export async function foreignDispose(index: ArchiveIndex) {
-  if (!index.memory) return
-  const { module } = await started()
-  try {
-    module.FS.unlink(index.memory)
-  } catch {}
+  const data = index.memory && loaded.get(index.memory)
+  if (!data) return
+  loaded.delete(index.memory!)
+  const lib = await started()
+  lib._free(data.pointer)
 }
 
 export async function foreignImage(file: string, index: ArchiveIndex, entry: ArchiveImage) {
   const stat = await fs.stat(file)
-  if (!index.memory || stat.size !== index.size || stat.mtimeMs !== index.modified) {
+  const data = index.memory && loaded.get(index.memory)
+  if (!data || stat.size !== index.size || stat.mtimeMs !== index.modified) {
     throw new Error('壓縮檔已變更，請重新開啟')
   }
-  const engine = await started()
-  const out = `/out/${randomUUID()}`
-  engine.module.FS.mkdir(out)
+  const lib = await started()
+  const archive = openReader(lib, data)
+  // One byte more than declared, so an entry longer than its header says is noticed.
+  const room = entry.size + 1
+  const buffer = lib._malloc(room)
   try {
-    // -spd: names are taken literally (no wildcards); -o is the in-memory folder; nothing reaches a real disk.
-    const lines = run(engine, ['x', '-y', '-spd', '-bd', `-o${out}`, index.memory, entry.name])
-    if (!isOk(lines)) throw new Error('壓縮圖片無法解壓')
-    const bytes = Buffer.from(engine.module.FS.readFile(`${out}/${entry.name}`))
-    if (
-      bytes.length !== entry.size ||
-      (entry.crc >= 0 && crc32(bytes) !== entry.crc) ||
-      identifyImage(bytes)?.mime !== entry.mime
-    ) {
-      throw new Error('壓縮圖片內容或校驗不符')
+    if (buffer <= 0) throw new Error('壓縮圖片無法解壓')
+    for (const current of entries(lib, archive)) {
+      if (lib._morph_entry_kind(current) !== 1) continue
+      if (lib.UTF8ToString(lib._morph_entry_name(current)) !== entry.name) continue
+      // Read to the end of the entry: libarchive reports a CRC mismatch there.
+      let read = 0
+      for (;;) {
+        const n = lib._morph_read(archive, buffer + read, room - read)
+        if (n < 0) throw new Error('壓縮圖片無法解壓')
+        if (n === 0 || (read += n) >= room) break
+      }
+      const bytes = Buffer.from(lib.HEAPU8.subarray(buffer, buffer + read))
+      if (bytes.length !== entry.size || identifyImage(bytes)?.mime !== entry.mime) {
+        throw new Error('壓縮圖片內容或校驗不符')
+      }
+      return bytes
     }
-    return bytes
+    throw new Error('壓縮圖片無法解壓')
   } finally {
-    removeTree(engine.module, out)
+    if (buffer > 0) lib._free(buffer)
+    lib._morph_close(archive)
   }
 }
 

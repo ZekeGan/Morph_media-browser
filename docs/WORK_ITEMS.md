@@ -13,6 +13,9 @@
 
 ## 待查收
 
+- **R-620** CBR／CB7 改用 libarchive 的 WASM 版讀取，移除含 unRAR 限制的 7z-wasm（SignPath 要求所有元件為 OSI 授權） ｜中｜安全邊界｜無｜領域：documents｜依賴：無
+  驗收：開一本 CBR（RAR）與一本 CB7（7z）漫畫：頁面依序顯示、可翻到最後一頁；壓縮檔裡有中文或日文檔名的頁面名稱正常；有密碼的壓縮檔顯示「已加密」
+
 - **R-618** 掃描中可直接關閉程式：按關閉時自動取消掃描、等手上的寫入完成後結束 ｜小｜資料寫入｜無｜領域：shell、core｜依賴：無
   驗收：開專案後切到別的視窗再切回來，趁「處理進度」還在跑時按右上角關閉：視窗應直接關掉、不跳「操作仍在進行」；重新開啟後再掃描一次應正常、沒有錯誤
 
@@ -23,9 +26,6 @@
 
 - **R-621** 申請 SignPath 免費簽章：README 加程式碼簽章政策、GitHub Actions 發布與簽章流程 ｜中｜安全邊界｜無｜領域：core｜依賴：R-620
   使用者要做：GitHub／SignPath 開兩步驟驗證、到 signpath.org/apply 填表、每次簽章按核准。簽章順序：Morph.exe → 安裝檔與解除安裝程式。發行者顯示 SignPath Foundation。
-
-- **R-620** CBR／CB7 改用 libarchive 的 WASM 版讀取，移除含 unRAR 限制的 7z-wasm（SignPath 要求所有元件為 OSI 授權） ｜中｜安全邊界｜無｜領域：documents｜依賴：無
-  只解壓不壓縮；保留現有上限（512 MiB、單張 64 MiB、總宣告 2 GiB、20,000 項）、拒絕加密與不安全名稱；換掉後刪 NOTICE 的 7-Zip 例外並改 C-150。先確認 libarchive 的 RAR 解碼非 unRAR 衍生。
 
 ## 已核定（未做）
 

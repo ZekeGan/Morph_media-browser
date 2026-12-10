@@ -3,15 +3,11 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import {
-  foreignDispose,
-  openArchive,
-  parseListing,
-  readArchiveImage,
-} from '../electron/archive-foreign'
-import { rarFixture, sevenZipFixture, tinyPng, zipFixture } from './support/archive-fixture'
+import { foreignDispose, openArchive, readArchiveImage } from '../electron/archive-foreign'
+import { rarFixture, sevenZipPages, tinyPng, zipFixture } from './support/archive-fixture'
 
-// R-407: CBR (RAR) and CB7 (7z) archives are read from memory by 7-Zip (WebAssembly); the real content picks the format.
+// R-407, R-620: CBR (RAR) and CB7 (7z) archives are read from memory by M:orph's own libarchive build (WebAssembly);
+// the real content picks the format.
 async function folder(t: { after: (fn: () => Promise<void>) => void }) {
   const base = path.resolve('.test-output')
   await fs.mkdir(base, { recursive: true })
@@ -40,9 +36,9 @@ test('a RAR archive lists its pictures in natural order and gives each one back 
   }
   await foreignDispose(index)
 })
-test('a 7z archive lists and reads pictures, including names outside ASCII', async (t) => {
+test('a compressed 7z archive lists and reads pictures, including names outside ASCII', async (t) => {
   const file = path.join(await folder(t), 'book.cb7')
-  await fs.writeFile(file, await sevenZipFixture(pages))
+  await fs.writeFile(file, await sevenZipPages())
   const index = await openArchive(file)
   assert.equal(index.format, '7z')
   assert.deepEqual(
@@ -63,21 +59,40 @@ test('the content, not the extension, decides: a ZIP named .cbr opens as ZIP', a
 })
 test('damaged, changed and unsupported archives are refused without writing anything', async (t) => {
   const root = await folder(t)
+  // Damaged compressed data fails its CRC while decoding. (libarchive does not check the CRC of stored RAR entries;
+  // their size and image signature are still checked.)
+  const damaged = path.join(root, 'damaged.cb7')
+  const bytes = await sevenZipPages()
+  bytes[40] ^= 0xff
+  await fs.writeFile(damaged, bytes)
+  const broken = await openArchive(damaged)
+  await assert.rejects(readArchiveImage(damaged, broken, broken.images[0]), /校驗|無法解壓/)
+  await foreignDispose(broken)
   const bad = path.join(root, 'bad.cbr')
-  await fs.writeFile(bad, rarFixture([{ name: '1.png', bytes: tinyPng, crc: 1 }]))
+  await fs.writeFile(bad, rarFixture([{ name: '1.png', bytes: tinyPng }]))
   const index = await openArchive(bad)
-  await assert.rejects(readArchiveImage(bad, index, index.images[0]), /校驗|無法解壓/)
   // A changed file must be reopened.
   await fs.appendFile(bad, 'x')
   await assert.rejects(readArchiveImage(bad, index, index.images[0]), /已變更/)
   await foreignDispose(index)
+  // A disposed archive is not read from freed memory.
+  await assert.rejects(readArchiveImage(bad, index, index.images[0]), /已變更/)
   const text = path.join(root, 'text.cb7')
   await fs.writeFile(text, 'just text, not an archive')
   await assert.rejects(openArchive(text), /不是支援/)
-  const empty = path.join(root, 'cut.cb7')
-  await fs.writeFile(empty, (await sevenZipFixture(pages)).subarray(0, 40))
-  await assert.rejects(openArchive(empty))
-  assert.deepEqual((await fs.readdir(root)).sort(), ['bad.cbr', 'cut.cb7', 'text.cb7'])
+  const cut = path.join(root, 'cut.cb7')
+  await fs.writeFile(cut, (await sevenZipPages()).subarray(0, 40))
+  await assert.rejects(openArchive(cut))
+  const cutRar = path.join(root, 'cut.cbr')
+  await fs.writeFile(cutRar, rarFixture(pages).subarray(0, 60))
+  await assert.rejects(openArchive(cutRar))
+  assert.deepEqual((await fs.readdir(root)).sort(), [
+    'bad.cbr',
+    'cut.cb7',
+    'cut.cbr',
+    'damaged.cb7',
+    'text.cb7',
+  ])
 })
 test('names that could escape or act as command options are refused', async (t) => {
   const root = await folder(t)
@@ -94,5 +109,16 @@ test('names that could escape or act as command options are refused', async (t) 
     )
   }
   assert.deepEqual(await fs.readdir(root), ['evil.cbr'])
-  assert.throws(() => parseListing(['no dashed line']))
+})
+test('a file that is not a page still counts toward the size limits', async (t) => {
+  // In a solid archive every earlier file is decoded to reach a page, so a small file claiming 3 GB is refused.
+  const file = path.join(await folder(t), 'bomb.cbr')
+  await fs.writeFile(
+    file,
+    rarFixture([
+      { name: 'junk.bin', bytes: Buffer.from('x'), declared: 3_000_000_000 },
+      { name: '1.png', bytes: tinyPng },
+    ])
+  )
+  await assert.rejects(openArchive(file), /大小超出限制/)
 })

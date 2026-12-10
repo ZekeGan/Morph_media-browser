@@ -11,3 +11,4 @@ src/i18n/messages.json
 src/index.html
 release
 build
+electron/vendor/libarchive.mjs

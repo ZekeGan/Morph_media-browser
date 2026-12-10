@@ -21,6 +21,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- CBR (RAR) and CB7 (7z) comics are now read by M:orph's own WebAssembly build of libarchive instead of 7z-wasm, so every bundled component is under an open-source license; Chinese and Japanese names inside 7z files still show correctly (R-620).
 - Licensing: return to GPL-3.0-or-later (`LICENSE`, `NOTICE.md`) so the project qualifies for free code signing; the name "M:orph" and the logo stay reserved by `TRADEMARK.md`.
 - Closing the window during a scan (such as the one started on coming back to the window) now cancels the scan, lets records already being written finish and closes; only an active save still keeps the window open (R-618).
 

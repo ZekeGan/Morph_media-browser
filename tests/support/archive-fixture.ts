@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 
 import { crc32 } from '../../electron/archive'
@@ -62,7 +64,9 @@ export function zipFixture(
 
 // R-407: a RAR 4 archive with stored (uncompressed) files, written by hand: the marker, main header, one file header
 // with its data per entry and the end block. Enough for the reader's RAR support without a RAR compressor.
-export function rarFixture(entries: { name: string; bytes: Buffer; crc?: number }[]) {
+export function rarFixture(
+  entries: { name: string; bytes: Buffer; crc?: number; declared?: number }[]
+) {
   const withCrc = (body: Buffer) => {
     const crc = Buffer.alloc(2)
     crc.writeUInt16LE(crc32(body) & 0xffff)
@@ -79,7 +83,8 @@ export function rarFixture(entries: { name: string; bytes: Buffer; crc?: number 
     body.writeUInt16LE(0x8000, 1)
     body.writeUInt16LE(32 + name.length, 3)
     body.writeUInt32LE(entry.bytes.length, 5)
-    body.writeUInt32LE(entry.bytes.length, 9)
+    // The unpacked size the header claims (a test may claim more than the data holds).
+    body.writeUInt32LE(entry.declared ?? entry.bytes.length, 9)
     body.writeUInt8(2, 13)
     body.writeUInt32LE(entry.crc ?? crc32(entry.bytes), 14)
     body.writeUInt32LE(0x5a21_0000, 18)
@@ -94,21 +99,6 @@ export function rarFixture(entries: { name: string; bytes: Buffer; crc?: number 
   return Buffer.concat(parts)
 }
 
-// A 7z archive made by the same 7-Zip build the reader uses, in its own in-memory file system.
-export async function sevenZipFixture(entries: { name: string; bytes: Buffer }[]) {
-  const { default: SevenZip } = await import('7z-wasm')
-  const module = await SevenZip({ print: () => {}, printErr: () => {} })
-  module.FS.mkdir('/w')
-  module.FS.chdir('/w')
-  for (const entry of entries) {
-    const parts = entry.name.split('/')
-    for (let i = 1; i < parts.length; i++) {
-      try {
-        module.FS.mkdir(parts.slice(0, i).join('/'))
-      } catch {}
-    }
-    module.FS.writeFile(entry.name, entry.bytes)
-  }
-  module.callMain(['a', '-bd', 'book.7z', ...entries.map((entry) => entry.name.split('/')[0])])
-  return Buffer.from(module.FS.readFile('book.7z'))
-}
+// R-620: a real 7z archive (LZMA2, made once by 7-Zip) holding 10.png, 2.png, sub/漫畫 01.png (each tinyPng) and
+// notes.txt; the app no longer ships a 7z compressor to make one on the fly.
+export const sevenZipPages = () => fs.readFile(path.resolve('tests/fixtures/pages.7z'))
