@@ -22,7 +22,7 @@
 ## 已核定（未做）
 
 - **R-626** 改用 Tauri＋Rust 以縮小安裝檔與記憶體：第一步試點（不發布） ｜中｜安全邊界｜無｜領域：core｜依賴：無
-  目標是安裝檔與記憶體（0.44.0-beta.1 安裝檔 121 MB，其中 Electron／Chromium 約 310 MB 未壓縮，本程式只有 app.asar 6.5 MB＋sharp 20 MB），所以 napi-rs 不解決問題。試點：Tauri 殼載入現有畫面、以 JS 轉接層取代 preload 的 media／desktop／explorer 三個 API，先實作開資料夾、讀圖與 media:// 影片串流（含 Range）。量：安裝檔大小、開同一資料夾的總記憶體（與 Electron 對照）、H.264／HEVC／MKV 播放、Playwright 能否經 CDP 連 WebView2 跑現有 UI 測試。結果寫進 OPEN_DECISIONS 的「Electron 換 Tauri」，再決定是否走漸進遷移（見該處）。
+  目標是安裝檔與記憶體（0.44.0-beta.1 安裝檔 121 MB，其中 Electron／Chromium 約 310 MB 未壓縮，本程式只有 app.asar 6.5 MB＋sharp 20 MB），所以 napi-rs 不解決問題。試點：Tauri 殼載入現有畫面、以 JS 轉接層取代 preload 的 media／desktop／explorer 三個 API，先實作開資料夾、讀圖與 media:// 影片串流（含 Range）。量：安裝檔大小、開同一資料夾的總記憶體（與 Electron 對照）、H.264／HEVC／MKV 播放、Playwright 能否經 CDP 連 WebView2 跑現有 UI 測試。結果寫進 OPEN_DECISIONS 的「Electron 換 Tauri」，再決定是否走漸進遷移（見該處）。工作一律在分支 `tauri-spike` 上做，不進 main（2026-12-11 使用者指定）。
 
 ## 已登記（未核定）
 
