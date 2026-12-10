@@ -52,7 +52,7 @@ try {
   await page.screenshot({ path: path.join(base, 'shot', 'r624-contents.png') })
   await contents.getByRole('button', { name: '第二章 無核的門', exact: true }).click()
   await reader().locator('.novel-heading small', { hasText: '第二章 無核的門' }).waitFor()
-  await reader().getByRole('button', { name: '目錄、書籤與搜尋', exact: true }).click()
+  // The contents stays open in the next file's reader, as it does when the chapter changes.
   await reader()
     .getByRole('navigation', { name: '目錄', exact: true })
     .locator('[aria-current="true"]', { hasText: '第二章 無核的門' })

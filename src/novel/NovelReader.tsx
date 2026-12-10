@@ -73,6 +73,9 @@ type Run = (request: ExplorerRequest) => Promise<ExplorerResponse | undefined>
 
 // R-624: the first headings of Markdown files already read for the contents, by row and file.
 const markdownHeadings = new Map<string, string>()
+// R-624: another book opens in a new reader (R-345); the side panel left open goes with it, as it stays open when
+// the chapter changes. Taken by the reader of that file only, once.
+let carriedPanel: { name: string; panel: 'toc' | 'marks' | 'search' } | undefined
 
 export function NovelReader({
   row,
@@ -108,7 +111,11 @@ export function NovelReader({
   }))
   const [position, setPosition] = useState(saved?.position ?? 0)
   const [bookmarks, setBookmarks] = useState(saved?.bookmarks ?? [])
-  const [panel, setPanel] = useState<'toc' | 'marks' | 'search'>()
+  const [panel, setPanel] = useState<'toc' | 'marks' | 'search' | undefined>(() => {
+    const carried = carriedPanel?.name === file.name ? carriedPanel.panel : undefined
+    carriedPanel = undefined
+    return carried
+  })
   const [settingsOpen, setSettingsOpen] = useState(false)
   // R-399: a Markdown file is shown typeset until switched to its plain text.
   const [plainText, setPlainText] = useState(false)
@@ -505,7 +512,7 @@ export function NovelReader({
     const { at, max, page } = extent()
     if (direction > 0 && at >= max - 2) {
       if (chapter < book.chapters.length - 1) goChapter(chapter + 1, 0)
-      else if (ending && next) next.open()
+      else if (ending && next) openBook(next)
       else setEnding(true)
       return
     }
@@ -744,6 +751,12 @@ export function NovelReader({
   const narrow = useMediaQuery('(max-width: 900px)')
   // The panel floats over the page on a narrow window and in immersive reading (R-335, R-351).
   const floating = narrow || immersive
+  // R-624: another book of the folder keeps the side panel as it is, except where choosing closes it (narrow or
+  // immersive reading).
+  const openBook = (target: { name: string; open: () => void }) => {
+    carriedPanel = panel && !floating ? { name: target.name, panel } : undefined
+    target.open()
+  }
   // R-351: the bars show while the mouse is at the top or bottom edge or over them, or after a click in the middle of
   // the page; they leave about 2 seconds after the mouse moves away, on a second click, or when the panel closes.
   const hideBars = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -808,7 +821,7 @@ export function NovelReader({
       const at = item.getBoundingClientRect()
       list.scrollTop += at.top - box.top - (list.clientHeight - at.height) / 2
     }
-  }, [panel])
+  }, [panel, book])
   const addBookmark = () => {
     setBookmarks((list) => [
       ...list,
@@ -1058,7 +1071,7 @@ export function NovelReader({
                         key={other.id}
                         type="button"
                         className="novel-book"
-                        onClick={() => other.open()}
+                        onClick={() => openBook(other)}
                       >
                         {headings[other.id] || other.name.replace(/\.(txt|epub|md)$/i, '')}
                       </button>
@@ -1269,7 +1282,7 @@ export function NovelReader({
                         {next && (
                           <>
                             <span>{tr('下一本：{0}', nextName ?? '')}</span>
-                            <Button variant="outline" onClick={() => next.open()}>
+                            <Button variant="outline" onClick={() => openBook(next)}>
                               {tr('開啟下一本')}
                             </Button>
                           </>
@@ -1281,7 +1294,7 @@ export function NovelReader({
                   laid.to >= book.chapters.length - 1 && (
                     <div className="novel-chapter-end" role="separator">
                       {next ? (
-                        <Button variant="outline" onClick={() => next.open()}>
+                        <Button variant="outline" onClick={() => openBook(next)}>
                           {tr('下一本：{0}', nextName ?? '')}
                         </Button>
                       ) : (
