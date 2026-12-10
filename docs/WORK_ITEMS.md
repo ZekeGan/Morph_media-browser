@@ -23,8 +23,8 @@
 
 ## 已登記（未核定）
 
-- **R-626** 主程序逐步遷移到 Rust（路線待定：napi-rs 原生模組漸進替換，或整體改 Tauri） ｜大｜安全邊界｜無｜領域：core｜依賴：無
-  先定路線並寫 OPEN_DECISIONS；建議先以 napi-rs 做單一熱點（縮圖／封存／掃描）試點，量測效益後再擴大；資料格式不變，可攜記錄仍是資料來源
+- **R-626** 改用 Tauri＋Rust 以縮小安裝檔與記憶體：第一步試點（不發布） ｜中｜安全邊界｜無｜領域：core｜依賴：無
+  目標是安裝檔與記憶體（0.44.0-beta.1 安裝檔 121 MB，其中 Electron／Chromium 約 310 MB 未壓縮，本程式只有 app.asar 6.5 MB＋sharp 20 MB），所以 napi-rs 不解決問題。試點：Tauri 殼載入現有畫面、以 JS 轉接層取代 preload 的 media／desktop／explorer 三個 API，先實作開資料夾、讀圖與 media:// 影片串流（含 Range）。量：安裝檔大小、開同一資料夾的總記憶體（與 Electron 對照）、H.264／HEVC／MKV 播放、Playwright 能否經 CDP 連 WebView2 跑現有 UI 測試。結果寫進 OPEN_DECISIONS 的「Electron 換 Tauri」，再決定是否走漸進遷移（見該處）。
 
 - **R-625** 小說閱讀器預讀相鄰章節檔，換檔幾乎不用等 ｜小｜一般｜無｜領域：novel、reader｜依賴：R-624
   讀某檔時在背景先讀好下一個（與上一個）檔的內容暫存，換過去直接用。只預讀 MD 或小於某大小的檔（TXT／EPUB 可能很大）。先量換檔約 0.5 秒花在讀檔還是排版，排版為主時預讀效果有限，要另外處理。起因：R-624 換章時的等待。

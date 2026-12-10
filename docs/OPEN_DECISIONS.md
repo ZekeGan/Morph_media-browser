@@ -25,6 +25,7 @@
 | IPC 合約只寫一份 | 目前型別在 shared/、入口檢查在 electron/ipc-requests.ts，兩份可能不同步。改成由同一份定義同時產生型別與檢查 | 中等，可與下一個新增 IPC 的需求一起做 |
 | 耗時工作移出主程序 | 掃描與 SQLite 在 main；圖片縮圖 2026-11-25 起也由 main 以 sharp 解碼（C-147），但解碼在 sharp 的工作執行緒，不占 main 的 JS 執行緒。大型收藏若讓 IPC 卡住，可用 Electron `utilityProcess` | 出現卡頓再做 |
 | 狀態放在 React 之外 | R-243 已把兩個最大元件的部分狀態移到各自的 hook；再改成小 store、以事件通知畫面還沒決定 | 出現重繪效能問題再做 |
+| Electron 換 Tauri（R-626） | 目的：縮小安裝檔與記憶體（2026-12-11 使用者提出）。安裝檔 121 MB 幾乎都是 Chromium，只有換掉 Electron 才有效；記憶體則因 WebView2 也是多程序 Chromium，主要省在 Node 主程序，幅度要實測。邊界已窄：preload 88 行、6 個 IPC 入口、`app://`／`media://` 兩個協定，畫面層可沿用。漸進路線：① 試點量測 ② Tauri 殼＋把現有 electron/ 程式（去掉 Electron API）當 Node 側車程序，先換殼 ③ 逐領域把側車模組改寫成 Rust ④ 側車清空後移除 Node。要處理：userData 位置搬移、自動更新改 tauri-updater、R-621 簽章流程、C-149 沙箱例外、WebView2 影片格式差異 | 先做 ① 再決定 |
 
 不採用：依賴注入框架、擴充套件 API、monorepo，規模不需要。
 
