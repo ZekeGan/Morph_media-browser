@@ -21,6 +21,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- The novel reader's contents also lists the folder's other text books, with this book's chapters indented under its name; in a Markdown book every chapter file appears by its first heading (R-624).
 - Releases are now built by GitHub Actions from the tagged source and published as a draft with SHA-256 checksums; the READMEs state the code signing policy for the SignPath Foundation application (R-621).
 - A folder of Markdown files numbered as chapters (ch001.md, 第1話.md…) is now a book: it gets the book shelf and opens in the novel reader, each chapter named by its first heading (R-623).
 - Markdown notes open as a document instead of in the novel reader: horizontal, in the app's theme, with one title bar, a typeset/plain switch and find with highlighted matches; no chapters or reading progress (R-622).

@@ -40,6 +40,23 @@ try {
   assert.equal(await reader().locator('.novel-heading small').innerText(), '第一章 爐底四〇七號')
   assert.equal(await page.locator('.markdown-document').count(), 0, 'not the document view')
   await page.screenshot({ path: path.join(base, 'shot', 'r623-markdown-book.png') })
+  // R-624: the contents lists every chapter file by its first heading, this one marked; another opens that file.
+  await reader().getByRole('button', { name: '目錄、書籤與搜尋', exact: true }).click()
+  const contents = reader().getByRole('navigation', { name: '目錄', exact: true })
+  await contents.getByRole('button', { name: '第二章 無核的門', exact: true }).waitFor()
+  assert.deepEqual(await contents.getByRole('button').allInnerTexts(), [
+    '第一章 爐底四〇七號',
+    '第二章 無核的門',
+  ])
+  assert.equal(await contents.locator('[aria-current="true"]').innerText(), '第一章 爐底四〇七號')
+  await page.screenshot({ path: path.join(base, 'shot', 'r624-contents.png') })
+  await contents.getByRole('button', { name: '第二章 無核的門', exact: true }).click()
+  await reader().locator('.novel-heading small', { hasText: '第二章 無核的門' }).waitFor()
+  await reader().getByRole('button', { name: '目錄、書籤與搜尋', exact: true }).click()
+  await reader()
+    .getByRole('navigation', { name: '目錄', exact: true })
+    .locator('[aria-current="true"]', { hasText: '第二章 無核的門' })
+    .waitFor()
   assert.deepEqual(errors, [])
   passed = true
   console.log(

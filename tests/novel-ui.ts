@@ -122,6 +122,12 @@ try {
   await page.screenshot({ path: path.join(base, 'shot', 'r282-novel-vertical.png') })
   // Contents: jump to chapter 3.
   await reader().getByRole('button', { name: '目錄、書籤與搜尋', exact: true }).click()
+  // R-624: the folder's other book is listed after this one, whose name heads its own chapters.
+  const toc = reader().getByRole('navigation', { name: '目錄' })
+  assert.equal(await toc.locator('.novel-book.is-current').count(), 1)
+  assert.equal(await toc.locator('.novel-chapter').count(), 4)
+  assert.equal(await toc.getByRole('button').last().innerText(), 'zz-long')
+  await page.screenshot({ path: path.join(base, 'shot', 'r624-contents-txt.png') })
   await reader()
     .getByRole('navigation', { name: '目錄' })
     .getByRole('button', { name: '第3章　章3', exact: true }) // ui-names: ignore

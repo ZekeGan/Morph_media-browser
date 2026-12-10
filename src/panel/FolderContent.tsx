@@ -10,7 +10,7 @@ import {
   type ReadingPrefs,
   withBookCard,
 } from '../../shared/explorer'
-import { effectiveKind, sampleOf, templateKind } from '../../shared/kind'
+import { effectiveKind, markdownAsBook, sampleOf, templateKind } from '../../shared/kind'
 import { isGameFolder, visibleFile } from '../../shared/media'
 import { type FolderRow, type Project, type Request, type Response } from '../../shared/model'
 import { savedPlace, sortVolumes } from '../../shared/reader'
@@ -127,13 +127,31 @@ export function FolderContent({
   listOrder.current = { parentKind, sort: mediaPrefs?.sort }
   // R-282: after the last page of a text book, the next text book in this folder. R-415: a comic archive (CBZ) goes on
   // to the next archive the same way.
+  // R-624: a Markdown note in a folder that is not a Markdown book opens as a document, so it is not one of the books.
+  const shelfOf = (file: ContentResult['entries'][number]) =>
+    sortVolumes(
+      (content?.entries ?? []).filter(
+        (entry) =>
+          entry.kind === file.kind &&
+          (entry.kind !== 'text' || !/\.md$/i.test(entry.name) || markdownAsBook(row))
+      )
+    )
   const nextText = (file: ContentResult['entries'][number]) => {
-    const books = sortVolumes((content?.entries ?? []).filter((entry) => entry.kind === file.kind))
+    const books = shelfOf(file)
     const following = books[books.findIndex((entry) => entry.id === file.id) + 1]
     return following && following.id !== file.id
       ? { name: following.name, open: () => setDocumentFile(following) }
       : undefined
   }
+  // R-624: the text books the novel reader's contents lists around the open one.
+  const textBooks = (file: ContentResult['entries'][number]) =>
+    file.kind === 'text'
+      ? shelfOf(file).map((entry) => ({
+          id: entry.id,
+          name: entry.name,
+          open: () => setDocumentFile(entry),
+        }))
+      : undefined
   const loadMore = useCallback(() => {
     const token = loadToken.current
     const cursor = cursorRef.current
@@ -356,6 +374,7 @@ export function FolderContent({
               row={row}
               run={run}
               next={nextText(documentFile)}
+              books={textBooks(documentFile)}
             />
           </Suspense>
         )}
@@ -432,6 +451,7 @@ export function FolderContent({
               row={row}
               run={run}
               next={nextText(documentFile)}
+              books={textBooks(documentFile)}
             />
           </Suspense>
         )}
@@ -553,6 +573,7 @@ export function FolderContent({
                 row={row}
                 run={run}
                 next={nextText(documentFile)}
+                books={textBooks(documentFile)}
               />
             </Suspense>
           )}

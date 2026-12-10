@@ -29,6 +29,7 @@ export function DocumentViewer({
   row,
   run,
   next,
+  books,
 }: {
   rowId: string
   file: MediaEntry
@@ -38,6 +39,7 @@ export function DocumentViewer({
   row?: FolderRow
   run?: (request: ExplorerRequest) => Promise<ExplorerResponse | undefined>
   next?: { name: string; open: () => void }
+  books?: { id: string; name: string; open: () => void }[]
 }) {
   useLocale()
   // The pages belong to the archive they were read from: when the file changes, the previous book's pages are gone in
@@ -107,6 +109,7 @@ export function DocumentViewer({
           run={run}
           close={close}
           next={next}
+          books={books}
           embedded={embedded}
         />
       </Suspense>

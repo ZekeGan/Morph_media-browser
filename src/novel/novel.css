@@ -103,6 +103,17 @@
 .novel-list button:not(.mantine-ActionIcon-root) small {
     color: var(--muted);
 }
+/* R-624: the folder's other books around this book's chapters. */
+.novel-list .novel-book.is-current {
+    padding: 8px 8px 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.novel-list button.novel-chapter:not(.mantine-ActionIcon-root) {
+    padding-left: 20px;
+}
 
 .novel-mark {
     display: flex;

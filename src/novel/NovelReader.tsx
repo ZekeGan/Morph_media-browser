@@ -13,7 +13,7 @@ import {
   Tooltip,
 } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import type {
@@ -71,12 +71,16 @@ function loadSettings(): Settings {
 
 type Run = (request: ExplorerRequest) => Promise<ExplorerResponse | undefined>
 
+// R-624: the first headings of Markdown files already read for the contents, by row and file.
+const markdownHeadings = new Map<string, string>()
+
 export function NovelReader({
   row,
   file,
   run,
   close,
   next,
+  books,
   embedded = false,
 }: {
   row: FolderRow
@@ -85,6 +89,9 @@ export function NovelReader({
   close: () => void
   // The next text book in the folder, offered after the last page.
   next?: { name: string; open: () => void }
+  // R-624: the folder's text books in shelf order, this one among them; the contents list shows them around this
+  // book's chapters.
+  books?: { id: string; name: string; open: () => void }[]
   embedded?: boolean
 }) {
   useLocale()
@@ -148,6 +155,31 @@ export function NovelReader({
       alive = false
     }
   }, [row.rowId, file.id])
+  // R-624: a Markdown book is one chapter per file, so the contents names the other files by their first heading
+  // (R-623) as a TXT book names its chapters. Read one at a time while the contents is open, and kept for the next
+  // reader; a file without a heading keeps its file name.
+  const [headings, setHeadings] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (panel !== 'toc' || !books || books.length < 2) return
+    let alive = true
+    void (async () => {
+      for (const other of books) {
+        const key = row.rowId + '/' + other.id
+        if (!alive) return
+        if (!/\.md$/i.test(other.name) || other.id === file.id) continue
+        if (!markdownHeadings.has(key)) {
+          const result = await window.explorer
+            .request({ action: 'novel', rowId: row.rowId, fileId: other.id, summary: true })
+            .catch(() => undefined)
+          markdownHeadings.set(key, result?.novel?.chapters[0]?.title ?? '')
+        }
+        if (alive) setHeadings((value) => ({ ...value, [other.id]: markdownHeadings.get(key)! }))
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [panel, books, row.rowId, file.id])
   const lengths = useMemo(
     () => book?.chapters.map((c) => (c.text ?? c.html ?? '').length) ?? [],
     [book]
@@ -691,6 +723,8 @@ export function NovelReader({
         : { padding: `${edge}px ${inlinePad}px` }),
   }
   const title = book?.title || file.name
+  // R-624: the contents lists the folder's other books too.
+  const shelf = !!books && books.length > 1
   const chapterLabel = (index: number) =>
     book?.chapters[index]?.title || tr('第 {0} 部分', index + 1)
   const percent = Math.round(bookPercent(lengths, chapter, position) * 100)
@@ -1018,19 +1052,44 @@ export function NovelReader({
               />
               {panel === 'toc' && (
                 <nav className="novel-list" aria-label={tr('目錄')} ref={panelList}>
-                  {book?.chapters.map((_, index) => (
-                    <button
-                      key={index}
-                      type="button"
-                      aria-current={index === chapter ? 'true' : undefined}
-                      onClick={() => {
-                        goChapter(index)
-                        if (floating) setPanel(undefined)
-                      }}
-                    >
-                      {chapterLabel(index)}
-                    </button>
-                  ))}
+                  {(shelf ? books! : [undefined]).map((other) =>
+                    other && other.id !== file.id ? (
+                      <button
+                        key={other.id}
+                        type="button"
+                        className="novel-book"
+                        onClick={() => other.open()}
+                      >
+                        {headings[other.id] || other.name.replace(/\.(txt|epub|md)$/i, '')}
+                      </button>
+                    ) : (
+                      <Fragment key={file.id}>
+                        {/* R-624: this book's own name above its chapters, unless it is a single chapter
+                          (a Markdown book's file), which stands in the list as that chapter. */}
+                        {shelf && (book?.chapters.length ?? 0) > 1 && (
+                          <div className="novel-book is-current">{title}</div>
+                        )}
+                        {book?.chapters.map((_, index) => (
+                          <button
+                            key={index}
+                            type="button"
+                            className={
+                              shelf && book.chapters.length > 1 ? 'novel-chapter' : undefined
+                            }
+                            aria-current={index === chapter ? 'true' : undefined}
+                            onClick={() => {
+                              goChapter(index)
+                              if (floating) setPanel(undefined)
+                            }}
+                          >
+                            {shelf && book.chapters.length === 1 && !book.chapters[0].title
+                              ? file.name.replace(/\.(txt|epub|md)$/i, '')
+                              : chapterLabel(index)}
+                          </button>
+                        ))}
+                      </Fragment>
+                    )
+                  )}
                 </nav>
               )}
               {panel === 'marks' && (
