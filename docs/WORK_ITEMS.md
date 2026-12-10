@@ -13,9 +13,6 @@
 
 ## 待查收
 
-- **R-626** 改用 Tauri＋Rust 以縮小安裝檔與記憶體：第一步試點（不發布） ｜中｜安全邊界｜無｜領域：core｜依賴：無
-  驗收：讀 OPEN_DECISIONS「Electron 換 Tauri」的試點結果，決定是否進入第 ② 步（Tauri 殼＋Node 側車正式化）
-
 ## 進行中
 
 - **R-621** 申請 SignPath 免費簽章：README 加程式碼簽章政策、GitHub Actions 發布與簽章流程 ｜中｜安全邊界｜無｜領域：core｜依賴：R-620
@@ -23,6 +20,18 @@
   使用者要做：GitHub／SignPath 開兩步驟驗證、到 signpath.org/apply 填表、每次簽章按核准。簽章順序：Morph.exe → 安裝檔與解除安裝程式。發行者顯示 SignPath Foundation。
 
 ## 已核定（未做）
+
+- **R-630** Tauri 第②步：打包與發布改用 Tauri（NSIS 安裝檔＋可攜版），CI 與簽章政策同步 ｜中｜安全邊界｜無｜領域：core｜依賴：R-628、R-629
+  只在 tauri-spike 分支。照 OPEN_DECISIONS「Electron 換 Tauri」的 SignPath 合規要點：不內嵌 WebView2 安裝程式、node.exe 與 sharp 只打包不簽、產品名／版本鎖定、不開自動檢查更新；README「What is signed」改寫。合併回 main 與第一個 Tauri 版發布前先問使用者。
+
+- **R-629** Tauri 第②步：UI 測試框架改成也能經 CDP 驅動 Tauri 版 ｜大｜一般｜無｜領域：core｜依賴：R-628
+  只在 tauri-spike 分支。tests/support/app.ts 加 Tauri 啟動方式；測試裡用 app.evaluate 改 Electron 對話框的地方改成經側車的測試開關。目標：pnpm test:ui:all 兩邊都能跑。
+
+- **R-628** Tauri 第②步：Node 側車正式化，補齊試點缺的主程序功能 ｜大｜安全邊界｜無｜領域：core、game、media、metadata｜依賴：R-627
+  只在 tauri-spike 分支。main.ts 與側車共用同一份啟動程式；補：啟動外部程式、網站金鑰加密（Rust 用 DPAPI）、影片縮圖（Rust 用 Windows 殼層縮圖）、關閉時等候進行中操作、未保存變更提示、單一執行個體、滑鼠側鍵、F12、拖入字幕（Tauri 拖放事件給路徑）。安全：每次啟動的 token、Host 標頭檢查、只聽 127.0.0.1、CORS 只允許 tauri.localhost；提交前獨立審查。資料沿用 C:\Users\User\AppData\Roaming\\morph，不搬家；Electron 版與 Tauri 版不可同時開。
+
+- **R-627** Tauri 第②步：畫面改用 mediaUrl() 產生媒體網址，取代試點轉接腳本的網址改寫 ｜小｜一般｜無｜領域：core、cells、media、panel｜依賴：無
+  只在 tauri-spike 分支。Electron 回傳 media://，Tauri 回傳側車網址；試點 adapter.js 改寫 setAttribute／fetch 的做法移除。
 
 ## 已登記（未核定）
 
