@@ -21,6 +21,12 @@
 
 ## 進行中
 
+- **R-621** 申請 SignPath 免費簽章：README 加程式碼簽章政策、GitHub Actions 發布與簽章流程 ｜中｜安全邊界｜無｜領域：core｜依賴：R-620
+  使用者要做：GitHub／SignPath 開兩步驟驗證、到 signpath.org/apply 填表、每次簽章按核准。簽章順序：Morph.exe → 安裝檔與解除安裝程式。發行者顯示 SignPath Foundation。
+
+- **R-620** CBR／CB7 改用 libarchive 的 WASM 版讀取，移除含 unRAR 限制的 7z-wasm（SignPath 要求所有元件為 OSI 授權） ｜中｜安全邊界｜無｜領域：documents｜依賴：無
+  只解壓不壓縮；保留現有上限（512 MiB、單張 64 MiB、總宣告 2 GiB、20,000 項）、拒絕加密與不安全名稱；換掉後刪 NOTICE 的 7-Zip 例外並改 C-150。先確認 libarchive 的 RAR 解碼非 unRAR 衍生。
+
 ## 已核定（未做）
 
 ## 已登記（未核定）
@@ -38,7 +44,7 @@
 
 ## 發行前關卡
 
-- **R-SIGN 程式碼簽章**（發布正式版 1.0.0 前必做，到時提醒使用者）：申請 SignPath Foundation 開源專案免費簽章（GitHub Actions 建置、SignPath 簽 Morph.exe、安裝檔、解除安裝程式與可攜版），打包流程改到 GitHub Actions，簽好的檔案附在 Release；同版恢復頁面程序沙箱（C-149 的 Beta 例外隨版本號自動結束，確認後刪掉那段程式與本項）。背景：未簽章的 Morph.exe 會被卡巴斯基注入 DLL，沙箱裡的頁面程序因此中止。
+- **R-SIGN 程式碼簽章**（發布正式版 1.0.0 前必做，到時提醒使用者；2026-12-10 起申請，準備工作見 R-620、R-621）：申請 SignPath Foundation 開源專案免費簽章（GitHub Actions 建置、SignPath 簽 Morph.exe、安裝檔、解除安裝程式與可攜版），打包流程改到 GitHub Actions，簽好的檔案附在 Release；同版恢復頁面程序沙箱（C-149 的 Beta 例外隨版本號自動結束，確認後刪掉那段程式與本項）。背景：未簽章的 Morph.exe 會被卡巴斯基注入 DLL，沙箱裡的頁面程序因此中止。
 - **R-I18N 語系關卡**（每次發行必做）：自動檢查每次提交都跑；發行時只做英日文抽查本版新畫面，見 [執行關卡](architecture/IMPLEMENTATION.md#發行前文案與語系關卡)。母語審閱與授權審閱已於 2026-11-05 完成。
 
 ## 已知限制（不是需求）

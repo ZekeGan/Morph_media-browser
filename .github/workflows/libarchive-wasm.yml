@@ -1,0 +1,29 @@
+name: libarchive wasm
+
+# R-620: builds M:orph's own libarchive WebAssembly (scripts/libarchive-wasm/build.sh) from pinned, checksummed sources.
+# Runs by hand or when the build files change; the result is uploaded as an artifact, checked against the committed
+# electron/vendor/libarchive.mjs, and committed by a person (the app's build itself needs no emscripten).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/libarchive-wasm/**, .github/workflows/libarchive-wasm.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: emscripten/emsdk:7.0.4
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash scripts/libarchive-wasm/build.sh
+      - run: sha256sum electron/vendor/libarchive.mjs
+      - name: Compare with the committed build
+        run: git -c safe.directory='*' diff --stat --exit-code -- electron/vendor/libarchive.mjs || echo "::notice::The build differs from the committed file; commit the artifact if the change is intended."
+      - uses: actions/upload-artifact@v7
+        with:
+          name: libarchive-wasm
+          path: electron/vendor/libarchive.mjs
+          retention-days: 14
