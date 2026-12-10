@@ -1,0 +1,93 @@
+name: Release
+
+# R-621: release builds come from the tagged source on GitHub's runners, never from a developer's machine, so anyone
+# can see how a published file was made (a SignPath Foundation requirement). Pushing a `v<version>` tag builds the
+# installer and the portable build and puts them in a draft Release; a person reads it and publishes it by hand.
+# Code signing (SignPath) is added here once the application is approved; until then the builds are not signed.
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  # The build runs dependency scripts, tests and the packager, so it gets a read-only token and no stored
+  # credentials; only the release job below can write to the repository. No dependency cache: each release build
+  # installs from the lockfile on its own.
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      TAG: ${{ github.ref_name }}
+      # No signing certificate from the runner's machine: only SignPath will sign.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - name: Tag matches package.json
+        id: version
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:TAG -ne "v$version") { throw "Tag $env:TAG does not match package.json version $version" }
+          "VERSION=$version" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "version=$version" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - run: pnpm test
+      - run: pnpm dist --publish never
+      - name: Collect files and checksums
+        run: |
+          New-Item -ItemType Directory dist-upload | Out-Null
+          $out = "release/morph $env:VERSION"
+          Copy-Item "$out/Morph-Setup-$env:VERSION.exe", "$out/Morph-Portable-$env:VERSION.exe" dist-upload
+          Get-ChildItem dist-upload -Filter *.exe | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          } | Out-File dist-upload/SHA256SUMS.txt -Encoding ascii
+          Get-Content dist-upload/SHA256SUMS.txt
+          # The notes are this version's section of CHANGELOG.md ("## <version> — <date>").
+          $lines = Get-Content CHANGELOG.md -Encoding utf8
+          $start = [array]::FindIndex($lines, [Predicate[string]] { param($l) $l -like "## $env:VERSION *" })
+          if ($start -lt 0) { throw "CHANGELOG.md has no section for $env:VERSION" }
+          $end = [array]::FindIndex($lines, $start + 1, [Predicate[string]] { param($l) $l -like '## *' })
+          if ($end -lt 0) { $end = $lines.Count }
+          if ($end -le $start + 1) { throw "CHANGELOG.md section for $env:VERSION is empty" }
+          $lines[($start + 1)..($end - 1)] | Out-File notes.md -Encoding utf8
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            dist-upload
+            notes.md
+          retention-days: 30
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.build.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release
+      - name: Draft release
+        run: |
+          flags=(--draft --verify-tag)
+          case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$TAG" dist-upload/* "${flags[@]}" --title "M:orph $VERSION" --notes-file notes.md

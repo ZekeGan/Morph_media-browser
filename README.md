@@ -111,6 +111,18 @@ Tech stack: Electron, React 19, Vite 8, TypeScript, Mantine 8, Node SQLite, Play
 
 ---
 
+## Code Signing Policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). *(Application in progress: until it is approved, release builds are not signed.)*
+
+- **What is signed**: only the Windows installer and portable builds published on this repository's [Releases](https://github.com/ZekeGan/Morph_media-browser/releases) page. They are built from the tagged source by GitHub Actions ([release workflow](.github/workflows/release.yml)); builds made anywhere else are never signed. The bundled libarchive WebAssembly is built from pinned, checksummed sources by [its own workflow](.github/workflows/libarchive-wasm.yml).
+- **Team roles**:
+  - Committers and reviewers: [Zeke Gan](https://github.com/ZekeGan)
+  - Approvers (each signing request is approved by hand): [Zeke Gan](https://github.com/ZekeGan)
+- **Privacy policy**: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. M:orph contacts a website only when you search or import information from it (for example a name search, or adding a cover from a URL); there is no telemetry and no automatic update check.
+
+---
+
 ## Status & License
 
 - **Status**: **0.43 Beta** (see [CHANGELOG.md](CHANGELOG.md) and [WORK_ITEMS.md](docs/WORK_ITEMS.md)) · **Human-led, AI-built**

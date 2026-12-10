@@ -36,7 +36,8 @@
 7. **安裝驗證。** 實際安裝、啟動、解除安裝；免安裝版直接執行。用上一個發布版建立的資料升級開啟一次，確認資料還在、沒有要求使用者做額外操作。
 8. **保存這一版的舊資料樣本。** `pnpm compat:sample` 寫出 `tests/compat/<版本>/`，與版本改動一起提交；之後每一版都會用它檢查。
 9. **commit、推送。** 版本改動單獨一個 commit。次版號以上先問使用者。
-10. **打 tag 與發布（只有 Beta 之後）。** 在該 commit 打 `v<版本>` tag 並推送，再用打包出的兩個檔案建立 GitHub Release（Beta 勾選 Pre-release），內文取自 CHANGELOG。已發布的 tag 不移動、不刪除；發現問題就發下一個 `beta.N`。
+10. **打 tag 與發布（只有 Beta 之後）。** 在該 commit 打 `v<版本>` tag 並推送。[發布流程](../../.github/workflows/release.yml)（R-621）會在 GitHub 上從這個 tag 重新建置，確認 tag 與 `package.json` 版本一致、跑 `pnpm test`，把安裝版、免安裝版與 `SHA256SUMS.txt` 放進一個**草稿** Release（版本號含 `-` 時標成 Pre-release），內文取自 CHANGELOG 該版段落。使用者看過草稿後手動按發布。公開的檔案一律用 CI 的產物，不上傳本機打包的檔案（第 6、7 步的本機打包只用來驗證）。已發布的 tag 不移動、不刪除；發現問題就發下一個 `beta.N`。
+11. **程式碼簽章（SignPath 核准後）。** 簽章步驟會加在發布流程裡，順序是 `Morph.exe` → 安裝版與免安裝版；每次簽章都要使用者到 SignPath 人工核准。核准前發布的檔案不簽章。簽章政策寫在 README 的「Code Signing Policy」。
 
 ## `release/` 資料夾
 

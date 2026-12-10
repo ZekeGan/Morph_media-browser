@@ -21,6 +21,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Releases are now built by GitHub Actions from the tagged source and published as a draft with SHA-256 checksums; the READMEs state the code signing policy for the SignPath Foundation application (R-621).
 - A folder of Markdown files numbered as chapters (ch001.md, 第1話.md…) is now a book: it gets the book shelf and opens in the novel reader, each chapter named by its first heading (R-623).
 - Markdown notes open as a document instead of in the novel reader: horizontal, in the app's theme, with one title bar, a typeset/plain switch and find with highlighted matches; no chapters or reading progress (R-622).
 - CBR (RAR) and CB7 (7z) comics are now read by M:orph's own WebAssembly build of libarchive instead of 7z-wasm, so every bundled component is under an open-source license; Chinese and Japanese names inside 7z files still show correctly (R-620).

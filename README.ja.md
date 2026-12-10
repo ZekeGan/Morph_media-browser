@@ -65,7 +65,7 @@
 
 > **初めて使う方はこちら：[5 分ユーザーガイド](docs/guides/USER_GUIDE.ja.md)**
 
-Windows 版は [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) からダウンロードできます（現在 **0.42 Beta**）：
+Windows 版は [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) からダウンロードできます（現在 **0.43 Beta**）：
 
 | パッケージ | 説明 |
 | :--- | :--- |
@@ -111,8 +111,20 @@ pnpm dev
 
 ---
 
+## コード署名ポリシー
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).（申請中：承認されるまで、公開ファイルには署名がありません。）
+
+- **署名の対象**：このリポジトリの [Releases](https://github.com/ZekeGan/Morph_media-browser/releases) で公開する Windows のインストーラー版とポータブル版だけです。これらはタグを付けたソースから GitHub Actions でビルドします（[リリース手順](.github/workflows/release.yml)）。ほかの場所でビルドしたファイルには署名しません。同梱の libarchive WebAssembly は、バージョンを固定しハッシュを照合したソースから[別のワークフロー](.github/workflows/libarchive-wasm.yml)でビルドします。
+- **チームの役割**：
+  - コミットとレビュー：[Zeke Gan](https://github.com/ZekeGan)
+  - 承認（署名のたびに手動で承認）：[Zeke Gan](https://github.com/ZekeGan)
+- **プライバシーポリシー**：This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.（ユーザー、または本プログラムをインストール・操作する人が明示的に求めない限り、本プログラムは他のネットワークシステムに情報を送信しません。）M:orph がウェブサイトに接続するのは、情報を検索・取り込むとき（名前での検索や、URL からの表紙の追加など）だけです。テレメトリーや自動アップデート確認はありません。
+
+---
+
 ## 開発状況とライセンス
 
-- **ステータス**：**0.42 Beta**（変更履歴は [CHANGELOG.md](CHANGELOG.md) と [WORK_ITEMS.md](docs/WORK_ITEMS.md)）· **Human-led, AI-built**
+- **ステータス**：**0.43 Beta**（変更履歴は [CHANGELOG.md](CHANGELOG.md) と [WORK_ITEMS.md](docs/WORK_ITEMS.md)）· **Human-led, AI-built**
 - **ドキュメント**：[ユーザーガイド](docs/guides/USER_GUIDE.ja.md) · [ドキュメント索引](docs/README.md) · [セキュリティポリシー](SECURITY.md)
 - **ライセンス**：Copyright (C) 2024–2026 **Zeke Gan**（[GitHub](https://github.com/ZekeGan)）。**GNU GPL v3 以降**で公開しています。利用、改変、共有は自由です。「M:orph」の名称とロゴはこの許諾の対象外です。詳細は [TRADEMARK.md](TRADEMARK.md) と [NOTICE.md](NOTICE.md) をご確認ください。

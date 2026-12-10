@@ -65,7 +65,7 @@
 
 > **第一次使用？請看：[5 分鐘使用指南](docs/guides/USER_GUIDE.zh-TW.md)**
 
-可在 [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) 下載 Windows 版（目前為 **0.42 Beta**）：
+可在 [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) 下載 Windows 版（目前為 **0.43 Beta**）：
 
 | 版本 | 說明 |
 | :--- | :--- |
@@ -111,8 +111,20 @@ pnpm dev
 
 ---
 
+## 程式碼簽章政策
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).（申請中：核准前發布的檔案尚未簽章。）
+
+- **簽章範圍**：只簽本專案 [Releases](https://github.com/ZekeGan/Morph_media-browser/releases) 上的 Windows 安裝版與免安裝版。這些檔案由 GitHub Actions 從打了 tag 的原始碼建置（[發布流程](.github/workflows/release.yml)），在其他地方建置的檔案一律不簽。內附的 libarchive WebAssembly 由[另一個流程](.github/workflows/libarchive-wasm.yml)從固定版本、核對過雜湊的原始碼建置。
+- **團隊角色**：
+  - 提交與審查：[Zeke Gan](https://github.com/ZekeGan)
+  - 核准（每次簽章都由人工核准）：[Zeke Gan](https://github.com/ZekeGan)
+- **隱私政策**：This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.（除非使用者或安裝、操作本程式的人明確要求，本程式不會將任何資訊傳送到其他網路系統。）M:orph 只在你搜尋或匯入網站資訊時才連線（例如以名稱搜尋，或從網址加入封面）；沒有遙測，也不會自動檢查更新。
+
+---
+
 ## 開發狀態與授權
 
-- **狀態**：**0.42 Beta**（變動記錄見 [CHANGELOG.md](CHANGELOG.md) 與 [WORK_ITEMS.md](docs/WORK_ITEMS.md)）· **Human-led, AI-built**
+- **狀態**：**0.43 Beta**（變動記錄見 [CHANGELOG.md](CHANGELOG.md) 與 [WORK_ITEMS.md](docs/WORK_ITEMS.md)）· **Human-led, AI-built**
 - **文件**：[使用指南](docs/guides/USER_GUIDE.zh-TW.md) · [文件索引](docs/README.md) · [安全政策](SECURITY.md)
 - **授權**：Copyright (C) 2024–2026 **Zeke Gan**（[GitHub](https://github.com/ZekeGan)）。採用 **GNU GPL v3 或更新版本**授權：可自由使用、修改與分享。「M:orph」名稱與標誌不在授權範圍內，見 [TRADEMARK.md](TRADEMARK.md) 與 [NOTICE.md](NOTICE.md)。
