@@ -60,6 +60,14 @@ try {
       samples.push(
         `${heading?.offsetHeight}|${heading?.querySelector('small')?.textContent}|${!!document.querySelector('.novel-message')}`
       )
+      const w = window as unknown as { probe: string[] }
+      w.probe ??= []
+      const list = document.querySelector('.novel-list')
+      const items = [...(list?.querySelectorAll('button') ?? [])].map((b) =>
+        Math.round(b.getBoundingClientRect().top)
+      )
+      // The contents entries and their places (R-624: the opening file's entry does not drop out while it loads).
+      w.probe.push(`${list?.scrollTop}|${items.join(',')}`)
       if (samples.length < 90) requestAnimationFrame(take)
     }
     requestAnimationFrame(take)
@@ -70,6 +78,12 @@ try {
     () => (window as unknown as { samples: string[] }).samples.length >= 90
   )
   const samples = await page.evaluate(() => (window as unknown as { samples: string[] }).samples)
+  const places = await page.evaluate(() => (window as unknown as { probe: string[] }).probe)
+  assert.equal(
+    new Set(places).size,
+    1,
+    'the contents entries keep their places: ' + [...new Set(places)].join(' / ')
+  )
   const switched = samples.slice(samples.findIndex((s) => s.includes('第二章')))
   assert.equal(new Set(samples.map((s) => s.split('|')[0])).size, 1, 'the bar keeps its height')
   assert.ok(

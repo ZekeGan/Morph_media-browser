@@ -1098,6 +1098,14 @@ export function NovelReader({
                       <Fragment key={file.id}>
                         {/* R-624: this book's own name above its chapters, unless it is a single chapter
                           (a Markdown book's file), which stands in the list as that chapter. */}
+                        {/* R-624: until this book loads, its entry keeps its place in the list under the name
+                          already known, so the entries after it do not move up and back. */}
+                        {shelf && !book && (
+                          <button type="button" aria-current="true">
+                            {markdownHeadings.get(row.rowId + '/' + file.id) ||
+                              file.name.replace(/\.(txt|epub|md)$/i, '')}
+                          </button>
+                        )}
                         {shelf && (book?.chapters.length ?? 0) > 1 && (
                           <div className="novel-book is-current">{title}</div>
                         )}
