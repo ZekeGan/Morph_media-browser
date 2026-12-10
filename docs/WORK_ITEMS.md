@@ -22,6 +22,9 @@
 
 ## 已登記（未核定）
 
+- **R-624** 小說閱讀器目錄改成兩層：同資料夾的書（檔案）＋目前這本的章節 ｜中｜一般｜無｜領域：novel、reader｜依賴：無
+  第一層列同資料夾所有文字書（TXT、EPUB、書籍資料夾裡的 MD，依書架順序），點了開那本；目前開著的那本展開成第二層，列它自己的章節。MD 一章一檔時看起來就是全書章節清單（章名取第一個 # 標題，R-623）。閱讀進度維持各檔各記，不動資料格式。不做跨檔連續捲動與全書搜尋（那是之後的「資料夾當一本書」）。起因：MD 小說資料夾判成書後，目錄只有一章。
+
 - **R-617** 將具官方公開搜尋 API 的 URL 來源加入名稱搜尋（MangaDex、Kitsu、MangaUpdates、Google Books、Open Library、小説家になろう、Apple Music、Deezer、SteamGridDB、Wikidata、Wikimedia Commons） ｜中｜安全邊界｜無｜領域：metadata｜依賴：無
   依資料夾類型維持精簡預設勾選（2–4 個主力來源），其餘新增來源於設定的名稱搜尋來源清單供使用者自選；固定 host 白名單與現有安全邊界一致。不含需登入或無公開 JSON API 的來源（ExHentai、Pixiv、Hitomi.la、BOOTH、カクヨム、itch.io、Danbooru、E-Hentai）。
 
