@@ -1,13 +1,14 @@
 name: libarchive wasm
 
 # R-620: builds M:orph's own libarchive WebAssembly (scripts/libarchive-wasm/build.sh) from pinned, checksummed sources.
-# Runs by hand or when the build files change; the result is uploaded as an artifact, checked against the committed
-# electron/vendor/libarchive.mjs, and committed by a person (the app's build itself needs no emscripten).
+# Runs by hand or when the build files or the committed electron/vendor/libarchive.mjs change. The result is uploaded
+# as an artifact for a person to commit (the app's build itself needs no emscripten), and the job fails while the
+# committed file differs from what the scripts build: a script change shows red until its new build is committed.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [scripts/libarchive-wasm/**, .github/workflows/libarchive-wasm.yml]
+    paths: [scripts/libarchive-wasm/**, electron/vendor/libarchive.mjs, .github/workflows/libarchive-wasm.yml]
 
 permissions:
   contents: read
@@ -21,8 +22,10 @@ jobs:
       - run: bash scripts/libarchive-wasm/build.sh
       - run: sha256sum electron/vendor/libarchive.mjs
       - name: Compare with the committed build
-        run: git -c safe.directory='*' diff --stat --exit-code -- electron/vendor/libarchive.mjs || echo "::notice::The build differs from the committed file; commit the artifact if the change is intended."
+        if: always()
+        run: test -z "$(git -c safe.directory='*' status --porcelain -- electron/vendor/libarchive.mjs)"
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: libarchive-wasm
           path: electron/vendor/libarchive.mjs

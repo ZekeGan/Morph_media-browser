@@ -4,7 +4,7 @@
 # .github/workflows/libarchive-wasm.yml); the result is committed, so building the app needs no emscripten.
 # Modelled on libarchive.js (lib/tools in nika-begiashvili/libarchivejs): emscripten's zlib and bzip2 ports, xz built
 # from source, and a UTF-8 locale for the entry names. Unlike it: newer libarchive, reading only, no OpenSSL, and only
-# the RAR, RAR5 and 7-Zip formats are compiled in.
+# the RAR, RAR5 and 7-Zip formats are compiled in. Memory is capped at 2 GB so pointers stay positive in JavaScript.
 set -euo pipefail
 
 LIBARCHIVE_VERSION=3.8.11
@@ -53,7 +53,7 @@ functions=$functions,_morph_entry_name,_morph_entry_size,_morph_entry_kind,_morp
 mkdir -p "$root/electron/vendor"
 emcc -O2 "$here/morph_archive.c" -I"$prefix/include" "$prefix/lib/libarchive.a" "$prefix/lib/liblzma.a" $ports \
   -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createLibarchive -sENVIRONMENT=node -sSINGLE_FILE=1 \
-  -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB -sEXPORTED_FUNCTIONS="$functions" \
+  -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2GB -sEXPORTED_FUNCTIONS="$functions" \
   -sEXPORTED_RUNTIME_METHODS=cwrap,UTF8ToString,HEAPU8 -sINCOMING_MODULE_JS_API=print,printErr \
   -o "$root/electron/vendor/libarchive.mjs"
 node -e "import('$root/electron/vendor/libarchive.mjs').then(async (m) => { const lib = await m.default(); console.log(lib.UTF8ToString(lib._morph_version())) })"
