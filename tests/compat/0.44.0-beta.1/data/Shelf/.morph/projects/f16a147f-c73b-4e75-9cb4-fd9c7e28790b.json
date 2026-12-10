@@ -1,0 +1,67 @@
+{
+  "kind": "media-viewer.project",
+  "schemaVersion": 4,
+  "projectId": "f16a147f-c73b-4e75-9cb4-fd9c7e28790b",
+  "rootFolderId": "4a6fb5e9-9fe1-48ad-b666-c9dd43d1dcb5",
+  "revision": 1,
+  "name": "Compat",
+  "depth": {
+    "mode": "through",
+    "level": 1
+  },
+  "fieldBindings": [],
+  "cells": [
+    {
+      "cellId": "787f3fc3-feb5-4a1a-9829-89aa8811ca1b",
+      "kind": "name",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 1
+      },
+      "style": {
+        "textColor": "#e4e6e8",
+        "backgroundColor": "transparent"
+      }
+    },
+    {
+      "cellId": "e5dcc2fe-020a-41fc-9e94-c3dcb42223c0",
+      "kind": "path",
+      "grid": {
+        "x": 0,
+        "y": 1,
+        "w": 12,
+        "h": 1
+      },
+      "style": {
+        "textColor": "#e4e6e8",
+        "backgroundColor": "transparent"
+      }
+    },
+    {
+      "cellId": "c09906d2-a3b9-4d0d-9a62-5ce3f70c2d3e",
+      "kind": "open-folder",
+      "grid": {
+        "x": 0,
+        "y": 2,
+        "w": 12,
+        "h": 1
+      },
+      "style": {
+        "textColor": "#e4e6e8",
+        "backgroundColor": "transparent"
+      }
+    }
+  ],
+  "list": {
+    "itemsPerRow": 3,
+    "pageSize": 100
+  },
+  "excludedRelativePaths": [],
+  "cardView": {
+    "mode": "single",
+    "level": 1
+  },
+  "scanAll": true
+}

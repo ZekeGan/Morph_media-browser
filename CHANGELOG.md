@@ -6,6 +6,7 @@ The application version is independent of portable record `schemaVersion`.
 
 | Versions | Theme |
 | --- | --- |
+| 0.44 (0.44.0-beta.1) | GPL-3.0-or-later again, own libarchive WebAssembly for CBR / CB7, releases built by GitHub Actions with a code signing policy, Markdown notes as documents and numbered Markdown chapters as books, two-level novel contents, closing during a scan |
 | 0.43 (0.43.0-beta.1) | `.morph` directory migration, left-aligned TreeView & Radial Star-Map, unified Layout popover & inspector redesign, GPU-composited panel slide & infinite scroll, two-layer loading feedback, `pnpm stress`, and browse/reader/theme polish |
 | 0.42 (0.42.0-beta.1) | Comprehensive UX redesign: full-width browsing & single-click detail panel, unified view switcher, split layout button, focused Layout Editor with starter templates, single-row detail header & 80/20 media toolbar, redesigned Folder Settings Data tab & click-to-edit imported fields with restore, unified smart website import, redesigned Game Actions with Steam-style launch args, unified Reader toolbar & click-center immersive HUD, cross-subfolder image viewer, command-palette search, 4-tab App Settings, consolidated UI test suites |
 | 0.41 (0.41.0-beta.1 – 0.41.2-beta.1) | First Beta: name search across online sources with per-kind choices and keys, music / video / manga folder types (manga by page-number names), one layout window with Details layouts, novel reader, webtoon, CBR / CB7, embedded and picture subtitles, sort menu and file list toolbar, thumbnails twice as fast (sharp) |
@@ -21,13 +22,19 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+## 0.44.0-beta.1 — 2026-12-10
+
+Open-source licensing and release beta: GPL again, every bundled component under an open-source license, releases built by CI, Markdown as documents and chapter books.
+
 - The novel reader's contents also lists the folder's other text books, with this book's chapters indented under its name; in a Markdown book every chapter file appears by its first heading, and the side panel stays open when another file opens, as it does for a chapter; while a file loads the title bar keeps its place and names, and a short load no longer flashes "Loading" (R-624).
 - Releases are now built by GitHub Actions from the tagged source and published as a draft with SHA-256 checksums; the READMEs state the code signing policy for the SignPath Foundation application (R-621).
+- Markdown keeps single line breaks as line breaks (as Obsidian and Typora do), so novels written a line at a time no longer run together into one paragraph.
 - A folder of Markdown files numbered as chapters (ch001.md, 第1話.md…) is now a book: it gets the book shelf and opens in the novel reader, each chapter named by its first heading (R-623).
 - Markdown notes open as a document instead of in the novel reader: horizontal, in the app's theme, with one title bar, a typeset/plain switch and find with highlighted matches; no chapters or reading progress (R-622).
 - CBR (RAR) and CB7 (7z) comics are now read by M:orph's own WebAssembly build of libarchive instead of 7z-wasm, so every bundled component is under an open-source license; Chinese and Japanese names inside 7z files still show correctly (R-620).
 - Licensing: return to GPL-3.0-or-later (`LICENSE`, `NOTICE.md`) so the project qualifies for free code signing; the name "M:orph" and the logo stay reserved by `TRADEMARK.md`.
 - Closing the window during a scan (such as the one started on coming back to the window) now cancels the scan, lets records already being written finish and closes; only an active save still keeps the window open (R-618).
+- The copyright notices and license texts of libarchive, liblzma, zlib and bzip2 now ship with the application as `LICENSES-libarchive.txt`.
 
 ## 0.43.0-beta.1 — 2026-12-03
 

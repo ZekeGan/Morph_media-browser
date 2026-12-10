@@ -65,7 +65,7 @@
 
 > **初めて使う方はこちら：[5 分ユーザーガイド](docs/guides/USER_GUIDE.ja.md)**
 
-Windows 版は [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) からダウンロードできます（現在 **0.43 Beta**）：
+Windows 版は [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) からダウンロードできます（現在 **0.44 Beta**）：
 
 | パッケージ | 説明 |
 | :--- | :--- |
@@ -125,6 +125,6 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 
 ## 開発状況とライセンス
 
-- **ステータス**：**0.43 Beta**（変更履歴は [CHANGELOG.md](CHANGELOG.md) と [WORK_ITEMS.md](docs/WORK_ITEMS.md)）· **Human-led, AI-built**
+- **ステータス**：**0.44 Beta**（変更履歴は [CHANGELOG.md](CHANGELOG.md) と [WORK_ITEMS.md](docs/WORK_ITEMS.md)）· **Human-led, AI-built**
 - **ドキュメント**：[ユーザーガイド](docs/guides/USER_GUIDE.ja.md) · [ドキュメント索引](docs/README.md) · [セキュリティポリシー](SECURITY.md)
 - **ライセンス**：Copyright (C) 2024–2026 **Zeke Gan**（[GitHub](https://github.com/ZekeGan)）。**GNU GPL v3 以降**で公開しています。利用、改変、共有は自由です。「M:orph」の名称とロゴはこの許諾の対象外です。詳細は [TRADEMARK.md](TRADEMARK.md) と [NOTICE.md](NOTICE.md) をご確認ください。

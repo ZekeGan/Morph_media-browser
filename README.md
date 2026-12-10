@@ -65,7 +65,7 @@ Includes **Dark**, **Frosted Glass**, and **Warm Paper** themes in five language
 
 > **New to M:orph? Start here: [5-Minute User Guide](docs/guides/USER_GUIDE.md)**
 
-Download the Windows builds from [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) (currently **0.43 Beta**):
+Download the Windows builds from [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) (currently **0.44 Beta**):
 
 | Build | Description |
 | :--- | :--- |
@@ -125,6 +125,6 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 
 ## Status & License
 
-- **Status**: **0.43 Beta** (see [CHANGELOG.md](CHANGELOG.md) and [WORK_ITEMS.md](docs/WORK_ITEMS.md)) · **Human-led, AI-built**
+- **Status**: **0.44 Beta** (see [CHANGELOG.md](CHANGELOG.md) and [WORK_ITEMS.md](docs/WORK_ITEMS.md)) · **Human-led, AI-built**
 - **Docs**: [User Guide](docs/guides/USER_GUIDE.md) · [Documentation Index](docs/README.md) · [Security Policy](SECURITY.md)
 - **License**: Copyright (C) 2024–2026 **Zeke Gan** ([GitHub](https://github.com/ZekeGan)). Released under the **GNU GPL v3 or later**: free to use, modify, and share. The name "M:orph" and the logo are not part of that grant, see [TRADEMARK.md](TRADEMARK.md) and [NOTICE.md](NOTICE.md).

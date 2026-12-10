@@ -1,7 +1,7 @@
 {
   "name": "morph",
   "productName": "Morph",
-  "version": "0.43.0-beta.1",
+  "version": "0.44.0-beta.1",
   "description": "M:orph (Media Browser): a local-first folder viewer where you decide how each folder is shown.",
   "license": "GPL-3.0-or-later",
   "author": "Zeke Gan",
@@ -146,6 +146,10 @@
       {
         "from": "NOTICE.md",
         "to": "NOTICE.txt"
+      },
+      {
+        "from": "electron/vendor/libarchive-LICENSES.txt",
+        "to": "LICENSES-libarchive.txt"
       }
     ]
   }
