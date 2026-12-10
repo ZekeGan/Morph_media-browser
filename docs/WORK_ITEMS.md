@@ -19,6 +19,9 @@
 
 ## 已登記（未核定）
 
+- **R-618** 掃描中可直接關閉程式：按關閉時自動取消掃描、等手上的寫入完成後結束 ｜小｜資料寫入｜無｜領域：shell、core｜依賴：無
+  現況：回到視窗就重新掃描（App.tsx onWindowFocus），掃描中關閉會被擋（main.ts close 事件看 pendingRequests）。保存中仍要擋。
+
 - **R-617** 將具官方公開搜尋 API 的 URL 來源加入名稱搜尋（MangaDex、Kitsu、MangaUpdates、Google Books、Open Library、小説家になろう、Apple Music、Deezer、SteamGridDB、Wikidata、Wikimedia Commons） ｜中｜安全邊界｜無｜領域：metadata｜依賴：無
   依資料夾類型維持精簡預設勾選（2–4 個主力來源），其餘新增來源於設定的名稱搜尋來源清單供使用者自選；固定 host 白名單與現有安全邊界一致。不含需登入或無公開 JSON API 的來源（ExHentai、Pixiv、Hitomi.la、BOOTH、カクヨム、itch.io、Danbooru、E-Hentai）。
 
