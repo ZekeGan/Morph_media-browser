@@ -13,6 +13,9 @@
 
 ## 待查收
 
+- **R-627** Tauri 第②步：畫面改用 mediaUrl() 產生媒體網址，取代試點轉接腳本的網址改寫 ｜小｜一般｜無｜領域：core、cells、media、panel｜依賴：無
+  驗收：Electron 版照常顯示縮圖、封面、影片與壓縮檔頁；Tauri 版不再改寫網址也能顯示
+
 ## 進行中
 
 - **R-621** 申請 SignPath 免費簽章：README 加程式碼簽章政策、GitHub Actions 發布與簽章流程 ｜中｜安全邊界｜無｜領域：core｜依賴：R-620
@@ -29,9 +32,6 @@
 
 - **R-628** Tauri 第②步：Node 側車正式化，補齊試點缺的主程序功能 ｜大｜安全邊界｜無｜領域：core、game、media、metadata｜依賴：R-627
   只在 tauri-spike 分支。main.ts 與側車共用同一份啟動程式；補：啟動外部程式、網站金鑰加密（Rust 用 DPAPI）、影片縮圖（Rust 用 Windows 殼層縮圖）、關閉時等候進行中操作、未保存變更提示、單一執行個體、滑鼠側鍵、F12、拖入字幕（Tauri 拖放事件給路徑）。安全：每次啟動的 token、Host 標頭檢查、只聽 127.0.0.1、CORS 只允許 tauri.localhost；提交前獨立審查。資料沿用 C:\Users\User\AppData\Roaming\\morph，不搬家；Electron 版與 Tauri 版不可同時開。
-
-- **R-627** Tauri 第②步：畫面改用 mediaUrl() 產生媒體網址，取代試點轉接腳本的網址改寫 ｜小｜一般｜無｜領域：core、cells、media、panel｜依賴：無
-  只在 tauri-spike 分支。Electron 回傳 media://，Tauri 回傳側車網址；試點 adapter.js 改寫 setAttribute／fetch 的做法移除。
 
 ## 已登記（未核定）
 

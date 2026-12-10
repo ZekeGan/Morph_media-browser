@@ -6,6 +6,7 @@ import { type ContentResult, type MediaEntry } from '../shared/explorer'
 import { imageTypes } from '../shared/images'
 import { type KindSample, sampleOf } from '../shared/kind'
 import { type MediaSort, mediaSortFields, sortMedia } from '../shared/media'
+import { mediaUrl } from '../shared/mediaUrl'
 import { fmt } from '../shared/message'
 import { isMetaDirName } from '../shared/model'
 
@@ -197,7 +198,7 @@ export async function content(
               ? (['image', imageMime] as const)
               : (types[path.extname(file).toLowerCase()] ?? ['other', 'application/octet-stream'])
           const id = createHash('sha256').update(name).digest('hex')
-          const url = `media://file/${rowId}/${id}`
+          const url = mediaUrl(`file/${rowId}/${id}`)
           ex.files.set(`${rowId}/${id}`, { rowId, name, file, mime })
           entries.push({
             id,
@@ -209,7 +210,7 @@ export async function content(
             modified: stat.mtimeMs,
             url,
             ...(['image', 'video'].includes(kind)
-              ? { thumb: `media://thumb/${rowId}/${id}?v=${thumbVersion(stat)}` }
+              ? { thumb: mediaUrl(`thumb/${rowId}/${id}?v=${thumbVersion(stat)}`) }
               : {}),
           })
         } catch (e) {
@@ -242,7 +243,7 @@ export async function content(
       mime: 'text/vtt',
       size: 0,
       modified: 0,
-      url: `media://file/${rowId}/${sub.id}`,
+      url: mediaUrl(`file/${rowId}/${sub.id}`),
     })
   }
   return {
@@ -400,7 +401,7 @@ export async function folderCover(
             'image/jpeg',
             0,
             request.signal,
-            `media://audio-cover/${rowId}/${id}`
+            mediaUrl(`audio-cover/${rowId}/${id}`)
           )
         )
       } catch {

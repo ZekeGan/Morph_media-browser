@@ -8,6 +8,7 @@ import { parseBlob, selectCover } from 'music-metadata'
 
 import type { AudioTags } from '../shared/album'
 import { identifyImage } from '../shared/images'
+import { mediaUrl } from '../shared/mediaUrl'
 
 import { readArchiveImage } from './archive-foreign'
 import type { Explorer } from './explorer'
@@ -144,7 +145,7 @@ export async function stream(
         entry.mime,
         entry.stat.size,
         request.signal,
-        `media://file/${rowId}/${id}`
+        mediaUrl(`file/${rowId}/${id}`)
       )
       if (
         ++ex.thumbnailReads % 32 === 1 &&

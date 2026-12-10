@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
+import { mediaUrl } from '../shared/mediaUrl'
+
 import type { Explorer } from './explorer'
 import { folderFiles, imageMime, serveFile } from './explorer-content'
 import { THUMB_CACHE_FILES, thumbCachePath } from './explorer-stream'
@@ -76,7 +78,7 @@ async function warm(ex: Explorer, rowIds: string[], signal: AbortSignal) {
           entry.mime,
           entry.stat.size,
           signal,
-          `media://file/${rowId}/${id}`
+          mediaUrl(`file/${rowId}/${id}`)
         )
       } catch {
         // A picture that cannot be made now is left for when it is opened.

@@ -13,6 +13,7 @@ import {
 import { createPortal } from 'react-dom'
 
 import type { MediaEntry } from '../../shared/explorer'
+import { mediaUrl } from '../../shared/mediaUrl'
 import type { FolderRow, Project } from '../../shared/model'
 
 import { ViewToggle } from '../browse/ViewToggle'
@@ -438,7 +439,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                       background
                       file={current.file}
                       cover={
-                        cover ? `media://asset/${current.row.rowId}/${cover.assetId}` : undefined
+                        cover ? mediaUrl(`asset/${current.row.rowId}/${cover.assetId}`) : undefined
                       }
                       covers={current.entries.filter((file) => file.kind === 'image')}
                       previous={index > 0 ? () => step(-1) : undefined}

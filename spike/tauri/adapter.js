@@ -6,40 +6,9 @@
   const base = `http://127.0.0.1:${port}`
   const tauri = () => window.__TAURI__
 
-  // media://<host>/<path> -> the sidecar's /m/<token>/<host>/<path>; the app writes media:// in many places.
-  const rewrite = (value) =>
-    typeof value === 'string' && value.startsWith('media://')
-      ? `${base}/m/${token}/${value.slice('media://'.length)}`
-      : value
-  const setAttribute = Element.prototype.setAttribute
-  Element.prototype.setAttribute = function (name, value) {
-    return setAttribute.call(this, name, /^(src|href|poster|data)$/i.test(name) ? rewrite(value) : value)
-  }
-  for (const [type, props] of [
-    [HTMLImageElement, ['src']],
-    [HTMLMediaElement, ['src']],
-    [HTMLVideoElement, ['poster']],
-    [HTMLSourceElement, ['src']],
-    [HTMLTrackElement, ['src']],
-    [HTMLIFrameElement, ['src']],
-    [HTMLEmbedElement, ['src']],
-    [HTMLObjectElement, ['data']],
-    [HTMLAnchorElement, ['href']],
-  ]) {
-    for (const prop of props) {
-      const descriptor = Object.getOwnPropertyDescriptor(type.prototype, prop)
-      if (!descriptor?.set) continue
-      Object.defineProperty(type.prototype, prop, {
-        ...descriptor,
-        set(value) {
-          descriptor.set.call(this, rewrite(value))
-        },
-      })
-    }
-  }
+  // R-627: the app makes every media address through shared/mediaUrl.ts, which reads this base.
+  window.__MORPH_MEDIA_BASE__ = `${base}/m/${token}/`
   const originalFetch = window.fetch
-  window.fetch = (input, init) =>
-    originalFetch(typeof input === 'string' ? rewrite(input) : input instanceof URL ? rewrite(input.href) : input, init)
 
   async function call(channel, ...args) {
     const response = await originalFetch(`${base}/ipc/${channel}`, {

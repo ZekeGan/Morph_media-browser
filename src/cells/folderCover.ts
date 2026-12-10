@@ -1,3 +1,4 @@
+import { mediaUrl } from '../../shared/mediaUrl'
 import type { Asset, FolderRow } from '../../shared/model'
 
 // R-437: the one rule for a folder's cover, whatever its kind, shared by cards and the right panel: the picture chosen
@@ -20,6 +21,6 @@ export function folderCoverPicture(
   if (!row) return undefined
   const asset = folderCoverAsset(row)
   return asset
-    ? { src: `media://asset/${row.rowId}/${asset.assetId}`, alt: asset.originalName }
-    : { src: `media://cover/${row.rowId}${full ? '?full=1' : ''}`, alt: row.name }
+    ? { src: mediaUrl(`asset/${row.rowId}/${asset.assetId}`), alt: asset.originalName }
+    : { src: mediaUrl(`cover/${row.rowId}${full ? '?full=1' : ''}`), alt: row.name }
 }

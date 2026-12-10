@@ -13,6 +13,7 @@ import {
 import { httpUrl } from '../../shared/fields'
 import { effectiveKind } from '../../shared/kind'
 import { rowCells } from '../../shared/layouts'
+import { mediaUrl } from '../../shared/mediaUrl'
 import { type Cell, fieldValue, type FolderRow, type Project } from '../../shared/model'
 import { latestNovel } from '../../shared/novel'
 
@@ -301,13 +302,13 @@ function CellValue({ cell, row, open, preview = false, project }: CellProps) {
           ? folderCoverPicture(row, inPanel)
           : cell.imageIndex
             ? {
-                src: `media://nth/${row.rowId}/${cell.imageIndex}${inPanel ? '?full=1' : ''}`,
+                src: mediaUrl(`nth/${row.rowId}/${cell.imageIndex}${inPanel ? '?full=1' : ''}`),
                 alt: tr('資料夾內第 {0} 張圖片', cell.imageIndex),
               }
             : undefined
     return asset ? (
       <CellPicture
-        src={`media://asset/${row!.rowId}/${asset.assetId}`}
+        src={mediaUrl(`asset/${row!.rowId}/${asset.assetId}`)}
         alt={asset.originalName}
         fit={cell.imageFit ?? 'contain'}
       />

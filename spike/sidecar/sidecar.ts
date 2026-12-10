@@ -12,6 +12,7 @@ import http from 'node:http'
 import { Readable } from 'node:stream'
 
 import type { LocaleId } from '../../shared/locales'
+import { setMediaUrlBase } from '../../shared/mediaUrl'
 import { nativeText } from '../../shared/native-messages'
 import { type DesktopOperations, Explorer } from '../../electron/explorer'
 import { isExplorerRequest, isLibraryRequest, isWorkspaceCommand, ref } from '../../electron/ipc-requests'
@@ -209,6 +210,8 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(0, '127.0.0.1', () => {
   const address = server.address()
+  // R-627: addresses the main-process code hands out point at this server.
+  setMediaUrlBase(`http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}/m/${token}/`)
   // The Tauri host reads this line to learn the port.
   console.log(`MORPH_SIDECAR_PORT ${typeof address === 'object' && address ? address.port : 0}`)
 })

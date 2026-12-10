@@ -10,6 +10,7 @@ import type {
 } from '../../shared/explorer'
 import { effectiveKind } from '../../shared/kind'
 import { canPreviewMedia, mediaIdentity, mediaQueue } from '../../shared/media'
+import { mediaUrl } from '../../shared/mediaUrl'
 import type { FolderRow, Project, Request, Response } from '../../shared/model'
 
 import { Icon } from '../common/icons'
@@ -224,7 +225,7 @@ export function MediaViewer({
                 <AudioViewer
                   key={mediaIdentity(current)}
                   file={current}
-                  cover={cover ? `media://asset/${row.rowId}/${cover.assetId}` : undefined}
+                  cover={cover ? mediaUrl(`asset/${row.rowId}/${cover.assetId}`) : undefined}
                   covers={coverEntries.filter((entry) => entry.kind === 'image')}
                   previous={
                     index > 0 ? () => setSelected(mediaIdentity(queue[index - 1])) : undefined

@@ -19,6 +19,7 @@ import { KEY_REJECTED, keySite } from '../shared/keys'
 import { isFolderKind } from '../shared/kind'
 import { projectImageCells } from '../shared/layouts'
 import { isGameFolder } from '../shared/media'
+import { mediaUrl } from '../shared/mediaUrl'
 import { fmt } from '../shared/message'
 import {
   type Attribute,
@@ -85,7 +86,7 @@ export async function dispatchRequest(
             mime: entry.mime,
             size: entry.size,
             modified: index.modified,
-            url: `media://archive/${req.rowId}/${req.fileId}/${token}/${i}`,
+            url: mediaUrl(`archive/${req.rowId}/${req.fileId}/${token}/${i}`),
           })),
           notices: [],
         },
@@ -803,9 +804,8 @@ export async function dispatchRequest(
       if (!/\.(txt|epub|md)$/i.test(file.file)) throw new Error('不是文字書（TXT／EPUB／MD）')
       // EPUB pictures reuse the read-only archive stream, registered like a comic archive.
       const token = randomUUID()
-      const novel = await readNovel(
-        file.file,
-        (number) => `media://archive/${req.rowId}/${req.fileId}/${token}/${number}`
+      const novel = await readNovel(file.file, (number) =>
+        mediaUrl(`archive/${req.rowId}/${req.fileId}/${token}/${number}`)
       )
       if (novel.format === 'epub' && (!req.summary || novel.cover)) {
         ex.remember(token, { file: file.file, index: await archiveIndex(file.file) })

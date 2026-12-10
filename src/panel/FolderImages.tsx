@@ -2,6 +2,7 @@ import { Button, Group, Menu, Stack, Text } from '@mantine/core'
 import { useEffect, useState } from 'react'
 
 import type { ExplorerRequest, ExplorerResponse } from '../../shared/explorer'
+import { mediaUrl } from '../../shared/mediaUrl'
 import type { Asset, Cell, FolderRow, Request, Response } from '../../shared/model'
 
 import { folderCoverPicture } from '../cells/folderCover'
@@ -89,7 +90,7 @@ export function FolderImages({
       ? autoCover
       : cell.imageIndex
         ? {
-            src: `media://nth/${row.rowId}/${cell.imageIndex}`,
+            src: mediaUrl(`nth/${row.rowId}/${cell.imageIndex}`),
             alt: tr('資料夾內第 {0} 張圖片', cell.imageIndex),
           }
         : undefined
@@ -146,7 +147,7 @@ export function FolderImages({
           >
             {asset ? (
               <img
-                src={'media://asset/' + row.rowId + '/' + asset.assetId}
+                src={mediaUrl('asset/' + row.rowId + '/' + asset.assetId)}
                 alt={asset.originalName}
               />
             ) : auto ? (
@@ -173,7 +174,7 @@ export function FolderImages({
               leftSection={
                 <img
                   className="image-thumb-mini"
-                  src={'media://asset/' + row.rowId + '/' + a.assetId}
+                  src={mediaUrl('asset/' + row.rowId + '/' + a.assetId)}
                   alt=""
                 />
               }
@@ -322,7 +323,7 @@ export function FolderImages({
                 return (
                   <figure key={a.assetId}>
                     <img
-                      src={'media://asset/' + row.rowId + '/' + a.assetId}
+                      src={mediaUrl('asset/' + row.rowId + '/' + a.assetId)}
                       alt={a.originalName}
                     />
                     <figcaption>{a.originalName}</figcaption>
