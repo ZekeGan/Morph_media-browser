@@ -573,3 +573,38 @@ button.novel-end-card:focus-visible {
     text-decoration: underline;
     cursor: pointer;
 }
+
+/* R-624: the chapter line keeps its height while the book loads, so the title does not move. */
+.novel-heading small {
+    min-height: 1.25em;
+}
+
+/* R-624: lines standing in for the text when a book takes longer than a moment to load. */
+.novel-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 40em;
+    margin: 48px auto;
+    padding: 0 24px;
+}
+
+.novel-skeleton span {
+    height: 12px;
+    border-radius: 6px;
+    background: currentColor;
+    opacity: 0.1;
+    animation: novel-skeleton-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes novel-skeleton-pulse {
+    to {
+        opacity: 0.18;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .novel-skeleton span {
+        animation: none;
+    }
+}

@@ -50,8 +50,32 @@ try {
   ])
   assert.equal(await contents.locator('[aria-current="true"]').innerText(), '第一章 爐底四〇七號')
   await page.screenshot({ path: path.join(base, 'shot', 'r624-contents.png') })
+  // The bar is watched on every frame while the next file opens: the same height throughout, and the chapter name
+  // the contents already read shown from the start, never the loading text.
+  await page.evaluate(() => {
+    const samples: string[] = []
+    ;(window as unknown as { samples: string[] }).samples = samples
+    const take = () => {
+      const heading = document.querySelector<HTMLElement>('.novel-heading')
+      samples.push(
+        `${heading?.offsetHeight}|${heading?.querySelector('small')?.textContent}|${!!document.querySelector('.novel-message')}`
+      )
+      if (samples.length < 90) requestAnimationFrame(take)
+    }
+    requestAnimationFrame(take)
+  })
   await contents.getByRole('button', { name: '第二章 無核的門', exact: true }).click()
   await reader().locator('.novel-heading small', { hasText: '第二章 無核的門' }).waitFor()
+  await page.waitForFunction(
+    () => (window as unknown as { samples: string[] }).samples.length >= 90
+  )
+  const samples = await page.evaluate(() => (window as unknown as { samples: string[] }).samples)
+  const switched = samples.slice(samples.findIndex((s) => s.includes('第二章')))
+  assert.equal(new Set(samples.map((s) => s.split('|')[0])).size, 1, 'the bar keeps its height')
+  assert.ok(
+    switched.every((s) => s.endsWith('|第二章 無核的門|false')),
+    'the chapter name stays from the first frame: ' + switched.join(', ')
+  )
   // The contents stays open in the next file's reader, as it does when the chapter changes.
   await reader()
     .getByRole('navigation', { name: '目錄', exact: true })

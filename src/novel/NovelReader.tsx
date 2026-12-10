@@ -162,6 +162,19 @@ export function NovelReader({
       alive = false
     }
   }, [row.rowId, file.id])
+  // R-624: the loading lines show only when the book takes longer than a moment, so a quick load does not flash.
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (book) return
+    const timer = window.setTimeout(() => setSlow(true), 300)
+    return () => window.clearTimeout(timer)
+  }, [book])
+  // The file's own heading, for the bar when this file opens again (R-623, R-624).
+  useEffect(() => {
+    if (book?.markdown && book.chapters.length === 1) {
+      markdownHeadings.set(row.rowId + '/' + file.id, book.chapters[0].title ?? '')
+    }
+  }, [book, row.rowId, file.id])
   // R-624: a Markdown book is one chapter per file, so the contents names the other files by their first heading
   // (R-623) as a TXT book names its chapters. Read one at a time while the contents is open, and kept for the next
   // reader; a file without a heading keeps its file name.
@@ -729,7 +742,9 @@ export function NovelReader({
         ? { height: '100%', padding: `${inlinePad}px ${edge}px` }
         : { padding: `${edge}px ${inlinePad}px` }),
   }
-  const title = book?.title || file.name
+  // R-624: before the book has loaded, the file name and a heading the contents already read stand in, so the bar
+  // does not change when another file opens.
+  const title = book?.title || file.name.replace(/\.(txt|epub|md)$/i, '')
   // R-624: the contents lists the folder's other books too.
   const shelf = !!books && books.length > 1
   const chapterLabel = (index: number) =>
@@ -868,7 +883,11 @@ export function NovelReader({
           {tool(tr('目錄、書籤與搜尋'), 'list', () => setPanel(panel ? undefined : 'toc'), !!panel)}
           <span className="novel-heading" title={title}>
             <strong>{title}</strong>
-            <small>{current ? chapterLabel(chapter) : ''}</small>
+            <small>
+              {current
+                ? chapterLabel(chapter)
+                : (markdownHeadings.get(row.rowId + '/' + file.id) ?? '')}
+            </small>
           </span>
           <span className="novel-tool-gap" />
           {narrow ? (
@@ -1204,7 +1223,14 @@ export function NovelReader({
                 {error}
               </p>
             ) : !book || !current ? (
-              <p className="novel-message">{tr('載入內容…')}</p>
+              // R-624: nothing for a quick load, lines standing in for the text once it takes longer.
+              slow && (
+                <div className="novel-skeleton" role="status" aria-label={tr('載入內容…')}>
+                  {[92, 100, 96, 100, 88, 100, 97, 64].map((width, index) => (
+                    <span key={index} style={{ width: width + '%' }} />
+                  ))}
+                </div>
+              )
             ) : (
               <div className={'novel-content novel-font-' + settings.font} style={contentStyle}>
                 {(paged
