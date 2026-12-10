@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { imageTypes } from '../shared/images'
-import { countFile, emptySample, pageNumbered } from '../shared/kind'
+import { chapterNumbered, countFile, emptySample, pageNumbered } from '../shared/kind'
 import { fmt } from '../shared/message'
 import {
   type FolderRecord,
@@ -215,6 +215,7 @@ export async function scan(ex: Library) {
       const children: ScanEntry[] = []
       const contents = emptySample()
       const pictures: string[] = []
+      const markdowns: string[] = []
       try {
         for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
           if (isMetaDirName(entry.name)) continue
@@ -227,6 +228,7 @@ export async function scan(ex: Library) {
             const isImage = !!imageTypes[ext.slice(1)]
             countFile(contents, isImage ? 'image' : (mediaTypes[ext]?.[0] ?? 'other'), entry.name)
             if (isImage) pictures.push(entry.name)
+            if (ext === '.md') markdowns.push(entry.name)
             continue
           }
           if (entry.isSymbolicLink()) {
@@ -242,6 +244,7 @@ export async function scan(ex: Library) {
           }
         }
         contents.pages = pageNumbered(pictures)
+        contents.chapters = chapterNumbered(markdowns)
         row.contents = contents
       } catch (e) {
         problems.push(`${dir}: ${message(e)}`)

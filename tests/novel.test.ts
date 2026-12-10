@@ -196,3 +196,26 @@ test('a folder of text books opens in the novel reader and keeps its place in th
     assert.throws(() => validateDetails({ schemaVersion: 1, novels: bad as never }))
   }
 })
+
+test('R-623: a Markdown chapter is named by its first heading, or left unnamed without one', async (t) => {
+  const dir = await fs.mkdtemp(path.join(path.resolve('.test-output'), 'novel-md-'))
+  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  const named = path.join(dir, 'ch001.md')
+  await fs.writeFile(
+    named,
+    'Some intro\r\n\r\n# 第一章 爐底四〇七號 #\r\n\r\n本文\r\n\r\n## 小節\r\n'
+  )
+  const book = await readNovel(named, () => '')
+  assert.equal(book.markdown, true)
+  assert.deepEqual(
+    book.chapters.map((c) => c.title),
+    ['第一章 爐底四〇七號']
+  )
+  assert.equal(book.chapters[0].text, 'Some intro\n\n# 第一章 爐底四〇七號 #\n\n本文\n\n## 小節\n')
+  const plain = path.join(dir, 'notes.md')
+  await fs.writeFile(plain, 'no heading here\n    # indented code, not a heading\n')
+  assert.deepEqual(
+    (await readNovel(plain, () => '')).chapters.map((c) => c.title),
+    ['']
+  )
+})

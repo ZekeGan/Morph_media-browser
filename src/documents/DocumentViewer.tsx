@@ -8,6 +8,7 @@ import type {
   MediaEntry,
   ReadingPrefs,
 } from '../../shared/explorer'
+import { markdownAsBook } from '../../shared/kind'
 import type { FolderRow } from '../../shared/model'
 
 import { t as tr, useLocale } from '../i18n'
@@ -15,6 +16,9 @@ import { t as tr, useLocale } from '../i18n'
 const Reader = lazy(() => import('../reader/Reader').then((module) => ({ default: module.Reader })))
 const NovelReader = lazy(() =>
   import('../novel/NovelReader').then((module) => ({ default: module.NovelReader }))
+)
+const MarkdownDocument = lazy(() =>
+  import('./MarkdownDocument').then((module) => ({ default: module.MarkdownDocument }))
 )
 
 export function DocumentViewer({
@@ -77,6 +81,21 @@ export function DocumentViewer({
       alive = false
     }
   }, [rowId, file.id, file.kind])
+  // R-622: a Markdown note is a document, not a book; R-623: in a folder of numbered Markdown chapters (or one set to
+  // book) it reads in the novel reader like a TXT book.
+  if (file.kind === 'text' && /\.md$/i.test(file.name) && !(row && markdownAsBook(row))) {
+    return (
+      <Suspense fallback={<p>{tr('載入內容…')}</p>}>
+        <MarkdownDocument
+          key={file.id}
+          rowId={rowId}
+          file={file}
+          close={close}
+          embedded={embedded}
+        />
+      </Suspense>
+    )
+  }
   if (file.kind === 'text' && row) {
     return (
       <Suspense fallback={<p>{tr('載入內容…')}</p>}>

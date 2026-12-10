@@ -32,6 +32,10 @@ export interface KindSample {
   // R-479: the pictures whose file names are page numbers, when they make up a whole book (see pageNumbered); 0
   // otherwise. Counted while scanning or listing, never saved.
   pages?: number
+  // R-623: Markdown files, and how many of them are named as the chapters of one book (see chapterNumbered; 0 when
+  // they are not). Counted while scanning or listing, never saved.
+  markdowns?: number
+  chapters?: number
   total: number
 }
 
@@ -47,6 +51,8 @@ export const emptySample = (): Required<KindSample> => ({
   comics: 0,
   sidecars: 0,
   pages: 0,
+  markdowns: 0,
+  chapters: 0,
   total: 0,
 })
 
@@ -59,8 +65,9 @@ export function countFile(sample: Required<KindSample>, kind: string, name = '')
   if (kind === 'image') sample.images++
   else if (kind === 'video') sample.videos++
   else if (kind === 'audio') sample.audio++
-  // R-399: Markdown notes are not text books; they do not make a folder a book.
-  else if (kind === 'text' && ext !== '.md') sample.texts++
+  // R-399: Markdown notes are not text books; only Markdown numbered as chapters makes a folder a book (R-623).
+  else if (kind === 'text' && ext === '.md') sample.markdowns++
+  else if (kind === 'text') sample.texts++
   if (ext === '.epub') sample.epubs++
   else if (comicTypes.includes(ext)) sample.comics++
   else if (sidecarTypes.includes(ext)) sample.sidecars++
@@ -70,14 +77,43 @@ export function countFile(sample: Required<KindSample>, kind: string, name = '')
 export const sampleOf = (entries: { kind: string; name?: string }[]): KindSample => {
   const sample = emptySample()
   const pictures: string[] = []
+  const markdowns: string[] = []
   for (const entry of entries) {
     if (entry.kind !== 'folder' && entry.kind !== 'subtitle') {
       countFile(sample, entry.kind, entry.name)
       if (entry.kind === 'image' && entry.name) pictures.push(entry.name)
+      const markdown = entry.kind === 'text' && !!entry.name && /\.md$/i.test(entry.name)
+      if (markdown) markdowns.push(entry.name!)
     }
   }
   sample.pages = pageNumbered(pictures)
+  sample.chapters = chapterNumbered(markdowns)
   return sample
+}
+
+// R-623: do the Markdown files' names read as the chapters of one book (ch001, chapter-2, 第1話, 01_序章)? Returns
+// how many do, or 0 when they are not a book. The first number in the name is the chapter; what comes before it is
+// the pattern (a title after it may differ from file to file). At least two files, 80% of them following one pattern,
+// the first chapter 0 or 1, and the numbers running mostly without gaps; a README or notes file without a number
+// counts against it.
+const chapterName = /^(\D*?)(\d{1,4})(?!\d)/
+
+export function chapterNumbered(names: string[]): number {
+  const stems = names.map((name) => name.replace(/\.md$/i, '').trim())
+  if (stems.length < 2) return 0
+  const groups = new Map<string, number[]>()
+  for (const stem of stems) {
+    const m = chapterName.exec(stem)
+    if (!m) continue
+    const key = m[1].toLowerCase().replace(/[\s_.-]+$/, '')
+    groups.set(key, [...(groups.get(key) ?? []), Number(m[2])])
+  }
+  const best = [...groups.values()].sort((a, b) => b.length - a.length)[0]
+  if (!best || best.length < 2 || best.length * 5 < stems.length * 4) return 0
+  const numbers = new Set(best)
+  const first = Math.min(...numbers)
+  const last = Math.max(...numbers)
+  return first <= 1 && numbers.size * 5 >= (last - first + 1) * 4 ? best.length : 0
 }
 
 // R-479: do the pictures' file names read as the pages of one book? Returns how many do, or 0 when they are not
@@ -170,6 +206,9 @@ export function detectFolderKind(
     if (epubs >= 1 || (texts - epubs >= 1 && (texts - epubs) * 2 >= total)) {
       return { kind: 'book', source: 'content' }
     }
+    // R-623: Markdown files numbered as chapters, making up at least half the files.
+    const chapters = sample.chapters ?? 0
+    if (chapters >= 2 && chapters * 2 >= total) return { kind: 'book', source: 'content' }
     // Manga: mostly pictures, or a comic archive. Videos or music among them make it undecidable (an album with
     // many scans, a book with drama tracks), and an undecidable folder is general. Pictures alone do not decide it
     // inside a music or video folder, or in a folder named like album extras (R-404).
@@ -190,6 +229,13 @@ export const effectiveKind = (
   sample?: KindSample,
   parentKind?: FolderKind
 ): FolderKind => detectFolderKind(row, sample, parentKind).kind
+
+// R-623: a Markdown file opens as a chapter in the novel reader in a book folder whose Markdown is numbered as
+// chapters, or one you set to book yourself; anywhere else it is a document (R-622).
+export function markdownAsBook(row: FolderRow, sample: KindSample | undefined = row.contents) {
+  const detected = detectFolderKind(row, sample)
+  return detected.kind === 'book' && (detected.source === 'manual' || (sample?.chapters ?? 0) > 0)
+}
 
 // Shared count of effective folder kinds in a project (used by LayoutConfig and EditorPalette).
 export function projectKindCounts(

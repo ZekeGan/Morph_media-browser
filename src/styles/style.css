@@ -622,6 +622,17 @@ button.breadcrumb-current > svg { flex:none; }
 .spacer-preview { display:block; width:100%; height:100%; min-height:20px; border:1px dashed var(--muted); opacity:.5; }
 .document-viewer { background:var(--panel); color:var(--text); border:1px solid var(--line); padding:12px; display:flex; flex-direction:column; gap:12px; box-shadow:0 16px 64px #0005; }
 .document-viewer iframe { flex:1; width:100%; border:0; min-height:0; }
+/* R-622: a Markdown note as a document: horizontal, in the app's theme, one readable column. */
+.markdown-document { min-height:0; }
+.markdown-toolbar { display:flex; align-items:center; gap:6px; padding:4px 12px; border-bottom:1px solid var(--line); }
+.markdown-tool-gap { flex:1; }
+.markdown-hit-count { min-width:4.5em; text-align:center; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.markdown-scroll { flex:1; min-height:0; overflow:auto; }
+.markdown-body { max-width:48em; margin:0 auto; padding:8px 16px 32px; line-height:1.7; font-size:15px; }
+.markdown-body .novel-md h1, .markdown-body .novel-md h2 { padding-bottom:0.3em; border-bottom:1px solid var(--line); }
+.markdown-plain { margin:0; white-space:pre-wrap; word-break:break-word; font:inherit; }
+::highlight(markdown-hit) { background-color:color-mix(in srgb, var(--accent) 30%, transparent); }
+::highlight(markdown-hit-current) { background-color:var(--accent); color:var(--accent-contrast); }
 /* Keep long folder paths from consuming the searchable list's viewport. */
 .scheme-toolbar > .mantine-Select-root { flex:0 1 300px; min-width:140px; max-width:100%; }
 .scheme-toolbar > .mantine-Button-root,.scheme-toolbar > .mantine-ActionIcon-root { flex-shrink:0; height:36px; }

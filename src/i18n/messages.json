@@ -13846,5 +13846,17 @@
     "en": "Icon & text",
     "ja": "アイコン＋文字",
     "es": "Icono y texto"
+  },
+  "上一個結果": {
+    "zh-CN": "上一个结果",
+    "en": "Previous match",
+    "ja": "前の一致",
+    "es": "Coincidencia anterior"
+  },
+  "下一個結果": {
+    "zh-CN": "下一个结果",
+    "en": "Next match",
+    "ja": "次の一致",
+    "es": "Coincidencia siguiente"
   }
 }

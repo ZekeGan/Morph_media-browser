@@ -110,3 +110,4 @@
 - <a id="c-149beta-版暫時關閉程序沙箱2026-11-26"></a>[C-149](decisions/2026-11.md#c-149beta-版暫時關閉程序沙箱2026-11-26) Beta 版暫時關閉程序沙箱
 - <a id="c-150授權改回-gpl-30-or-later名稱與標誌另以商標政策保留2026-12-10"></a>[C-150](decisions/2026-12.md#c-150授權改回-gpl-30-or-later名稱與標誌另以商標政策保留2026-12-10) 授權改回 GPL-3.0-or-later，名稱與標誌另以商標政策保留（後由 C-151 修訂）
 - <a id="c-151cbrcb7-改用自行編譯的-libarchive-webassembly2026-12-10"></a>[C-151](decisions/2026-12.md#c-151cbrcb7-改用自行編譯的-libarchive-webassembly2026-12-10) CBR／CB7 改用自行編譯的 libarchive WebAssembly
+- <a id="c-152markdown-依用途分成文件與章節書2026-12-10"></a>[C-152](decisions/2026-12.md#c-152markdown-依用途分成文件與章節書2026-12-10) Markdown 依用途分成文件與章節書

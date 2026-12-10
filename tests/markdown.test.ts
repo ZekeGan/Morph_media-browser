@@ -42,7 +42,7 @@ test('R-399: raw HTML stays text, pictures are never loaded, only http(s) links 
   assert.ok(out.includes('title="https://example.com/page"'))
 })
 
-test('R-399: a .md file is one text chapter in the reader and does not make a folder a text book', async () => {
+test('R-399: a .md file is one text chapter (named by its first heading, R-623) and is not a text book', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'md-'))
   try {
     const file = path.join(dir, 'note.md')
@@ -50,7 +50,7 @@ test('R-399: a .md file is one text chapter in the reader and does not make a fo
     const book = await readNovel(file, () => '')
     assert.equal(book.markdown, true)
     assert.equal(book.title, 'note')
-    assert.deepEqual(book.chapters, [{ title: '', text: '# Head\n\ntext\n' }])
+    assert.deepEqual(book.chapters, [{ title: 'Head', text: '# Head\n\ntext\n' }])
   } finally {
     await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }

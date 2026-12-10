@@ -250,14 +250,17 @@ export async function readNovel(
   if (stat.size > MAX_TEXT) throw new Error('文字檔超過 32 MB，無法開啟')
   const { text, encoding } = decodeText(await fs.readFile(file))
   if (/\.md$/i.test(file))
-  // R-399: one chapter holding the whole file; headings and lists are the Markdown's own, not chapter titles.
+  // R-399: one chapter holding the whole file; the headings inside are the Markdown's own. R-623: its first heading
+  // names the chapter (a chapter file of a Markdown book reads "第一章 …", not "Part 1").
   {
+    const body = text.replace(/\r\n?/g, '\n')
+    const heading = /^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/m.exec(body)?.[1]
     return {
       format: 'txt',
       markdown: true,
       title: path.basename(file).replace(/\.md$/i, ''),
       encoding,
-      chapters: [{ title: '', text: text.replace(/\r\n?/g, '\n') }],
+      chapters: [{ title: heading ?? '', text: body }],
     }
   }
   return {

@@ -3,7 +3,13 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { detectFolderKind, pageNumbered, sampleOf } from '../shared/kind'
+import {
+  chapterNumbered,
+  detectFolderKind,
+  markdownAsBook,
+  pageNumbered,
+  sampleOf,
+} from '../shared/kind'
 import { isGameFolder, isToolFolder } from '../shared/media'
 import type { FolderRow } from '../shared/model'
 
@@ -100,6 +106,8 @@ test('folder kind by content: video, music, text book, manga, in that order (R-3
     comics: 1,
     sidecars: 1,
     pages: 0,
+    markdowns: 0,
+    chapters: 0,
     total: 6,
   })
 })
@@ -139,6 +147,8 @@ test('the scan counts what a folder holds the way an opened folder does', async 
     comics: 0,
     sidecars: 2,
     pages: 0,
+    markdowns: 0,
+    chapters: 0,
     total: 5,
   })
   const detected = (name: string) => detectFolderKind(rowOf(name), rowOf(name).contents).kind
@@ -497,4 +507,50 @@ test('R-479: pictures make a manga only when their file names are page numbers',
   assert.equal(detectFolderKind(row({ reading: { page: 3, fit: 'width' } }), odd).kind, 'general')
   // A large book is read in one pass (names are added to their group, not copied for each one).
   assert.equal(pageNumbered(Array.from({ length: 9999 }, (_, i) => `${i + 1}.jpg`)), 9999)
+})
+
+test('R-623: Markdown numbered as chapters makes a book; notes and single files do not', () => {
+  const md = (...names: string[]) => sampleOf(names.map((name) => ({ kind: 'text', name })))
+  assert.equal(chapterNumbered(['ch001.md', 'ch002.md', 'ch003.md']), 3)
+  assert.equal(chapterNumbered(['第1話.md', '第2話.md']), 2)
+  assert.equal(chapterNumbered(['01_序章.md', '02_旅立ち.md', '03 再會.md']), 3)
+  assert.equal(chapterNumbered(['chapter-0.md', 'chapter-1.md', 'chapter-2.md']), 3)
+  // Not chapters: no numbers, one file, starting late, many gaps, too many other notes.
+  assert.equal(chapterNumbered(['README.md', 'notes.md', 'todo.md']), 0)
+  assert.equal(chapterNumbered(['ch001.md']), 0)
+  assert.equal(chapterNumbered(['ch005.md', 'ch006.md']), 0)
+  assert.equal(chapterNumbered(['ch1.md', 'ch9.md', 'ch20.md']), 0)
+  assert.equal(chapterNumbered(['ch1.md', 'ch2.md', 'README.md', 'notes.md']), 0)
+  assert.deepEqual(detectFolderKind(row(), md('ch001.md', 'ch002.md', 'ch003.md')), {
+    kind: 'book',
+    source: 'content',
+  })
+  assert.equal(detectFolderKind(row(), md('README.md', 'notes.md')).kind, 'general')
+  // Chapters must make up at least half the files.
+  assert.equal(detectFolderKind(row(), md('ch1.md', 'ch2.md')).kind, 'book')
+  assert.equal(
+    detectFolderKind(
+      row(),
+      sampleOf([
+        { kind: 'text', name: 'ch1.md' },
+        { kind: 'text', name: 'ch2.md' },
+        ...Array.from({ length: 5 }, (_, i) => ({ kind: 'other', name: `${i}.bin` })),
+      ])
+    ).kind,
+    'general'
+  )
+  // Markdown reads as a book only in such a folder or one set to book; elsewhere it is a document (R-622).
+  assert.equal(markdownAsBook(row(), md('ch001.md', 'ch002.md')), true)
+  assert.equal(markdownAsBook(row(), md('README.md', 'notes.md')), false)
+  assert.equal(markdownAsBook(row({ kind: 'book' }), md('README.md')), true)
+  assert.equal(
+    markdownAsBook(
+      row(),
+      sampleOf([
+        ...Array.from({ length: 4 }, (_, i) => ({ kind: 'image', name: `${i + 1}.jpg` })),
+        { kind: 'text', name: 'README.md' },
+      ])
+    ),
+    false
+  )
 })

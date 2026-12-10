@@ -264,7 +264,8 @@
         "novel-scroll-steady-ui",
         "novel-chapter-freeze-ui",
         "novel-end-center-ui",
-        "markdown-ui"
+        "markdown-ui",
+        "markdown-book-ui"
       ],
       "tests": [
         "novel.test.ts",
@@ -305,19 +306,22 @@
       "name": "ZIP／CBZ／PDF",
       "docs": [
         "specs/DOCUMENT_VIEWER_DESIGN.md#zipcbz",
+        "specs/DOCUMENT_VIEWER_DESIGN.md#markdown",
         "specs/DOCUMENT_VIEWER_DESIGN.md#pdf"
       ],
       "code": [
         "src/documents/DocumentViewer*",
         "electron/archive*",
-        "electron/vendor/libarchive*"
+        "electron/vendor/libarchive*",
+        "src/documents/MarkdownDocument*"
       ],
       "ui": [
         "reader-ui",
         "reader-flow-ui",
         "book-volumes-ui",
         "novel-ui",
-        "decided-ui"
+        "decided-ui",
+        "markdown-ui"
       ],
       "tests": [
         "decided-media.test.ts",

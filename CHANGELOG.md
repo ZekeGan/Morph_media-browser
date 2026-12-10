@@ -21,6 +21,8 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- A folder of Markdown files numbered as chapters (ch001.md, 第1話.md…) is now a book: it gets the book shelf and opens in the novel reader, each chapter named by its first heading (R-623).
+- Markdown notes open as a document instead of in the novel reader: horizontal, in the app's theme, with one title bar, a typeset/plain switch and find with highlighted matches; no chapters or reading progress (R-622).
 - CBR (RAR) and CB7 (7z) comics are now read by M:orph's own WebAssembly build of libarchive instead of 7z-wasm, so every bundled component is under an open-source license; Chinese and Japanese names inside 7z files still show correctly (R-620).
 - Licensing: return to GPL-3.0-or-later (`LICENSE`, `NOTICE.md`) so the project qualifies for free code signing; the name "M:orph" and the logo stay reserved by `TRADEMARK.md`.
 - Closing the window during a scan (such as the one started on coming back to the window) now cancels the scan, lets records already being written finish and closes; only an active save still keeps the window open (R-618).

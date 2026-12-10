@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+
+import { Library } from '../electron/library'
+import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+
+// R-623: a folder of Markdown files numbered as chapters is a book: it gets the book shelf, and a chapter opens in
+// the novel reader named by its first heading, as a TXT book would (a lone Markdown note stays a document, R-622).
+const base = path.resolve('.test-output')
+await fs.mkdir(path.join(base, 'shot'), { recursive: true })
+const root = await fs.mkdtemp(path.join(base, 'markdown-book-ui-'))
+const media = path.join(root, 'Novel')
+const local = path.join(root, 'local')
+await fs.mkdir(media)
+await fs.writeFile(path.join(media, 'ch001.md'), '# 第一章 爐底四〇七號\n\n頭頂那根黃銅抽氣管。\n')
+await fs.writeFile(path.join(media, 'ch002.md'), '# 第二章 無核的門\n\n鐵鏽與機油。\n')
+const library = new Library(local, undefined, false)
+await library.init()
+await library.create(media, {
+  name: 'Markdown book',
+  depth: { mode: 'through', level: 1 },
+  scanAll: true,
+})
+const errors: string[] = []
+const { app, page } = await launchApp(local, errors, { width: 1200, height: 820 })
+const reader = () => page.getByRole('dialog', { name: '小說閱讀器', exact: true })
+let passed = false
+try {
+  await page.getByRole('button', { name: '開啟專案 Markdown book', exact: true }).first().click()
+  await page.getByRole('button', { name: '切換詳情內容', exact: true }).click()
+  await page.locator('.book-shelf').waitFor()
+  assert.deepEqual(await page.locator('.book-shelf li .book-shelf-name span').allInnerTexts(), [
+    'ch001',
+    'ch002',
+  ])
+  await page.locator('.book-actions').getByRole('button', { name: '開始閱讀', exact: true }).click()
+  await reader().waitFor()
+  await reader().locator('.novel-md h1').waitFor()
+  assert.equal(await reader().locator('.novel-heading small').innerText(), '第一章 爐底四〇七號')
+  assert.equal(await page.locator('.markdown-document').count(), 0, 'not the document view')
+  await page.screenshot({ path: path.join(base, 'shot', 'r623-markdown-book.png') })
+  assert.deepEqual(errors, [])
+  passed = true
+  console.log(
+    'PASS markdown book: numbered chapters make a book shelf and open in the novel reader. ' + root
+  )
+} catch (error) {
+  await reportFailure(page, root)
+  throw error
+} finally {
+  await closeApp(app)
+  if (passed) await removeTestRoot(root)
+}
