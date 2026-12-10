@@ -64,6 +64,11 @@ const desktop: DesktopApi = {
     ipcRenderer.on('window:state', listener)
     return () => ipcRenderer.removeListener('window:state', listener)
   },
+  onCloseWhenIdle(callback) {
+    const listener = () => callback()
+    ipcRenderer.on('window:closeWhenIdle', listener)
+    return () => ipcRenderer.removeListener('window:closeWhenIdle', listener)
+  },
 }
 contextBridge.exposeInMainWorld('desktop', desktop)
 const explorer: ExplorerApi = {

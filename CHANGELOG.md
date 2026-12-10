@@ -21,6 +21,8 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Closing the window during a scan (such as the one started on coming back to the window) now cancels the scan, lets records already being written finish and closes; only an active save still keeps the window open (R-618).
+
 ## 0.43.0-beta.1 — 2026-12-03
 
 Feature and polish beta release.

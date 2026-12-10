@@ -145,6 +145,27 @@ export function App() {
     [notifyError, setNotice]
   )
 
+  // R-618: the window was closed during a scan; close it once this page's own request has ended too, so the
+  // unsaved-changes guard still sees the real state.
+  const closeWhenIdleRef = useRef(false)
+  const closeIfIdle = useCallback(() => {
+    if (!closeWhenIdleRef.current || busyRef.current) return
+    // Asked once: keeping the window for unsaved changes must not close it after a later request.
+    closeWhenIdleRef.current = false
+    void window.desktop.windowAction('close')
+  }, [])
+  useEffect(
+    () =>
+      window.desktop.onCloseWhenIdle(() => {
+        closeWhenIdleRef.current = true
+        closeIfIdle()
+      }),
+    [closeIfIdle]
+  )
+  useEffect(() => {
+    if (!isBusy) closeIfIdle()
+  }, [isBusy, closeIfIdle])
+
   // R-606: show a subtle top bar and progress toast when a non-scan busy request takes longer than 400ms.
   useEffect(() => {
     if (!isBusy || snapshot.progress.active) {

@@ -31,11 +31,11 @@ const messages = {
     en: 'Operation in progress',
     es: 'Operación en curso',
   },
-  '請等候保存完成；掃描可先按「取消掃描」，再關閉程式。': {
-    ja: '保存が完了するまでお待ちください。スキャン中は中止してから閉じてください。',
-    'zh-CN': '请等待保存完成；扫描可先按“取消扫描”，再关闭程序。',
-    en: 'Wait for saving to finish. Cancel an active scan before closing the app.',
-    es: 'Espera a que termine el guardado. Cancela el escaneo antes de cerrar la aplicación.',
+  '請等候目前的操作完成，再關閉程式。': {
+    ja: '現在の処理が終わってから閉じてください。',
+    'zh-CN': '请等候当前操作完成，再关闭程序。',
+    en: 'Wait for the current operation to finish, then close the app.',
+    es: 'Espera a que termine la operación en curso y luego cierra la aplicación.',
   },
   繼續等待: { ja: '待機を続ける', 'zh-CN': '继续等待', en: 'Keep waiting', es: 'Seguir esperando' },
   '要放棄尚未保存的變更嗎？': {

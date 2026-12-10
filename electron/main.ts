@@ -58,9 +58,17 @@ let win: BrowserWindow | undefined
 let library: Library
 let workspace: WorkspaceStore
 let pendingRequests = 0
+// R-618: closing during a scan cancels it; once every request has ended the window asks the page to close.
+let pendingScans = 0
+let closeWhenIdle = false
 let nativeLocale: LocaleId = 'zh-TW'
 
 const nt = (source: Parameters<typeof nativeText>[0]) => nativeText(source, nativeLocale)
+
+function requestEnded() {
+  pendingRequests--
+  if (closeWhenIdle && !pendingRequests) win?.webContents.send('window:closeWhenIdle')
+}
 
 function isTrustedOrigin(url: string): boolean {
   try {
@@ -264,7 +272,7 @@ function registerIpcHandlers(
       }
       return await library.run(() => explorer.request(request))
     } finally {
-      pendingRequests--
+      requestEnded()
     }
   })
 
@@ -275,7 +283,7 @@ function registerIpcHandlers(
     try {
       return await library.run(() => explorer.droppedSubtitle(rowId, file))
     } finally {
-      pendingRequests--
+      requestEnded()
     }
   })
 
@@ -285,7 +293,7 @@ function registerIpcHandlers(
     try {
       return await workspace.read(projectIds())
     } finally {
-      pendingRequests--
+      requestEnded()
     }
   })
 
@@ -298,7 +306,7 @@ function registerIpcHandlers(
       nativeLocale = state.prefs.locale ?? 'zh-TW'
       return state
     } finally {
-      pendingRequests--
+      requestEnded()
     }
   })
 
@@ -333,11 +341,21 @@ function registerIpcHandlers(
         notice: { level: 'error', message: startupError },
       } satisfies Response
     }
+    // A scan started after the close would reset the cancellation and keep the window open.
+    if (request.action === 'scan' && closeWhenIdle) return { snapshot: library.snapshot() }
+    const scan = request.action === 'scan'
     pendingRequests++
+    if (scan) pendingScans++
     try {
-      return await library.run(() => dispatch(request))
+      // A scan still queued when the close came would clear the cancellation as it starts: skip it.
+      return await library.run(() =>
+        scan && closeWhenIdle
+          ? Promise.resolve<Response>({ snapshot: library.snapshot() })
+          : dispatch(request)
+      )
     } finally {
-      pendingRequests--
+      if (scan) pendingScans--
+      requestEnded()
     }
   })
 }
@@ -462,15 +480,25 @@ function createMainWindow(): BrowserWindow {
   contents.setWindowOpenHandler(() => ({ action: 'deny' }))
 
   browserWindow.on('close', (event) => {
-    if (pendingRequests) {
-      event.preventDefault()
-      dialog.showMessageBoxSync(browserWindow, {
-        type: 'info',
-        message: nt('操作仍在進行'),
-        detail: nt('請等候保存完成；掃描可先按「取消掃描」，再關閉程式。'),
-        buttons: [nt('繼續等待')],
-      })
+    if (!pendingRequests) {
+      // The page may still keep the window open for unsaved changes; a later close starts over.
+      closeWhenIdle = false
+      return
     }
+    event.preventDefault()
+    if (closeWhenIdle) return
+    if (pendingScans) {
+      // R-618: stop the scan, let writes already under way and queued requests end, then close.
+      closeWhenIdle = true
+      library.cancelScan()
+      return
+    }
+    dialog.showMessageBoxSync(browserWindow, {
+      type: 'info',
+      message: nt('操作仍在進行'),
+      detail: nt('請等候目前的操作完成，再關閉程式。'),
+      buttons: [nt('繼續等待')],
+    })
   })
 
   contents.on('will-prevent-unload', (event) => {

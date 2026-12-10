@@ -603,7 +603,8 @@
       ],
       "ui": [
         "notifications-ui",
-        "shell-checks-ui"
+        "shell-checks-ui",
+        "close-during-scan-ui"
       ],
       "tests": [
         "error-message.test.ts"
