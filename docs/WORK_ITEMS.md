@@ -21,8 +21,17 @@
 
 ## 已核定（未做）
 
-- **R-626** 改用 Tauri＋Rust 以縮小安裝檔與記憶體：第一步試點（不發布） ｜中｜安全邊界｜無｜領域：core｜依賴：無
-  目標是安裝檔與記憶體（0.44.0-beta.1 安裝檔 121 MB，其中 Electron／Chromium 約 310 MB 未壓縮，本程式只有 app.asar 6.5 MB＋sharp 20 MB），所以 napi-rs 不解決問題。試點：Tauri 殼載入現有畫面、以 JS 轉接層取代 preload 的 media／desktop／explorer 三個 API，先實作開資料夾、讀圖與 media:// 影片串流（含 Range）。量：安裝檔大小、開同一資料夾的總記憶體（與 Electron 對照）、H.264／HEVC／MKV 播放、Playwright 能否經 CDP 連 WebView2 跑現有 UI 測試。結果寫進 OPEN_DECISIONS 的「Electron 換 Tauri」，再決定是否走漸進遷移（見該處）。工作一律在分支 `tauri-spike` 上做，不進 main（2026-12-11 使用者指定）。
+- **R-630** Tauri 第②步：打包與發布改用 Tauri（NSIS 安裝檔＋可攜版），CI 與簽章政策同步 ｜中｜安全邊界｜無｜領域：core｜依賴：R-628、R-629
+  只在 tauri-spike 分支。照 OPEN_DECISIONS「Electron 換 Tauri」的 SignPath 合規要點：不內嵌 WebView2 安裝程式、node.exe 與 sharp 只打包不簽、產品名／版本鎖定、不開自動檢查更新；README「What is signed」改寫。合併回 main 與第一個 Tauri 版發布前先問使用者。
+
+- **R-629** Tauri 第②步：UI 測試框架改成也能經 CDP 驅動 Tauri 版 ｜大｜一般｜無｜領域：core｜依賴：R-628
+  只在 tauri-spike 分支。tests/support/app.ts 加 Tauri 啟動方式；測試裡用 app.evaluate 改 Electron 對話框的地方改成經側車的測試開關。目標：pnpm test:ui:all 兩邊都能跑。
+
+- **R-628** Tauri 第②步：Node 側車正式化，補齊試點缺的主程序功能 ｜大｜安全邊界｜無｜領域：core、game、media、metadata｜依賴：R-627
+  只在 tauri-spike 分支。main.ts 與側車共用同一份啟動程式；補：啟動外部程式、網站金鑰加密（Rust 用 DPAPI）、影片縮圖（Rust 用 Windows 殼層縮圖）、關閉時等候進行中操作、未保存變更提示、單一執行個體、滑鼠側鍵、F12、拖入字幕（Tauri 拖放事件給路徑）。安全：每次啟動的 token、Host 標頭檢查、只聽 127.0.0.1、CORS 只允許 tauri.localhost；提交前獨立審查。資料沿用 C:\Users\User\AppData\Roaming\\morph，不搬家；Electron 版與 Tauri 版不可同時開。
+
+- **R-627** Tauri 第②步：畫面改用 mediaUrl() 產生媒體網址，取代試點轉接腳本的網址改寫 ｜小｜一般｜無｜領域：core、cells、media、panel｜依賴：無
+  只在 tauri-spike 分支。Electron 回傳 media://，Tauri 回傳側車網址；試點 adapter.js 改寫 setAttribute／fetch 的做法移除。
 
 ## 已登記（未核定）
 
