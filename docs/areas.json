@@ -720,6 +720,7 @@
       ],
       "code": [
         "electron/main.ts",
+        "electron/backend.ts",
         "electron/userdata.ts",
         "electron/ipc-requests.ts",
         "electron/library-dispatch.ts",

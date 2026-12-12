@@ -18,6 +18,10 @@
 
 ## 進行中
 
+- **R-628** Tauri 第②步：Node 側車正式化，補齊試點缺的主程序功能 ｜大｜安全邊界｜無｜領域：core、game、media、metadata｜依賴：R-627
+  只在 tauri-spike 分支。main.ts 與側車共用同一份啟動程式；補：啟動外部程式、網站金鑰加密（Rust 用 DPAPI）、影片縮圖（Rust 用 Windows 殼層縮圖）、關閉時等候進行中操作、未保存變更提示、單一執行個體、滑鼠側鍵、F12、拖入字幕（Tauri 拖放事件給路徑）。安全：每次啟動的 token、Host 標頭檢查、只聽 127.0.0.1、CORS 只允許 tauri.localhost；提交前獨立審查。資料沿用 C:\Users\User\AppData\Roaming\\morph，不搬家；Electron 版與 Tauri 版不可同時開。
+  進度：2026-12-12 WIP 提交（未審查、未實機驗證）：spike/ 搬成 tauri/（app＝Rust 殼、sidecar＝Node），新增 electron/backend.ts 供 main.ts 與側車共用；Rust 編譯、側車打包、型別檢查通過。待做：① 實機啟動 Tauri 版逐項試；② 確認滑鼠側鍵（Rust 端未見）；③ 獨立代理安全審查；④ tsconfig 納入 tauri/sidecar、areas.json、pnpm stale、UI 測試、CHANGELOG，移到待查收。
+
 - **R-621** 申請 SignPath 免費簽章：README 加程式碼簽章政策、GitHub Actions 發布與簽章流程 ｜中｜安全邊界｜無｜領域：core｜依賴：R-620
   進度：2026-12-10 README 簽章政策與 CI 發布流程完成，0.44.0-beta.1 由 CI 建置發布；SignPath 申請已送出，等審核。核准後：使用者建帳號＋兩步驟驗證、API 金鑰存成 GitHub Secret；發布流程加簽章步驟；恢復程序沙箱（R-SIGN）。
   使用者要做：GitHub／SignPath 開兩步驟驗證、到 signpath.org/apply 填表、每次簽章按核准。簽章順序：Morph.exe → 安裝檔與解除安裝程式。發行者顯示 SignPath Foundation。
@@ -29,9 +33,6 @@
 
 - **R-629** Tauri 第②步：UI 測試框架改成也能經 CDP 驅動 Tauri 版 ｜大｜一般｜無｜領域：core｜依賴：R-628
   只在 tauri-spike 分支。tests/support/app.ts 加 Tauri 啟動方式；測試裡用 app.evaluate 改 Electron 對話框的地方改成經側車的測試開關。目標：pnpm test:ui:all 兩邊都能跑。
-
-- **R-628** Tauri 第②步：Node 側車正式化，補齊試點缺的主程序功能 ｜大｜安全邊界｜無｜領域：core、game、media、metadata｜依賴：R-627
-  只在 tauri-spike 分支。main.ts 與側車共用同一份啟動程式；補：啟動外部程式、網站金鑰加密（Rust 用 DPAPI）、影片縮圖（Rust 用 Windows 殼層縮圖）、關閉時等候進行中操作、未保存變更提示、單一執行個體、滑鼠側鍵、F12、拖入字幕（Tauri 拖放事件給路徑）。安全：每次啟動的 token、Host 標頭檢查、只聽 127.0.0.1、CORS 只允許 tauri.localhost；提交前獨立審查。資料沿用 C:\Users\User\AppData\Roaming\\morph，不搬家；Electron 版與 Tauri 版不可同時開。
 
 ## 已登記（未核定）
 

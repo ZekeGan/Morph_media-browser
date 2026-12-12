@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Morph",
   "version": "0.44.0-beta.1",
-  "identifier": "io.github.zekegan.morph.spike",
+  "identifier": "io.github.zekegan.morph",
   "build": {
     "frontendDist": "dist"
   },

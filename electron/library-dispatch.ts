@@ -1,7 +1,6 @@
 // Runs one library:request from the renderer. main.ts checks the sender and the request shape first
 // (ipc-requests.ts); this module turns the request into Library, backup and native dialog calls.
 import { randomUUID } from 'node:crypto'
-import { app, type BrowserWindow, clipboard, dialog, shell } from 'electron'
 
 import { copyableValue } from '../shared/cells'
 import { imageTypes } from '../shared/images'
@@ -10,6 +9,7 @@ import { fieldValue, type Request, type Response } from '../shared/model'
 import type { nativeText } from '../shared/native-messages'
 import { completionNotice } from '../shared/notifications'
 
+import type { NativeHost } from './backend'
 import {
   applyBackup,
   createKeptBackup,
@@ -26,16 +26,15 @@ import type { WorkspaceStore } from './workspace'
 export interface DispatchContext {
   library: Library
   workspace: WorkspaceStore
-  window: () => BrowserWindow
+  host: Pick<NativeHost, 'chooseFolder' | 'chooseFile' | 'writeClipboard' | 'openPath' | 'version'>
   text: (source: Parameters<typeof nativeText>[0]) => string
 }
 
-export function libraryDispatcher({ library, workspace, window, text: nt }: DispatchContext) {
+export function libraryDispatcher({ library, workspace, host, text: nt }: DispatchContext) {
   const rootChoices = new Map<string, { path: string; expires: number }>()
 
   async function selectFolder() {
-    const result = await dialog.showOpenDialog(window(), { properties: ['openDirectory'] })
-    return result.canceled ? undefined : result.filePaths[0]
+    return host.chooseFolder({})
   }
 
   // The renderer never names paths: a picked folder is remembered here and referred to by a short-lived token.
@@ -61,7 +60,7 @@ export function libraryDispatcher({ library, workspace, window, text: nt }: Disp
       case 'snapshot':
         break
       case 'copyPath':
-        clipboard.writeText((await library.readableRow(request.rowId)).path)
+        host.writeClipboard((await library.readableRow(request.rowId)).path)
         break
       case 'copyFieldValue': {
         const row = await library.readableRow(request.rowId)
@@ -73,7 +72,7 @@ export function libraryDispatcher({ library, workspace, window, text: nt }: Disp
         }
         const value = copyableValue(fieldValue(row, request.attributeId))
         if (value === undefined) throw new Error('此欄位沒有可複製的值')
-        clipboard.writeText(value)
+        host.writeClipboard(value)
         break
       }
       case 'scan':
@@ -145,23 +144,17 @@ export function libraryDispatcher({ library, workspace, window, text: nt }: Disp
         await library.saveValues(request.rowId, request.revision, request.values)
         break
       case 'image': {
-        const selected = await dialog.showOpenDialog(window(), {
-          properties: ['openFile'],
+        const selected = await host.chooseFile({
           filters: [{ name: nt('圖片'), extensions: Object.keys(imageTypes) }],
         })
-        if (!selected.canceled) {
-          await library.addImage(
-            request.rowId,
-            request.revision,
-            selected.filePaths[0],
-            request.cellId
-          )
+        if (selected) {
+          await library.addImage(request.rowId, request.revision, selected, request.cellId)
         } else extra.cancelled = true
         break
       }
       case 'open': {
         const row = await library.checkedRow(request.rowId)
-        const error = await shell.openPath(row.path)
+        const error = await host.openPath(row.path)
         if (error) throw new Error(error)
         break
       }
@@ -185,7 +178,7 @@ export function libraryDispatcher({ library, workspace, window, text: nt }: Disp
         break
       case 'createBackup': {
         const ids = library.snapshot().projects.map((p) => p.projectId)
-        const result = await createKeptBackup(library, workspace, ids, app.getVersion())
+        const result = await createKeptBackup(library, workspace, ids, host.version())
         extra.notice = completionNotice(
           result.projects,
           result.skipped.length,
@@ -203,30 +196,24 @@ export function libraryDispatcher({ library, workspace, window, text: nt }: Disp
         extra.backups = await listBackups(library)
         break
       case 'exportBackup': {
-        const chosen = await dialog.showOpenDialog(window(), {
-          title: nt('選擇備份位置'),
-          properties: ['openDirectory', 'createDirectory'],
-        })
-        if (chosen.canceled || !chosen.filePaths[0]) {
+        const chosen = await host.chooseFolder({ title: nt('選擇備份位置'), create: true })
+        if (!chosen) {
           extra.cancelled = true
           break
         }
-        const target = await exportBackup(library, request.id, chosen.filePaths[0])
+        const target = await exportBackup(library, request.id, chosen)
         extra.notice = completionNotice(1, 0, fmt('已匯出備份：{0}', target))
         break
       }
       case 'previewBackup': {
         let dir = request.id ? await keptBackup(library, request.id) : undefined
         if (!dir) {
-          const chosen = await dialog.showOpenDialog(window(), {
-            title: nt('選擇備份資料夾'),
-            properties: ['openDirectory'],
-          })
-          if (chosen.canceled || !chosen.filePaths[0]) {
+          const chosen = await host.chooseFolder({ title: nt('選擇備份資料夾') })
+          if (!chosen) {
             extra.cancelled = true
             break
           }
-          dir = chosen.filePaths[0]
+          dir = chosen
         }
         const ids = library.snapshot().projects.map((p) => p.projectId)
         extra.backup = await previewBackup(library, workspace, ids, dir)

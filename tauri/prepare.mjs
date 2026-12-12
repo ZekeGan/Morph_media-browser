@@ -1,17 +1,25 @@
-// R-626 spike: gathers what the Tauri build packs. Run after `pnpm build` (which writes out/renderer).
-//   spike/tauri/dist/          the renderer, CSP widened to the sidecar at http://127.0.0.1:*
-//   spike/tauri/sidecar-dist/  sidecar.mjs (esbuild bundle) and sharp with its dependencies
-//   spike/tauri/binaries/      node.exe under the name Tauri's externalBin expects
+// R-628: gathers what the Tauri build packs. Run after `pnpm build` (which writes out/renderer).
+//   tauri/app/dist/          the renderer, CSP widened to the sidecar at http://127.0.0.1:*
+//   tauri/app/sidecar-dist/  sidecar.mjs (esbuild bundle) and sharp with its dependencies
+//   tauri/app/binaries/      node.exe under the name Tauri's externalBin expects
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const tauri = path.join(root, 'spike/tauri')
+const tauri = path.join(root, 'tauri/app')
 const sidecarDist = path.join(tauri, 'sidecar-dist')
 
-// 1. Sidecar bundle; 'electron' becomes the shim, sharp stays a real package.
+// 1. Sidecar bundle; sharp stays a real package. Nothing in it may import 'electron'.
 rmSync(sidecarDist, { recursive: true, force: true })
 const pnpmStore = path.join(root, 'node_modules/.pnpm')
 const esbuildDir = readdirSync(pnpmStore).find((name) => name.startsWith('esbuild@'))
@@ -19,13 +27,14 @@ execFileSync(
   process.execPath,
   [
     path.join(pnpmStore, esbuildDir, 'node_modules/esbuild/bin/esbuild'),
-    'spike/sidecar/sidecar.ts',
+    'tauri/sidecar/sidecar.ts',
     '--bundle',
     '--platform=node',
     '--format=esm',
     '--target=node22',
-    '--alias:electron=./spike/sidecar/electron-shim.ts',
     '--external:sharp',
+    // A module that imports 'electron' fails at start instead of being bundled.
+    '--external:electron',
     "--banner:js=import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);",
     `--outfile=${path.join(sidecarDist, 'sidecar.mjs')}`,
     '--log-level=warning',
@@ -62,4 +71,4 @@ writeFileSync(
 // 4. node.exe for externalBin.
 mkdirSync(path.join(tauri, 'binaries'), { recursive: true })
 cpSync(process.execPath, path.join(tauri, 'binaries/node-x86_64-pc-windows-msvc.exe'))
-console.log('spike prepared')
+console.log('tauri prepared')

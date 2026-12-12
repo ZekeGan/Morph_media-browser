@@ -1,12 +1,12 @@
 // Electron main-process entry: enforces single-instance startup, registers trusted app:// and
 // media:// protocols, guards IPC channels, and owns BrowserWindow security and lifecycle hooks.
-import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   nativeImage,
@@ -18,22 +18,13 @@ import {
 } from 'electron'
 
 import type { LocaleId } from '../shared/locales'
-import type { Response } from '../shared/model'
 import { nativeText } from '../shared/native-messages'
 import type { WindowAction } from '../shared/workspace'
 
-import { searchSources } from './sources/search'
-import { type DesktopOperations, Explorer } from './explorer'
+import { type Backend, type Channel, type NativeHost, startBackend } from './backend'
 import { safePath } from './files'
-import { warmHiddenHelper } from './hidden'
-import { isExplorerRequest, isLibraryRequest, isWorkspaceCommand, ref } from './ipc-requests'
-import { KeyStore } from './keys'
-import { Library } from './library'
-import { libraryDispatcher } from './library-dispatch'
 import { THUMB_EDGE } from './media-files'
-import { decodeThumbnail, SHARP_TYPES } from './thumbnail-decode'
 import { resolveUserDataDir } from './userdata'
-import { WorkspaceStore } from './workspace'
 
 const directory = path.dirname(fileURLToPath(import.meta.url))
 // Taskbar and Alt+Tab icon; a build without the build/ folder simply keeps the default icon.
@@ -55,20 +46,12 @@ protocol.registerSchemesAsPrivileged(
 )
 
 let win: BrowserWindow | undefined
-let library: Library
-let workspace: WorkspaceStore
-let pendingRequests = 0
-// R-618: closing during a scan cancels it; once every request has ended the window asks the page to close.
-let pendingScans = 0
-let closeWhenIdle = false
-let nativeLocale: LocaleId = 'zh-TW'
+let backend: Backend | undefined
+// Until the backend has read the settings (a startup failure is reported in the system language's default).
+const startupLocale: LocaleId = 'zh-TW'
 
-const nt = (source: Parameters<typeof nativeText>[0]) => nativeText(source, nativeLocale)
-
-function requestEnded() {
-  pendingRequests--
-  if (closeWhenIdle && !pendingRequests) win?.webContents.send('window:closeWhenIdle')
-}
+const nt = (source: Parameters<typeof nativeText>[0]) =>
+  backend ? backend.text(source) : nativeText(source, startupLocale)
 
 function isTrustedOrigin(url: string): boolean {
   try {
@@ -137,70 +120,37 @@ if (process.env.MEDIA_VIEWER_TEST_DATA) {
   app.setPath('userData', resolved.dir)
 }
 
-function createDesktopOperations(userData: string): DesktopOperations {
+// The window decoder: run in the page, it reads the picture at url and returns JPEG bytes.
+const decodeImageScript = (url: string) =>
+  // i18n-ignore: script source run in the hidden window; its two messages have their own keys
+  `(async()=>{const response=await fetch(${JSON.stringify(url)});if(!response.ok)throw new Error('找不到圖片來源');const blob=await response.blob(),link=URL.createObjectURL(blob);let width=0,height=0;try{const image=new Image();image.src=link;await new Promise((done)=>{image.onload=image.onerror=done});width=image.naturalWidth;height=image.naturalHeight}finally{URL.revokeObjectURL(link)}if(!width||!height)throw new DOMException('undecodable','EncodingError');if(width*height>100000000)throw new Error('圖片尺寸過大');const scale=Math.min(1,${THUMB_EDGE}/Math.max(width,height));const bitmap=await createImageBitmap(blob,{resizeWidth:Math.max(1,Math.round(width*scale)),resizeHeight:Math.max(1,Math.round(height*scale)),resizeQuality:'high'});try{const canvas=new OffscreenCanvas(bitmap.width,bitmap.height);canvas.getContext('2d').drawImage(bitmap,0,0);return Array.from(new Uint8Array(await(await canvas.convertToBlob({type:'image/jpeg',quality:.85})).arrayBuffer()))}finally{bitmap.close()}})()`
+
+function electronHost(): NativeHost {
   return {
-    external: (url) => shell.openExternal(url),
-    choose: async (kind, initialPath) => {
+    version: () => app.getVersion(),
+    languages: () => app.getPreferredSystemLanguages(),
+    chooseFolder: async ({ title, defaultPath, create }) => {
       const result = await dialog.showOpenDialog(win!, {
-        defaultPath: initialPath,
-        properties: [kind === 'folder' ? 'openDirectory' : 'openFile'],
-        ...(['folder', 'file'].includes(kind)
-          ? {}
-          : {
-              filters: [
-                {
-                  name: nt(kind === 'subtitle' ? '字幕' : '程式'),
-                  extensions:
-                    kind === 'game'
-                      ? ['exe', 'swf']
-                      : kind === 'exe'
-                        ? ['exe']
-                        : ['srt', 'vtt', 'ass', 'ssa'],
-                },
-              ],
-            }),
+        ...(title ? { title } : {}),
+        defaultPath,
+        properties: create ? ['openDirectory', 'createDirectory'] : ['openDirectory'],
       })
       return result.canceled ? undefined : result.filePaths[0]
     },
-    open: async (file) => {
-      const error = await shell.openPath(file)
-      if (error) throw new Error(error)
+    chooseFile: async ({ defaultPath, filters }) => {
+      const result = await dialog.showOpenDialog(win!, {
+        defaultPath,
+        properties: ['openFile'],
+        ...(filters ? { filters } : {}),
+      })
+      return result.canceled ? undefined : result.filePaths[0]
     },
+    writeClipboard: (text) => clipboard.writeText(text),
+    openPath: (file) => shell.openPath(file),
     reveal: (file) => shell.showItemInFolder(file),
-    launch: (file, args, onExit) =>
-      new Promise<void>((resolve, reject) => {
-        const child = spawn(file, args, {
-          cwd: path.dirname(file),
-          shell: false,
-          detached: true,
-          stdio: 'ignore',
-          windowsHide: false,
-        })
-        child.once('error', reject)
-        child.once('spawn', () => {
-          // R-308: only this process is followed; if M:orph closes first, the session is not counted.
-          const started = Date.now()
-          if (onExit) child.once('exit', () => onExit(started, Date.now()))
-          child.unref()
-          resolve()
-        })
-      }),
+    openExternal: (url) => shell.openExternal(url),
     protocolReady: (scheme) => !!app.getApplicationNameForProtocol(scheme + '://'),
-    localeEmulator: () => workspace.localeEmulatorPath(),
-    setLocaleEmulator: async (file) => {
-      await workspace.setLocaleEmulator(file)
-    },
-    sourceLanguages: () => workspace.sourceLanguages(),
-    subtitleProgress: (progress) => win?.webContents.send('explorer:subtitleProgress', progress),
-    flashPlayer: () => workspace.flashPlayerPath(),
-    setFlashPlayer: async (file) => {
-      await workspace.setFlashPlayer(file)
-    },
-    videoPlayer: () => workspace.videoPlayerPath(),
-    setVideoPlayer: async (file) => {
-      await workspace.setVideoPlayer(file)
-    },
-    keyStore: new KeyStore(userData, {
+    cipher: {
       // Linux without a keyring falls back to plain text; keys are not stored then.
       available: () =>
         safeStorage.isEncryptionAvailable() &&
@@ -208,107 +158,38 @@ function createDesktopOperations(userData: string): DesktopOperations {
           safeStorage.getSelectedStorageBackend?.() !== 'basic_text'),
       encrypt: (text) => safeStorage.encryptString(text),
       decrypt: (data) => safeStorage.decryptString(data),
-    }),
-    played: (folderId, started, ended) => {
-      void workspace.recordPlay(folderId, started, ended).catch(() => {})
     },
-    thumbnail: async (file, mime, url) => {
-      if (mime?.startsWith('video/')) {
-        // A box, not a fixed size: the shell keeps the aspect ratio. 160x90 looked blurry in tiles.
-        const image = await nativeImage.createThumbnailFromPath(file, {
-          width: 480,
-          height: 480,
-        })
-        if (image.isEmpty()) throw new Error('無影片縮圖')
-        return image.toJPEG(85)
-      }
-      // R-518: pictures are decoded here with sharp from the checked file; an audio file's embedded cover, BMP,
-      // ICO and files sharp cannot read still go to the window below.
-      if (url?.startsWith('media://file/') && mime && SHARP_TYPES.has(mime)) {
-        try {
-          return await decodeThumbnail(file)
-        } catch {
-          // The window decoder below tries the same file.
-        }
-      }
-      if (
-        !win ||
-        win.isDestroyed() ||
-        !isTrustedOrigin(win.webContents.getURL()) ||
-        !(url?.startsWith('media://file/') || url?.startsWith('media://audio-cover/'))
-      ) {
+    videoThumbnail: async (file) => {
+      const image = await nativeImage.createThumbnailFromPath(file, { width: 480, height: 480 })
+      if (image.isEmpty()) throw new Error('無影片縮圖')
+      return image.toJPEG(85)
+    },
+    decodeImage: async (url) => {
+      if (!win || win.isDestroyed() || !isTrustedOrigin(win.webContents.getURL())) {
         throw new Error('圖片解碼器尚未就緒')
       }
       // Decode asynchronously from the already-scoped stream. No original image
       // buffer/base64 crosses IPC, and full bitmap decoding stays off main.
       // R-498: the picture's size is read first (loading an <img> reads the header, it does not draw), so it is
       // scaled once, with high quality, to THUMB_EDGE on its longer side; never enlarged.
-      const bytes = await win.webContents.executeJavaScript(
-        // i18n-ignore: script source run in the hidden window; its two messages have their own keys
-        `(async()=>{const response=await fetch(${JSON.stringify(url)});if(!response.ok)throw new Error('找不到圖片來源');const blob=await response.blob(),link=URL.createObjectURL(blob);let width=0,height=0;try{const image=new Image();image.src=link;await new Promise((done)=>{image.onload=image.onerror=done});width=image.naturalWidth;height=image.naturalHeight}finally{URL.revokeObjectURL(link)}if(!width||!height)throw new DOMException('undecodable','EncodingError');if(width*height>100000000)throw new Error('圖片尺寸過大');const scale=Math.min(1,${THUMB_EDGE}/Math.max(width,height));const bitmap=await createImageBitmap(blob,{resizeWidth:Math.max(1,Math.round(width*scale)),resizeHeight:Math.max(1,Math.round(height*scale)),resizeQuality:'high'});try{const canvas=new OffscreenCanvas(bitmap.width,bitmap.height);canvas.getContext('2d').drawImage(bitmap,0,0);return Array.from(new Uint8Array(await(await canvas.convertToBlob({type:'image/jpeg',quality:.85})).arrayBuffer()))}finally{bitmap.close()}})()`
-      )
+      const bytes = await win.webContents.executeJavaScript(decodeImageScript(url))
       return Buffer.from(bytes)
     },
+    fileResponse: (file) => net.fetch(pathToFileURL(file).toString()),
+    send: (channel, payload) => win?.webContents.send(channel, payload),
   }
 }
 
-function registerIpcHandlers(
-  explorer: Explorer,
-  dispatch: ReturnType<typeof libraryDispatcher>,
-  startupError: string,
-  projectIds: () => string[]
-): void {
-  ipcMain.handle('explorer:request', async (event, request: unknown) => {
-    assertTrustedSender(event)
-    if (!isExplorerRequest(request)) throw new Error('無效的操作')
-    pendingRequests++
-    try {
-      // R-418: a name search only asks websites; it needs neither the library nor the explorer.
-      if (request.action === 'metadataSearch') {
-        return await searchSources(request.query, fetch, workspace.sourceLanguages(), {
-          sources: request.sources,
-          keyFor: (site) => explorer.desktop.keyStore?.get(site) ?? Promise.resolve(undefined),
-        })
-      }
-      return await library.run(() => explorer.request(request))
-    } finally {
-      requestEnded()
-    }
-  })
-
-  ipcMain.handle('explorer:subtitleDrop', async (event, rowId: unknown, file: unknown) => {
-    assertTrustedSender(event)
-    if (!ref(rowId) || !ref(file)) throw new Error('無效的操作')
-    pendingRequests++
-    try {
-      return await library.run(() => explorer.droppedSubtitle(rowId, file))
-    } finally {
-      requestEnded()
-    }
-  })
-
-  ipcMain.handle('workspace:read', async (event) => {
-    assertTrustedSender(event)
-    pendingRequests++
-    try {
-      return await workspace.read(projectIds())
-    } finally {
-      requestEnded()
-    }
-  })
-
-  ipcMain.handle('workspace:update', async (event, command: unknown) => {
-    assertTrustedSender(event)
-    if (!isWorkspaceCommand(command)) throw new Error('無效的操作')
-    pendingRequests++
-    try {
-      const state = await workspace.update(command, projectIds())
-      nativeLocale = state.prefs.locale ?? 'zh-TW'
-      return state
-    } finally {
-      requestEnded()
-    }
-  })
+function registerIpcHandlers(backend: Backend): void {
+  for (const [channel, handle] of Object.entries(backend.channels) as [
+    Channel,
+    Backend['channels'][Channel],
+  ][]) {
+    ipcMain.handle(channel, (event, ...args: unknown[]) => {
+      assertTrustedSender(event)
+      return handle(...args)
+    })
+  }
 
   ipcMain.handle('window:action', (event, action: WindowAction) => {
     assertTrustedSender(event)
@@ -327,40 +208,9 @@ function registerIpcHandlers(
     if (action === 'close') win!.close()
     return state
   })
-
-  ipcMain.handle('library:request', async (event, request: unknown) => {
-    assertTrustedSender(event)
-    if (!isLibraryRequest(request)) throw new Error('無效的操作')
-    if (request.action === 'cancelScan') {
-      library.cancelScan()
-      return { snapshot: library.snapshot() }
-    }
-    if (request.action === 'snapshot' && startupError) {
-      return {
-        snapshot: library.snapshot(),
-        notice: { level: 'error', message: startupError },
-      } satisfies Response
-    }
-    // A scan started after the close would reset the cancellation and keep the window open.
-    if (request.action === 'scan' && closeWhenIdle) return { snapshot: library.snapshot() }
-    const scan = request.action === 'scan'
-    pendingRequests++
-    if (scan) pendingScans++
-    try {
-      // A scan still queued when the close came would clear the cancellation as it starts: skip it.
-      return await library.run(() =>
-        scan && closeWhenIdle
-          ? Promise.resolve<Response>({ snapshot: library.snapshot() })
-          : dispatch(request)
-      )
-    } finally {
-      if (scan) pendingScans--
-      requestEnded()
-    }
-  })
 }
 
-function registerProtocols(explorer: Explorer): void {
+function registerProtocols(backend: Backend): void {
   protocol.handle('app', async (request) => {
     try {
       const url = new URL(request.url)
@@ -377,40 +227,14 @@ function registerProtocols(explorer: Explorer): void {
     try {
       const url = new URL(request.url)
       const parts = url.pathname.split('/').filter(Boolean)
-      if (url.hostname === 'audio-cover' && parts.length === 2) {
-        const response = await explorer.audioCover(parts[0], parts[1], request.signal)
+      const response = await backend.media(url.hostname, parts, request)
+      if (['audio-cover', 'file', 'thumb', 'cover', 'nth'].includes(url.hostname)) {
         response.headers.set('Access-Control-Allow-Origin', allowedRendererOrigin())
-        return response
       }
-      if (['file', 'thumb'].includes(url.hostname) && parts.length === 2) {
-        const response = await explorer.stream(
-          parts[0],
-          parts[1],
-          request,
-          url.hostname === 'thumb'
-        )
-        response.headers.set('Access-Control-Allow-Origin', allowedRendererOrigin())
+      if (['file', 'thumb'].includes(url.hostname)) {
         response.headers.set('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges')
-        return response
       }
-      if (url.hostname === 'cover' && parts.length === 1) {
-        const response = await explorer.folderCover(parts[0], request)
-        response.headers.set('Access-Control-Allow-Origin', allowedRendererOrigin())
-        return response
-      }
-      if (url.hostname === 'nth' && parts.length === 2) {
-        const response = await explorer.nthImage(parts[0], Number(parts[1]), request)
-        response.headers.set('Access-Control-Allow-Origin', allowedRendererOrigin())
-        return response
-      }
-      if (url.hostname === 'archive' && parts.length === 4) {
-        return explorer.archiveStream(parts[0], parts[1], parts[2], parts[3])
-      }
-      if (url.hostname !== 'asset' || parts.length !== 2) {
-        return new Response(null, { status: 403 })
-      }
-      const asset = await library.asset(parts[0], parts[1])
-      return net.fetch(pathToFileURL(asset.file).toString())
+      return response
     } catch {
       return new Response(null, { status: 404 })
     }
@@ -480,19 +304,10 @@ function createMainWindow(): BrowserWindow {
   contents.setWindowOpenHandler(() => ({ action: 'deny' }))
 
   browserWindow.on('close', (event) => {
-    if (!pendingRequests) {
-      // The page may still keep the window open for unsaved changes; a later close starts over.
-      closeWhenIdle = false
-      return
-    }
+    const decision = backend!.closeRequest()
+    if (decision === 'close') return
     event.preventDefault()
-    if (closeWhenIdle) return
-    if (pendingScans) {
-      // R-618: stop the scan, let writes already under way and queued requests end, then close.
-      closeWhenIdle = true
-      library.cancelScan()
-      return
-    }
+    if (decision === 'wait') return
     dialog.showMessageBoxSync(browserWindow, {
       type: 'info',
       message: nt('操作仍在進行'),
@@ -502,7 +317,7 @@ function createMainWindow(): BrowserWindow {
   })
 
   contents.on('will-prevent-unload', (event) => {
-    if (pendingRequests) return
+    if (backend!.busy()) return
     const choice = dialog.showMessageBoxSync(browserWindow, {
       type: 'question',
       message: nt('要放棄尚未保存的變更嗎？'),
@@ -572,38 +387,14 @@ function createMainWindow(): BrowserWindow {
 }
 
 async function bootstrap(): Promise<void> {
-  const userData = app.getPath('userData')
-  library = new Library(userData, (progress) => win?.webContents.send('library:progress', progress))
-
-  let startupError = ''
-  try {
-    await library.init()
-  } catch (error) {
-    startupError = String(error)
-    console.error(error)
-  }
-
-  workspace = new WorkspaceStore(
-    userData,
-    process.env.MEDIA_VIEWER_TEST_DATA ? ['zh-TW'] : app.getPreferredSystemLanguages()
-  )
-  await workspace.init()
-
-  const dispatch = libraryDispatcher({
-    library,
-    workspace,
-    window: () => win!,
-    text: nt,
+  backend = await startBackend(app.getPath('userData'), electronHost(), {
+    testData: !!process.env.MEDIA_VIEWER_TEST_DATA,
   })
-  const projectIds = () => library.snapshot().projects.map((link) => link.projectId)
-  nativeLocale = (await workspace.read(projectIds())).prefs.locale ?? 'zh-TW'
+  const ready = backend
+  app.on('will-quit', () => ready.close())
 
-  const explorer = new Explorer(library, userData, createDesktopOperations(userData))
-  warmHiddenHelper()
-  app.on('will-quit', () => explorer.close())
-
-  registerIpcHandlers(explorer, dispatch, startupError, projectIds)
-  registerProtocols(explorer)
+  registerIpcHandlers(ready)
+  registerProtocols(ready)
 
   win = createMainWindow()
   await win.loadURL(devUrl ?? 'app://ui/index.html')
