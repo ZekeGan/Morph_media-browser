@@ -105,9 +105,14 @@ function main() {
   }
 
   // 3. Docs naming files that no longer exist.
-  const docs = ['CLAUDE.md', 'README.md', 'README.zh-TW.md', 'README.ja.md', ...specs].filter((f) =>
-    fs.existsSync(path.join(root, f))
-  )
+  const docs = [
+    'CLAUDE.md',
+    'README.md',
+    'docs/guides/README.zh-TW.md',
+    'docs/guides/README.zh-CN.md',
+    'docs/guides/README.ja.md',
+    ...specs,
+  ].filter((f) => fs.existsSync(path.join(root, f)))
   for (const file of docs.filter((f) => f !== 'docs/DECISIONS.md')) {
     for (const match of read(file).matchAll(
       /`((?:src|electron|shared|tests|scripts)\/[\w./-]+\.\w+)`/g

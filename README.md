@@ -1,115 +1,86 @@
-<h1 align="center">
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/morph-mark-dark.svg">
     <img src="docs/brand/morph-mark-light.svg" alt="M:orph" width="96">
   </picture>
-  <br>
-  M:orph
-</h1>
-
-<p align="center"><strong>Media Browser</strong><br><em>The same collection, shown a different way.</em></p>
-
-<p align="center">
-  English · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a>
 </p>
 
-**M:orph** is a Windows-first **local media collection browser**.
-
-If you keep manga, novels, photo albums, music, videos, or games directly in folders on your computer, M:orph lets you add covers, tags, and ratings—and design your own browsing interface—**without moving or renaming any of your original files**.
-
 <p align="center">
-  <img src="docs/images/01-main-card.png" width="840" alt="M:orph dark theme card mode main window">
+  English · <a href="docs/guides/README.zh-TW.md">繁體中文</a> · <a href="docs/guides/README.zh-CN.md">简体中文</a> · <a href="docs/guides/README.ja.md">日本語</a>
 </p>
 
----
+**Browse your local folders in a layout you pick, without moving your files.**
 
-## Core Features
+M:orph is a local folder browser for Windows. Keep your manga, novels, photo albums, music, videos, or games right in their original folders. Add covers, tags, and ratings, and arrange the card layout however you like, with no renaming or reorganizing required.
 
-### 1. Three browsing modes for the same collection
-Switch freely between **Card** (cover browsing / masonry), **Table** (sortable columns and side-by-side comparison), and **Tree** (folder hierarchy), or switch to a flat **File Overview**. Each project remembers its own filters, sort order, and view preferences.
+## Features
+
+- **Switch views**: Browse the same collection as cards, a table, or a folder tree. Each project keeps its own filters and sort order.
+- **Custom card layouts**: Drag covers, titles, tags, and ratings onto the canvas and preview them with your actual folders.
+- **View and launch inside the app**: Open images, manga, novels, music, and subtitled videos directly, or set up how games launch (including Locale Emulator and Flash).
+- **Fetch metadata only when you ask**: Search by title or paste a URL, preview the result, and import only the fields you want without overwriting the rest.
+- **Three themes and five languages**: Ships with Dark, Frosted Glass, and Paper & Ink themes, plus English, Traditional Chinese, Simplified Chinese, Japanese, and Spanish.
+
+## Demos
+
+The UI is shown in English below. You can switch languages in Settings.
+
+### Arrange your own card layout
+
+Open the layout editor → drag in a cover or field → preview with real data and save.
+
+![Card layout editor demo](docs/images/demo-editor.gif)
+
+### Browse the same collection in different views
+
+Card → Table → Tree, then click an item to preview it.
+
+![Switching between Card, Table, and Tree views and previewing a folder](docs/images/demo-views.gif)
+
+## Screenshots
 
 <table>
   <tr>
-    <td align="center"><img src="docs/images/02-table.png" alt="Table mode"><br>Table</td>
-    <td align="center"><img src="docs/images/03-tree.png" alt="Tree mode"><br>Tree</td>
+    <td width="33%" align="center"><img src="docs/images/01-main-card.png" alt="Card view"><br><sub><b>Card view</b></sub></td>
+    <td width="33%" align="center"><img src="docs/images/02-table.png" alt="Table view"><br><sub><b>Table view</b></sub></td>
+    <td width="33%" align="center"><img src="docs/images/03-tree.png" alt="Tree view"><br><sub><b>Tree view</b></sub></td>
   </tr>
 </table>
-
-### 2. Design your own layout: drag-and-drop card editor
-Drag covers, titles, tags, ratings, or launch buttons from the palette, start from built-in presets, and preview live with real data from your collection. Supports **multi-source fallback field groups**—for example, show the Steam title first, then fall back to DLsite or your manual title when missing.
-
-<p align="center">
-  <img src="docs/images/04-editor.png" width="840" alt="M:orph visual layout editor">
-</p>
-
-### 3. Browse, read, play, and launch games in one place
-No app-switching needed: read manga and webtoons (including direct CBZ/CBR/ZIP/7z archive reading), read horizontal or vertical novels (TXT/EPUB), play music albums with a persistent bottom player and cross-project queue, watch videos with external or embedded subtitles, and launch games with custom actions, Locale Emulator, or Flash. Detected game root folders are automatically protected so M:orph never writes inside them.
-
-### 4. Fill in metadata from websites, stored right with your folders
-Search by title or paste a URL to preview and selectively import fields from **Steam, DLsite, VNDB, Bangumi, AniList, E-Hentai / ExHentai, Hitomi, Pixiv, MusicBrainz, Open Library, and Wikimedia Commons** (connects only when you ask). All collection info is saved in a hidden `.morph` directory inside each folder (backward-compatible with legacy `.media-viewer` with automatic migration), so moving drives or switching PCs restores everything intact. Missing roots, duplicate IDs, and damaged records can be inspected and recovered from **Problems & Recovery** in the status bar.
-
-### 5. Three themes × five languages × narrow-window adaptive layout
-Includes **Dark**, **Frosted Glass**, and **Warm Paper** themes in five languages (Traditional Chinese, Simplified Chinese, English, Japanese, and Spanish) applied immediately on selection. Toolbars and detail panels automatically collapse on narrow windows without crowding your content.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/images/06-theme-glass.png" alt="Frosted glass theme"><br>Frosted Glass</td>
-    <td align="center"><img src="docs/images/07-theme-paper.png" alt="Warm paper theme"><br>Warm Paper</td>
-    <td align="center"><img src="docs/images/08-narrow.png" alt="900px narrow window"><br>900px Narrow</td>
+    <td width="50%" align="center"><img src="docs/images/06-theme-glass.png" alt="Frosted Glass theme"><br><sub><b>Frosted Glass</b></sub></td>
+    <td width="50%" align="center"><img src="docs/images/07-theme-paper.png" alt="Paper and Ink theme"><br><sub><b>Paper &amp; Ink</b></sub></td>
   </tr>
 </table>
 
----
+## Getting started
 
-## Download & Quick Start
+1. Download the Windows **Installer** (`Morph-Setup-*.exe`, no admin rights needed) or **Portable** build (`Morph-Portable-*.exe`, double-click to run) from [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases). If Windows SmartScreen shows up on first launch, click **More info → Run anyway**.
+2. Click **New project** in the bottom-left and choose your collection folder.
+3. Start browsing, or open the layout editor from the toolbar to adjust how cards look.
 
-> **New to M:orph? Start here: [5-Minute User Guide](docs/guides/USER_GUIDE.md)**
+For full walkthroughs, data locations, backups, and recovery, see the [5-Minute User Guide](docs/guides/USER_GUIDE.md).
 
-Download the Windows builds from [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) (currently **0.44 Beta**):
+## Three promises
 
-| Build | Description |
-| :--- | :--- |
-| **Installer** `Morph-Setup-*.exe` | Installs for the current user; no administrator privileges required. |
-| **Portable** `Morph-Portable-*.exe` | Double-click to run immediately; great for trying out M:orph. |
+1. **Your original files stay untouched.** M:orph never moves, renames, or deletes your folders or files on its own.
+2. **No writing inside game folders.** Detected game root directories are skipped automatically, so no `.morph` folder or extra files are created inside them.
+3. **Metadata stays with your folders, offline by default.** Covers and tags live inside a hidden `.morph` directory in each folder, so if you move a folder to another drive, your metadata moves with it. M:orph only goes online when you actively search a site or import an image.
 
-Beta builds are not code-signed yet. If Windows SmartScreen appears on first launch, click **More info → Run anyway**.
+## What is supported
 
----
+- **Windows x64** only for now. macOS and Linux builds are not available yet.
+- The built-in viewer handles standard image, audio, and video formats, plus CBZ/CBR/ZIP/7z archives, TXT/EPUB, PDF, and Markdown. Videos with unsupported codecs can be opened in an external player.
+- Metadata sources: Steam, DLsite, VNDB, Bangumi, AniList, E-Hentai/ExHentai, Hitomi, Pixiv, MusicBrainz, Open Library, and Wikimedia Commons (a source may stop working temporarily if a site changes its layout, blocks a region, or requires an API key).
 
-## Build from Source
+## License
 
-Requirements: **Node.js 24+**, **pnpm 10+** (Windows-first).
+[GNU GPL v3 or later](LICENSE), Copyright © 2024–2026 Zeke Gan.
 
-```bash
-git clone https://github.com/ZekeGan/Morph_media-browser.git
-cd Morph_media-browser
-pnpm install
-pnpm dev
-```
-
-### Common Commands
-
-| Command | Purpose |
-| :--- | :--- |
-| `pnpm dev` | Start Electron + Vite dev mode with hot reload |
-| `pnpm build` | Type-check (`tsc --noEmit`) + build `out/` |
-| `pnpm test` | Run all unit tests in parallel with Node 24 (`tests/*.test.ts`) |
-| `pnpm test:ui:smoke` | Run the 6 core Electron UI smoke tests (~45s) |
-| `pnpm test:ui:changed` | Run only the UI tests mapped to current changes |
-| `pnpm check:static` | Static checks (UI names, i18n coverage, layer boundaries, area registry, doc links) |
-| `pnpm dist` | Build and package Windows installer & portable builds to `release/` |
-
-### Repository Map
-
-- `src/`: React UI (`browse/`, `panel/`, `editor/`, `reader/`, `novel/`, `media/`, `game/`, `settings/`, `storage/`)
-- `electron/`: Main process, folder scanning, SQLite index, and website metadata sources (`sources/`)
-- `shared/`: Shared data models, validation, schema upgrades, and search query syntax
-- `src/i18n/messages.json`: Five-language UI dictionary (lazy-loaded per locale at build time)
-- `docs/areas.json`: Feature area and test registry (update when adding or moving source/test files)
-
-Tech stack: Electron, React 19, Vite 8, TypeScript, Mantine 8, Node SQLite, Playwright. See [CONTRIBUTING.md](CONTRIBUTING.md), [CLAUDE.md](CLAUDE.md), and [Architecture](docs/architecture/ARCHITECTURE.md) for development guidelines and internals.
-
----
+- ✅ Free to use, modify, and share.
+- ✅ If you distribute modified versions, you must publish their source code under the same license.
+- ❌ The "M:orph" name and logo are not covered by this license. See [TRADEMARK.md](TRADEMARK.md) and [NOTICE.md](NOTICE.md).
 
 ## Code Signing Policy
 
@@ -121,10 +92,12 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
   - Approvers (each signing request is approved by hand): [Zeke Gan](https://github.com/ZekeGan)
 - **Privacy policy**: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. M:orph contacts a website only when you search or import information from it (for example a name search, or adding a cover from a URL); there is no telemetry and no automatic update check.
 
----
+## Reporting issues
 
-## Status & License
+For bugs or suggestions, open an issue on [GitHub Issues](https://github.com/ZekeGan/Morph_media-browser/issues) with your M:orph version, Windows version, steps to reproduce, and screenshots. Hide personal folder paths, and do not upload private collections or unauthorized files. For security vulnerabilities, report them privately following [SECURITY.md](SECURITY.md).
 
-- **Status**: **0.44 Beta** (see [CHANGELOG.md](CHANGELOG.md) and [WORK_ITEMS.md](docs/WORK_ITEMS.md)) · **Human-led, AI-built**
-- **Docs**: [User Guide](docs/guides/USER_GUIDE.md) · [Documentation Index](docs/README.md) · [Security Policy](SECURITY.md)
-- **License**: Copyright (C) 2024–2026 **Zeke Gan** ([GitHub](https://github.com/ZekeGan)). Released under the **GNU GPL v3 or later**: free to use, modify, and share. The name "M:orph" and the logo are not part of that grant, see [TRADEMARK.md](TRADEMARK.md) and [NOTICE.md](NOTICE.md).
+## Project status
+
+The current version is **0.44.0-beta.1** (public beta, before 1.0). Keep a backup, or use the built-in backup tool, before trying it out. The author leads product direction, requirements, and final review, with AI assisting on implementation.
+
+[Changelog](CHANGELOG.md) · [User guide](docs/guides/USER_GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Developer docs](docs/README.md)

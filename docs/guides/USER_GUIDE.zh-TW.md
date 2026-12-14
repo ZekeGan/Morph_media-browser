@@ -30,12 +30,9 @@
 - **批量標記**：多選資料夾後，頂部會出現批次列可一次指定資料夾類型。
 - **快速搜尋（`Ctrl+K`）**：空格＝同時符合，`~`＝任一符合，`-`＝排除，引號包住含空白詞彙（如 `folder_name:"中文 名稱"`），支援數值／日期比較與儲存常用搜尋。
 
-<table>
-  <tr>
-    <td align="center"><img src="../images/01-main-card.png" alt="卡片模式主畫面"><br>卡片模式主畫面</td>
-    <td align="center"><img src="../images/08-narrow.png" alt="900px 窄視窗瀏覽"><br>900px 窄視窗模式</td>
-  </tr>
-</table>
+<p align="center">
+  <img src="../images/01-main-card.png" width="760" alt="卡片模式主畫面">
+</p>
 
 ### 步驟 4：設計專屬卡片版面
 1. 點工具列版面名稱旁的選單 →「**編輯目前版面**」（或進「**版面配置…**」管理多套版面、套用預設範本）。

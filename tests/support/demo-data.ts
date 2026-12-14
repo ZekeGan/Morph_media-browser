@@ -88,12 +88,12 @@ export function cover(seed: number, width = 360, height = 500) {
   })
 }
 
-const manga = ['月光花園', '紙燈籠', '鐵皮機器人日記', '雨天的圖書館']
-const albums = ['春日散步', '海邊黃昏', '老街相簿', '山中小屋']
-const games = ['星塵列車', '迷霧鎮', '琥珀城堡']
+const manga = ['Moonlit Garden', 'Paper Lanterns', 'Tin Robot Diary', 'Rainy Library']
+const albums = ['Spring Walk', 'Seaside Dusk', 'Old Town Album', 'Mountain Cabin']
+const games = ['Stardust Train', 'Misty Town', 'Amber Castle']
 
 export async function buildDemoLibrary(dir: string) {
-  const media = path.join(dir, '示範收藏')
+  const media = path.join(dir, 'Sample Collection')
   let seed = 0
   const make = async (name: string, files: number, game = false) => {
     const folder = path.join(media, name)
@@ -115,15 +115,15 @@ export async function buildDemoLibrary(dir: string) {
 
 // Tags, rating and status shown on the cards.
 export const demoDetails: Record<string, { tags: string[]; score: number; status: string }> = {
-  月光花園: { tags: ['奇幻', '短篇'], score: 5, status: '已完成' },
-  紙燈籠: { tags: ['日常', '溫馨'], score: 4, status: '進行中' },
-  鐵皮機器人日記: { tags: ['科幻', '搞笑'], score: 4, status: '想看' },
-  雨天的圖書館: { tags: ['日常', '推理'], score: 5, status: '進行中' },
-  春日散步: { tags: ['風景', '春天'], score: 4, status: '已完成' },
-  海邊黃昏: { tags: ['風景', '海'], score: 5, status: '已完成' },
-  老街相簿: { tags: ['街景', '懷舊'], score: 3, status: '想看' },
-  山中小屋: { tags: ['風景', '旅行'], score: 4, status: '進行中' },
-  星塵列車: { tags: ['冒險', '劇情'], score: 5, status: '進行中' },
-  迷霧鎮: { tags: ['推理', '恐怖'], score: 4, status: '想看' },
-  琥珀城堡: { tags: ['奇幻', '解謎'], score: 3, status: '已完成' },
+  'Moonlit Garden': { tags: ['Fantasy', 'Short'], score: 5, status: 'Done' },
+  'Paper Lanterns': { tags: ['Slice of Life', 'Cozy'], score: 4, status: 'In Progress' },
+  'Tin Robot Diary': { tags: ['Sci-Fi', 'Comedy'], score: 4, status: 'Plan to Read' },
+  'Rainy Library': { tags: ['Slice of Life', 'Mystery'], score: 5, status: 'In Progress' },
+  'Spring Walk': { tags: ['Landscape', 'Spring'], score: 4, status: 'Done' },
+  'Seaside Dusk': { tags: ['Landscape', 'Ocean'], score: 5, status: 'Done' },
+  'Old Town Album': { tags: ['Street', 'Retro'], score: 3, status: 'Plan to Read' },
+  'Mountain Cabin': { tags: ['Landscape', 'Travel'], score: 4, status: 'In Progress' },
+  'Stardust Train': { tags: ['Adventure', 'Story'], score: 5, status: 'In Progress' },
+  'Misty Town': { tags: ['Mystery', 'Horror'], score: 4, status: 'Plan to Read' },
+  'Amber Castle': { tags: ['Fantasy', 'Puzzle'], score: 3, status: 'Done' },
 }
