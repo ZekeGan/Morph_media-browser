@@ -19,7 +19,6 @@ M:orph is a local folder browser for Windows. Keep your manga, novels, photo alb
 - **Custom card layouts**: Drag covers, titles, tags, and ratings onto the canvas and preview them with your actual folders.
 - **View and launch inside the app**: Open images, manga, novels, music, and subtitled videos directly, or set up how games launch (including Locale Emulator and Flash).
 - **Fetch metadata only when you ask**: Search by title or paste a URL, preview the result, and import only the fields you want without overwriting the rest.
-- **Three themes and five languages**: Ships with Dark, Frosted Glass, and Paper & Ink themes, plus English, Traditional Chinese, Simplified Chinese, Japanese, and Spanish.
 
 ## Demos
 
@@ -56,7 +55,7 @@ Card → Table → Tree, then click an item to preview it.
 
 ## Getting started
 
-1. Download the Windows **Installer** (`Morph-Setup-*.exe`, no admin rights needed) or **Portable** build (`Morph-Portable-*.exe`, double-click to run) from [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases). If Windows SmartScreen shows up on first launch, click **More info → Run anyway**.
+1. Download the Windows **Installer** (no admin rights needed) or **Portable** build (double-click to run) from [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases). If Windows SmartScreen shows up on first launch, click **More info → Run anyway**.
 2. Click **New project** in the bottom-left and choose your collection folder.
 3. Start browsing, or open the layout editor from the toolbar to adjust how cards look.
 
@@ -71,8 +70,9 @@ For full walkthroughs, data locations, backups, and recovery, see the [5-Minute 
 ## What is supported
 
 - **Windows x64** only for now. macOS and Linux builds are not available yet.
+- Interface languages: English, Traditional Chinese, Simplified Chinese, Japanese, and Spanish.
 - The built-in viewer handles standard image, audio, and video formats, plus CBZ/CBR/ZIP/7z archives, TXT/EPUB, PDF, and Markdown. Videos with unsupported codecs can be opened in an external player.
-- Metadata sources: Steam, DLsite, VNDB, Bangumi, AniList, E-Hentai/ExHentai, Hitomi, Pixiv, MusicBrainz, Open Library, and Wikimedia Commons (a source may stop working temporarily if a site changes its layout, blocks a region, or requires an API key).
+- Metadata sources: Steam, DLsite, VNDB, Bangumi, AniList, E-Hentai/ExHentai, Hitomi, Pixiv, MusicBrainz, Open Library, and Wikimedia Commons (depending on each site's status or API key setup).
 
 ## License
 
@@ -82,22 +82,12 @@ For full walkthroughs, data locations, backups, and recovery, see the [5-Minute 
 - ✅ If you distribute modified versions, you must publish their source code under the same license.
 - ❌ The "M:orph" name and logo are not covered by this license. See [TRADEMARK.md](TRADEMARK.md) and [NOTICE.md](NOTICE.md).
 
-## Code Signing Policy
-
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). *(Application in progress: until it is approved, release builds are not signed.)*
-
-- **What is signed**: only the Windows installer and portable builds published on this repository's [Releases](https://github.com/ZekeGan/Morph_media-browser/releases) page. They are built from the tagged source by GitHub Actions ([release workflow](.github/workflows/release.yml)); builds made anywhere else are never signed. The bundled libarchive WebAssembly is built from pinned, checksummed sources by [its own workflow](.github/workflows/libarchive-wasm.yml).
-- **Team roles**:
-  - Committers and reviewers: [Zeke Gan](https://github.com/ZekeGan)
-  - Approvers (each signing request is approved by hand): [Zeke Gan](https://github.com/ZekeGan)
-- **Privacy policy**: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. M:orph contacts a website only when you search or import information from it (for example a name search, or adding a cover from a URL); there is no telemetry and no automatic update check.
-
 ## Reporting issues
 
 For bugs or suggestions, open an issue on [GitHub Issues](https://github.com/ZekeGan/Morph_media-browser/issues) with your M:orph version, Windows version, steps to reproduce, and screenshots. Hide personal folder paths, and do not upload private collections or unauthorized files. For security vulnerabilities, report them privately following [SECURITY.md](SECURITY.md).
 
 ## Project status
 
-The current version is **0.44.0-beta.1** (public beta, before 1.0). Keep a backup, or use the built-in backup tool, before trying it out. The author leads product direction, requirements, and final review, with AI assisting on implementation.
+Currently **0.44.0-beta.1** (beta). Keep a backup or use the built-in backup tool before trying it out. The author leads product direction, requirements, and final review, with AI assisting on implementation.
 
-[Changelog](CHANGELOG.md) · [User guide](docs/guides/USER_GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Developer docs](docs/README.md)
+[Changelog](CHANGELOG.md) · [User guide](docs/guides/USER_GUIDE.md) · [Developer docs](docs/README.md)

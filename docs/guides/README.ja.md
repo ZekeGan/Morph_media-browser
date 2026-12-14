@@ -19,7 +19,6 @@ M:orph は Windows 向けのローカルフォルダーブラウザーです。�
 - **カードレイアウトの編集**：表紙・タイトル・タグ・評価をキャンバスにドラッグして配置でき、自分のフォルダーのデータでそのままプレビューできます。
 - **アプリ内でそのまま開く**：画像やマンガ・小説の閲覧、音楽や字幕付き動画の再生ができます。ゲームの起動方法（Locale Emulator、Flash を含む）も設定できます。
 - **必要なときだけサイトから情報取得**：タイトル検索や URL 貼り付けで内容をプレビューし、既存の内容を丸ごと上書きせず欲しい項目だけ取り込めます。
-- **3 つのテーマと 5 言語**：ダーク・すりガラス・ペーパー＆オレンジの 3 テーマと、日本語・英語・繁体字中国語・簡体字中国語・スペイン語に対応しています。
 
 ## 操作デモ
 
@@ -56,7 +55,7 @@ M:orph は Windows 向けのローカルフォルダーブラウザーです。�
 
 ## はじめかた
 
-1. [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) から Windows 向けの**インストーラー版**（`Morph-Setup-*.exe`、管理者権限不要）または**ポータブル版**（`Morph-Portable-*.exe`、ダブルクリックで起動）をダウンロードします。初回起動時に Windows SmartScreen が出た場合は「詳細情報 → 実行」を選んでください。
+1. [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) から Windows 向けの**インストーラー版**（管理者権限不要）または**ポータブル版**（ダブルクリックで起動）をダウンロードします。初回起動時に Windows SmartScreen が出た場合は「詳細情報 → 実行」を選んでください。
 2. 左下の「プロジェクトを追加」からコレクションのフォルダーを選びます。
 3. そのまま閲覧できます。カードの見た目を変えたいときはツールバーからレイアウトエディターを開いてください。
 
@@ -71,8 +70,9 @@ M:orph は Windows 向けのローカルフォルダーブラウザーです。�
 ## 対応範囲
 
 - 現在は **Windows x64** のみ提供しています。macOS・Linux 向けパッケージはまだありません。
+- UI 言語：日本語、英語、繁体字中国語、簡体字中国語、スペイン語。
 - 画像、CBZ/CBR/ZIP/7z などの圧縮ファイル、TXT/EPUB、PDF、Markdown、一般的な音声・動画形式を内蔵ビューアーで扱えます。再生できないコーデックの動画は外部プレーヤーで開けます。
-- 情報取得対応サイト：Steam、DLsite、VNDB、Bangumi、AniList、E-Hentai/ExHentai、Hitomi、Pixiv、MusicBrainz、Open Library、Wikimedia Commons（各サイトの仕様変更・地域制限・API キー設定によっては一時的に取得できない場合があります）。
+- 情報取得対応サイト：Steam、DLsite、VNDB、Bangumi、AniList、E-Hentai/ExHentai、Hitomi、Pixiv、MusicBrainz、Open Library、Wikimedia Commons（各サイトの状況や API キー設定によります）。
 
 ## ライセンス
 
@@ -82,22 +82,12 @@ M:orph は Windows 向けのローカルフォルダーブラウザーです。�
 - ✅ 改変版を再配布する場合は、同じライセンスでソースコードを公開する必要があります。
 - ❌ 「M:orph」の名称とロゴはこの許諾に含まれません。詳細は [TRADEMARK.md](../../TRADEMARK.md) と [NOTICE.md](../../NOTICE.md) をご覧ください。
 
-## コード署名ポリシー
-
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).（申請中：承認されるまで、公開ファイルには署名がありません。）
-
-- **署名の対象**：このリポジトリの [Releases](https://github.com/ZekeGan/Morph_media-browser/releases) で公開する Windows のインストーラー版とポータブル版だけです。これらはタグを付けたソースから GitHub Actions でビルドします（[リリースワークフロー](../../.github/workflows/release.yml)）。ほかの場所でビルドしたファイルには署名しません。同梱の libarchive WebAssembly は、バージョンを固定しハッシュを照合したソースから[別のワークフロー](../../.github/workflows/libarchive-wasm.yml)でビルドします。
-- **チームの役割**：
-  - コミットとレビュー：[Zeke Gan](https://github.com/ZekeGan)
-  - 承認（署名のたびに手動で承認）：[Zeke Gan](https://github.com/ZekeGan)
-- **プライバシーポリシー**：This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.（ユーザー、または本プログラムをインストール・操作する人が明示的に求めない限り、本プログラムは他のネットワークシステムに情報を送信しません。）M:orph がウェブサイトに接続するのは、情報を検索・取り込むとき（名前での検索や、URL からの表紙の追加など）だけです。テレメトリーや自動アップデート確認はありません。
-
 ## 不具合の報告
 
 不具合や提案は [GitHub Issues](https://github.com/ZekeGan/Morph_media-browser/issues) へお願いします。M:orph と Windows のバージョン、再現手順、スクリーンショットを添えてください。ユーザー名などが分かる個人パスは隠し、非公開コレクションや再配布権のないファイルは添付しないでください。セキュリティ上の問題は [SECURITY.md](../../SECURITY.md) に沿って非公開で報告してください。
 
 ## プロジェクトの状況
 
-現在のバージョンは **0.44.0-beta.1**（1.0 前の公開ベータ版）です。使い始める前に、ご自身でバックアップを取るか内蔵バックアップ機能を使うことをおすすめします。方針・仕様・最終確認は作者が主導し、実装は AI の補助で進めています。
+現在は **0.44.0-beta.1**（ベータ版）です。使い始める前に、ご自身でバックアップを取るか内蔵バックアップ機能を使うことをおすすめします。方針・仕様・最終確認は作者が主導し、実装は AI の補助で進めています。
 
-[変更履歴](../../CHANGELOG.md) · [ユーザーガイド](USER_GUIDE.ja.md) · [コントリビュート](../../CONTRIBUTING.md) · [開発ドキュメント](../README.md)
+[変更履歴](../../CHANGELOG.md) · [ユーザーガイド](USER_GUIDE.ja.md) · [開発ドキュメント](../README.md)
