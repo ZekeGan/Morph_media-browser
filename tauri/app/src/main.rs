@@ -17,6 +17,13 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 const ADAPTER: &str = include_str!("../adapter.js");
 
+// The dialog plugin replaces the page's alert() and confirm() with ones that answer later, so every
+// `if (confirm(...))` in the app would count as accepted at once. Registered before it, this keeps the browser's own.
+const KEEP_NATIVE_DIALOGS: &str = "for (const name of ['alert', 'confirm']) {
+  const native = window[name].bind(window)
+  Object.defineProperty(window, name, { get: () => native, set() {} })
+}";
+
 struct Sidecar {
     child: Mutex<Option<Child>>,
     stdin: native::Replies,
@@ -140,15 +147,6 @@ fn start_sidecar(app: &tauri::App, token: &str, media_token: &str) -> Result<(Si
         }
     });
     Ok((Sidecar { child: Mutex::new(Some(child)), stdin, ending }, ports))
-}
-
-#[tauri::command]
-fn toggle_devtools(window: tauri::WebviewWindow) {
-    if window.is_devtools_open() {
-        window.close_devtools();
-    } else {
-        window.open_devtools();
-    }
 }
 
 // The page received the close request: from here it may take as long as its dialogs do.
@@ -318,11 +316,15 @@ fn main() {
         }));
     }
     builder
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry>::new("native-dialogs").js_init_script(KEEP_NATIVE_DIALOGS).build(),
+        )
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        // Links are the app's business; the plugin would otherwise catch clicks on them in the page.
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(Mutex::new(Closing::default()))
-        .invoke_handler(tauri::generate_handler![toggle_devtools, close_seen, close_window])
+        .invoke_handler(tauri::generate_handler![close_seen, close_window])
         .setup(move |app| {
             let token = uuid::Uuid::new_v4().simple().to_string();
             let media_token = uuid::Uuid::new_v4().simple().to_string();

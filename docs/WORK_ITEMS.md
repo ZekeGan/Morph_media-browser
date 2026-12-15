@@ -14,7 +14,7 @@
 ## 待查收
 
 - **R-628** Tauri 第②步：Node 側車正式化，補齊試點缺的主程序功能 ｜大｜安全邊界｜無｜領域：core、game、media、metadata｜依賴：R-627
-  驗收：見回報的 30 秒清單：開啟 tauri/app/target/release/morph.exe（先關 Electron 版），看對話框、啟動遊戲、未保存提示、F12、拖標題列
+  驗收：見回報的 30 秒清單：開啟 tauri/app/target/release/morph.exe（先關 Electron 版），看對話框、啟動遊戲先問再開、按取消不會啟動、未保存提示、拖標題列
 
 ## 進行中
 

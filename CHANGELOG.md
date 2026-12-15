@@ -22,7 +22,8 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
-- Tauri version (branch `tauri-spike`, not released): the main-process code now runs the same way in Electron and in a Node sidecar (`electron/backend.ts`); the Tauri shell adds native dialogs, starting programs, encrypted website keys shared with the Electron version, video thumbnails, dropped subtitles, the unsaved-changes prompt, side mouse buttons and F12, and the two versions cannot open the same data at once (R-628).
+- F12 no longer opens the developer tools.
+- Tauri version (branch `tauri-spike`, not released): the main-process code now runs the same way in Electron and in a Node sidecar (`electron/backend.ts`); the Tauri shell adds native dialogs, starting programs, encrypted website keys shared with the Electron version, video thumbnails, dropped subtitles, the unsaved-changes prompt and side mouse buttons, and the two versions cannot open the same data at once (R-628).
 
 ## 0.44.0-beta.1 — 2026-12-10
 

@@ -192,16 +192,6 @@
   // The Electron version has no browser menu on right click.
   window.addEventListener('contextmenu', (event) => event.preventDefault())
 
-  window.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.key !== 'F12') return
-      event.preventDefault()
-      if (!event.repeat) void invoke('toggle_devtools')
-    },
-    true
-  )
-
   // Electron drags the frameless window by CSS -webkit-app-region; WebView2 needs startDragging().
   window.addEventListener('mousedown', (event) => {
     if (event.button !== 0) return

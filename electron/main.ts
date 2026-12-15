@@ -283,12 +283,6 @@ function createMainWindow(): BrowserWindow {
   })
 
   const contents = browserWindow.webContents
-  contents.on('before-input-event', (event, input) => {
-    if (input.key !== 'F12') return
-    event.preventDefault()
-    if (input.type === 'keyDown' && !input.isAutoRepeat) contents.toggleDevTools()
-  })
-
   const publishWindowState = () =>
     browserWindow.webContents.send('window:state', {
       maximized: browserWindow.isMaximized(),
