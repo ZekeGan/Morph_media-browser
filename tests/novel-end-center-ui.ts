@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { Library } from '../src/backend/library'
-import { closeApp, launchApp, reportFailure } from './support/app'
+import { closeApp, launchApp, reportFailure, resizeApp } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
 
 // R-428: the button that goes on at the end of a chapter sits in the middle of the page: the end card of paged
@@ -83,9 +83,7 @@ try {
     ['vertical', '直排'],
   ]
   for (const width of [1200, 900]) {
-    await app.evaluate(({ BrowserWindow }, size) => {
-      BrowserWindow.getAllWindows()[0].setSize(size, 820)
-    }, width)
+    await resizeApp(app, { width, height: 820 })
     await win.waitForTimeout(400)
     for (const [label, name] of modes) {
       await choose(name)

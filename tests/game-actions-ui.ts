@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { _electron as electron } from 'playwright-core'
 
 import { folderFile, projectFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { closeApp } from './support/app'
+import { chooseNext, closeApp, hostCalls, launchApp, resizeApp } from './support/app'
 
 const base = path.resolve('.test-output')
 await fs.mkdir(base, { recursive: true })
@@ -47,21 +46,9 @@ await library.create(album, {
 })
 let originalRecord = await fs.readFile(folderFile(game), 'utf8')
 const originalProject = await fs.readFile(projectFile(media, project.projectId), 'utf8')
-const env: Record<string, string> = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
 const errors: string[] = []
-page.on('pageerror', (error) => errors.push(error.message))
+const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 page.setDefaultTimeout(15000)
-await page.evaluate('window.__name=(target)=>target')
-await app.evaluate(({ dialog }) => {
-  dialog.showMessageBoxSync = () => 1
-})
 const button = (name: string) => page.getByRole('button', { name, exact: true })
 const idle = () =>
   page.waitForFunction(() => {
@@ -69,9 +56,7 @@ const idle = () =>
     return text.includes('就緒') || text.includes('未保存')
   })
 try {
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 1350, height: 900 })
-  )
+  await resizeApp(app, { width: 1350, height: 900 })
   await button('開啟專案 Game actions test').first().click()
   assert.equal(await page.locator('.game-content').count(), 0)
   await page.locator('.browse-main .folder-card').first().dblclick()
@@ -135,44 +120,25 @@ try {
   await drawer.getByRole('tab', { name: '資料', exact: true }).click()
   await drawer.getByRole('tab', { name: '遊戲操作', exact: true }).click()
   assert.ok((await args.inputValue()).includes('with spaces'))
-  await app.evaluate(({ dialog }) => {
-    ;(globalThis as unknown as { gamePicker: unknown[] }).gamePicker = []
-    dialog.showOpenDialog = (async (...params: unknown[]) => {
-      ;(globalThis as unknown as { gamePicker: unknown[] }).gamePicker.push(params.at(-1))
-      return { canceled: true, filePaths: [] }
-    }) as typeof dialog.showOpenDialog
-  })
+  await chooseNext(app, undefined)
   await drawer.getByRole('button', { name: '選檔', exact: true }).first().click()
   await idle()
-  const pickers = await app.evaluate(
-    () => (globalThis as unknown as { gamePicker: { defaultPath?: string }[] }).gamePicker
-  )
-  assert.equal(pickers[0].defaultPath, game)
+  const pickers = (await hostCalls(app)).filter(({ op }) => op === 'chooseFile')
+  assert.equal(pickers[0].args.defaultPath, game)
   assert.equal(await fs.readFile(folderFile(game), 'utf8'), originalRecord)
   assert.equal(await fs.readFile(projectFile(media, project.projectId), 'utf8'), originalProject)
   assert.ok((await args.inputValue()).includes('with spaces'))
   await drawer.getByRole('button', { name: '取消變更', exact: true }).click()
   // R-555: bind Game.exe, update args independently without re-picking, then clear target.
-  await app.evaluate(
-    ({ dialog }, exePath) => {
-      ;(globalThis as unknown as { gamePicker: unknown[] }).gamePicker = []
-      dialog.showOpenDialog = (async (...params: unknown[]) => {
-        ;(globalThis as unknown as { gamePicker: unknown[] }).gamePicker.push(params.at(-1))
-        return { canceled: false, filePaths: [exePath] }
-      }) as typeof dialog.showOpenDialog
-    },
-    path.join(game, 'Game.exe')
-  )
+  await chooseNext(app, path.join(game, 'Game.exe'))
   await drawer.getByRole('button', { name: '選檔', exact: true }).first().click()
   await idle()
   await args.fill('--fullscreen "save dir"')
   await drawer.getByRole('button', { name: '儲存參數', exact: true }).click()
   await idle()
   assert.equal(
-    await app.evaluate(
-      () => (globalThis as unknown as { gamePicker: unknown[] }).gamePicker.length
-    ),
-    1
+    (await hostCalls(app)).filter(({ op }) => op === 'chooseFile').length,
+    pickers.length + 1
   )
   assert.deepEqual(
     JSON.parse(await fs.readFile(folderFile(game), 'utf8')).details.targets['default-launch-game']
@@ -242,19 +208,13 @@ try {
   await drawer.getByRole('button', { name: '隱藏按鈕 Website', exact: true }).waitFor()
   await inRow(true)
   await page.screenshot({ path: path.join(screens, 'targets.png') })
-  await app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows()[0]
-    win.setMinimumSize(500, 400)
-    win.setBounds({ width: 620, height: 780 })
-  })
+  await resizeApp(app, { width: 620, height: 780 })
   await page.screenshot({ path: path.join(screens, 'narrow.png'), animations: 'disabled' })
   await page
     .locator('.folder-panel-dock-tabs')
     .getByRole('tab', { name: '內容', exact: true })
     .click()
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 1350, height: 900 })
-  )
+  await resizeApp(app, { width: 1350, height: 900 })
   await button('開啟專案 Image title test').first().click()
   await page.locator('.workspace-toolbar').getByText('檔案總覽', { exact: true }).click()
   await page.locator('.file-overview-item').filter({ hasText: imageName }).click()
@@ -271,17 +231,10 @@ try {
       .count(),
     1
   )
-  await app.evaluate(({ shell }) => {
-    ;(globalThis as unknown as { openedFolder?: string }).openedFolder = undefined
-    shell.openPath = async (file) => {
-      ;(globalThis as unknown as { openedFolder?: string }).openedFolder = file
-      return ''
-    }
-  })
   await heading.getByRole('button', { name: '開啟所在資料夾', exact: true }).click()
   await idle()
   assert.equal(
-    await app.evaluate(() => (globalThis as unknown as { openedFolder?: string }).openedFolder),
+    (await hostCalls(app)).filter(({ op }) => op === 'openPath').at(-1)?.args.path,
     album
   )
   assert.deepEqual(await fs.readFile(path.join(album, imageName)), pixel)
@@ -304,14 +257,5 @@ try {
   await page.screenshot({ path: path.join(screens, 'failure.png') }).catch(() => {})
   throw error
 } finally {
-  await app
-    .evaluate(({ BrowserWindow }) => {
-      for (const win of BrowserWindow.getAllWindows()) {
-        win.removeAllListeners('close')
-        win.webContents.removeAllListeners('will-prevent-unload')
-        win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-      }
-    })
-    .catch(() => {})
   await closeApp(app)
 }

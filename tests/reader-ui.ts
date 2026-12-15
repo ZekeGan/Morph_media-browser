@@ -3,10 +3,10 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { _electron as electron, type Locator } from 'playwright-core'
+import { type Locator } from 'playwright-core'
 
 import { Library } from '../src/backend/library'
-import { closeApp } from './support/app'
+import { closeApp, launchApp, maximizeApp, onTauri, resizeApp, windowBox } from './support/app'
 
 const base = path.resolve('.test-output')
 await fs.mkdir(base, { recursive: true })
@@ -45,18 +45,9 @@ await library.create(comic, {
   depth: { mode: 'through', level: 1 },
   scanAll: true,
 })
-const env = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
 const errors: string[] = []
+const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 page.setDefaultTimeout(12000)
-page.on('pageerror', (error) => errors.push(error.message))
-await page.evaluate('window.__name=(target)=>target')
 // The panel's thumbnails are drawn only near the view, so first and last on screen depend on how far the panel is
 // scrolled and how tall the layout above them is (R-469). A page is picked by its number: the panel is scrolled
 // down from the top a screen at a time until that page's thumbnail is drawn, then it is clicked.
@@ -101,13 +92,13 @@ const fit = async () =>
       (!info || Math.abs(info.getBoundingClientRect().top - box.bottom) < 1)
     )
   })
-const native = () =>
-  app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows()[0]
-    return { bounds: win.getBounds(), fullscreen: win.isFullScreen(), maximized: win.isMaximized() }
-  })
+const native = () => windowBox(app)
 const fullscreen = async (value: boolean) => {
   await page.waitForFunction((expected) => !!document.fullscreenElement === expected, value)
+  // The Tauri version's page size is emulated and does not follow its window to the full screen.
+  if (onTauri) {
+    await resizeApp(app, value ? { width: 1920, height: 1080 } : { width: 1000, height: 760 })
+  }
   await page.waitForTimeout(100)
 }
 const sameBounds = (
@@ -124,12 +115,7 @@ const sameBounds = (
 try {
   await page.getByRole('button', { name: '開啟專案 Reader test', exact: true }).first().click()
   await page.getByRole('button', { name: '切換詳情內容', exact: true }).click()
-  await app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows()[0]
-    win.unmaximize()
-    win.setMinimumSize(500, 400)
-    win.setBounds({ width: 1000, height: 760 })
-  })
+  await resizeApp(app, { width: 1000, height: 760 })
   // R-327: a manga folder found by its pictures offers its layout button in the panel header.
   await page.locator('.manga-gallery .media-thumbnail').first().waitFor()
   // R-362: the book's cover is a component of its template (no picture drawn beside it), showing the first image.
@@ -332,14 +318,10 @@ try {
   )
   await reader().getByRole('button', { name: '重設縮放', exact: true }).click()
   await fit()
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 600, height: 700 })
-  )
+  await resizeApp(app, { width: 600, height: 700 })
   await fit()
   await page.screenshot({ path: path.join(root, 'reader-narrow.png') })
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 1000, height: 760 })
-  )
+  await resizeApp(app, { width: 1000, height: 760 })
   await fit()
   await page.waitForTimeout(100)
   const before = await native()
@@ -455,7 +437,7 @@ try {
     }
     await page.waitForTimeout(150)
   }
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].maximize())
+  await maximizeApp(app)
   // R-272: images never start the browser's own drag (a ghost copy that swallows the pointer), on thumbnails or pages.
   await page.evaluate(() => {
     ;(window as any).__drags = 0
@@ -631,7 +613,13 @@ try {
   assert.deepEqual(errors, [])
   assert.equal(
     await page.evaluate(
-      async () => (await navigator.permissions.query({ name: 'geolocation' })).state
+      () =>
+        new Promise((resolve) =>
+          navigator.geolocation.getCurrentPosition(
+            () => resolve('allowed'),
+            (error) => resolve(error.code === error.PERMISSION_DENIED ? 'denied' : error.message)
+          )
+        )
     ),
     'denied'
   )
@@ -655,12 +643,5 @@ try {
   )
   throw error
 } finally {
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      win.removeAllListeners('close')
-      win.webContents.removeAllListeners('will-prevent-unload')
-      win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-    }
-  })
   await closeApp(app)
 }

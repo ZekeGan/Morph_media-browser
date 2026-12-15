@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { _electron as electron } from 'playwright-core'
 
 import { addPreset, presetDraft, syncPresetDraft } from '../src/shared/layouts'
 
 import { folderFile, readFolder, saveFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
-import { closeApp, openLayoutEditor } from './support/app'
+import { closeApp, launchApp, openLayoutEditor, resizeApp } from './support/app'
 
 const base = path.resolve('.test-output')
 await fs.mkdir(base, { recursive: true })
@@ -58,23 +57,12 @@ await workspace.update(
   lib.snapshot().projects.map((p) => p.projectId)
 )
 const original = await fs.readFile(folderFile(media), 'utf8')
-const env = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
 const errors: string[] = []
-page.on('pageerror', (error) => errors.push(error.message))
+const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 page.setDefaultTimeout(15000)
-await page.evaluate('window.__name=(target)=>target')
 const button = (name: string) => page.getByRole('button', { name, exact: true })
 try {
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 1500, height: 900 })
-  )
+  await resizeApp(app, { width: 1500, height: 900 })
   await page.locator('.section-toggle').filter({ hasText: 'Two' }).waitFor()
   const groups = (await workspace.read(lib.snapshot().projects.map((p) => p.projectId))).prefs
     .groups
@@ -258,11 +246,5 @@ try {
   console.error('Artifacts: ' + root)
   throw error
 } finally {
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      win.removeAllListeners('close')
-      win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-    }
-  })
   await closeApp(app)
 }

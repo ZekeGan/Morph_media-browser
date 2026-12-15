@@ -4,14 +4,14 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { _electron as electron, type Locator } from 'playwright-core'
+import { type Locator } from 'playwright-core'
 
 import { DATA_DIR } from '../src/shared/model'
 
 import packageInfo from '../package.json'
 import { folderFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { closeApp, openLayoutEditor } from './support/app'
+import { chooseNext, closeApp, launchApp, onTauri, openLayoutEditor } from './support/app'
 
 const base = path.resolve('.test-output')
 await fs.mkdir(base, { recursive: true })
@@ -81,16 +81,8 @@ const input = { depth: { mode: 'through' as const, level: 1 }, scanAll: true }
 await lib.create(album, { ...input, name: '相簿收藏' })
 await lib.create(game, { ...input, name: '遊戲收藏' })
 await lib.create(video, { ...input, name: '影片收藏' })
-const env: Record<string, string> = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (e): e is [string, string] => e[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
 const errors: string[] = []
-page.on('pageerror', (e) => errors.push(e.message))
+const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 page.setDefaultTimeout(15000)
 const open = async (name: string) => {
   await page
@@ -138,7 +130,9 @@ try {
   await page.evaluate(() => {
     window.confirm = () => true
   })
-  assert.equal(await app.evaluate(({ app }) => app.getVersion()), packageInfo.version)
+  if (!onTauri) {
+    assert.equal(await app.evaluate(({ app }) => app.getVersion()), packageInfo.version)
+  }
   await open('相簿收藏')
   // R-533: a fresh project starts with the detail panel closed; clicking the toggle opens it on root.
   assert.equal(await page.locator('.folder-panel').count(), 0)
@@ -204,11 +198,11 @@ try {
     false
   )
   await page.locator('.media-thumbnail img[alt="測試.webp"]').evaluate((e) => {
-    ;(e as HTMLImageElement).src = 'media://thumb/missing/missing'
+    ;(e as HTMLImageElement).src = '/thumb/missing/missing'
   })
   await page.waitForFunction(() => {
     const i = document.querySelector('.media-thumbnail img[alt="測試.webp"]') as HTMLImageElement
-    return i.src.startsWith('media://file/') && i.complete && i.naturalWidth > 0
+    return i.src.includes('/file/') && i.complete && i.naturalWidth > 0
   })
   console.log('PASS corrupt thumbnail cache, concurrent requests and original-image fallback')
   const tops = await page.evaluate(() => [
@@ -443,15 +437,7 @@ try {
   assert.equal(await page.locator('.game-content .media-info-template').count(), 1)
   assert.equal(await page.locator('.game-content .game-actions').count(), 1)
   assert.equal(await page.locator('.game-content .content-subfolders').count(), 0)
-  await app.evaluate(
-    ({ dialog }, file) => {
-      dialog.showOpenDialog = (async () => ({
-        canceled: false,
-        filePaths: [file],
-      })) as typeof dialog.showOpenDialog
-    },
-    path.join(album, '測試.webp')
-  )
+  await chooseNext(app, path.join(album, '測試.webp'))
   // R-437: the cover is changed in the folder settings' picture page, for every kind alike.
   await page.getByRole('button', { name: '自訂遊戲操作', exact: true }).click()
   await page.getByRole('tab', { name: '圖片', exact: true }).click()
@@ -480,12 +466,7 @@ try {
     await page.waitForTimeout(100)
   }
   const beforeCancel = await fs.readFile(folderFile(path.join(game, 'Game')), 'utf8')
-  await app.evaluate(({ dialog }) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: true,
-      filePaths: [],
-    })) as typeof dialog.showOpenDialog
-  })
+  await chooseNext(app, undefined)
   await page.getByRole('tab', { name: /^設定/ }).click()
   await page.getByRole('tab', { name: '圖片', exact: true }).click()
   await page.getByRole('button', { name: '封面圖片', exact: true }).click()
@@ -521,12 +502,7 @@ try {
   await page.getByRole('button', { name: '新增專案', exact: true }).click()
   const create = page.getByRole('dialog', { name: '新增專案', exact: true })
   await create.getByLabel('專案名稱').fill('新專案')
-  await app.evaluate(({ dialog }, folder) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [folder],
-    })) as typeof dialog.showOpenDialog
-  }, fresh)
+  await chooseNext(app, fresh)
   await create.getByRole('button', { name: '選擇資料夾', exact: true }).click()
   await create.getByLabel('已選資料夾').filter({ hasText: fresh }).waitFor()
   await assert.rejects(fs.access(path.join(fresh, DATA_DIR)))

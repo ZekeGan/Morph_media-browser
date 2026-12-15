@@ -22,6 +22,8 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Tauri version: reading the bytes of a picture that was already on screen no longer fails (R-636).
+- All 51 UI tests run on the Tauri version too (`--tauri`), in about 13 minutes; `--failed` repeats only what failed last (R-636).
 - Starting is faster in both versions: the search index of the last run is thrown away whole instead of row by row (seconds in a library of a few hundred folders), and hiding the record folders uses one PowerShell instead of two (R-632).
 - Tauri version: no PowerShell any more; the hidden attribute is read and set by the app itself (R-632).
 - Tauri version: the window opens at once, in the last theme, and shows a short waiting screen while the backend starts; minimized for half a minute it goes to sleep and gives its memory back, except while music or a video plays (R-633).

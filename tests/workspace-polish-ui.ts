@@ -3,7 +3,6 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { _electron as electron } from 'playwright-core'
 
 import type { LocaleId } from '../src/shared/locales'
 
@@ -11,7 +10,7 @@ import { folderFile, projectFile, readFolder, saveFolder } from '../src/backend/
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
 import { catalog } from '../src/ui/i18n/catalog'
-import { closeApp, withoutFlush } from './support/app'
+import { closeApp, launchApp, resizeApp, withoutFlush } from './support/app'
 
 const base = path.resolve('.test-output')
 await fs.mkdir(base, { recursive: true })
@@ -117,16 +116,8 @@ for (const file of [
 ]) {
   originals.set(file, await fs.readFile(file))
 }
-const env: Record<string, string> = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
 const errors: string[] = []
-page.on('pageerror', (error) => errors.push(error.message))
+const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 page.setDefaultTimeout(15000)
 let locale: LocaleId = 'zh-TW'
 const tr = (text: string) => catalog[locale][text] ?? text
@@ -157,17 +148,7 @@ const fit = async (axis: 'width' | 'height') =>
       ? Math.abs(image.left - stage.left) < 1 && Math.abs(image.right - stage.right) < 1
       : Math.abs(image.top - stage.top) < 1 && Math.abs(image.bottom - stage.bottom) < 1
   }, axis)
-const resize = async (width: number, height = 860) => {
-  await app.evaluate(
-    ({ BrowserWindow }, { width, height }) => {
-      const win = BrowserWindow.getAllWindows()[0]
-      win.unmaximize()
-      win.setMinimumSize(500, 400)
-      win.setBounds({ width, height })
-    },
-    { width, height }
-  )
-}
+const resize = (width: number, height = 860) => resizeApp(app, { width, height })
 try {
   await resize(1440)
   await page.evaluate(() => {
@@ -600,10 +581,5 @@ try {
   console.error('ARTIFACTS ' + root)
   throw error
 } finally {
-  await app
-    .evaluate(({ BrowserWindow }) => {
-      for (const win of BrowserWindow.getAllWindows()) win.destroy()
-    })
-    .catch(() => {})
   await closeApp(app).catch(() => {})
 }

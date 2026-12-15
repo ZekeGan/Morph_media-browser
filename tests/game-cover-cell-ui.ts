@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { _electron as electron } from 'playwright-core'
 
 import { type Cell, DATA_DIR } from '../src/shared/model'
 
 import { folderFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { closeApp, openLayoutEditor } from './support/app'
+import { closeApp, launchApp, openLayoutEditor, resizeApp } from './support/app'
 import { tinyPng } from './support/archive-fixture'
 
 const base = path.resolve('.test-output')
@@ -47,12 +46,7 @@ record.assets.push({
 })
 record.details = { schemaVersion: 1, bannerAssetId: assetId }
 await fs.writeFile(folderFile(media), JSON.stringify(record))
-const env = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
+const errors: string[] = []
 let page: import('playwright-core').Page
 const button = (name: string) => page.getByRole('button', { name, exact: true })
 // The element box of the image (or placeholder) must fill the cell content box at any grid size.
@@ -96,7 +90,6 @@ const fits = async (selector: string, host: string, label: string) => {
   )
 }
 
-const errors: string[] = []
 for (const [w, h] of [
   [12, 3],
   [4, 2],
@@ -109,17 +102,12 @@ for (const [w, h] of [
     layoutPresets: [{ id: 'default', name: 'Default', cells: layout(w, h) }],
     activeLayoutId: 'default',
   })
-  const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-  page = await app.firstWindow()
-  page.on('pageerror', (error) => errors.push(error.message))
+  const launched = await launchApp(local, errors)
+  const { app } = launched
+  page = launched.page
   page.setDefaultTimeout(15000)
-  await page.evaluate('window.__name=(target)=>target')
   try {
-    await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows()[0]
-      win.setMinimumSize(0, 0)
-      win.setBounds({ width: 1500, height: 900 })
-    })
+    await resizeApp(app, { width: 1500, height: 900 })
     await button('開啟專案 Cover Test').first().click()
     await page.locator('.folder-card .cell-image').first().waitFor()
     await fits('card', '.folder-card', 'card ' + w + 'x' + h)
@@ -174,12 +162,6 @@ for (const [w, h] of [
     console.error('Artifacts: ' + root)
     throw error
   } finally {
-    await app.evaluate(({ BrowserWindow }) => {
-      for (const win of BrowserWindow.getAllWindows()) {
-        win.removeAllListeners('close')
-        win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-      }
-    })
     await closeApp(app)
   }
 }

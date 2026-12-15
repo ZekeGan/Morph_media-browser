@@ -146,8 +146,9 @@ try {
   assert.ok(parseFloat(box['border-top-width']) > 1.2)
   assert.equal(box['border-top-left-radius'], '14px')
   assert.equal(box['padding-top'], '12px')
-  assert.equal(box['align-items'], 'flex-end')
-  assert.equal(box['justify-content'], 'flex-end')
+  // Newer Chromium names the same place flow-end.
+  assert.match(box['align-items'], /^(flex|flow)-end$/)
+  assert.match(box['justify-content'], /^(flex|flow)-end$/)
   // Tags: namespace colours differ and the prefix is left out; a choice uses its own colour.
   const badges = card.locator('.tag-list [data-tag]')
   // textContent, not the rendered text: the badges are shown in capitals.

@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { _electron as electron } from 'playwright-core'
 
 import { folderFile, projectFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
-import { closeApp } from './support/app'
+import { closeApp, launchApp, resizeApp } from './support/app'
 import { tinyPng } from './support/archive-fixture'
 import { videoFixture } from './support/video-fixture'
 
@@ -87,18 +86,9 @@ for (const project of projects) {
     await fs.readFile(projectFile(rootOf(project.projectId), project.projectId))
   )
 }
-const env = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
-page.setDefaultTimeout(12000)
-await page.evaluate('window.__name=(target)=>target')
 const errors: string[] = []
-page.on('pageerror', (error) => errors.push(error.message))
+const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
+page.setDefaultTimeout(12000)
 const button = (name: string) => page.getByRole('button', { name, exact: true })
 const filter = async (name: string) => {
   await page
@@ -118,9 +108,7 @@ const open = async (name: string) => {
   await page.locator('.playback-queue-open').waitFor({ state: 'visible' })
 }
 try {
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 1400, height: 900 })
-  )
+  await resizeApp(app, { width: 1400, height: 900 })
   await button('開啟專案 Media feedback').first().click()
   const panelToggle = button('切換詳情內容')
   await panelToggle.waitFor()
@@ -242,11 +230,5 @@ try {
   console.error(root)
   throw error
 } finally {
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      win.removeAllListeners('close')
-      win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-    }
-  })
   await closeApp(app)
 }

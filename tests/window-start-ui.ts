@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core'
 
 import { Library } from '../src/backend/library'
 import { onTauri, removeTestRoot, reportFailure } from './support/app'
-import { closeTauri, launchTauri } from './support/tauri'
+import { closeTauri, launchTauri, showTauri } from './support/tauri'
 
 // R-632, R-633, the Tauri version only: the window opens while the backend still starts, in the last theme's colours;
 // nothing starts PowerShell; a minimized window sleeps, except while something plays, and goes on when it is back.
@@ -46,31 +46,6 @@ const started = (pid: number) =>
 $ids = New-Object System.Collections.Generic.HashSet[int]; [void]$ids.Add([int]$env:ROOT_PID)
 do { $more = $false; foreach ($p in $all) { if ($ids.Contains([int]$p.ParentProcessId) -and $ids.Add([int]$p.ProcessId)) { $more = $true } } } while ($more)
 $all | Where-Object { $ids.Contains([int]$_.ProcessId) } | ForEach-Object { $_.Name + ' ' + $_.CommandLine }`,
-    pid
-  )
-
-// 6 minimizes the window, 9 restores it. Not through the page, as a page with DevTools attached never sleeps.
-const show = (pid: number, command: 6 | 9) =>
-  powershell(
-    `Add-Type @'
-using System; using System.Runtime.InteropServices; using System.Text;
-public static class MorphWindow {
-  delegate bool Each(IntPtr window, IntPtr data);
-  [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr data);
-  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
-  [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr window, int command);
-  public static void Show(uint id, int command) {
-    EnumWindows((window, data) => {
-      uint process; GetWindowThreadProcessId(window, out process);
-      var text = new StringBuilder(64); GetWindowText(window, text, 64);
-      if (process == id && text.ToString() == "M:orph") ShowWindowAsync(window, command);
-      return true;
-    }, IntPtr.Zero);
-  }
-}
-'@
-[MorphWindow]::Show([uint32]$env:ROOT_PID, ${command})`,
     pid
   )
 
@@ -117,9 +92,9 @@ try {
   const awayFor = async () => {
     await page.evaluate(() => void ((window as unknown as Counting).ticks = 0))
     await app.browser.close()
-    show(pid, 6)
+    showTauri(pid, 'minimize')
     await sleep(50_000)
-    show(pid, 9)
+    showTauri(pid, 'restore')
     const again = await attach()
     app.browser = again.browser
     page = app.page = again.page

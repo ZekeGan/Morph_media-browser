@@ -264,7 +264,7 @@ try {
       ).length === 2
   )
   assert.equal(await card('Pictures').locator('img.cell-image').count(), 2)
-  assert.equal(await card('Pictures').locator('img.cell-image[src*="media://cover/"]').count(), 1)
+  assert.equal(await card('Pictures').locator('img.cell-image[src*="/cover/"]').count(), 1)
   assert.equal(await card('Pictures').getByText('沒有圖片').count(), 1)
   await card('Empty').waitFor()
   await card('Empty').getByText('沒有圖片').first().waitFor()

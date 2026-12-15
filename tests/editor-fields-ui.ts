@@ -6,7 +6,14 @@ import type { Project } from '../src/shared/model'
 
 import { folderFile, projectFile, readFolder, readJson } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { closeApp, launchApp, openLayoutEditor, removeTestRoot, reportFailure } from './support/app'
+import {
+  closeApp,
+  launchApp,
+  openLayoutEditor,
+  removeTestRoot,
+  reportFailure,
+  resizeApp,
+} from './support/app'
 
 // The editor's "Your fields" section (source groups, not-yet-added rows, search, create from search, value filter,
 // reference only), a field group shown by a text component (made from the row menu, a tags member converted, order
@@ -273,17 +280,13 @@ try {
   await rename.getByRole('button', { name: '確認', exact: true }).click()
   await heading('Cast list').waitFor()
   // A narrow window shows the list or the details, with a way back.
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 900, height: 950 })
-  )
+  await resizeApp(app, { width: 900, height: 950 })
   const list = manager.locator('.field-manager-list')
   await list.waitFor({ state: 'hidden' })
   await manager.getByRole('button', { name: '返回欄位清單', exact: true }).click()
   await list.waitFor()
   assert.equal(await manager.locator('.field-manager-detail').isVisible(), false)
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 1500, height: 950 })
-  )
+  await resizeApp(app, { width: 1500, height: 950 })
   // "Used N times" counts every layout and lists them on hover (R-228); the details have no "Used in" section.
   await managed('NAME 群組').getByText('使用 1 次', { exact: true }).hover()
   await page.getByRole('tooltip').filter({ hasText: '目前版面 1' }).waitFor()

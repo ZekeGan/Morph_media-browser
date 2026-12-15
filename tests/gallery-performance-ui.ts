@@ -3,10 +3,9 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { _electron as electron } from 'playwright-core'
 
 import { Library } from '../src/backend/library'
-import { closeApp } from './support/app'
+import { closeApp, launchApp } from './support/app'
 
 const baseline = process.env.GALLERY_BENCH_BASELINE === '1'
 const base = path.resolve('.test-output')
@@ -56,23 +55,14 @@ for (const category of ['album', 'manga']) {
     scanAll: true,
   })
 }
-const env = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
 const errors: string[] = []
+const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 const metrics: any = { baseline, count }
 let requests = 0
 page.setDefaultTimeout(20000)
-page.on('pageerror', (error) => errors.push(error.message))
 page.on('request', (request) => {
-  if (request.url().startsWith('media://thumb/')) requests++
+  if (request.url().includes('/thumb/')) requests++
 })
-await page.evaluate('window.__name=(target)=>target')
 try {
   const state = (await page.evaluate(() => window.media.request({ action: 'snapshot' }))).snapshot
   const row = state.rows.find((row) => row.projectId === state.projects[0].projectId)!
@@ -128,7 +118,7 @@ try {
         await gallery
           .locator('img')
           .evaluateAll((images) =>
-            images.some((image) => image.getAttribute('src')?.startsWith('media://file/'))
+            images.some((image) => image.getAttribute('src')?.includes('/file/'))
           ),
         false,
         'JPEG previews must use thumbnails'
@@ -181,12 +171,5 @@ try {
   console.error('Artifacts: ' + root)
   throw error
 } finally {
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      win.removeAllListeners('close')
-      win.webContents.removeAllListeners('will-prevent-unload')
-      win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-    }
-  })
   await closeApp(app)
 }

@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { _electron as electron } from 'playwright-core'
 
 import { defaultWorkspace } from '../src/shared/workspace'
 
 import { folderFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { exportSettings } from '../src/backend/settings-package'
-import { closeApp, openLayoutEditor } from './support/app'
+import { chooseNext, closeApp, launchApp, onTauri, openLayoutEditor } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
 
 const base = path.resolve('.test-output')
@@ -81,16 +80,8 @@ await fs.writeFile(
     })
   )
 )
-const env: Record<string, string> = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
 const errors: string[] = []
-page.on('pageerror', (error) => errors.push(error.message))
+const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 page.setDefaultTimeout(15000)
 await page.setViewportSize({ width: 1600, height: 950 })
 const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -277,10 +268,13 @@ try {
   await page.locator('.document-viewer iframe').waitFor()
   await page.waitForTimeout(1600)
   await page.screenshot({ path: path.join(screens, 'pdf.png') })
-  assert.ok(
-    page.frames().some((frame) => frame.url().startsWith('chrome-extension:')),
-    'native PDF viewer must load'
-  )
+  // WebView2's own PDF viewer is not a frame that tests can see.
+  if (!onTauri) {
+    assert.ok(
+      page.frames().some((frame) => frame.url().startsWith('chrome-extension:')),
+      'native PDF viewer must load'
+    )
+  }
   assert.equal(
     page.frames().some((frame) => frame.url().startsWith('chrome-error:')),
     false,
@@ -338,13 +332,7 @@ try {
   assert.equal(exportedValue.kind, 'media-viewer.settings')
   assert.equal(exportedValue.prefs.browse, undefined)
   assert.equal(exportedValue.prefs.registry, undefined)
-  const answer = (folder: string | undefined) =>
-    app.evaluate(({ dialog }, chosen) => {
-      dialog.showOpenDialog = (async () => ({
-        canceled: !chosen,
-        filePaths: chosen ? [chosen] : [],
-      })) as typeof dialog.showOpenDialog
-    }, folder)
+  const answer = (folder: string | undefined) => chooseNext(app, folder)
   // Cancelling the folder choice shows nothing.
   await answer(undefined)
   await settings().getByRole('button', { name: '從檔案還原', exact: true }).click()
@@ -402,10 +390,5 @@ try {
   )
   throw error
 } finally {
-  await app
-    .evaluate(({ BrowserWindow }) => {
-      for (const win of BrowserWindow.getAllWindows()) win.destroy()
-    })
-    .catch(() => {})
   await closeApp(app).catch(() => {})
 }

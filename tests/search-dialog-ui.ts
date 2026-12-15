@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { _electron as electron } from 'playwright-core'
 
 import { stabilizeQuery } from '../src/shared/query'
 
@@ -9,7 +8,7 @@ import { Explorer } from '../src/backend/explorer'
 import { folderFile, projectFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
-import { closeApp } from './support/app'
+import { closeApp, launchApp, resizeApp } from './support/app'
 
 const base = path.resolve('.test-output')
 await fs.mkdir(base, { recursive: true })
@@ -69,16 +68,8 @@ const originals = new Map(
     ].map(async (file) => [file, await fs.readFile(file)] as const)
   )
 )
-const env: Record<string, string> = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
 const errors: string[] = []
-page.on('pageerror', (error) => errors.push(error.message))
+const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 page.setDefaultTimeout(12000)
 const button = (name: string) => page.getByRole('button', { name, exact: true })
 const record = async () =>
@@ -195,12 +186,7 @@ try {
     'false',
     'reselecting the current scope must not leave search busy'
   )
-  await app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows()[0]
-    win.unmaximize()
-    win.setMinimumSize(500, 400)
-    win.setBounds({ width: 560, height: 760 })
-  })
+  await resizeApp(app, { width: 560, height: 760 })
   await query.fill('Alpha')
   await page.waitForFunction(
     () => document.querySelector('.search-results button strong')?.textContent === 'Alpha'
@@ -250,11 +236,5 @@ try {
   await page.screenshot({ path: path.join(root, 'failure.png') }).catch(() => {})
   throw error
 } finally {
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      win.removeAllListeners('close')
-      win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-    }
-  })
   await closeApp(app)
 }

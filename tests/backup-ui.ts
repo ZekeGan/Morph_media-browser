@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { folderFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { chooseNext, closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
 
 // Backup and restore from the application settings, on a controlled folder.
 const base = path.resolve('.test-output')
@@ -28,13 +28,7 @@ const errors: string[] = []
 const { app, page } = await launchApp(local, errors, { width: 1500, height: 950 })
 let passed = false
 // The native folder dialog cannot be driven, so it answers with the given folder.
-const answer = (folder: string) =>
-  app.evaluate(({ dialog }, chosen) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [chosen],
-    })) as unknown as typeof dialog.showOpenDialog
-  }, folder)
+const answer = (folder: string) => chooseNext(app, folder)
 try {
   await page.getByRole('button', { name: '應用程式設定', exact: true }).click()
   const settings = page.getByRole('dialog', { name: '應用程式設定', exact: true })

@@ -3,7 +3,6 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { _electron as electron } from 'playwright-core'
 
 import type { LocaleId } from '../src/shared/locales'
 import { nativeText } from '../src/shared/native-messages'
@@ -11,7 +10,7 @@ import { nativeText } from '../src/shared/native-messages'
 import { folderFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { catalog } from '../src/ui/i18n/catalog'
-import { closeApp } from './support/app'
+import { closeApp, launchApp, unsavedPrompt } from './support/app'
 
 // R-474: the fields that differ between two records, as "path: before → after".
 const recordDiff = (before: unknown, after: unknown, at = ''): string[] => {
@@ -72,16 +71,8 @@ await lib.create(media, {
   scanAll: true,
   depth: { mode: 'through', level: 1 },
 })
-const env: Record<string, string> = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
 const errors: string[] = []
-page.on('pageerror', (error) => errors.push(error.message))
+const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 page.setDefaultTimeout(15000)
 let locale: LocaleId = 'zh-TW'
 const tr = (source: string) => catalog[locale][source] ?? source
@@ -146,22 +137,7 @@ try {
     await page.waitForFunction(() => !document.querySelector('.dirty-indicator'))
     await page.reload()
     await page.waitForFunction((value) => document.documentElement.lang === value, next)
-    const nativePrompt = await app.evaluate(({ BrowserWindow, dialog }) => {
-      const original = dialog.showMessageBoxSync
-      let message = ''
-      dialog.showMessageBoxSync = ((_window: unknown, options: { message: string }) => {
-        message = options.message
-        return 0
-      }) as typeof dialog.showMessageBoxSync
-      try {
-        BrowserWindow.getAllWindows()[0].webContents.emit('will-prevent-unload', {
-          preventDefault() {},
-        })
-        return message
-      } finally {
-        dialog.showMessageBoxSync = original
-      }
-    })
+    const nativePrompt = await unsavedPrompt(app)
     assert.equal(nativePrompt, nativeText('要放棄尚未保存的變更嗎？', next))
     await button('應用程式設定').waitFor()
     await page.getByRole('heading', { name: tr('你的資料夾，你的瀏覽方式') }).waitFor()

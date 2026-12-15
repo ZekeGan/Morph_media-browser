@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { Library } from '../src/backend/library'
-import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { closeApp, launchApp, removeTestRoot, reportFailure, stubFetch } from './support/app'
 
 // R-449: a MusicBrainz album preview offers its versions, picks the one whose track count matches the folder's music
 // files, and switching versions keeps what was ticked. Main's fetch is replaced: no request leaves the computer.
@@ -30,54 +30,43 @@ const errors: string[] = []
 const { app, page } = await launchApp(local, errors, { width: 1300, height: 900 })
 let passed = false
 try {
-  // tsx names the functions below with a helper the main process does not have.
-  await app.evaluate('globalThis.__name = (target) => target')
-  await app.evaluate(
-    (_electron, { group, cd, digital }) => {
-      const release = (id: string, date: string, tracks: number, format: string) => ({
-        id,
-        date,
-        status: 'Official',
-        country: 'JP',
-        'label-info': [{ label: { name: 'Label' }, 'catalog-number': 'CAT-' + id.slice(-1) }],
-        media: [{ format, 'track-count': tracks }],
-      })
-      const releases = [
-        release(cd, '2004-03-04', 10, 'CD'),
-        release(digital, '2010-01-01', 12, 'Digital Media'),
-      ]
-      globalThis.fetch = (async (input: RequestInfo | URL) => {
-        const url = String(input)
-        const json = (body: unknown) => new Response(JSON.stringify(body))
-        if (url.startsWith('https://musicbrainz.org/ws/2/release-group/' + group)) {
-          return json({
-            id: group,
-            title: 'Test Album',
-            'first-release-date': '2004-03-04',
-            'artist-credit': [{ name: 'Band' }],
-          })
-        }
-        if (url.startsWith('https://musicbrainz.org/ws/2/release?release-group=' + group)) {
-          return json({ releases })
-        }
-        const id = /\/ws\/2\/release\/([0-9a-f-]{36})\?/.exec(url)?.[1]
-        const raw = releases.find((r) => r.id === id)
-        if (raw) {
-          return json({
-            ...raw,
-            barcode: 'BAR-' + raw.id.slice(-1),
-            'release-group': { id: group },
-            media: raw.media.map((m) => ({
-              ...m,
-              tracks: Array.from({ length: m['track-count'] }, (_, i) => ({ title: 'T' + i })),
-            })),
-          })
-        }
-        return new Response('', { status: 404 })
-      }) as typeof fetch
-    },
-    { group, cd, digital }
-  )
+  const release = (id: string, date: string, tracks: number, format: string) => ({
+    id,
+    date,
+    status: 'Official',
+    country: 'JP',
+    'label-info': [{ label: { name: 'Label' }, 'catalog-number': 'CAT-' + id.slice(-1) }],
+    media: [{ format, 'track-count': tracks }],
+  })
+  const releases = [
+    release(cd, '2004-03-04', 10, 'CD'),
+    release(digital, '2010-01-01', 12, 'Digital Media'),
+  ]
+  const api = 'https://musicbrainz.org/ws/2/'
+  await stubFetch(app, [
+    [
+      api + 'release-group/' + group,
+      {
+        id: group,
+        title: 'Test Album',
+        'first-release-date': '2004-03-04',
+        'artist-credit': [{ name: 'Band' }],
+      },
+    ],
+    [api + 'release?release-group=' + group, { releases }],
+    ...releases.map((raw): [string, unknown] => [
+      api + 'release/' + raw.id + '?',
+      {
+        ...raw,
+        barcode: 'BAR-' + raw.id.slice(-1),
+        'release-group': { id: group },
+        media: raw.media.map((m) => ({
+          ...m,
+          tracks: Array.from({ length: m['track-count'] }, (_, i) => ({ title: 'T' + i })),
+        })),
+      },
+    ]),
+  ])
   await page.getByRole('button', { name: '開啟專案 Album test', exact: true }).first().click()
   await page.getByRole('button', { name: '目前資料夾設定', exact: true }).click()
   const drawer = page.locator('.folder-panel-dock-settings')

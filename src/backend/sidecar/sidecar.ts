@@ -237,12 +237,13 @@ const channels: Record<string, (...args: unknown[]) => Promise<unknown>> = {
 }
 
 function allowOrigin(req: http.IncomingMessage, res: http.ServerResponse) {
+  // Always, or a picture first shown by an <img> (no Origin) would be reused from the cache for a fetch and refused.
+  res.setHeader('Vary', 'Origin')
   const origin = req.headers.origin
   if (origin && origins.has(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin)
     res.setHeader('Access-Control-Allow-Headers', 'content-type, x-morph-token, range')
     res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges, Content-Length')
-    res.setHeader('Vary', 'Origin')
   }
 }
 

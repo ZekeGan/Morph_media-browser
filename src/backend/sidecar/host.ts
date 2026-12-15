@@ -76,15 +76,30 @@ export function droppedFile(id: string): Promise<string> {
 const testAnswers = new Map<string, unknown>()
 const testLog: { op: string; args: Record<string, unknown> }[] = []
 
+// Requests to websites: the JSON of the first address they start with, anything else 404.
+function stubFetch(pages: [start: string, body: unknown][]) {
+  globalThis.fetch = async (input) => {
+    const page = pages.find(([start]) => String(input).startsWith(start))
+    return page ? new Response(JSON.stringify(page[1])) : new Response('', { status: 404 })
+  }
+}
+
 export function testHost(answers: Record<string, unknown> | null) {
-  for (const [op, value] of Object.entries(answers ?? {})) testAnswers.set(op, value)
+  for (const [op, value] of Object.entries(answers ?? {})) {
+    if (op === 'fetch') stubFetch(value as [string, unknown][])
+    else testAnswers.set(op, value)
+  }
   return testLog
 }
 
 export function hostOperation<T>(op: string, args: Record<string, unknown> = {}): Promise<T> {
   if (process.env.MEDIA_VIEWER_TEST_DATA) {
     testLog.push({ op, args })
-    if (testAnswers.has(op)) return Promise.resolve(testAnswers.get(op) as T)
+    if (testAnswers.has(op)) {
+      const answer = testAnswers.get(op)
+      const error = (answer as { testError?: string } | null)?.testError
+      return error ? Promise.reject(new Error(error)) : Promise.resolve(answer as T)
+    }
   }
   // Nobody answers any more; work that ends after the window must fail, not wait.
   if (hostGone) return Promise.reject(new Error('視窗已關閉'))

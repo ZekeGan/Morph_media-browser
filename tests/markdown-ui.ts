@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { Library } from '../src/backend/library'
-import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { closeApp, launchApp, removeTestRoot, reportFailure, resizeApp } from './support/app'
 
 // R-399, R-622: a Markdown file opens as a document (not in the novel reader) typeset (headings, lists, tables, code),
 // with no HTML run and no picture loaded; the toolbar switches it back to the plain text and finds words in it.
@@ -92,14 +92,10 @@ try {
     await page.screenshot({ path: path.join(base, 'shot', `r622-markdown-${theme}.png`) })
   }
   await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'))
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 900, height: 820 })
-  )
+  await resizeApp(app, { width: 900, height: 820 })
   await page.waitForTimeout(300)
   await page.screenshot({ path: path.join(base, 'shot', 'r622-markdown-narrow.png') })
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 1200, height: 820 })
-  )
+  await resizeApp(app, { width: 1200, height: 820 })
   // Back to the plain text and again to the typeset view.
   const toggle = reader().getByRole('button', { name: 'Markdown 排版', exact: true })
   assert.equal(await toggle.getAttribute('aria-pressed'), 'true')

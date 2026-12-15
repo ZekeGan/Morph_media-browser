@@ -4,6 +4,7 @@
 //   node scripts/run-ui-tests.mjs --tauri …        the same tests on the Tauri version (R-629; not every test can yet)
 //   node scripts/run-ui-tests.mjs --smoke         the fast core set (~1 min)
 //   node scripts/run-ui-tests.mjs --changed       tests mapped from files changed vs origin/main (+ working tree)
+//   node scripts/run-ui-tests.mjs --failed        only what failed in the last run (with --tauri: of the Tauri version)
 //   node scripts/run-ui-tests.mjs video media     tests whose file name contains any of the words
 //   node scripts/run-ui-tests.mjs game --repeat 8 run each chosen test 8 times (no retry) to measure flakiness;
 //                                                 always use this instead of looping `tsx tests/x-ui.ts` by hand,
@@ -12,7 +13,16 @@
 // The output stays short: the build says only that it ran (its full output only when it fails), and a failed test
 // shows its error, the line of the test it stopped at and where its screenshots are, not the whole log.
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import { areasOf, isSource, smoke, uiTestsOf } from './areas.mjs'
@@ -41,8 +51,8 @@ function stopStrayElectron() {
     '$root = $env:PROJECT_MODULES',
     '$all = @(Get-CimInstance Win32_Process -Filter "Name=\'electron.exe\'" | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($root) })',
     "$tests = @($all | Where-Object { $_.CommandLine -like '*--remote-debugging-port=0*' } | ForEach-Object { $_.ProcessId })",
-    // The Tauri version: its WebView2 profile is inside the test's folder.
-    `Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like '*\\.test-output\\*' -and $_.CommandLine -notlike '*--type=*' } | ForEach-Object { Stop-Process -Id $_.ParentProcessId -Force -ErrorAction SilentlyContinue }`,
+    // The Tauri version: its WebView2 profile is in the folder of test profiles.
+    `Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like '*\\morph-test-webview\\*' -and $_.CommandLine -notlike '*--type=*' } | ForEach-Object { Stop-Process -Id $_.ParentProcessId, $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
     '$all | Where-Object { $tests -contains $_.ProcessId -or $tests -contains $_.ParentProcessId } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }',
   ].join('; ')
   spawnSync('powershell', ['-NoProfile', '-Command', script], {
@@ -51,7 +61,22 @@ function stopStrayElectron() {
   })
 }
 
+// Where tests/support/tauri.ts puts the WebView2 profiles of the Tauri version.
+function removeProfiles() {
+  try {
+    rmSync(join(tmpdir(), 'morph-test-webview'), {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 200,
+    })
+  } catch {
+    // One still held by a process is left for the next run.
+  }
+}
+
 stopStrayElectron()
+removeProfiles()
 
 // The tests launch `electron .` against .output/app/, so a build older than its sources shows the old UI. Rebuild first when
 // .output/app/ is missing or any source/config file is newer than the build output.
@@ -154,9 +179,13 @@ const words = args.filter(
     (repeatAt < 0 || index !== repeatAt + 1) &&
     (jobsAt < 0 || index !== jobsAt + 1)
 )
+const lastFailed = resolve('.test-output', `last-failed-${tauri ? 'tauri' : 'electron'}.json`)
 let chosen
 if (args.includes('--smoke')) chosen = smoke
-else if (args.includes('--changed')) {
+else if (args.includes('--failed')) {
+  chosen = existsSync(lastFailed) ? JSON.parse(readFileSync(lastFailed, 'utf8')) : []
+  console.log('Failed in the last run:', chosen.join(', ') || '(none)')
+} else if (args.includes('--changed')) {
   const files = [
     ...new Set([
       ...git('diff', '--name-only', 'origin/main'),
@@ -267,7 +296,9 @@ if (repeat === 1 && files.length) {
       const started = Date.now()
       let run = await execute(name, workerId)
       let flaky = false
-      if (run.status !== 0 && !run.timedOut) {
+      // A window that did not open was tried again already (tests/support/tauri.ts).
+      const noWindow = (run.stdout + run.stderr).includes('did not open its window:')
+      if (run.status !== 0 && !run.timedOut && !noWindow) {
         const first = run
         run = await execute(name, workerId)
         if (run.status === 0) {
@@ -295,6 +326,10 @@ if (repeat === 1 && files.length) {
 
 const wallSeconds = Math.round((Date.now() - wallStart) / 1000)
 const failed = results.filter((r) => !r.ok)
+mkdirSync('.test-output', { recursive: true })
+writeFileSync(lastFailed, JSON.stringify(failed.map((r) => r.name)))
+stopStrayElectron()
+removeProfiles()
 if (results.some((r) => r.flaky)) {
   console.log(
     'Passed only on the second run:',
@@ -311,7 +346,7 @@ console.log(
 )
 if (!failed.length && existsSync(outputDir)) {
   for (const entry of readdirSync(outputDir)) {
-    if (!existing.has(entry) && entry !== 'fixtures') {
+    if (!existing.has(entry) && entry !== 'fixtures' && !entry.startsWith('last-failed-')) {
       try {
         rmSync(join(outputDir, entry), { recursive: true, force: true })
       } catch {

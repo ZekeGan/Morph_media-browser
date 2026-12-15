@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { folderFile } from '../src/backend/files'
-import { closeApp, launchApp } from './support/app'
+import { chooseNext, closeApp, failChoice, launchApp } from './support/app'
 import { createTestLibrary, makeTestRoot } from './support/fixtures'
 
 const { root, local, media } = await makeTestRoot('notifications')
@@ -23,12 +23,7 @@ const { app, page } = await launchApp(local, errors)
 const toast = page.locator('.app-toasts [data-level]')
 // A real success notice: creating a backup from the application settings.
 const createBackup = async () => {
-  await app.evaluate(({ dialog }, folder) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [folder],
-    })) as unknown as typeof dialog.showOpenDialog
-  }, out)
+  await chooseNext(app, out)
   await page.getByRole('button', { name: '應用程式設定', exact: true }).click()
   const settings = page.getByRole('dialog', { name: '應用程式設定', exact: true })
   await settings.getByRole('tab', { name: '備份與還原', exact: true }).click()
@@ -38,11 +33,6 @@ const createBackup = async () => {
   await settings.waitFor({ state: 'hidden' })
 }
 try {
-  await app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows()[0]
-    win.show()
-    win.focus()
-  })
   await page.bringToFront()
   await page.clock.install()
 
@@ -53,12 +43,7 @@ try {
   // Keep one real-time expiry check. Errors use the controlled clock below.
   await toast.waitFor({ state: 'hidden', timeout: 8000 })
 
-  await app.evaluate(({ dialog }) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: true,
-      filePaths: [],
-    })) as typeof dialog.showOpenDialog
-  })
+  await chooseNext(app, undefined)
   await page
     .locator('.project-sidebar')
     .getByRole('button', { name: '新增專案', exact: true })
@@ -69,11 +54,7 @@ try {
   assert.equal(await toast.count(), 0)
   assert.equal(await create.getByLabel('已選資料夾', { exact: true }).innerText(), '尚未選擇資料夾')
 
-  await app.evaluate(({ dialog }) => {
-    dialog.showOpenDialog = (async () => {
-      throw new Error('Forced failure without Chinese keywords')
-    }) as typeof dialog.showOpenDialog
-  })
+  await failChoice(app, 'Forced failure without Chinese keywords')
   await create.getByRole('button', { name: '選擇資料夾', exact: true }).click()
   await toast.waitFor()
   assert.equal(await toast.getAttribute('data-level'), 'error')
@@ -92,12 +73,5 @@ try {
   console.error('Artifacts: ' + root)
   throw error
 } finally {
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      win.removeAllListeners('close')
-      win.webContents.removeAllListeners('will-prevent-unload')
-      win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-    }
-  })
   await closeApp(app)
 }

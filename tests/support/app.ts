@@ -2,7 +2,16 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright-core'
 
-import { closeTauri, launchTauri, layoutTauri, type TauriApp, tauriHost } from './tauri'
+import {
+  closeTauri,
+  closeTauriWindow,
+  launchTauri,
+  layoutTauri,
+  showTauri,
+  type TauriApp,
+  tauriHost,
+  tauriWindow,
+} from './tauri'
 
 // Shared UI test harness: environment, launch with a fixed window size, and a close that
 // bypasses unload prompts. New UI tests should use these instead of copying the boilerplate.
@@ -49,7 +58,21 @@ export async function launchApp(
   page.setDefaultTimeout(15000)
   await page.evaluate('window.__name=(target)=>target')
   if (host === 'electron') {
-    await app.evaluate(({ BrowserWindow, dialog }) => {
+    await app.evaluate(({ BrowserWindow, dialog, shell }) => {
+      // What the app asks of Windows is written down, and a choice answered as chooseNext says (cancelled by default).
+      const host = { calls: [], choice: undefined, failure: undefined } as TestHostState
+      ;(globalThis as unknown as { testHost: TestHostState }).testHost = host
+      dialog.showOpenDialog = (async (...params: unknown[]) => {
+        const options = params.at(-1) as Electron.OpenDialogOptions
+        const op = options.properties?.includes('openDirectory') ? 'chooseFolder' : 'chooseFile'
+        host.calls.push({ op, args: { ...options } })
+        if (host.failure) throw new Error(host.failure)
+        return { canceled: !host.choice, filePaths: host.choice ? [host.choice] : [] }
+      }) as typeof dialog.showOpenDialog
+      shell.openPath = async (path) => {
+        host.calls.push({ op: 'openPath', args: { path } })
+        return ''
+      }
       // A native message box cannot be answered by the tests and would stall them until someone clicks it.
       // Answer "discard" at once; tests that check a prompt replace this stub themselves.
       dialog.showMessageBoxSync = (() => 1) as typeof dialog.showMessageBoxSync
@@ -63,6 +86,149 @@ export async function launchApp(
   }
   await resizeApp(app, size)
   return { app, page }
+}
+
+interface TestHostState {
+  calls: { op: string; args: Record<string, unknown> }[]
+  choice?: string
+  failure?: string
+}
+
+type WithTestHost = { testHost: TestHostState }
+
+// Every later choice of a folder or a file is this one; undefined: the person cancels.
+export async function chooseNext(app: ElectronApplication, file: string | undefined) {
+  const tauri = tauriApps.get(app)
+  if (tauri) {
+    await tauriHost(tauri, { chooseFolder: file ?? null, chooseFile: file ?? null })
+    return
+  }
+  await app.evaluate((_electron, choice) => {
+    const host = (globalThis as unknown as WithTestHost).testHost
+    host.choice = choice
+    host.failure = undefined
+  }, file)
+}
+
+export async function failChoice(app: ElectronApplication, message: string) {
+  const tauri = tauriApps.get(app)
+  if (tauri) {
+    const failure = { testError: message }
+    await tauriHost(tauri, { chooseFolder: failure, chooseFile: failure })
+    return
+  }
+  await app.evaluate((_electron, failure) => {
+    ;(globalThis as unknown as WithTestHost).testHost.failure = failure
+  }, message)
+}
+
+// What the app asked of Windows so far: chooseFolder, chooseFile ({ defaultPath }) and openPath ({ path }).
+export async function hostCalls(app: ElectronApplication): Promise<TestHostState['calls']> {
+  const tauri = tauriApps.get(app)
+  if (tauri) return tauriHost(tauri)
+  return app.evaluate(() => (globalThis as unknown as WithTestHost).testHost.calls)
+}
+
+// The backend's requests to websites get the JSON of the first address they start with, anything else 404.
+export async function stubFetch(app: ElectronApplication, pages: [start: string, body: unknown][]) {
+  const tauri = tauriApps.get(app)
+  if (tauri) {
+    await tauriHost(tauri, { fetch: pages })
+    return
+  }
+  await app.evaluate((_electron, given) => {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const page = given.find(([start]) => String(input).startsWith(start))
+      return page ? new Response(JSON.stringify(page[1])) : new Response('', { status: 404 })
+    }) as typeof fetch
+  }, pages)
+}
+
+export async function minimizeApp(app: ElectronApplication) {
+  const tauri = tauriApps.get(app)
+  if (tauri) return showTauri(tauri.child.pid!, 'minimize')
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize())
+}
+
+export async function restoreApp(app: ElectronApplication) {
+  const tauri = tauriApps.get(app)
+  if (tauri) return showTauri(tauri.child.pid!, 'restore')
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].restore()
+    BrowserWindow.getAllWindows()[0].focus()
+  })
+}
+
+export async function maximizeApp(app: ElectronApplication) {
+  const tauri = tauriApps.get(app)
+  if (tauri) {
+    await layoutTauri(tauri, { size: { width: 1920, height: 1040 } })
+    return showTauri(tauri.child.pid!, 'maximize')
+  }
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].maximize())
+}
+
+export interface WindowBox {
+  bounds: { x: number; y: number; width: number; height: number }
+  fullscreen: boolean
+  maximized: boolean
+}
+
+// The window itself, not the page in it.
+export async function windowBox(app: ElectronApplication): Promise<WindowBox> {
+  const tauri = tauriApps.get(app)
+  if (tauri) return tauriWindow(tauri)
+  return app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    return { bounds: win.getBounds(), fullscreen: win.isFullScreen(), maximized: win.isMaximized() }
+  })
+}
+
+// Closes the window as the person does, and waits until the program has ended.
+export async function closeWindow(app: ElectronApplication) {
+  const tauri = tauriApps.get(app)
+  if (tauri) return closeTauriWindow(tauri)
+  const exited = app.waitForEvent('close', { timeout: 20000 })
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
+  await exited
+}
+
+// The question asked when the window is closed with unsaved changes; it is answered with "keep editing".
+export async function unsavedPrompt(app: ElectronApplication): Promise<string> {
+  const tauri = tauriApps.get(app)
+  if (tauri) {
+    await tauriHost(tauri, { confirm: false })
+    const before = (await tauriHost(tauri)).length
+    await tauri.page.evaluate(() => {
+      window.addEventListener('beforeunload', (event) => event.preventDefault(), { once: true })
+      void window.desktop.windowAction('close')
+    })
+    for (let i = 0; i < 100; i++) {
+      const asked = (await tauriHost(tauri)).slice(before).find(({ op }) => op === 'confirm')
+      if (asked) {
+        await tauriHost(tauri, { confirm: true })
+        return String(asked.args.message)
+      }
+      await tauri.page.waitForTimeout(50)
+    }
+    throw new Error('The window did not ask about unsaved changes')
+  }
+  return app.evaluate(({ BrowserWindow, dialog }) => {
+    const original = dialog.showMessageBoxSync
+    let message = ''
+    dialog.showMessageBoxSync = ((_window: unknown, options: { message: string }) => {
+      message = options.message
+      return 0
+    }) as typeof dialog.showMessageBoxSync
+    try {
+      BrowserWindow.getAllWindows()[0].webContents.emit('will-prevent-unload', {
+        preventDefault() {},
+      })
+      return message
+    } finally {
+      dialog.showMessageBoxSync = original
+    }
+  })
 }
 
 export const processId = (app: ElectronApplication) =>

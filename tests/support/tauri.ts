@@ -1,9 +1,14 @@
 // R-629: drives the Tauri version in UI tests, over WebView2's DevTools protocol. Tests do not use this directly:
 // tests/support/app.ts picks it when MORPH_UI_HOST=tauri (`node scripts/run-ui-tests.mjs --tauri …`).
-import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
+import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import net from 'node:net'
+import os from 'node:os'
 import path from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright-core'
+
+// Also in scripts/run-ui-tests.mjs.
+const WEBVIEW_PROFILES = 'morph-test-webview'
 
 export const TAURI_EXE = path.resolve('rust/target/release/morph.exe')
 
@@ -39,42 +44,78 @@ export function tauriHost(app: TauriApp, answers?: Record<string, unknown>) {
   )
 }
 
-export async function launchTauri(env: Record<string, string>): Promise<TauriApp> {
+// WebView2 writes hundreds of small files into each new profile. On a hard disk, where the project may be, tests that
+// follow each other fill its queue until a window needs half a minute to open; the temporary folder is on the system
+// disk. The same test data keeps the same profile. scripts/run-ui-tests.mjs deletes the folder.
+const profileOf = (data: string) =>
+  path.join(
+    os.tmpdir(),
+    WEBVIEW_PROFILES,
+    createHash('sha1').update(data).digest('hex').slice(0, 16)
+  )
+
+const OPENS_WITHIN = 20_000
+
+// Opening the window is tried again, not the whole test.
+export async function launchTauri(
+  env: Record<string, string>,
+  program = TAURI_EXE
+): Promise<TauriApp> {
+  for (let attempt = 1; ; attempt++) {
+    const app = await openTauri(env, program)
+    if (typeof app !== 'string') return app
+    // The runner does not repeat a test that says this.
+    if (attempt === 3) throw new Error('The Tauri version did not open its window: ' + app)
+    console.error(`Opening the window again (${app})`)
+  }
+}
+
+async function openTauri(env: Record<string, string>, program: string): Promise<TauriApp | string> {
   const port = await freePort()
-  const child = spawn(TAURI_EXE, [], {
-    env: { ...env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
+  const child = spawn(program, [], {
+    env: {
+      ...env,
+      MEDIA_VIEWER_TEST_WEBVIEW: profileOf(env.MEDIA_VIEWER_TEST_DATA),
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+    },
     stdio: 'ignore',
   })
   const address = `http://127.0.0.1:${port}`
-  // Connecting before the page is there, again and again, crashes WebView2: ask its list of pages until it is. The
-  // first start after a build can take over 15 seconds (security software reads the new program).
-  const deadline = Date.now() + 60_000
+  const deadline = Date.now() + OPENS_WITHIN
+  const fail = (why: string) => {
+    stop(child)
+    return why
+  }
+  // Connecting before the page is there, again and again, crashes WebView2: ask its list of pages until it is.
   for (;;) {
-    const pages = await fetch(address + '/json')
+    const pages = await fetch(address + '/json', { signal: AbortSignal.timeout(2000) })
       .then((reply) => reply.json() as Promise<{ url: string }[]>)
       .catch(() => [])
     if (pages.some((page) => page.url.startsWith('http://tauri.localhost'))) break
-    if (child.exitCode !== null || Date.now() > deadline) {
-      stop(child)
-      throw new Error('The Tauri version did not open its window (exit ' + child.exitCode + ')')
-    }
+    if (child.exitCode !== null) return fail('it ended with ' + child.exitCode)
+    if (Date.now() > deadline) return fail('no page in time')
     await sleep(200)
   }
   const browser = await chromium.connectOverCDP(address)
-  let page: Page | undefined
-  while (!page) {
-    page = browser
+  for (;;) {
+    const page = browser
       .contexts()
       .flatMap((context) => context.pages())
       .find((candidate) => candidate.url().startsWith('http://tauri.localhost'))
-    if (!page && Date.now() > deadline) {
-      stop(child)
-      throw new Error('The Tauri window has no page')
+    if (page) {
+      await page.waitForLoadState('load')
+      // With the emulated page size a wheel turn arrives multiplied by the screen's scale.
+      const scale = await page.evaluate(() => devicePixelRatio)
+      const wheel = page.mouse.wheel.bind(page.mouse)
+      page.mouse.wheel = (x, y) => wheel(x / scale, y / scale)
+      return { child, browser, page, size: { width: 1280, height: 850 }, zoom: 1 }
     }
-    if (!page) await sleep(50)
+    if (Date.now() > deadline) {
+      await browser.close().catch(() => {})
+      return fail('the page could not be reached')
+    }
+    await sleep(50)
   }
-  await page.waitForLoadState('load')
-  return { child, browser, page, size: { width: 1280, height: 850 }, zoom: 1 }
 }
 
 // The page's size and zoom are emulated; the transparent window itself stays as it is.
@@ -88,6 +129,70 @@ export async function layoutTauri(
     width: Math.round(app.size.width / app.zoom),
     height: Math.round(app.size.height / app.zoom),
   })
+}
+
+const showScript = `Add-Type @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class MorphWindow {
+  delegate bool Each(IntPtr window, IntPtr data);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr data);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
+  [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr window, int command);
+  public static void Show(uint id, int command) {
+    EnumWindows((window, data) => {
+      uint process; GetWindowThreadProcessId(window, out process);
+      var text = new StringBuilder(64); GetWindowText(window, text, 64);
+      if (process == id && text.ToString() == "M:orph") ShowWindowAsync(window, command);
+      return true;
+    }, IntPtr.Zero);
+  }
+}
+'@
+[MorphWindow]::Show([uint32]$env:WINDOW_PID, [int]$env:WINDOW_SHOW)`
+
+// From outside, as the taskbar does. A page that DevTools is attached to stays awake while minimized (R-633).
+export function showTauri(pid: number, how: 'minimize' | 'restore' | 'maximize') {
+  execFileSync('powershell', ['-NoProfile', '-Command', showScript], {
+    env: {
+      ...process.env,
+      WINDOW_PID: String(pid),
+      WINDOW_SHOW: { minimize: '6', restore: '9', maximize: '3' }[how],
+    },
+  })
+}
+
+interface NativeWindow {
+  outerPosition(): Promise<{ x: number; y: number }>
+  outerSize(): Promise<{ width: number; height: number }>
+  isFullscreen(): Promise<boolean>
+  isMaximized(): Promise<boolean>
+}
+
+export function tauriWindow(app: TauriApp) {
+  return app.page.evaluate(async () => {
+    const tauri = (
+      window as unknown as {
+        __TAURI__: { window: { getCurrentWindow(): NativeWindow } }
+      }
+    ).__TAURI__
+    const win = tauri.window.getCurrentWindow()
+    const { x, y } = await win.outerPosition()
+    const { width, height } = await win.outerSize()
+    return {
+      bounds: { x, y, width, height },
+      fullscreen: await win.isFullscreen(),
+      maximized: await win.isMaximized(),
+    }
+  })
+}
+
+export async function closeTauriWindow(app: TauriApp) {
+  const ended = new Promise<void>((done) => app.child.once('exit', () => done()))
+  await app.page.evaluate(() => void window.desktop.windowAction('close')).catch(() => {})
+  const late = sleep(20_000).then(() => Promise.reject(new Error('The window did not close')))
+  await Promise.race([ended, late])
+  await app.browser.close().catch(() => {})
 }
 
 function stop(child: ChildProcess) {

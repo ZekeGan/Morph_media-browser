@@ -6,7 +6,14 @@ import type { Cell } from '../src/shared/model'
 
 import { projectFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { closeApp, launchApp, openLayoutConfig, removeTestRoot, reportFailure } from './support/app'
+import {
+  closeApp,
+  launchApp,
+  openLayoutConfig,
+  removeTestRoot,
+  reportFailure,
+  resizeApp,
+} from './support/app'
 
 // R-413: the layout configuration window. A folder that is not a work takes its level's layout, a work its kind's;
 // the tree shows each choice and where it comes from, and a folder's own layout set there is saved in the project's
@@ -126,9 +133,7 @@ try {
   // Screenshots for review: wide, then the 900-wide window.
   const shots = path.resolve('.test-output', 'shot')
   await page.screenshot({ path: path.join(shots, 'r413-layout-config-wide.png') })
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 900, height: 900 })
-  )
+  await resizeApp(app, { width: 900, height: 900 })
   await page.waitForTimeout(300)
   await page.screenshot({ path: path.join(shots, 'r413-layout-config-900.png') })
   await dialog.getByRole('button', { name: '保存', exact: true }).click()
@@ -142,9 +147,7 @@ try {
   assert.deepEqual(saved.layoutRules?.panel, { types: { music: 'panel-album' } })
   await page.screenshot({ path: path.join(root, 'layout-config.png') })
   // R-452: the right panel of a music folder is edited with its own kind's section of main visuals only.
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1500, height: 950 })
-  )
+  await resizeApp(app, { width: 1500, height: 950 })
   await page.waitForTimeout(300)
   // R-459: Artist (a card at the top level of the browser) is selected before the editor is opened.
   await card.click()

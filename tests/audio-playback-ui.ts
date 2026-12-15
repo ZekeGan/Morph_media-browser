@@ -3,13 +3,12 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { _electron as electron } from 'playwright-core'
 import { createServer } from 'vite'
 
 import { projectFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
-import { closeApp } from './support/app'
+import { closeApp, launchApp, minimizeApp, resizeApp, restoreApp, windowBox } from './support/app'
 import { videoFixture } from './support/video-fixture'
 
 const base = path.resolve('.test-output')
@@ -127,12 +126,6 @@ const projects = library.snapshot().projects.map((link) => link.projectId)
 const store = new WorkspaceStore(local, ['zh-TW'])
 await store.init()
 await store.update({ action: 'appearance', theme: 'glass', locale: 'zh-TW' }, projects)
-const env = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
 const server = process.env.AUDIO_DEV_RENDERER
   ? await createServer({
       configFile: false,
@@ -148,14 +141,11 @@ const server = process.env.AUDIO_DEV_RENDERER
   : undefined
 if (server) {
   await server.listen()
-  env.ELECTRON_RENDERER_URL = server.resolvedUrls!.local[0]
+  process.env.ELECTRON_RENDERER_URL = server.resolvedUrls!.local[0]
 }
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
-page.setDefaultTimeout(15000)
-await page.evaluate('window.__name=(target)=>target')
 const errors: string[] = []
-page.on('pageerror', (error) => errors.push(error.message))
+const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
+page.setDefaultTimeout(15000)
 const consoleErrors: string[] = []
 page.on('console', (message) => {
   if (message.type() === 'error') consoleErrors.push(message.text())
@@ -186,7 +176,7 @@ try {
         const image = document.querySelector<HTMLImageElement>(
           '.media-info-template img.cell-image'
         )!
-        if (!image.src.startsWith('media://cover/')) return ['image/png', 'image/jpeg']
+        if (!image.src.includes('/cover/')) return ['image/png', 'image/jpeg']
         const type = async (url: string) => (await fetch(url)).headers.get('content-type')
         return [await type(image.src), await type(image.src.replace('?full=1', ''))]
       }),
@@ -353,17 +343,13 @@ try {
         ),
         true
       )
-      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize())
+      await minimizeApp(app)
       await page.waitForTimeout(300)
       assert.equal(
         await page.locator('audio').evaluate((node) => (node as HTMLAudioElement).paused),
         false
       )
-      await app.evaluate(({ BrowserWindow }) => {
-        const win = BrowserWindow.getAllWindows()[0]
-        win.restore()
-        win.focus()
-      })
+      await restoreApp(app)
       await page.getByRole('button', { name: '返回播放佇列', exact: true }).click()
       await page.getByRole('tab', { name: /目前資料夾/ }).click()
       await queueFile('embedded.mp3')
@@ -498,9 +484,7 @@ try {
       await page.waitForTimeout(220)
       let rect = await page.locator('.playback-mini').boundingBox()
       assert.ok(rect && rect.x >= 0 && rect.y >= 0)
-      const windowBounds = await app.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows()[0].getBounds()
-      )
+      const windowBounds = (await windowBox(app)).bounds
       const top = await header.boundingBox()
       assert.ok(top)
       await page.mouse.move(top.x + 25, top.y + 20)
@@ -518,21 +502,17 @@ try {
         'mini player opts out of the title bar drag region'
       )
       assert.deepEqual(
-        await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds()),
+        (await windowBox(app)).bounds,
         windowBounds,
         'dragging the mini player must not move the native window'
       )
-      await app.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows()[0].setBounds({ width: 800, height: 600 })
-      )
+      await resizeApp(app, { width: 800, height: 600 })
       await page.waitForTimeout(220)
       rect = await page.locator('.playback-mini').boundingBox()
       assert.ok(rect && rect.x + rect.width <= 800 && rect.y + rect.height <= 600)
       await page.screenshot({ path: path.join(root, 'mini.png') })
       await page.getByRole('button', { name: '返回播放佇列', exact: true }).click()
-      await app.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows()[0].setBounds({ width: 1280, height: 850 })
-      )
+      await resizeApp(app, { width: 1280, height: 850 })
     }
     await page.evaluate(() => {
       ;(window as any).releasedAudio = document.querySelector('audio')
@@ -554,11 +534,12 @@ try {
         const results: number[] = []
         for (const name of ['plain.mp3', 'blocked.ini']) {
           const entry = content.content!.entries.find((entry) => entry.name === name)!
-          const url = new URL(entry.url)
-          url.hostname = 'audio-cover'
-          results.push((await fetch(url)).status)
+          results.push((await fetch(entry.url.replace('/file/', '/audio-cover/'))).status)
         }
-        results.push((await fetch('media://audio-cover/unknown/unknown')).status)
+        results.push(
+          (await fetch((window.__MORPH_MEDIA_BASE__ ?? 'media://') + 'audio-cover/unknown/unknown'))
+            .status
+        )
         return results
       })
       assert.deepEqual(statuses, [204, 415, 422])
@@ -594,12 +575,6 @@ try {
   }
   throw error
 } finally {
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      win.removeAllListeners('close')
-      win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-    }
-  })
   await closeApp(app)
   await server?.close()
 }

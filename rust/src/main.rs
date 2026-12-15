@@ -21,10 +21,14 @@ use tokio::sync::watch;
 const ADAPTER: &str = include_str!("../adapter.js");
 
 // The dialog plugin replaces the page's alert() and confirm() with ones that answer later, so every
-// `if (confirm(...))` in the app would count as accepted at once. Registered before it, this keeps the browser's own.
+// `if (confirm(...))` in the app would count as accepted at once. Registered before it, this keeps the browser's own
+// while the page's first scripts run; the app itself never replaces them, only UI tests do.
 const KEEP_NATIVE_DIALOGS: &str = "for (const name of ['alert', 'confirm']) {
-  const native = window[name].bind(window)
-  Object.defineProperty(window, name, { get: () => native, set() {} })
+  let current = window[name].bind(window)
+  Object.defineProperty(window, name, {
+    get: () => current,
+    set(value) { if (document.readyState !== 'loading') current = value },
+  })
 }";
 
 struct Sidecar {
@@ -312,7 +316,30 @@ fn reload_after_crash(window: &tauri::WebviewWindow) {
     });
 }
 
+/// WebView2 comes with Windows 11 and, through updates, with nearly every Windows 10; the installer fetches it when it
+/// is missing, the portable version cannot.
+#[cfg(windows)]
+fn require_webview2() {
+    use windows::core::{w, HSTRING};
+    use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR};
+
+    if tauri::webview_version().is_ok() {
+        return;
+    }
+    if !quiet_test() {
+        let text = HSTRING::from(
+            "M:orph 需要 Microsoft Edge WebView2，這台電腦沒有安裝。\n\
+             M:orph needs Microsoft Edge WebView2, which is not installed.\n\n\
+             https://developer.microsoft.com/microsoft-edge/webview2/",
+        );
+        unsafe { MessageBoxW(None, &text, w!("M:orph"), MB_ICONERROR) };
+    }
+    std::process::exit(1);
+}
+
 fn main() {
+    #[cfg(windows)]
+    require_webview2();
     let test_data = std::env::var("MEDIA_VIEWER_TEST_DATA").ok().filter(|dir| !dir.is_empty());
     let mut builder = tauri::Builder::default();
     // Like Electron's single-instance lock; UI tests run several copies, each with its own data.
@@ -374,8 +401,9 @@ fn main() {
                 .on_navigation(move |url| trusted_page(url, dev.as_ref()))
                 .on_new_window(|_, _| NewWindowResponse::Deny);
             if let Some(dir) = &test_data {
-                // UI tests: the WebView2 profile stays inside the test's folder.
-                window = window.data_directory(PathBuf::from(dir).join("webview"));
+                // UI tests: the WebView2 profile stays inside the test's folder, or where the test says.
+                let profile = std::env::var_os("MEDIA_VIEWER_TEST_WEBVIEW").map(PathBuf::from);
+                window = window.data_directory(profile.unwrap_or_else(|| PathBuf::from(dir).join("webview")));
             }
             let quiet = quiet_test();
             if quiet {

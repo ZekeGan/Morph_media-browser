@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { Library } from '../src/backend/library'
-import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { closeApp, closeWindow, launchApp, removeTestRoot, reportFailure } from './support/app'
 
 // R-618: closing the window while a scan runs (the one started on coming back to the window) cancels the scan, lets
 // the records already being written finish, then closes; it used to refuse with "operation in progress".
@@ -53,9 +53,7 @@ try {
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
-  const exited = app.waitForEvent('close', { timeout: 20000 })
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
-  await exited
+  await closeWindow(app)
   closed = true
   const done = await recorded()
   assert.ok(

@@ -6,7 +6,7 @@ import type { Cell } from '../src/shared/model'
 
 import { ensureFolder, folderFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { closeApp, launchApp, removeTestRoot, reportFailure, resizeApp } from './support/app'
 
 // R-398: a row whose components are all hidden collapses, and a component set to grow takes the rows its content needs
 // (up to its limit) and pushes the components below it down.
@@ -153,9 +153,7 @@ try {
   await perRow.fill(originalPerRow)
   await page.keyboard.press('Escape')
   // Resizing the window re-wraps the text, and the card follows without a reload.
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 420, height: 900 })
-  )
+  await resizeApp(app, { width: 420, height: 900 })
   await page.waitForFunction((before) => {
     const cell = [...document.querySelectorAll('.folder-card')]
       .find((c) => c.textContent?.includes('Plain'))

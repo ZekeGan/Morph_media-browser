@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { _electron as electron } from 'playwright-core'
 
 import { folderFile, readFolder, saveFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
-import { closeApp } from './support/app'
+import { closeApp, hostCalls, launchApp, minimizeApp, resizeApp, restoreApp } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
 import { videoFixture } from './support/video-fixture'
 
@@ -96,18 +95,9 @@ const childBefore = await fs.readFile(folderFile(child))
 const store = new WorkspaceStore(local, ['zh-TW'])
 await store.init()
 await store.update({ action: 'appearance', theme: 'glass', locale: 'zh-TW' }, [project.projectId])
-const env = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
-page.setDefaultTimeout(15000)
-await page.evaluate('window.__name=(target)=>target')
 const errors: string[] = []
-page.on('pageerror', (error) => errors.push(error.message))
+const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
+page.setDefaultTimeout(15000)
 const button = (name: string) => page.getByRole('button', { name, exact: true })
 const filter = async (name: string) => {
   await page
@@ -137,11 +127,7 @@ const toggleQueue = async (open: boolean) => {
   if (open) await page.locator('.media-queue').waitFor({ state: 'visible' })
 }
 try {
-  await app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows()[0]
-    win.setMinimumSize(0, 0)
-    win.setBounds({ width: 1500, height: 950 })
-  })
+  await resizeApp(app, { width: 1500, height: 950 })
   await button('開啟專案 Mixed QA').first().click()
   await button('切換詳情內容').click()
   await page.locator('.mixed-media-browser').waitFor()
@@ -183,20 +169,16 @@ try {
     }
   }
   // Intercept only the controlled fixture's OS-open action; never launch Explorer.
-  await app.evaluate(({ shell }) => {
-    ;(globalThis as any).openedFolder = undefined
-    shell.openPath = async (file) => {
-      ;(globalThis as any).openedFolder = file
-      return ''
-    }
-  })
   await page
     .locator('.gallery-tile')
     .filter({ hasText: 'normal.ini' })
     .getByRole('button', { name: '開啟所在資料夾', exact: true })
     .click()
   await page.evaluate(() => window.media.request({ action: 'snapshot' }))
-  assert.equal(await app.evaluate(() => (globalThis as any).openedFolder), media)
+  assert.equal(
+    (await hostCalls(app)).filter(({ op }) => op === 'openPath').at(-1)?.args.path,
+    media
+  )
   await filter('圖片')
   await openFile('image-001.png')
   await page.locator('.is-active').waitFor()
@@ -272,12 +254,9 @@ try {
     const audio = document.querySelector('audio')
     return !!audio && !audio.paused
   })
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize())
+  await minimizeApp(app)
   await page.waitForFunction(() => document.querySelector('audio')?.paused === true)
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0].restore()
-    BrowserWindow.getAllWindows()[0].focus()
-  })
+  await restoreApp(app)
   assert.equal(
     await page.locator('audio').evaluate((node) => (node as HTMLAudioElement).paused),
     true
@@ -331,9 +310,7 @@ try {
   await toggleQueue(true)
   assert.equal(await page.locator('.media-queue button').count(), 1)
   await close()
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 700, height: 780 })
-  )
+  await resizeApp(app, { width: 700, height: 780 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await filter('影片')
   await openFile('video-1.mp4')
@@ -366,9 +343,7 @@ try {
       .then((text) => text.includes('241')),
     false
   )
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 700, height: 780 })
-  )
+  await resizeApp(app, { width: 700, height: 780 })
   await page.screenshot({ path: path.join(root, 'narrow.png') })
   const after = JSON.parse(await fs.readFile(folderFile(media), 'utf8'))
   const before = JSON.parse(recordBefore.toString())
@@ -390,11 +365,5 @@ try {
   console.error(root)
   throw error
 } finally {
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      win.removeAllListeners('close')
-      win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-    }
-  })
   await closeApp(app)
 }

@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { _electron as electron } from 'playwright-core'
 
 import { folderFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { closeApp } from './support/app'
+import { closeApp, launchApp } from './support/app'
 import { videoFixture } from './support/video-fixture'
 
 const groups = ['controls', 'subtitles', 'appearance'] as const
@@ -96,19 +95,10 @@ async function runGroup(group: Group, fixture: string) {
 
   const record = await fs.readFile(folderFile(media))
 
-  const env: Record<string, string> = Object.fromEntries(
-    Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined
-    )
-  )
-  delete env.ELECTRON_RUN_AS_NODE
-
-  const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-  const page = await app.firstWindow()
   const errors: string[] = []
+  const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 
   page.setDefaultTimeout(15000)
-  page.on('pageerror', (error) => errors.push(error.message))
 
   const open = async () => {
     await page.getByRole('button', { name: '開啟專案 Player QA', exact: true }).first().click()
@@ -528,11 +518,6 @@ async function runGroup(group: Group, fixture: string) {
   }
 
   try {
-    await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows()[0]
-      win.show()
-      win.focus()
-    })
     await page.bringToFront()
     await open()
 
@@ -571,13 +556,6 @@ async function runGroup(group: Group, fixture: string) {
     console.error('Artifacts: ' + root)
     throw error
   } finally {
-    await app.evaluate(({ BrowserWindow }) => {
-      for (const win of BrowserWindow.getAllWindows()) {
-        win.removeAllListeners('close')
-        win.webContents.removeAllListeners('will-prevent-unload')
-        win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-      }
-    })
     await closeApp(app)
   }
 }
