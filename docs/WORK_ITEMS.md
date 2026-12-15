@@ -13,18 +13,15 @@
 
 ## 待查收
 
-- **R-631** Tauri：量測開啟時間與記憶體（兩版對照、空白 WebView2 基準） ｜小｜一般｜無｜領域：core｜依賴：R-629
-  驗收：看回報的量測表；要自己重跑就 pnpm measure
-
-- **R-629** Tauri 第②步：UI 測試框架能經 CDP 驅動 Tauri 版，先跑通 smoke ｜中｜一般｜無｜領域：core｜依賴：R-628
-  驗收：pnpm test:ui:smoke --tauri 顯示 6/6 passed（不會跳出視窗）
-
-- **R-637** 整理資料夾：TypeScript 集中到 src/ui/，Tauri 外殼移到 rust/ ｜大｜一般｜無｜領域：core｜依賴：R-628
-  驗收：根目錄只剩 src、rust、tests、scripts、docs、build 等；pnpm dev 能開，畫面和之前一樣
-
 ## 進行中
 
 ## 已核定（未做）
+
+- **R-633** Tauri：先顯示視窗，Node 同時在背景啟動；縮小到工作列時讓 WebView2 休眠 ｜中｜安全邊界｜無｜領域：core｜依賴：R-629
+  啟動：現在要等側車回報連接埠才開視窗，後端就緒約 4.1 秒（R-631），其中約 1.6 秒由 R-632 處理。休眠：用 WebView2 的 TrySuspend 與 MemoryUsageTargetLevel，還原時立刻恢復；正在播放音樂或影片時不休眠。和隱藏檔那項同批做，安全審查只做一次。 接手：做在 R-632 之後。視窗與側車啟動在 rust/src/main.rs，頁面的連接埠與權杖由啟動腳本注入 rust/adapter.js，視窗先開就要改成後補，後補管道要一起做安全審查。完成後用 `pnpm measure` 對照 rust/README 的數字；測試視窗關掉了背景節流，縮小後的記憶體另用一般視窗確認，先告知使用者再開。
+
+- **R-632** 隱藏檔改由 Rust 判斷，拿掉常駐的 PowerShell；啟動時不再重設已隱藏的記錄資料夾 ｜小｜一般｜無｜領域：core、files｜依賴：R-629
+  src/backend/hidden.ts 的常駐 PowerShell 在看圖播片後量到約 65 MB；Tauri 版改經 NativeHost 向 Rust 查隱藏與系統屬性，Electron 版照舊。量測（R-631）：一開啟就在，約 57 MB；啟動時重設隱藏約 1.6 秒（300 個資料夾），已隱藏的就跳過，這一項兩版都受益。 接手：讀取是 `hiddenFileNames`（explorer-content 兩處、media-facts 一處），常駐程序由 backend.ts 的 `warmHiddenHelper` 先開；重設是 library-scan.ts 掃描結尾的 `hideDirectories`，`hiddenKnown` 只存在記憶體裡，所以每次啟動都全部重來。未查：1.6 秒有多少是 PowerShell 自己的啟動時間，先量再決定 Electron 版怎麼做。Rust 端要設定屬性時，路徑檢查（`resolveMetaDir`、`safePath`）仍留在 Node。
 
 - **R-636** Tauri：其餘 UI 測試都能驅動 Tauri 版 ｜大｜一般｜無｜領域：core｜依賴：R-629
   從 R-629 拆出（2026-12-15）。目標：pnpm test:ui:all 兩邊都能跑，發布 Tauri 版前完成。
@@ -36,12 +33,6 @@
   Tauri 測試版發布、使用者用一陣子確認沒問題後才做，開始前先問。刪 src/electron/、electron 相關套件與打包設定、C-149 沙箱例外，圖示併進 rust/；Electron 版的 UI 測試啟動方式一併移除。完成後才開始把後端換成 Rust。
 
 ## 已登記（未核定）
-
-- **R-632** 隱藏檔改由 Rust 判斷，拿掉常駐的 PowerShell；啟動時不再重設已隱藏的記錄資料夾 ｜小｜一般｜無｜領域：core、files｜依賴：R-629
-  src/backend/hidden.ts 的常駐 PowerShell 在看圖播片後量到約 65 MB；Tauri 版改經 NativeHost 向 Rust 查隱藏與系統屬性，Electron 版照舊。量測（R-631）：一開啟就在，約 57 MB；啟動時重設隱藏約 1.6 秒（300 個資料夾），已隱藏的就跳過，這一項兩版都受益。
-
-- **R-633** Tauri：先顯示視窗，Node 同時在背景啟動；縮小到工作列時讓 WebView2 休眠 ｜中｜安全邊界｜無｜領域：core｜依賴：R-629
-  啟動：現在要等側車回報連接埠才開視窗，後端就緒約 4.1 秒（R-631），其中約 1.6 秒由 R-632 處理。休眠：用 WebView2 的 TrySuspend 與 MemoryUsageTargetLevel，還原時立刻恢復；正在播放音樂或影片時不休眠。和隱藏檔那項同批做，安全審查只做一次。
 
 - **R-634** 畫面減重：離開圖片與影片後記憶體要降回來 ｜大｜一般｜無｜領域：gallery、media、reader｜依賴：R-631
   量測（R-631）：看過 40 張照片與一支影片後，回到卡片 60 秒仍多約 170 MB 實際佔用，這是目標。範圍再拆成小需求；候選：及早釋放看不到的圖片與影片、圖片不載入得比顯示尺寸大。兩版都受益。開發前先和使用者訂目標。
