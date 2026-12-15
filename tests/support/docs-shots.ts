@@ -1,38 +1,61 @@
-// Screenshots for the documentation, from the generated sample library. Needs a current build (`pnpm build`).
-//   pnpm shot:docs [name…]    writes PNGs under docs/images/ (all of them when no name is given)
+// English screenshots and demo GIFs for the documentation, from the generated sample library.
+// Needs a current build (`pnpm build`), plus `ffmpeg` on PATH for GIF demos.
+//   pnpm shot:docs [name…]    writes PNGs & GIFs under docs/images/ (all when no name is given)
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 
 import type { Cell } from '../../shared/model'
+import type { ThemeId } from '../../shared/themes'
 
 import { readFolder, saveFolder } from '../../electron/files'
 import { Library } from '../../electron/library'
-import { closeApp, launchApp, openLayoutEditor, removeTestRoot } from './app'
+import { WorkspaceStore } from '../../electron/workspace'
+import { closeApp, launchApp, removeTestRoot } from './app'
 import { buildDemoLibrary, demoDetails } from './demo-data'
 
 const out = path.resolve('docs/images')
 const want = process.argv.slice(2)
-const themeName = { glass: '霧白玻璃', paper: '暖紙墨橘' }
 
 type Shot = {
   name: string
   width?: number
   height?: number
-  theme?: keyof typeof themeName
+  theme?: ThemeId
   run: (page: Page) => Promise<void>
 }
 
+type GifDemo = {
+  name: string
+  width?: number
+  height?: number
+  setup?: (copyDir: string) => Promise<void>
+  prepare: (page: Page) => Promise<void>
+  run: (page: Page, pause: (on: boolean) => void) => Promise<void>
+}
+
 const openProject = async (page: Page) => {
-  await page.getByRole('button', { name: '開啟專案 示範收藏', exact: true }).first().click()
+  await page
+    .getByRole('button', { name: 'Open project Sample Collection', exact: true })
+    .first()
+    .click()
   await page.locator('.workspace-toolbar').waitFor()
 }
 const mode = (label: string) => async (page: Page) => {
   await openProject(page)
   await page.locator('.center-mode').getByText(label, { exact: true }).click()
 }
+const openEnglishLayoutEditor = async (page: Page) => {
+  await page
+    .getByRole('button', { name: 'Layout', exact: true })
+    .filter({ visible: true })
+    .first()
+    .click()
+  await page.getByRole('button', { name: 'Edit default layout', exact: true }).click()
+}
 const select = (name: string) => async (page: Page) => {
-  await mode('卡片')(page)
+  await mode('Card')(page)
   const card = page.locator('.folder-card').filter({ hasText: name }).first()
   // The list only renders the cards near the viewport.
   for (let step = 0; step < 8 && !(await card.count()); step++) {
@@ -43,41 +66,81 @@ const select = (name: string) => async (page: Page) => {
   await card.click()
   await page.locator('.folder-panel-header').filter({ hasText: name }).waitFor()
 }
+
+// Injects a subtle pointer indicator and click pulse so recorded GIFs clearly show each interaction.
+const installCursor = async (page: Page) => {
+  await page.evaluate(() => {
+    if (document.getElementById('__demo-cursor')) return
+    const style = document.createElement('style')
+    style.textContent = `
+      #__demo-cursor {
+        position: fixed; left: -40px; top: -40px; width: 18px; height: 18px;
+        margin: -9px 0 0 -9px; border-radius: 50%; pointer-events: none; z-index: 999999;
+        background: rgba(255, 146, 43, 0.35); border: 2px solid #ff922b;
+        box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
+        transition: transform 90ms ease-out;
+      }
+      #__demo-cursor.down { transform: scale(0.75); background: rgba(255, 146, 43, 0.65); }
+    `
+    document.head.appendChild(style)
+    const dot = document.createElement('div')
+    dot.id = '__demo-cursor'
+    document.body.appendChild(dot)
+    window.addEventListener('mousemove', (e) => {
+      dot.style.left = e.clientX + 'px'
+      dot.style.top = e.clientY + 'px'
+    })
+    window.addEventListener('mousedown', () => dot.classList.add('down'))
+    window.addEventListener('mouseup', () => dot.classList.remove('down'))
+  })
+}
+
+const waitImages = async (page: Page, selector: string) => {
+  await page.waitForFunction(
+    (sel) => {
+      const imgs = [...document.querySelectorAll<HTMLImageElement>(sel)]
+      return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0)
+    },
+    selector,
+    { timeout: 10000 }
+  )
+}
+
+const glideClick = async (page: Page, target: Locator, pauseAfter = 450) => {
+  const box = await target.boundingBox()
+  if (!box) throw new Error('Target has no bounding box')
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y, { steps: 18 })
+  await page.waitForTimeout(160)
+  await target.click()
+  await page.waitForTimeout(pauseAfter)
+}
+
 const shots: Shot[] = [
-  { name: '01-main-card', run: select('月光花園') },
-  { name: '02-table', run: mode('表格') },
-  { name: '03-tree', run: mode('樹狀圖') },
+  { name: '01-main-card', run: select('Moonlit Garden') },
+  { name: '02-table', run: mode('Table') },
+  { name: '03-tree', run: mode('Tree') },
   {
     name: '04-editor',
     run: async (page) => {
       await openProject(page)
-      await openLayoutEditor(page)
+      await openEnglishLayoutEditor(page)
       await page.locator('.editor-page').waitFor()
-      await page.getByRole('textbox', { name: '使用真實資料預覽' }).click()
-      await page.getByRole('option').filter({ hasText: '月光花園' }).first().click()
+      await page.getByRole('textbox', { name: 'Preview with actual data' }).click()
+      await page.getByRole('option').filter({ hasText: 'Moonlit Garden' }).first().click()
       await page.locator('.editor-cell').first().click()
     },
   },
   {
     name: '05-create-project',
     run: async (page) => {
-      await page.getByRole('button', { name: '新增專案', exact: true }).first().click()
+      await page.getByRole('button', { name: 'New project', exact: true }).first().click()
       await page.getByRole('dialog').waitFor()
     },
   },
-  { name: '06-theme-glass', theme: 'glass', run: select('月光花園') },
-  { name: '07-theme-paper', theme: 'paper', run: select('月光花園') },
-  {
-    name: '08-narrow',
-    width: 900,
-    run: async (page) => {
-      await openProject(page)
-      // On a narrow window the folder panel opens over the list; close it so the cards show.
-      const close = page.getByRole('button', { name: '關閉資料夾內容', exact: true })
-      if (await close.count()) await close.click()
-      await page.locator('.panel-scrim').waitFor({ state: 'hidden' })
-    },
-  },
+  { name: '06-theme-glass', theme: 'glass', run: select('Moonlit Garden') },
+  { name: '07-theme-paper', theme: 'paper', run: select('Moonlit Garden') },
 ]
 
 const base = path.resolve('.test-output')
@@ -93,7 +156,7 @@ const media = await buildDemoLibrary(root)
 const library = new Library(local, undefined, false)
 await library.init()
 const created = await library.create(media, {
-  name: '示範收藏',
+  name: 'Sample Collection',
   scanAll: true,
   depth: { mode: 'through', level: 2 },
 })
@@ -132,47 +195,180 @@ const cells: Cell[] = [
     style,
   },
 ]
-await library.saveProject({
-  ...project,
-  cells,
-  fieldBindings: [
-    { alias: '標籤', attributeId: ids.tags, type: 'tags' },
-    { alias: '評分', attributeId: ids.score, type: 'number' },
-    { alias: '狀態', attributeId: ids.status, type: 'enum', options: ['進行中', '已完成', '想看'] },
-  ],
-})
+const fieldBindings = [
+  { alias: 'Tags', attributeId: ids.tags, type: 'tags' as const },
+  { alias: 'Rating', attributeId: ids.score, type: 'number' as const },
+  {
+    alias: 'Status',
+    attributeId: ids.status,
+    type: 'enum' as const,
+    options: ['In Progress', 'Done', 'Plan to Read'],
+  },
+]
+await library.saveProject({ ...project, cells, fieldBindings })
 for (const [name, info] of Object.entries(demoDetails)) {
   const dir = path.join(media, name)
   const record = await readFolder(dir)
   record.attributes = [
-    { attributeId: ids.tags, key: '標籤', type: 'tags', value: info.tags, source: 'manual' },
-    { attributeId: ids.score, key: '評分', type: 'number', value: info.score, source: 'manual' },
-    { attributeId: ids.status, key: '狀態', type: 'enum', value: info.status, source: 'manual' },
+    { attributeId: ids.tags, key: 'Tags', type: 'tags', value: info.tags, source: 'manual' },
+    { attributeId: ids.score, key: 'Rating', type: 'number', value: info.score, source: 'manual' },
+    { attributeId: ids.status, key: 'Status', type: 'enum', value: info.status, source: 'manual' },
   ]
   await saveFolder(dir, record, record.revision)
 }
 await library.scan()
+
+const setAppearance = async (dir: string, theme: ThemeId = 'dark') => {
+  const workspace = new WorkspaceStore(dir)
+  await workspace.init()
+  await workspace.update({ action: 'appearance', theme, locale: 'en' }, [project.projectId])
+}
+await setAppearance(local, 'dark')
+
+const gifDemos: GifDemo[] = [
+  {
+    name: 'demo-editor',
+    width: 1280,
+    height: 720,
+    // Start without Rating on the card so the demo shows dragging Rating onto the canvas and switching it to Stars.
+    setup: async (copyDir) => {
+      const lib = new Library(copyDir, undefined, false)
+      await lib.init()
+      const current = lib.snapshot().projects[0].project!
+      await lib.saveProject({
+        ...project,
+        revision: current.revision,
+        cells: cells.filter((c) => c.cellId !== 'score'),
+        fieldBindings,
+      })
+    },
+    prepare: async (page) => {
+      await openProject(page)
+      await page.locator('.folder-card').first().waitFor()
+      await waitImages(page, '.folder-card img')
+      await installCursor(page)
+    },
+    run: async (page, pause) => {
+      await page.waitForTimeout(700)
+      await glideClick(
+        page,
+        page.getByRole('button', { name: 'Layout', exact: true }).filter({ visible: true }).first(),
+        350
+      )
+      const editBtn = page.getByRole('button', { name: 'Edit default layout', exact: true })
+      const editBox = await editBtn.boundingBox()
+      if (editBox) {
+        await page.mouse.move(editBox.x + editBox.width / 2, editBox.y + editBox.height / 2, {
+          steps: 16,
+        })
+        await page.waitForTimeout(160)
+      }
+      // Pause capture across the lazy editor chunk load so no blank dark frame appears in the GIF.
+      pause(true)
+      await editBtn.click()
+      await page.locator('.editor-page').waitFor()
+      await page.locator('.editor-cell').first().waitFor()
+      await page.waitForTimeout(200)
+      pause(false)
+      await page.waitForTimeout(450)
+
+      await glideClick(page, page.getByRole('textbox', { name: 'Preview with actual data' }), 350)
+      await glideClick(
+        page,
+        page.getByRole('option').filter({ hasText: 'Moonlit Garden' }).first(),
+        350
+      )
+      await waitImages(page, '.editor-page img')
+      await page.waitForTimeout(550)
+
+      const rating = page.locator('.palette-field').filter({ hasText: 'Rating' }).first()
+      const grid = page.locator('.react-grid-layout')
+      const before = await page.locator('.editor-cell').count()
+      const rBox = await rating.boundingBox()
+      if (rBox) await page.mouse.move(rBox.x + 50, rBox.y + rBox.height / 2, { steps: 16 })
+      await page.waitForTimeout(220)
+      for (
+        let attempt = 0;
+        attempt < 3 && (await page.locator('.editor-cell').count()) === before;
+        attempt++
+      ) {
+        await rating.dragTo(grid, {
+          sourcePosition: { x: 50, y: 14 },
+          targetPosition: { x: 90, y: 270 },
+          steps: 22,
+        })
+        await page.waitForTimeout(250)
+      }
+      await page.waitForTimeout(450)
+      const starsOption = page
+        .locator('.inspector-display-mode')
+        .getByText('Stars', { exact: true })
+      await glideClick(page, starsOption, 850)
+
+      const saveBtn = page.getByRole('button', { name: 'Save', exact: true })
+      const saveBox = await saveBtn.boundingBox()
+      if (saveBox) {
+        await page.mouse.move(saveBox.x + saveBox.width / 2, saveBox.y + saveBox.height / 2, {
+          steps: 18,
+        })
+        await page.waitForTimeout(160)
+      }
+      pause(true)
+      await saveBtn.click()
+      await page.locator('.folder-card').first().waitFor()
+      await waitImages(page, '.folder-card img')
+      await page.waitForTimeout(200)
+      pause(false)
+      await page.waitForTimeout(1600)
+    },
+  },
+  {
+    name: 'demo-views',
+    width: 1400,
+    height: 788,
+    setup: async (copyDir) => {
+      const lib = new Library(copyDir, undefined, false)
+      await lib.init()
+      const current = lib.snapshot().projects[0].project!
+      await lib.saveProject({ ...project, revision: current.revision, cells, fieldBindings })
+    },
+    prepare: async (page) => {
+      await openProject(page)
+      await page.locator('.folder-card').first().waitFor()
+      await waitImages(page, '.folder-card img')
+      await installCursor(page)
+    },
+    run: async (page) => {
+      await page.waitForTimeout(900)
+      await glideClick(page, page.locator('.center-mode').getByText('Table', { exact: true }), 1300)
+      await glideClick(page, page.locator('.center-mode').getByText('Tree', { exact: true }), 1300)
+      await glideClick(page, page.locator('.center-mode').getByText('Card', { exact: true }), 300)
+      await waitImages(page, '.folder-card img')
+      await page.waitForTimeout(250)
+      const card = page.locator('.folder-card').filter({ hasText: 'Moonlit Garden' }).first()
+      await glideClick(page, card, 250)
+      await page.locator('.folder-panel-header').filter({ hasText: 'Moonlit Garden' }).waitFor()
+      await waitImages(page, '.folder-panel img')
+      await page.waitForTimeout(1600)
+    },
+  },
+]
+
+const matchWant = (name: string) => !want.length || want.some((n) => name.includes(n))
+
 try {
-  for (const shot of shots.filter((s) => !want.length || want.some((n) => s.name.includes(n)))) {
+  for (const shot of shots.filter((s) => matchWant(s.name))) {
     const errors: string[] = []
     // Every shot starts from the same saved state; the app remembers the folder it was left in.
     const copy = local + '-run'
     await fs.rm(copy, { recursive: true, force: true })
     await fs.cp(local, copy, { recursive: true })
+    if (shot.theme) await setAppearance(copy, shot.theme)
     const { app, page } = await launchApp(copy, errors, {
       width: shot.width ?? 1500,
       height: shot.height ?? 900,
     })
     try {
-      if (shot.theme) {
-        await page.getByRole('button', { name: '應用程式設定', exact: true }).click()
-        await page
-          .getByRole('button', { name: themeName[shot.theme] + ' 主題', exact: true })
-          .click()
-        await page.waitForTimeout(500)
-        await page.keyboard.press('Escape')
-        await page.getByRole('dialog').waitFor({ state: 'hidden' })
-      }
       await shot.run(page)
       await page.mouse.move(5, 890)
       await page.waitForTimeout(1200)
@@ -184,8 +380,102 @@ try {
       await closeApp(app)
     }
   }
+
+  for (const demo of gifDemos.filter((d) => matchWant(d.name))) {
+    const errors: string[] = []
+    const copy = local + '-gif-run'
+    const framesDir = path.join(base, 'docs-gif-frames')
+    await fs.rm(copy, { recursive: true, force: true })
+    await fs.rm(framesDir, { recursive: true, force: true })
+    await fs.cp(local, copy, { recursive: true })
+    await fs.mkdir(framesDir, { recursive: true })
+    if (demo.setup) await demo.setup(copy)
+    const size = { width: demo.width ?? 1280, height: demo.height ?? 720 }
+    console.log(`[gif] launching ${demo.name}...`)
+    const { app, page } = await launchApp(copy, errors, size)
+    const frames: { file: string; at: number }[] = []
+    let writing = Promise.resolve()
+    let endAt = 0
+    try {
+      await demo.prepare(page)
+      await page.waitForTimeout(350)
+      const cdp = await page.context().newCDPSession(page)
+      const pushFrame = (buf: Buffer, at: number) => {
+        const index = frames.length
+        const file = path.join(framesDir, `f${String(index).padStart(4, '0')}.png`)
+        frames.push({ file, at })
+        writing = writing.then(() => fs.writeFile(file, buf))
+      }
+      let paused = false
+      let pausedAt = 0
+      let pausedTotal = 0
+      const now = () => Date.now() - pausedTotal
+      const pause = (on: boolean) => {
+        if (on && !paused) {
+          paused = true
+          pausedAt = Date.now()
+        } else if (!on && paused) {
+          pausedTotal += Date.now() - pausedAt
+          paused = false
+          // Capture the fresh post-transition frame right away.
+          void page
+            .screenshot()
+            .then((buf) => pushFrame(buf, now()))
+            .catch(() => {})
+        }
+      }
+      pushFrame(await page.screenshot(), now())
+      cdp.on('Page.screencastFrame', ({ data, sessionId }) => {
+        if (!paused) pushFrame(Buffer.from(data, 'base64'), now())
+        void cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
+      })
+      await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 })
+      console.log(`[gif] recording ${demo.name}...`)
+      await demo.run(page, pause)
+      await cdp.send('Page.stopScreencast').catch(() => {})
+      endAt = now()
+      pushFrame(await page.screenshot(), endAt)
+      await writing
+      if (errors.length) console.log('Renderer errors:', errors.join(' | '))
+    } finally {
+      await closeApp(app)
+    }
+    const listLines: string[] = []
+    for (let i = 0; i < frames.length; i++) {
+      const nextAt = i + 1 < frames.length ? frames[i + 1].at : endAt + 120
+      const dur = Math.max(0.04, (nextAt - frames[i].at) / 1000).toFixed(3)
+      listLines.push(`file '${frames[i].file.replace(/\\/g, '/')}'`)
+      listLines.push(`duration ${dur}`)
+    }
+    if (frames.length) {
+      listLines.push(`file '${frames[frames.length - 1].file.replace(/\\/g, '/')}'`)
+    }
+    const listFile = path.join(framesDir, 'frames.txt')
+    await fs.writeFile(listFile, listLines.join('\n') + '\n')
+    const gifFile = path.join(out, demo.name + '.gif')
+    execFileSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-f',
+        'concat',
+        '-safe',
+        '0',
+        '-i',
+        listFile,
+        '-vf',
+        'fps=12,scale=720:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=192:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3',
+        gifFile,
+      ],
+      { stdio: 'pipe' }
+    )
+    const stat = await fs.stat(gifFile)
+    console.log(`${gifFile} (${(stat.size / 1024).toFixed(0)} KB, ${frames.length} frames)`)
+    await fs.rm(framesDir, { recursive: true, force: true })
+  }
 } finally {
   if (path.basename(root) === 'Morph-Demo') await fs.rm(root, { recursive: true, force: true })
   await removeTestRoot(local)
   await removeTestRoot(local + '-run')
+  await removeTestRoot(local + '-gif-run')
 }

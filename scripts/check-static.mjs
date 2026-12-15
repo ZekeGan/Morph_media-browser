@@ -47,13 +47,9 @@ const walkCode = (dir, out = []) => {
 let failed = false
 
 // 1. Docs must not reference deleted repo files.
-const docs = [
-  'CLAUDE.md',
-  'README.md',
-  'README.zh-TW.md',
-  'README.ja.md',
-  ...walkDocs(path.join(root, 'docs')),
-].filter((file) => file !== 'docs/DECISIONS.md' && fs.existsSync(path.join(root, file)))
+const docs = ['CLAUDE.md', 'README.md', ...walkDocs(path.join(root, 'docs'))].filter(
+  (file) => file !== 'docs/DECISIONS.md' && fs.existsSync(path.join(root, file))
+)
 const missingRefs = []
 for (const file of docs) {
   for (const match of read(file).matchAll(

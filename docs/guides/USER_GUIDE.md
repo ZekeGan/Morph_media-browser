@@ -30,12 +30,9 @@ Download a build from [GitHub Releases](https://github.com/ZekeGan/Morph_media-b
 - **Batch tagging**: Multi-select folders to assign their folder type in one step from the top batch bar.
 - **Quick Search (`Ctrl+K`)**: Space = AND, `~` = OR, `-` = exclude, quotes for multi-word terms (e.g. `folder_name:"My Folder"`), plus numeric/date comparisons and saved searches.
 
-<table>
-  <tr>
-    <td align="center"><img src="../images/01-main-card.png" alt="Card mode main window"><br>Card mode</td>
-    <td align="center"><img src="../images/08-narrow.png" alt="900px narrow window"><br>900px narrow window</td>
-  </tr>
-</table>
+<p align="center">
+  <img src="../images/01-main-card.png" width="760" alt="Card mode main window">
+</p>
 
 ### Step 4: Design Your Own Card Layout
 1. Open the layout menu on the toolbar → **Edit current layout** (or **Layout settings…** to manage multiple layouts and starter presets).

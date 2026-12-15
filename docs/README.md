@@ -37,6 +37,7 @@
 <!-- areas:end -->
 
 其他（不屬於程式領域）：
+- README 改寫與去 AI 味審查：[README_GUIDE](guides/README_GUIDE.md)（平常開發不讀 `README.md` 與 `docs/guides/README.*.md`；改 README 時只讀目標語系與此檔）
 - 文件截圖重拍、授權與名稱：[IMPLEMENTATION](architecture/IMPLEMENTATION.md) 的 `pnpm shot:docs`、[LICENSE](../LICENSE)
 - 版本階段、tag、發布：[RELEASING](architecture/RELEASING.md)、[CHANGELOG](../CHANGELOG.md)
 - 需求清單與狀態：[WORK_ITEMS](WORK_ITEMS.md)，`pnpm status` 印出狀態區塊

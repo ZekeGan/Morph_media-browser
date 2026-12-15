@@ -22,14 +22,10 @@
   只在 tauri-spike 分支。main.ts 與側車共用同一份啟動程式；補：啟動外部程式、網站金鑰加密（Rust 用 DPAPI）、影片縮圖（Rust 用 Windows 殼層縮圖）、關閉時等候進行中操作、未保存變更提示、單一執行個體、滑鼠側鍵、F12、拖入字幕（Tauri 拖放事件給路徑）。安全：每次啟動的 token、Host 標頭檢查、只聽 127.0.0.1、CORS 只允許 tauri.localhost；提交前獨立審查。資料沿用 C:\Users\User\AppData\Roaming\\morph，不搬家；Electron 版與 Tauri 版不可同時開。
   進度：2026-12-12 WIP 提交（未審查、未實機驗證）：spike/ 搬成 tauri/（app＝Rust 殼、sidecar＝Node），新增 electron/backend.ts 供 main.ts 與側車共用；Rust 編譯、側車打包、型別檢查通過。待做：① 實機啟動 Tauri 版逐項試；② 確認滑鼠側鍵（Rust 端未見）；③ 獨立代理安全審查；④ tsconfig 納入 tauri/sidecar、areas.json、pnpm stale、UI 測試、CHANGELOG，移到待查收。
 
-- **R-621** 申請 SignPath 免費簽章：README 加程式碼簽章政策、GitHub Actions 發布與簽章流程 ｜中｜安全邊界｜無｜領域：core｜依賴：R-620
-  進度：2026-12-10 README 簽章政策與 CI 發布流程完成，0.44.0-beta.1 由 CI 建置發布；SignPath 申請已送出，等審核。核准後：使用者建帳號＋兩步驟驗證、API 金鑰存成 GitHub Secret；發布流程加簽章步驟；恢復程序沙箱（R-SIGN）。
-  使用者要做：GitHub／SignPath 開兩步驟驗證、到 signpath.org/apply 填表、每次簽章按核准。簽章順序：Morph.exe → 安裝檔與解除安裝程式。發行者顯示 SignPath Foundation。
-
 ## 已核定（未做）
 
-- **R-630** Tauri 第②步：打包與發布改用 Tauri（NSIS 安裝檔＋可攜版），CI 與簽章政策同步 ｜中｜安全邊界｜無｜領域：core｜依賴：R-628、R-629
-  只在 tauri-spike 分支。照 OPEN_DECISIONS「Electron 換 Tauri」的 SignPath 合規要點：不內嵌 WebView2 安裝程式、node.exe 與 sharp 只打包不簽、產品名／版本鎖定、不開自動檢查更新；README「What is signed」改寫。合併回 main 與第一個 Tauri 版發布前先問使用者。
+- **R-630** Tauri 第②步：打包與發布改用 Tauri（NSIS 安裝檔＋可攜版），CI 同步 ｜中｜安全邊界｜無｜領域：core｜依賴：R-628、R-629
+  只在 tauri-spike 分支。不內嵌 WebView2 安裝程式（維持小安裝檔）、不開自動檢查更新；SignPath 申請未通過，檔案不簽章。合併回 main 與第一個 Tauri 版發布前先問使用者。
 
 - **R-629** Tauri 第②步：UI 測試框架改成也能經 CDP 驅動 Tauri 版 ｜大｜一般｜無｜領域：core｜依賴：R-628
   只在 tauri-spike 分支。tests/support/app.ts 加 Tauri 啟動方式；測試裡用 app.evaluate 改 Electron 對話框的地方改成經側車的測試開關。目標：pnpm test:ui:all 兩邊都能跑。
@@ -52,7 +48,7 @@
 
 ## 發行前關卡
 
-- **R-SIGN 程式碼簽章**（發布正式版 1.0.0 前必做，到時提醒使用者；2026-12-10 起申請，準備工作見 R-620、R-621）：申請 SignPath Foundation 開源專案免費簽章（GitHub Actions 建置、SignPath 簽 Morph.exe、安裝檔、解除安裝程式與可攜版），打包流程改到 GitHub Actions，簽好的檔案附在 Release；同版恢復頁面程序沙箱（C-149 的 Beta 例外隨版本號自動結束，確認後刪掉那段程式與本項）。背景：未簽章的 Morph.exe 會被卡巴斯基注入 DLL，沙箱裡的頁面程序因此中止。
+- **R-SIGN 程式碼簽章**（發布正式版 1.0.0 前必做，到時提醒使用者；SignPath Foundation 免費簽章申請未通過，2026-12-15 使用者確認；改用哪種簽章或不簽章尚未決定，發布 1.0.0 前先問使用者）：決定簽章方式後加進 GitHub Actions 發布流程；同版恢復頁面程序沙箱（C-149 的 Beta 例外隨版本號自動結束，確認後刪掉那段程式與本項）。背景：未簽章的 Morph.exe 會被卡巴斯基注入 DLL，沙箱裡的頁面程序因此中止。
 - **R-I18N 語系關卡**（每次發行必做）：自動檢查每次提交都跑；發行時只做英日文抽查本版新畫面，見 [執行關卡](architecture/IMPLEMENTATION.md#發行前文案與語系關卡)。母語審閱與授權審閱已於 2026-11-05 完成。
 
 ## 已知限制（不是需求）
