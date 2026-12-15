@@ -29,6 +29,7 @@ import { t as tr, useLocale } from '../i18n'
 import { usePlayback } from '../media/Playback'
 import { describeError } from '../notices/errors'
 import { SearchDialog } from '../search/SearchDialog'
+import { WindowControls } from './WindowControls'
 
 interface Props {
   projects: LinkedProject[]
@@ -65,7 +66,6 @@ export function DesktopShell(props: Props) {
   const [ready, setReady] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [maximized, setMaximized] = useState(false)
   const [liveWidth, setLiveWidth] = useState<number>()
   // R-500: the width being dragged to and the frame waiting to write it.
   const dragWidth = useRef(0)
@@ -110,20 +110,6 @@ export function DesktopShell(props: Props) {
       alive = false
     }
   }, [idsKey])
-  useEffect(() => {
-    let alive = true
-    window.desktop
-      .windowAction('state')
-      .then((s) => {
-        if (alive) setMaximized(s.maximized)
-      })
-      .catch((e) => setError(String(e)))
-    const remove = window.desktop.onWindowState((s) => setMaximized(s.maximized))
-    return () => {
-      alive = false
-      remove()
-    }
-  }, [])
   useEffect(() => {
     onOverlay(searchOpen || !!form)
     return () => onOverlay(false)
@@ -572,9 +558,6 @@ export function DesktopShell(props: Props) {
       )}
     </section>
   )
-  const windowAction = (action: 'minimize' | 'toggleMaximize' | 'close') => {
-    void window.desktop.windowAction(action).catch((e) => setError(String(e)))
-  }
   return (
     <div className="desktop-shell">
       <header className="titlebar">
@@ -660,24 +643,7 @@ export function DesktopShell(props: Props) {
         >
           <Icon name="settings" />
         </TipIconButton>
-        <div className="window-controls">
-          <button aria-label={tr('最小化視窗')} onClick={() => windowAction('minimize')}>
-            −
-          </button>
-          <button
-            aria-label={maximized ? tr('還原視窗') : tr('最大化視窗')}
-            onClick={() => windowAction('toggleMaximize')}
-          >
-            <Icon name={maximized ? 'restore' : 'maximize'} size={15} />
-          </button>
-          <button
-            className="window-close"
-            aria-label={tr('關閉視窗')}
-            onClick={() => windowAction('close')}
-          >
-            <Icon name="close" size={16} />
-          </button>
-        </div>
+        <WindowControls onError={setError} />
       </header>
       <div className="desktop-body">
         <div

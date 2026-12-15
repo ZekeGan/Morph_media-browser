@@ -144,6 +144,24 @@ fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
             let (width, height, bgra) = windows_native::shell_thumbnail(&path_arg(args, "path")?, 480)?;
             Ok(json!({ "width": width, "height": height, "bgra": b64.encode(bgra) }))
         }
+        "hiddenNames" => Ok(json!(windows_native::hidden_names(&path_arg(args, "path")?)?)),
+        // Only the app's own record folders; the sidecar has checked that they are inside a linked project.
+        "hideFolders" => {
+            let mut failures = Vec::new();
+            for path in args["paths"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                if let Err(error) = windows_native::hide_folder(Path::new(path)) {
+                    failures.push(json!({ "path": path, "error": error }));
+                }
+            }
+            Ok(json!(failures))
+        }
+        // The page has to act, though its window may be minimized and asleep.
+        "wake" => {
+            if let Some(window) = app.get_webview_window("main") {
+                crate::sleep::wake(&window);
+            }
+            Ok(Value::Null)
+        }
         "notice" => {
             message(app, args, MessageDialogButtons::OkCustom(text(args, "button")));
             Ok(Value::Null)
@@ -160,6 +178,7 @@ fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
 
 #[cfg(windows)]
 pub mod windows_native {
+    use std::os::windows::fs::MetadataExt;
     use std::path::Path;
 
     use windows::core::{HSTRING, PCWSTR};
@@ -171,10 +190,52 @@ pub mod windows_native {
     use windows::Win32::Security::Cryptography::{
         CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB,
     };
+    use windows::Win32::Storage::FileSystem::{
+        SetFileAttributesW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_REPARSE_POINT,
+        FILE_ATTRIBUTE_SYSTEM, FILE_FLAGS_AND_ATTRIBUTES,
+    };
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Shell::{
         IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_THUMBNAILONLY,
     };
+
+    /// The names directly in a folder that are hidden or system files (R-632).
+    pub fn hidden_names(folder: &Path) -> Result<Vec<String>, String> {
+        let mut names = Vec::new();
+        for entry in std::fs::read_dir(folder).map_err(|e| e.to_string())? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            // The listing already carries the attributes; this opens no file and follows no link.
+            let attributes = entry.metadata().map_err(|e| e.to_string())?.file_attributes();
+            if attributes & (FILE_ATTRIBUTE_HIDDEN.0 | FILE_ATTRIBUTE_SYSTEM.0) != 0 {
+                names.push(entry.file_name().to_string_lossy().into_owned());
+            }
+        }
+        Ok(names)
+    }
+
+    /// Hides one record folder (.morph, or .media-viewer from older versions); never a link, never anything else.
+    pub fn hide_folder(folder: &Path) -> Result<(), String> {
+        let name = folder.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+        if !folder.is_absolute() || ![".morph", ".media-viewer"].contains(&name.as_str()) {
+            return Err("無效的路徑".into());
+        }
+        let attributes = std::fs::symlink_metadata(folder).map_err(|e| e.to_string())?.file_attributes();
+        if attributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 || attributes & FILE_ATTRIBUTE_DIRECTORY.0 == 0 {
+            return Err("Metadata path is not a regular directory".into());
+        }
+        if attributes & FILE_ATTRIBUTE_HIDDEN.0 != 0 {
+            return Ok(());
+        }
+        // Unlike std, SetFileAttributesW needs the \\?\ form for a path over 260 characters.
+        let text = folder.to_string_lossy();
+        let long = match text.strip_prefix(r"\\") {
+            _ if text.len() < 240 || text.starts_with(r"\\?\") => folder.as_os_str().to_owned(),
+            Some(share) => format!(r"\\?\UNC\{share}").into(),
+            None => format!(r"\\?\{text}").into(),
+        };
+        unsafe { SetFileAttributesW(&HSTRING::from(long.as_os_str()), FILE_FLAGS_AND_ATTRIBUTES(attributes) | FILE_ATTRIBUTE_HIDDEN) }
+            .map_err(|e| e.to_string())
+    }
 
     // The same protection Chromium gives its os_crypt key: the current user's DPAPI, no extra entropy.
     pub fn dpapi(data: &[u8], protect: bool) -> Result<Vec<u8>, String> {

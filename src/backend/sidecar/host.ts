@@ -13,6 +13,7 @@ const waitingPage = new Map<
   { resolve: (value: unknown) => void; reject: (error: Error) => void }
 >()
 let send: Send | undefined
+let hostGone = false
 
 // Files dropped on the page, by the id the page gave them. The host sends the path here, never to the page.
 const drops = new Map<string, string>()
@@ -50,6 +51,7 @@ export function listenToHost(onClose: () => void) {
     lines.forEach(receive)
   })
   process.stdin.on('close', () => {
+    hostGone = true
     for (const answer of waitingHost.values()) answer({ ok: false, error: '視窗已關閉' })
     waitingHost.clear()
     onClose()
@@ -84,6 +86,8 @@ export function hostOperation<T>(op: string, args: Record<string, unknown> = {})
     testLog.push({ op, args })
     if (testAnswers.has(op)) return Promise.resolve(testAnswers.get(op) as T)
   }
+  // Nobody answers any more; work that ends after the window must fail, not wait.
+  if (hostGone) return Promise.reject(new Error('視窗已關閉'))
   const id = randomUUID()
   return new Promise<T>((resolve, reject) => {
     waitingHost.set(id, (reply) =>

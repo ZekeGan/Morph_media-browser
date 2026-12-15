@@ -20,6 +20,7 @@
       "code": [
         "src/ui/shell/DesktopShell*",
         "src/ui/shell/CreateProjectDialog*",
+        "src/ui/shell/WindowControls*",
         "src/ui/useCreateProject*",
         "src/backend/workspace.ts",
         "src/shared/workspace.ts"
@@ -729,11 +730,13 @@
         "src/backend/library-dispatch.ts",
         "src/electron/preload.ts",
         "src/ui/main.tsx",
+        "src/ui/shell/StartScreen*",
         "src/ui/index.html",
         "src/ui/env.d.ts"
       ],
       "ui": [
-        "@smoke"
+        "@smoke",
+        "window-start-ui"
       ],
       "tests": [
         "ipc-requests.test.ts",

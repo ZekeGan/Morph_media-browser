@@ -68,6 +68,11 @@ export async function launchApp(
 export const processId = (app: ElectronApplication) =>
   tauriApps.get(app)?.child.pid ?? app.process().pid!
 
+// A Tauri window that DevTools is attached to never sleeps (R-633). After this only closeApp still works.
+export async function detachApp(app: ElectronApplication) {
+  await tauriApps.get(app)?.browser.close()
+}
+
 export async function resizeApp(app: ElectronApplication, size: WindowSize) {
   const tauri = tauriApps.get(app)
   if (tauri) return layoutTauri(tauri, { size })

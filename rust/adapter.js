@@ -1,28 +1,39 @@
 // R-628: runs in the page before the app (Tauri initialization script) and provides what src/electron/preload.ts
 // provides - window.media, window.desktop, window.explorer - by talking to the Node sidecar (src/backend/sidecar) over
-// HTTP. The host sets window.__MORPH_SIDECAR__ = { ports, token, mediaToken } just above this script.
+// HTTP. The host sets window.__MORPH_SIDECAR__ = { token, mediaToken } just above this script; the window opens while
+// the sidecar still starts (R-633), so its ports come later and every call waits for them.
 ;(() => {
   if (window.top !== window) return
-  const { ports, token, mediaToken, test } = window.__MORPH_SIDECAR__
+  const { token, mediaToken, test } = window.__MORPH_SIDECAR__
   delete window.__MORPH_SIDECAR__
   // One port each for media, channels and control (src/backend/sidecar/sidecar.ts): none can use up another's connections.
-  const [media, channels, control] = ports.map((port) => `http://127.0.0.1:${port}`)
+  let media, channels, control
   const tauri = () => window.__TAURI__
   const invoke = (command, args) => tauri().core.invoke(command, args)
 
-  // R-627: the app makes every media address through src/shared/mediaUrl.ts, which reads this base.
-  window.__MORPH_MEDIA_BASE__ = `${media}/m/${mediaToken}/`
-
   // The packed page allows frames from any local port, as the port is only known now; narrow that to the media port.
   // The host also cancels other frame addresses (keep_frames_local), but only after the request has started.
-  window.addEventListener('DOMContentLoaded', () => {
+  const limitFrames = () => {
     const policy = document.createElement('meta')
     policy.httpEquiv = 'Content-Security-Policy'
     policy.content = `frame-src ${media}; object-src ${media}`
     document.head.append(policy)
-  })
+  }
+
+  const loaded = new Promise((done) => window.addEventListener('DOMContentLoaded', done))
+  const ready = loaded
+    .then(() => invoke('sidecar_ports'))
+    .then((ports) => {
+      ;[media, channels, control] = ports.map((port) => `http://127.0.0.1:${port}`)
+      // R-627: the app makes every media address through src/shared/mediaUrl.ts, which reads this base; it has nothing
+      // to show before the first answer.
+      window.__MORPH_MEDIA_BASE__ = `${media}/m/${mediaToken}/`
+      limitFrames()
+      listen()
+    })
 
   async function call(channel, ...args) {
+    await ready
     const urgent = channel === 'window:close' || args[0]?.action === 'cancelScan'
     const response = await fetch(`${urgent ? control : channels}/ipc/${encodeURIComponent(channel)}`, {
       method: 'POST',
@@ -84,25 +95,27 @@
     }
   }
 
-  const events = new EventSource(`${control}/events?t=${token}`)
-  for (const name of ['library:progress', 'explorer:subtitleProgress', 'window:closeWhenIdle']) {
-    events.addEventListener(name, (event) => fire(name, JSON.parse(event.data)))
-  }
-  events.addEventListener('page', async (event) => {
-    const { id, op, args } = JSON.parse(event.data)
-    let reply
-    try {
-      if (op !== 'decodeImage') throw new Error('unknown')
-      reply = { id, value: await decodeImage(args) }
-    } catch (error) {
-      reply = { id, error: String(error?.message ?? error) }
+  function listen() {
+    const events = new EventSource(`${control}/events?t=${token}`)
+    for (const name of ['library:progress', 'explorer:subtitleProgress', 'window:closeWhenIdle']) {
+      events.addEventListener(name, (event) => fire(name, JSON.parse(event.data)))
     }
-    await fetch(`${control}/page-reply`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-morph-token': token },
-      body: JSON.stringify(reply),
+    events.addEventListener('page', async (event) => {
+      const { id, op, args } = JSON.parse(event.data)
+      let reply
+      try {
+        if (op !== 'decodeImage') throw new Error('unknown')
+        reply = { id, value: await decodeImage(args) }
+      } catch (error) {
+        reply = { id, error: String(error?.message ?? error) }
+      }
+      await fetch(`${control}/page-reply`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-morph-token': token },
+        body: JSON.stringify(reply),
+      })
     })
-  })
+  }
 
   const appWindow = () => tauri().window.getCurrentWindow()
   async function windowState() {
@@ -116,6 +129,10 @@
     void invoke('close_seen')
     if (closing) return
     closing = true
+    // Just reloaded, the ports come at once. If not, the backend still starts: nothing is open yet that could be
+    // lost, and the sidecar gives up its start by itself.
+    if (!control) await Promise.race([ready, new Promise((done) => setTimeout(done, 300))])
+    if (!control) return void invoke('close_window', { allow: true })
     try {
       const check = new Event('beforeunload', { cancelable: true })
       window.dispatchEvent(check)

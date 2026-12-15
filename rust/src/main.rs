@@ -3,6 +3,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod native;
+#[cfg(windows)]
+mod sleep;
 
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
@@ -14,6 +16,7 @@ use std::time::{Duration, Instant};
 use tauri::webview::{NewWindowResponse, PermissionResponse};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+use tokio::sync::watch;
 
 const ADAPTER: &str = include_str!("../adapter.js");
 
@@ -29,6 +32,8 @@ struct Sidecar {
     stdin: native::Replies,
     // Set when the app ends, so the end of the sidecar is expected.
     ending: Arc<AtomicBool>,
+    // Media, channels, control; none until it listens.
+    ports: watch::Receiver<Option<Vec<u16>>>,
 }
 
 // A close the page has not answered within this time closes anyway (a page that hangs must not keep the window).
@@ -84,8 +89,8 @@ fn system_languages() -> String {
     }
 }
 
-// The sidecar and its ports: media, channels, control.
-fn start_sidecar(app: &tauri::App, token: &str, media_token: &str) -> Result<(Sidecar, Vec<u16>), String> {
+/// Starts Node; the window opens meanwhile (R-633), and the page waits for the ports (sidecar_ports).
+fn start_sidecar(app: &tauri::App, token: &str, media_token: &str) -> Result<Sidecar, String> {
     let (node, script) = sidecar_command(app);
     let mut command = Command::new(node);
     command
@@ -111,42 +116,44 @@ fn start_sidecar(app: &tauri::App, token: &str, media_token: &str) -> Result<(Si
     }
     let mut child = command.spawn().map_err(|e| format!("無法啟動 Node：{e}"))?;
     let stdin: native::Replies = Arc::new(Mutex::new(child.stdin.take()));
-    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
-    let handle = app.handle().clone();
-    let ports = loop {
-        let Some(Ok(line)) = lines.next() else {
-            return Err("背景程序啟動失敗".into());
-        };
-        if let Some(list) = line.strip_prefix("MORPH_SIDECAR_PORTS ") {
-            break list.split_whitespace().map(str::parse).collect::<Result<Vec<u16>, _>>().map_err(|e| e.to_string())?;
-        }
-        if line.starts_with("MORPH_SIDECAR_ERROR in-use") {
-            return Err("另一個 M:orph 正在使用同一份資料，請先關閉它。".into());
-        }
-        // The sidecar asks for DPAPI before it can listen.
-        native::handle_line(&handle, &stdin, &line);
-    };
-    let replies = stdin.clone();
+    let lines = BufReader::new(child.stdout.take().unwrap()).lines();
     let ending = Arc::new(AtomicBool::new(false));
-    let expected = ending.clone();
+    let (ready, ports) = watch::channel(None);
+    let (handle, replies, expected) = (app.handle().clone(), stdin.clone(), ending.clone());
     std::thread::spawn(move || {
+        let mut problem = "背景程序啟動失敗，M:orph 會關閉。";
         for line in lines.map_while(Result::ok) {
-            native::handle_line(&handle, &replies, &line);
+            if let Some(list) = line.strip_prefix("MORPH_SIDECAR_PORTS ") {
+                let ports: Vec<u16> = list.split_whitespace().filter_map(|port| port.parse().ok()).collect();
+                if ports.len() == 3 {
+                    problem = "背景程序意外停止，M:orph 會關閉。請重新開啟。";
+                    ready.send_replace(Some(ports));
+                }
+            } else if line.starts_with("MORPH_SIDECAR_ERROR in-use") {
+                problem = "另一個 M:orph 正在使用同一份資料，請先關閉它。";
+            } else {
+                // The sidecar asks for DPAPI and hidden folders before it can listen.
+                native::handle_line(&handle, &replies, &line);
+            }
         }
         // Without the sidecar nothing in the window works; say so instead of leaving it open.
         if !expected.load(Ordering::SeqCst) {
             if !quiet_test() {
-                handle
-                    .dialog()
-                    .message("背景程序意外停止，M:orph 會關閉。請重新開啟。")
-                    .title("M:orph")
-                    .kind(MessageDialogKind::Error)
-                    .blocking_show();
+                handle.dialog().message(problem).title("M:orph").kind(MessageDialogKind::Error).blocking_show();
             }
             handle.exit(1);
         }
     });
-    Ok((Sidecar { child: Mutex::new(Some(child)), stdin, ending }, ports))
+    Ok(Sidecar { child: Mutex::new(Some(child)), stdin, ending, ports })
+}
+
+/// The sidecar's ports - media, channels, control - as soon as it listens. The page asks once at its start; it has the
+/// tokens already, and a port alone opens nothing.
+#[tauri::command]
+async fn sidecar_ports(sidecar: tauri::State<'_, Sidecar>) -> Result<Vec<u16>, String> {
+    let mut ports = sidecar.ports.clone();
+    let ready = ports.wait_for(Option::is_some).await.map_err(|e| e.to_string())?;
+    Ok(ready.clone().unwrap_or_default())
 }
 
 // The page received the close request: from here it may take as long as its dialogs do.
@@ -220,9 +227,10 @@ fn listen_for_drops(window: &tauri::WebviewWindow, replies: native::Replies) {
     });
 }
 
-/// A frame (the PDF viewer) may show the app's own media and nothing else from the web, this computer or a file.
+/// A frame (the PDF viewer) may show the app's own media and nothing else from the web, this computer or a file;
+/// nothing at all before the media port is known.
 #[cfg(windows)]
-fn keep_frames_local(window: &tauri::WebviewWindow, media: String) {
+fn keep_frames_local(window: &tauri::WebviewWindow, ports: watch::Receiver<Option<Vec<u16>>>, media_token: String) {
     use webview2_com::{take_pwstr, NavigationStartingEventHandler};
     use windows::core::PWSTR;
 
@@ -234,7 +242,9 @@ fn keep_frames_local(window: &tauri::WebviewWindow, media: String) {
             args.Uri(&mut uri)?;
             let uri = take_pwstr(uri);
             let scheme = uri.split(':').next().unwrap_or("").to_ascii_lowercase();
-            if ["http", "https", "file", "ftp"].contains(&scheme.as_str()) && !uri.starts_with(&media) {
+            let media = ports.borrow().as_ref().map(|ports| format!("http://127.0.0.1:{}/m/{media_token}/", ports[0]));
+            let own = media.is_some_and(|media| uri.starts_with(&media));
+            if ["http", "https", "file", "ftp"].contains(&scheme.as_str()) && !own {
                 args.SetCancel(true)?;
             }
             Ok(())
@@ -324,11 +334,11 @@ fn main() {
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(Mutex::new(Closing::default()))
-        .invoke_handler(tauri::generate_handler![close_seen, close_window])
+        .invoke_handler(tauri::generate_handler![close_seen, close_window, sidecar_ports])
         .setup(move |app| {
             let token = uuid::Uuid::new_v4().simple().to_string();
             let media_token = uuid::Uuid::new_v4().simple().to_string();
-            let (sidecar, ports) = match start_sidecar(app, &token, &media_token) {
+            let sidecar = match start_sidecar(app, &token, &media_token) {
                 Ok(started) => started,
                 Err(error) => {
                     app.dialog()
@@ -339,15 +349,14 @@ fn main() {
                     std::process::exit(1);
                 }
             };
-            let replies = sidecar.stdin.clone();
+            let (replies, ports) = (sidecar.stdin.clone(), sidecar.ports.clone());
             app.manage(sidecar);
 
             // WebView2 runs this in frames too; a frame must not see the tokens.
             let script = format!(
-                "if(window.top===window)window.__MORPH_SIDECAR__={{ports:{ports:?},token:'{token}',mediaToken:'{media_token}',test:{test}}};\n{ADAPTER}",
+                "if(window.top===window)window.__MORPH_SIDECAR__={{token:'{token}',mediaToken:'{media_token}',test:{test}}};\n{ADAPTER}",
                 test = test_data.is_some()
             );
-            let media = format!("http://127.0.0.1:{}/m/{media_token}/", ports[0]);
             let dev = app.config().build.dev_url.clone().filter(|_| cfg!(debug_assertions));
             let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("M:orph")
@@ -389,12 +398,16 @@ fn main() {
             #[cfg(windows)]
             {
                 listen_for_drops(&window, replies);
-                keep_frames_local(&window, media);
+                keep_frames_local(&window, ports, media_token);
                 reload_after_crash(&window);
             }
             Ok(())
         })
         .on_window_event(|window, event| {
+            #[cfg(windows)]
+            if let WindowEvent::Resized(_) = event {
+                sleep::window_resized(window);
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let closing = window.state::<Mutex<Closing>>();
                 let mut closing = closing.lock().unwrap();
@@ -408,6 +421,9 @@ fn main() {
                 api.prevent_close();
                 closing.asked.get_or_insert_with(Instant::now);
                 if let Some(webview) = window.app_handle().get_webview_window(window.label()) {
+                    // A minimized window may be asleep, and its page has to answer.
+                    #[cfg(windows)]
+                    sleep::wake(&webview);
                     let _ = webview.eval("window.__MORPH_CLOSE_REQUESTED__?.()");
                 }
             }

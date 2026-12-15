@@ -12,7 +12,7 @@ import type { ElectronApplication, Page } from 'playwright-core'
 import sharp from 'sharp'
 
 import { Library } from '../../src/backend/library'
-import { closeApp, launchApp, processId, removeTestRoot } from './app'
+import { closeApp, detachApp, launchApp, processId, removeTestRoot } from './app'
 
 const args = process.argv.slice(2)
 const option = (name: string) => {
@@ -109,7 +109,12 @@ async function enter(page: Page, name: string) {
   await page.locator('.media-thumbnail').first().waitFor()
 }
 
-async function scenarios(page: Page, pid: number, note: (name: string, value: Memory) => void) {
+async function scenarios(
+  page: Page,
+  app: ElectronApplication,
+  note: (name: string, value: Memory) => void
+) {
+  const pid = processId(app)
   await sleep(10_000)
   note('home, 10 s after start', memory(pid))
   await page.getByRole('button', { name: '開啟專案 Measure', exact: true }).first().click()
@@ -145,6 +150,7 @@ async function scenarios(page: Page, pid: number, note: (name: string, value: Me
   await sleep(55_000)
   note('back at the cards, 60 s', memory(pid))
   await page.evaluate(() => void window.desktop.windowAction('minimize'))
+  await detachApp(app)
   await sleep(60_000)
   note('minimized, 60 s', memory(pid))
 }
@@ -210,7 +216,7 @@ for (const host of ['electron', 'tauri'] as const) {
     const origin = await page.evaluate(() => performance.timeOrigin)
     starts.push({ pageAt: Math.round(origin - started), readyAt })
     if (run === runs - 1) {
-      await scenarios(page, processId(app), (name, value) => {
+      await scenarios(page, app, (name, value) => {
         measured[name] = value
         console.log(host, '|', name, '|', JSON.stringify(value))
       }).catch(async (error) => {

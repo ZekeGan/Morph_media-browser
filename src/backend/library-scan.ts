@@ -34,7 +34,7 @@ import type { Library } from './library'
 import { mediaTypes } from './media-files'
 
 export async function scan(ex: Library) {
-  ex.cancelled = false
+  ex.cancelled = ex.ended
   const progress: ScanProgress = {
     visited: 0,
     created: 0,
@@ -258,7 +258,7 @@ export async function scan(ex: Library) {
       pending.push(...(await Promise.all(pending.splice(0, 8).map(walk))).flat())
     }
   }
-  if (ex.hide) {
+  if (ex.hide && !ex.ended) {
     const dirs = [...cache]
       .filter(([dir, value]) => value.record && !ex.hiddenKnown.has(dir))
       .map(([dir]) => dir)

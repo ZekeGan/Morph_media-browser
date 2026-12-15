@@ -22,6 +22,10 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Starting is faster in both versions: the search index of the last run is thrown away whole instead of row by row (seconds in a library of a few hundred folders), and hiding the record folders uses one PowerShell instead of two (R-632).
+- Tauri version: no PowerShell any more; the hidden attribute is read and set by the app itself (R-632).
+- Tauri version: the window opens at once, in the last theme, and shows a short waiting screen while the backend starts; minimized for half a minute it goes to sleep and gives its memory back, except while music or a video plays (R-633).
+- The novel reader also saves the reading place when the window is minimized (R-633).
 - `pnpm measure` compares start time and memory of the two versions (R-631).
 - UI tests can drive the Tauri version (`--tauri`); the six smoke tests pass on both versions (R-629).
 - Project folders: all TypeScript now lives in `src/` (`ui`, `backend`, `shared`, `electron`), the Tauri shell in `rust/`, builds and packaged versions in `.output/`; no change in the app itself (R-637).

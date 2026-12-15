@@ -12,6 +12,7 @@ import type { LocaleId } from '../../shared/locales'
 import type { ThemeId } from '../../shared/themes'
 
 import { setLocale, useLocale } from '../i18n'
+import { StartScreen } from '../shell/StartScreen'
 
 export const themes = [
   {
@@ -33,6 +34,18 @@ export const themes = [
     accent: 'orange',
   },
 ] as const
+
+// The last theme, so the window has its colours before the backend can be asked (R-633).
+const LAST_THEME = 'morph.theme'
+
+function lastTheme(): ThemeId {
+  try {
+    const id = localStorage.getItem(LAST_THEME)
+    return themes.find((item) => item.id === id)?.id ?? 'dark'
+  } catch {
+    return 'dark'
+  }
+}
 
 const ThemeContext = createContext<
   | {
@@ -57,7 +70,7 @@ export function useAppTheme() {
 }
 
 export function AppThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<ThemeId>('dark')
+  const [theme, setTheme] = useState<ThemeId>(lastTheme)
   const [saved, setSaved] = useState<ThemeId>('dark')
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
@@ -81,6 +94,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
       })
       .catch((e) => {
         if (alive) {
+          setTheme('dark')
           setError(String(e))
           setReady(true)
         }
@@ -92,6 +106,14 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
   }, [theme])
+  useEffect(() => {
+    if (!ready) return
+    try {
+      localStorage.setItem(LAST_THEME, saved)
+    } catch {
+      // The next start is dark until the backend answers.
+    }
+  }, [ready, saved])
   const definition = themes.find((item) => item.id === theme)!
   const save = async (id: ThemeId, locale: LocaleId) => {
     if (error) throw new Error(error)
@@ -138,7 +160,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
           },
         }}
       >
-        {children}
+        {ready ? children : <StartScreen />}
       </MantineProvider>
     </ThemeContext.Provider>
   )

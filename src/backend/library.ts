@@ -131,6 +131,8 @@ export class Library {
 
   // Scan cancellation, hidden-dir cache & serialized mutation queue
   cancelled = false
+  // The window is gone: no scan starts any more.
+  ended = false
   hiddenKnown = new Set<string>()
   tail: Promise<unknown> = Promise.resolve()
 
@@ -153,6 +155,11 @@ export class Library {
 
   cancelScan() {
     this.cancelled = true
+  }
+
+  end() {
+    this.ended = true
+    this.cancelScan()
   }
 
   get registry() {

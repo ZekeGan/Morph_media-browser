@@ -5,6 +5,7 @@ import fs from 'node:fs/promises'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
+import { createInterface } from 'node:readline'
 import test from 'node:test'
 
 import { Library } from '../src/backend/library'
@@ -20,7 +21,7 @@ interface Sidecar {
   error: string
 }
 
-async function start(data: string): Promise<Sidecar> {
+function sidecar(data: string) {
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/backend/sidecar/sidecar.ts'], {
     env: {
       ...process.env,
@@ -30,22 +31,24 @@ async function start(data: string): Promise<Sidecar> {
     },
   })
   child.stderr.resume()
+  const lines = createInterface(child.stdout)
+  lines.on('line', (line) => {
+    if (!line.startsWith('MORPH_HOST ')) return
+    const { id } = JSON.parse(line.slice(11))
+    child.stdin.write(JSON.stringify({ id, ok: false, error: 'not in this test' }) + '\n')
+  })
+  return { child, lines }
+}
+
+async function start(data: string): Promise<Sidecar> {
+  const { child, lines } = sidecar(data)
   return new Promise((resolve, reject) => {
-    let rest = ''
-    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
-      const lines = (rest + chunk).split('\n')
-      rest = lines.pop()!
-      for (const line of lines) {
-        if (line.startsWith('MORPH_HOST ')) {
-          const { id } = JSON.parse(line.slice(11))
-          child.stdin.write(JSON.stringify({ id, ok: false, error: 'not in this test' }) + '\n')
-        }
-        if (line.startsWith('MORPH_SIDECAR_PORTS ')) {
-          resolve({ child, ports: line.split(' ').slice(1).map(Number), error: '' })
-        }
-        if (line.startsWith('MORPH_SIDECAR_ERROR ')) {
-          resolve({ child, ports: [], error: line.slice(20) })
-        }
+    lines.on('line', (line) => {
+      if (line.startsWith('MORPH_SIDECAR_PORTS ')) {
+        resolve({ child, ports: line.split(' ').slice(1).map(Number), error: '' })
+      }
+      if (line.startsWith('MORPH_SIDECAR_ERROR ')) {
+        resolve({ child, ports: [], error: line.slice(20) })
       }
     })
     child.once('exit', (code) => reject(new Error('sidecar ended: ' + code)))
@@ -145,4 +148,33 @@ test('R-628: the sidecar answers only its own page, holds the data, and ends wit
   const closed = once(third.child, 'exit')
   third.child.stdin.end()
   await closed
+})
+
+test('R-633: closed during its first scan, the sidecar ends soon and lets go of the data', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'morph-sidecar-'))
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
+  const data = path.join(root, 'local')
+  const media = path.join(root, 'Library')
+  await fs.mkdir(media)
+  const library = new Library(data, undefined, false)
+  await library.init()
+  await library.create(media, {
+    name: 'Closing',
+    scanAll: true,
+    depth: { mode: 'through', level: 2 },
+  })
+  // Without records yet: the scan has to write one into each.
+  for (let i = 0; i < 1500; i++) await fs.mkdir(path.join(media, 'Work ' + i))
+  const written = async () => {
+    const found = await fs.stat(path.join(media, 'Work 0', '.morph', 'folder.json')).catch(() => 0)
+    return found !== 0
+  }
+  const { child } = sidecar(data)
+  t.after(() => child.kill())
+  while (!(await written())) await new Promise((done) => setTimeout(done, 10))
+  const closed = Date.now()
+  child.stdin.end()
+  await once(child, 'exit')
+  assert.ok(Date.now() - closed < 10_000, 'it took ' + (Date.now() - closed) + ' ms')
+  await assert.rejects(fs.stat(path.join(media, 'Work 999', '.morph')))
 })

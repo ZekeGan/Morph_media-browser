@@ -8759,12 +8759,6 @@
     "ja": "隠し属性の設定がタイムアウトしました",
     "es": "Se agotó el tiempo al fijar el atributo oculto"
   },
-  "隱藏屬性程序退出：{0}": {
-    "zh-CN": "隐藏属性程序退出：{0}",
-    "en": "The hidden-attribute helper exited: {0}",
-    "ja": "隠し属性の処理が終了しました：{0}",
-    "es": "El proceso del atributo oculto terminó: {0}"
-  },
   "圖片網址不合法": {
     "zh-CN": "图片网址不合法",
     "en": "The image address is invalid",

@@ -8,7 +8,7 @@
 // own: a file shown in a frame can read its own address, and that must not open the channels. Everything but media
 // also needs the Tauri page's Origin. The host (rust) passes both tokens and reads the port from stdout.
 import { execFileSync } from 'node:child_process'
-import { constants, createReadStream, mkdirSync, openSync } from 'node:fs'
+import { constants, createReadStream, existsSync, mkdirSync, openSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -55,8 +55,10 @@ for (const stream of [process.stdout, process.stderr]) stream.on('error', () => 
 // The host is gone (closed, or ended by force): take no more requests, stop a scan, let writes under way finish.
 let running: Backend | undefined
 let stopping = false
+const starting = new AbortController()
 listenToHost(async () => {
   stopping = true
+  starting.abort()
   const deadline = Date.now() + 60_000
   running?.closeRequest()
   while ((!running || running.busy()) && Date.now() < deadline) {
@@ -180,10 +182,25 @@ const host: NativeHost = {
       },
     })
   },
-  send: emit,
+  hiddenAttributes: {
+    list: (directory) => hostOperation('hiddenNames', { path: directory }),
+    hide: (directories) => hostOperation('hideFolders', { paths: directories }),
+  },
+  send(event, data) {
+    // A window minimized after the close was asked for may be asleep, and its page has to close it.
+    if (event !== 'window:closeWhenIdle') return emit(event, data)
+    void hostOperation('wake')
+      .catch(() => {})
+      .then(() => emit(event, data))
+  },
 }
+// Closed before anything was started.
+if (stopping) process.exit(0)
 
-const backend: Backend = await startBackend(userData, host, { testData: !!testData })
+const backend: Backend = await startBackend(userData, host, {
+  testData: !!testData,
+  signal: starting.signal,
+})
 running = backend
 const channels: Record<string, (...args: unknown[]) => Promise<unknown>> = {
   ...(backend.channels as Record<Channel, (...args: unknown[]) => Promise<unknown>>),
@@ -357,5 +374,9 @@ for (let i = 0; i < 3; i++) {
 // R-627: addresses the backend hands out point at this server.
 setMediaUrlBase(`http://127.0.0.1:${ports[0]}${mediaPrefix}`)
 process.on('exit', () => backend.close())
+// UI tests keep the start screen on view by putting this file there.
+while (testData && !stopping && existsSync(path.join(userData, 'hold-start'))) {
+  await new Promise((done) => setTimeout(done, 50))
+}
 // The Tauri host reads this line: the ports for media, channels and control.
 console.log(`MORPH_SIDECAR_PORTS ${ports.join(' ')}`)

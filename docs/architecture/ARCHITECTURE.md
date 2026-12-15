@@ -1,6 +1,6 @@
 # 現況架構與定位
 
-> 最後確認：2026-12-15（R-628）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
+> 最後確認：2026-12-15（R-632,R-633）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
 
 依目前程式整理；版本與依賴查 package.json。此頁只持有模組責任，功能規格由 [任務索引](../README.md) 導向。舊 Next.js／View／Cell／DataType／JsonStorage 原型不是目標資料模型。
 
@@ -66,15 +66,17 @@ flowchart LR
   R["renderer · src/ui/<br/>(WebView2)"]
   A["adapter.js<br/>window.media · explorer · desktop"]
   S["Node sidecar · src/backend/sidecar<br/>startBackend"]
-  H["Rust shell · rust<br/>window · dialogs · DPAPI · thumbnails"]
+  H["Rust shell · rust<br/>window · dialogs · DPAPI · thumbnails · hidden attribute"]
   R <--> A
   A <-->|"HTTP 127.0.0.1<br/>IPC token + Origin"| S
   A -->|"media address<br/>media token"| S
-  A <-->|"own window only"| H
+  A <-->|"own window, sidecar ports"| H
   S <-->|"stdin / stdout"| H
 ```
 
-側車只聽 127.0.0.1，每個請求都檢查 Host；IPC 與事件需要每次啟動產生的 token 加上 Tauri 頁面的 Origin，媒體網址用另一個 token，嵌入檢視的檔案讀得到自己的網址也不能呼叫 IPC。對話框、開檔與加密只由側車經 stdin/stdout 向 Rust 提出，頁面沒有這些權限。兩版共用 `%APPDATA%\morph`，以 Electron 的 `lockfile` 互斥，不能同時開。
+側車只聽 127.0.0.1，每個請求都檢查 Host；IPC 與事件需要每次啟動產生的 token 加上 Tauri 頁面的 Origin，媒體網址用另一個 token，嵌入檢視的檔案讀得到自己的網址也不能呼叫 IPC。對話框、開檔、加密與隱藏屬性只由側車經 stdin/stdout 向 Rust 提出，頁面沒有這些權限；設定隱藏只接受 `.morph`／`.media-viewer` 資料夾，Electron 版由一個 PowerShell 輔助程序代勞（`src/backend/hidden.ts`）。
+
+Tauri 的視窗先開，側車同時啟動：兩個 token 在啟動腳本裡（只給最上層頁面），連接埠等側車開始接聽後由頁面用 `sidecar_ports` 取得，在那之前所有呼叫都等待、內嵌頁框一律不能連網，畫面是 `StartScreen`。縮小約 30 秒後 WebView2 休眠（`rust/src/sleep.rs`），播放中不休眠；側車照常運作。兩版共用 `%APPDATA%\morph`，以 Electron 的 `lockfile` 互斥，不能同時開。
 
 側鍵導覽由 main 的 `app-command` 經 `folder:navigate`／`desktop.onFolderNavigation` 傳入工作區；preload 同時接收原生命令與一般 mouseup，取消側鍵 DOM 預設動作，以短時間配對去重，兼容僅送一般事件的驅動。main 換算內容座標及縮放，BrowseWorkspace 再檢查命中區域、可見浮層與忙碌狀態，最後仍經 `visit` 驗證目的地；此通知不授予讀寫路徑權限。訂閱隨工作區卸載清除。
 

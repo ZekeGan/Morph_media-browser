@@ -11,7 +11,7 @@ import { nativeText } from '../shared/native-messages'
 
 import { searchSources } from './sources/search'
 import { type DesktopOperations, Explorer } from './explorer'
-import { warmHiddenHelper } from './hidden'
+import { type HiddenAttributes, setHiddenAttributes, warmHiddenHelper } from './hidden'
 import { isExplorerRequest, isLibraryRequest, isWorkspaceCommand, ref } from './ipc-requests'
 import { type KeyCipher, KeyStore } from './keys'
 import { Library } from './library'
@@ -47,6 +47,8 @@ export interface NativeHost {
   decodeImage(url: string): Promise<Buffer>
   // The served bytes of a project asset (an image the user added).
   fileResponse(file: string, request: Request): Promise<globalThis.Response>
+  // Reads and sets the hidden attribute; a host without it leaves that to a PowerShell helper (R-632).
+  hiddenAttributes?: HiddenAttributes
   // Events for the page: library:progress, explorer:subtitleProgress, window:closeWhenIdle.
   send(channel: string, payload?: unknown): void
 }
@@ -99,7 +101,8 @@ export function launchProgram(
 export async function startBackend(
   userData: string,
   host: NativeHost,
-  options: { testData?: boolean } = {}
+  // signal: the window is gone before the start is done; stop the first scan.
+  options: { testData?: boolean; signal?: AbortSignal } = {}
 ): Promise<Backend> {
   let pendingRequests = 0
   let pendingScans = 0
@@ -108,7 +111,11 @@ export async function startBackend(
   const nt = (source: Parameters<typeof nativeText>[0]) => nativeText(source, nativeLocale)
 
   const library = new Library(userData, (progress) => host.send('library:progress', progress))
+  options.signal?.addEventListener('abort', () => library.end())
   let startupError = ''
+  // The first scan ends by hiding the record folders.
+  setHiddenAttributes(host.hiddenAttributes)
+  warmHiddenHelper()
   try {
     await library.init()
   } catch (error) {
@@ -192,7 +199,6 @@ export async function startBackend(
   }
 
   const explorer = new Explorer(library, userData, desktop)
-  warmHiddenHelper()
 
   function requestEnded() {
     pendingRequests--

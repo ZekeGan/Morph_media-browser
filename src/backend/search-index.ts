@@ -24,6 +24,14 @@ export class SearchIndex {
   private fields: SearchResult['fields'] = []
   constructor(readonly file: string) {
     fs.mkdirSync(path.dirname(file), { recursive: true })
+    // Every start indexes anew, so the last index is thrown away whole; emptying it row by row took seconds.
+    for (const old of [file, file + '-wal', file + '-shm']) {
+      try {
+        fs.rmSync(old, { force: true })
+      } catch {
+        // Held by another program for a moment: its tables are dropped below.
+      }
+    }
     try {
       this.db = new DatabaseSync(file)
       this.db.exec('PRAGMA quick_check;')
@@ -31,13 +39,16 @@ export class SearchIndex {
       if (fs.existsSync(file)) fs.renameSync(file, file + '.damaged-' + Date.now())
       this.db = new DatabaseSync(file)
     }
-    this.db.exec(`PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;
+    // foreign_keys comes after the DROPs, which would go through every row with it. Nothing here needs to survive a
+    // power cut, so writes do not wait for the disk.
+    this.db.exec(`PRAGMA foreign_keys=OFF; PRAGMA journal_mode=WAL; PRAGMA synchronous=OFF;
+      DROP TABLE IF EXISTS grams; DROP TABLE IF EXISTS vals; DROP TABLE IF EXISTS docs;
+      PRAGMA foreign_keys=ON;
       CREATE TABLE IF NOT EXISTS docs(id TEXT PRIMARY KEY,project TEXT,name TEXT,path TEXT);
       CREATE TABLE IF NOT EXISTS vals(doc TEXT REFERENCES docs(id) ON DELETE CASCADE,field TEXT,key TEXT,type TEXT,text TEXT);
       CREATE INDEX IF NOT EXISTS by_project ON docs(project); CREATE INDEX IF NOT EXISTS by_field ON vals(field,doc); CREATE INDEX IF NOT EXISTS by_doc ON vals(doc,field);
       CREATE TABLE IF NOT EXISTS grams(gram TEXT,doc TEXT REFERENCES docs(id) ON DELETE CASCADE,field TEXT,PRIMARY KEY(gram,doc,field));
-      CREATE INDEX IF NOT EXISTS grams_doc ON grams(doc);
-      DELETE FROM grams; DELETE FROM vals; DELETE FROM docs;`)
+      CREATE INDEX IF NOT EXISTS grams_doc ON grams(doc);`)
   }
 
   close() {

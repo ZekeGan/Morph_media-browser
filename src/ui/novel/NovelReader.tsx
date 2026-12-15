@@ -474,8 +474,13 @@ export function NovelReader({
   }, [file.id])
   useEffect(() => {
     const timer = setInterval(save, 30000)
+    // Minimized, the page may be put to sleep (R-633).
+    const stop = window.desktop.onWindowState((state) => {
+      if (!state.visible) save()
+    })
     return () => {
       clearInterval(timer)
+      stop()
       save()
     }
   }, [save])
