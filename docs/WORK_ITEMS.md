@@ -20,20 +20,38 @@
 
 ## 已核定（未做）
 
-- **R-630** Tauri 第②步：打包與發布改用 Tauri（NSIS 安裝檔＋可攜版），CI 同步 ｜中｜安全邊界｜無｜領域：core｜依賴：R-628、R-629
-  只在 tauri-spike 分支。不內嵌 WebView2 安裝程式（維持小安裝檔）、不開自動檢查更新；SignPath 申請未通過，檔案不簽章。合併回 main 與第一個 Tauri 版發布前先問使用者。
-
-- **R-629** Tauri 第②步：UI 測試框架改成也能經 CDP 驅動 Tauri 版 ｜大｜一般｜無｜領域：core｜依賴：R-628
-  只在 tauri-spike 分支。tests/support/app.ts 加 Tauri 啟動方式；測試裡用 app.evaluate 改 Electron 對話框的地方改成經側車的測試開關。目標：pnpm test:ui:all 兩邊都能跑。
+- **R-629** Tauri 第②步：UI 測試框架能經 CDP 驅動 Tauri 版，先跑通 smoke ｜中｜一般｜無｜領域：core｜依賴：R-628
+  只在 tauri-spike 分支。tests/support/app.ts 加 Tauri 啟動方式；測試裡用 app.evaluate 改 Electron 對話框的地方改成經側車的測試開關。目標：smoke 兩邊都能跑，其餘在 R-636（2026-12-15 拆開，讓後面的改動先有自動檢查）。
   已有（R-628）：設了 MEDIA_VIEWER_TEST_DATA 的 Tauri 版視窗隱形、不搶焦點、不開對話框（選擇一律取消、放棄變更一律同意）；要補的是讓測試指定對話框答案。連線要等 /json 列出 tauri.localhost，太早反覆連 CDP 會讓 WebView2 當掉；剛編譯完的第一次啟動可能超過 15 秒。拖檔要用 CDP 的 DOM.setFileInputFiles。PDF 檢視尚未在 Tauri 版測過。
+
+- **R-636** Tauri：其餘 UI 測試都能驅動 Tauri 版 ｜大｜一般｜無｜領域：core｜依賴：R-629
+  從 R-629 拆出（2026-12-15）。目標：pnpm test:ui:all 兩邊都能跑，發布 Tauri 版前完成。
+
+- **R-630** Tauri 第②步：打包與發布改用 Tauri（NSIS 安裝檔＋可攜版），CI 同步 ｜中｜安全邊界｜無｜領域：core｜依賴：R-628、R-629、R-636
+  只在 tauri-spike 分支。不內嵌 WebView2 安裝程式（維持小安裝檔）、不開自動檢查更新；SignPath 申請未通過，檔案不簽章。合併回 main 與第一個 Tauri 版發布前先問使用者。
 
 ## 已登記（未核定）
 
+- **R-631** Tauri：量測開啟時間與記憶體（兩版對照、空白 WebView2 基準） ｜小｜一般｜無｜領域：core｜依賴：R-629
+  各情境用同一種算法（整個程序樹的私有記憶體，另記工作集）：剛開啟、開著真實規模的測試資料夾靜置、看圖播片後、離開圖片影片後、縮到工作列。拆出 WebView2、Node、PowerShell 各佔多少；開啟時間拆成 Node 就緒與畫面出現。加一個空白 WebView2 視窗當基準，分清基本開銷與 M:orph 自己用的。做成可重跑的腳本，視窗隱形。完成後停下，和使用者訂目標再決定 R-634、R-635 的範圍。使用者看到的待機約 200 MB，算法與版本未確認。
+
+- **R-632** Tauri：隱藏檔改由 Rust 判斷，拿掉常駐的 PowerShell ｜小｜一般｜無｜領域：core、files｜依賴：R-629
+  electron/hidden.ts 的常駐 PowerShell 在看圖播片後量到約 65 MB；Tauri 版改經 NativeHost 向 Rust 查隱藏與系統屬性，Electron 版照舊。待機能省多少由量測確認。
+
+- **R-633** Tauri：先顯示視窗，Node 同時在背景啟動；縮小到工作列時讓 WebView2 休眠 ｜中｜安全邊界｜無｜領域：core｜依賴：R-629
+  啟動：現在要等側車回報連接埠才開視窗。休眠：用 WebView2 的 TrySuspend 與 MemoryUsageTargetLevel，還原時立刻恢復；正在播放音樂或影片時不休眠。和隱藏檔那項同批做，安全審查只做一次。
+
+- **R-634** 畫面減重：離開圖片與影片後記憶體要降回來 ｜大｜一般｜無｜領域：gallery、media、reader｜依賴：R-631
+  範圍等 R-631 的數字再拆成小需求；候選：及早釋放看不到的圖片與影片、圖片不載入得比顯示尺寸大。兩版都受益。開發前先和使用者訂目標。
+
+- **R-635** Tauri：縮小一段時間後關掉畫面，只留外殼與 Node ｜大｜一般｜設定｜領域：core、shell、browse、reader、novel｜依賴：R-631、R-633
+  只在休眠省得不夠時才做。估計約 80 MB（外殼 6＋Node 73）。播放中、有未保存修改、正在掃描或寫入時不關。回來要重新載入，並回到原本的資料夾、捲動位置與閱讀頁；做不好會像程式自己重開。
+
 - **R-625** 小說閱讀器預讀相鄰章節檔，換檔幾乎不用等 ｜小｜一般｜無｜領域：novel、reader｜依賴：R-624
-  讀某檔時在背景先讀好下一個（與上一個）檔的內容暫存，換過去直接用。只預讀 MD 或小於某大小的檔（TXT／EPUB 可能很大）。先量換檔約 0.5 秒花在讀檔還是排版，排版為主時預讀效果有限，要另外處理。起因：R-624 換章時的等待。
+  排在 R-634 之後：預讀會多用記憶體。讀某檔時在背景先讀好下一個（與上一個）檔的內容暫存，換過去直接用。只預讀 MD 或小於某大小的檔（TXT／EPUB 可能很大）。先量換檔約 0.5 秒花在讀檔還是排版，排版為主時預讀效果有限，要另外處理。起因：R-624 換章時的等待。
 
 - **R-617** 將具官方公開搜尋 API 的 URL 來源加入名稱搜尋（MangaDex、Kitsu、MangaUpdates、Google Books、Open Library、小説家になろう、Apple Music、Deezer、SteamGridDB、Wikidata、Wikimedia Commons） ｜中｜安全邊界｜無｜領域：metadata｜依賴：無
-  依資料夾類型維持精簡預設勾選（2–4 個主力來源），其餘新增來源於設定的名稱搜尋來源清單供使用者自選；固定 host 白名單與現有安全邊界一致。不含需登入或無公開 JSON API 的來源（ExHentai、Pixiv、Hitomi.la、BOOTH、カクヨム、itch.io、Danbooru、E-Hentai）。
+  排在 R-630 之後。依資料夾類型維持精簡預設勾選（2–4 個主力來源），其餘新增來源於設定的名稱搜尋來源清單供使用者自選；固定 host 白名單與現有安全邊界一致。不含需登入或無公開 JSON API 的來源（ExHentai、Pixiv、Hitomi.la、BOOTH、カクヨム、itch.io、Danbooru、E-Hentai）。
 
 ## 擱置
 

@@ -111,3 +111,4 @@
 - <a id="c-150授權改回-gpl-30-or-later名稱與標誌另以商標政策保留2026-12-10"></a>[C-150](decisions/2026-12.md#c-150授權改回-gpl-30-or-later名稱與標誌另以商標政策保留2026-12-10) 授權改回 GPL-3.0-or-later，名稱與標誌另以商標政策保留（後由 C-151 修訂）
 - <a id="c-151cbrcb7-改用自行編譯的-libarchive-webassembly2026-12-10"></a>[C-151](decisions/2026-12.md#c-151cbrcb7-改用自行編譯的-libarchive-webassembly2026-12-10) CBR／CB7 改用自行編譯的 libarchive WebAssembly
 - <a id="c-152markdown-依用途分成文件與章節書2026-12-10"></a>[C-152](decisions/2026-12.md#c-152markdown-依用途分成文件與章節書2026-12-10) Markdown 依用途分成文件與章節書
+- <a id="c-153保留瀏覽器畫面外殼換成-tauri記憶體靠休眠與畫面減重2026-12-15"></a>[C-153](decisions/2026-12.md#c-153保留瀏覽器畫面外殼換成-tauri記憶體靠休眠與畫面減重2026-12-15) 保留瀏覽器畫面，外殼換成 Tauri，記憶體靠休眠與畫面減重

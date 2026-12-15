@@ -25,7 +25,7 @@
 | IPC 合約只寫一份 | 目前型別在 shared/、入口檢查在 electron/ipc-requests.ts，兩份可能不同步。改成由同一份定義同時產生型別與檢查 | 中等，可與下一個新增 IPC 的需求一起做 |
 | 耗時工作移出主程序 | 掃描與 SQLite 在 main；圖片縮圖 2026-11-25 起也由 main 以 sharp 解碼（C-147），但解碼在 sharp 的工作執行緒，不占 main 的 JS 執行緒。大型收藏若讓 IPC 卡住，可用 Electron `utilityProcess` | 出現卡頓再做 |
 | 狀態放在 React 之外 | R-243 已把兩個最大元件的部分狀態移到各自的 hook；再改成小 store、以事件通知畫面還沒決定 | 出現重繪效能問題再做 |
-| Electron 換 Tauri（R-626） | 目的：縮小安裝檔與記憶體（2026-12-11 使用者提出）。安裝檔 121 MB 幾乎都是 Chromium，只有換掉 Electron 才有效；記憶體則因 WebView2 也是多程序 Chromium，主要省在 Node 主程序，幅度要實測。邊界已窄：preload 88 行、6 個 IPC 入口、`app://`／`media://` 兩個協定，畫面層可沿用。漸進路線：① 試點量測 ② Tauri 殼＋把現有 electron/ 程式（去掉 Electron API）當 Node 側車程序，先換殼 ③ 逐領域把側車模組改寫成 Rust ④ 側車清空後移除 Node。要處理：userData 位置搬移、自動更新改 tauri-updater、C-149 沙箱例外、WebView2 影片格式差異。SignPath 申請未通過（2026-12-15），其條款限制不再適用，簽章見 WORK_ITEMS 的 R-SIGN。① 試點結果（2026-12-11，`tauri-spike` 的 spike/README.md）：安裝檔 121→30.5 MB；記憶體沒有變少（私有記憶體靜置 382 vs 387 MB、看圖播片後 566 vs 633 MB），因為大部分是畫面本身（WebView2 306～466 MB，與 Electron 的頁面程序相當），Node 側車只佔 73～94 MB，就算全部改成 Rust，估計只省一成左右；H.264／HEVC／MKV 播放與跳轉、圖片、Playwright 經 CDP 都正常 。2026-12-11 使用者決定進入 ②（R-627～R-630，全在 `tauri-spike` 分支；合併回 main 與發布前再問） | 換殼能達成安裝檔目標；記憶體要靠減輕畫面本身，不靠 Rust |
+| 主程式是否全部改成 Rust | 換成 Tauri 外殼、畫面保留 WebView2 已定（C-153）。剩下的問題是 Node 側車（electron/ 約 1.7 萬行）要不要逐塊改成 Rust。好處：安裝檔再少 node.exe，記憶體最多再省約 94 MB，開啟少等 Node。代價：含寫入收藏記錄的程式都要重寫，而且 Node 要等最後一塊搬完才能拿掉，做一半沒有好處。若要做，順序：只讀（縮圖、壓縮檔、遊戲辨識、掃描）→ 可重建的搜尋索引 → 連網來源 → 寫入與備份 | R-630 完成後看大小、速度、記憶體的實測再決定；滿意就不做 |
 
 不採用：依賴注入框架、擴充套件 API、monorepo，規模不需要。
 
