@@ -70,6 +70,14 @@ export async function launchTauri(
   }
 }
 
+// What the program started, for the report of a window that did not open.
+function startedBy(pid: number) {
+  const script = `$all = Get-CimInstance Win32_Process
+    $first = $all | Where-Object { $_.ParentProcessId -eq ${pid} }
+    $first | ForEach-Object { $id = $_.ProcessId; $_.CommandLine + ' [+' + @($all | Where-Object { $_.ParentProcessId -eq $id }).Count + ']' }`
+  return spawnSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).stdout
+}
+
 async function openTauri(env: Record<string, string>, program: string): Promise<TauriApp | string> {
   const port = await freePort()
   const child = spawn(program, [], {
@@ -87,13 +95,17 @@ async function openTauri(env: Record<string, string>, program: string): Promise<
     return why
   }
   // Connecting before the page is there, again and again, crashes WebView2: ask its list of pages until it is.
+  let seen = ''
   for (;;) {
     const pages = await fetch(address + '/json', { signal: AbortSignal.timeout(2000) })
       .then((reply) => reply.json() as Promise<{ url: string }[]>)
-      .catch(() => [])
-    if (pages.some((page) => page.url.startsWith('http://tauri.localhost'))) break
+      .catch(() => undefined)
+    seen = pages ? 'pages ' + JSON.stringify(pages.map((page) => page.url)) : 'port closed'
+    if (pages?.some((page) => page.url.startsWith('http://tauri.localhost'))) break
     if (child.exitCode !== null) return fail('it ended with ' + child.exitCode)
-    if (Date.now() > deadline) return fail('no page in time')
+    if (Date.now() > deadline) {
+      return fail(`no page in time; ${seen}; started: ${startedBy(child.pid!)}`)
+    }
     await sleep(200)
   }
   const browser = await chromium.connectOverCDP(address)
