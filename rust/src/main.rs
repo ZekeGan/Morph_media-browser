@@ -415,7 +415,10 @@ fn main() {
             }
             if test_data.is_some() {
                 // wry's own defaults.
-                let mut args = String::from("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection");
+                let mut args = String::from(
+                    "--autoplay-policy=no-user-gesture-required \
+                     --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection",
+                );
                 if quiet {
                     // No pausing of a window nobody can see.
                     args += ",CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows \
