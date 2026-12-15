@@ -1,9 +1,9 @@
 name: Release
 
-# R-621: release builds come from the tagged source on GitHub's runners, never from a developer's machine, so anyone
-# can see how a published file was made (a SignPath Foundation requirement). Pushing a `v<version>` tag builds the
+# Release builds come from the tagged source on GitHub's runners, never from a developer's machine, so anyone
+# can see how a published file was made. Pushing a `v<version>` tag builds the
 # installer and the portable build and puts them in a draft Release; a person reads it and publishes it by hand.
-# Code signing (SignPath) is added here once the application is approved; until then the builds are not signed.
+# The builds are not signed.
 on:
   push:
     tags: ['v*']
@@ -23,7 +23,7 @@ jobs:
         shell: pwsh
     env:
       TAG: ${{ github.ref_name }}
-      # No signing certificate from the runner's machine: only SignPath will sign.
+      # The builds are not signed, so never pick up a certificate from the runner's machine.
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     outputs:
       version: ${{ steps.version.outputs.version }}
