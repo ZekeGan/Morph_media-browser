@@ -70,7 +70,20 @@ export function droppedFile(id: string): Promise<string> {
   })
 }
 
+// UI tests (MEDIA_VIEWER_TEST_DATA only): answers given beforehand for dialogs, and what was asked of the host.
+const testAnswers = new Map<string, unknown>()
+const testLog: { op: string; args: Record<string, unknown> }[] = []
+
+export function testHost(answers: Record<string, unknown> | null) {
+  for (const [op, value] of Object.entries(answers ?? {})) testAnswers.set(op, value)
+  return testLog
+}
+
 export function hostOperation<T>(op: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (process.env.MEDIA_VIEWER_TEST_DATA) {
+    testLog.push({ op, args })
+    if (testAnswers.has(op)) return Promise.resolve(testAnswers.get(op) as T)
+  }
   const id = randomUUID()
   return new Promise<T>((resolve, reject) => {
     waitingHost.set(id, (reply) =>

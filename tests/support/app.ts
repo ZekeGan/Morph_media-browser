@@ -2,7 +2,9 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright-core'
 
-// Shared Electron UI test harness: environment, launch with a fixed window size, and a close that
+import { closeTauri, launchTauri, layoutTauri, type TauriApp, tauriHost } from './tauri'
+
+// Shared UI test harness: environment, launch with a fixed window size, and a close that
 // bypasses unload prompts. New UI tests should use these instead of copying the boilerplate.
 export const testEnv = (local: string) => {
   const env = Object.fromEntries(
@@ -14,33 +16,84 @@ export const testEnv = (local: string) => {
   return env
 }
 
+// R-629: the same tests run the Electron version, or with MORPH_UI_HOST=tauri the Tauri one. A test that goes through
+// the functions below works with both; `app.evaluate` (Electron's own main process) only with Electron.
+export const onTauri = process.env.MORPH_UI_HOST === 'tauri'
+const tauriApps = new WeakMap<object, TauriApp>()
+
+export interface WindowSize {
+  width: number
+  height: number
+}
+
 export async function launchApp(
   local: string,
   errors: string[],
-  size = { width: 1500, height: 900 }
+  size: WindowSize = { width: 1500, height: 900 }
 ): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: ['.'], env: testEnv(local), timeout: 30000 })
-  const page = await app.firstWindow()
+  let app: ElectronApplication
+  let page: Page
+  if (onTauri) {
+    const tauri = await launchTauri(testEnv(local))
+    app = {
+      evaluate: () => Promise.reject(new Error('This test step needs Electron (app.evaluate)')),
+    } as unknown as ElectronApplication
+    tauriApps.set(app, tauri)
+    page = tauri.page
+  } else {
+    app = await electron.launch({ args: ['.'], env: testEnv(local), timeout: 30000 })
+    page = await app.firstWindow()
+  }
   page.on('pageerror', (error) => errors.push(error.message))
   page.setDefaultTimeout(15000)
   await page.evaluate('window.__name=(target)=>target')
-  await app.evaluate(({ BrowserWindow, dialog }, bounds) => {
-    // A native message box cannot be answered by the tests and would stall them until someone clicks it.
-    // Answer "discard" at once; tests that check a prompt replace this stub themselves.
-    dialog.showMessageBoxSync = (() => 1) as typeof dialog.showMessageBoxSync
-    dialog.showMessageBox = (async () => ({
-      response: 1,
-      checkboxChecked: false,
-    })) as typeof dialog.showMessageBox
-    dialog.showErrorBox = () => {}
-    const win = BrowserWindow.getAllWindows()[0]
-    win.setMinimumSize(0, 0)
-    win.setBounds(bounds)
-  }, size)
+  if (!onTauri) {
+    await app.evaluate(({ BrowserWindow, dialog }) => {
+      // A native message box cannot be answered by the tests and would stall them until someone clicks it.
+      // Answer "discard" at once; tests that check a prompt replace this stub themselves.
+      dialog.showMessageBoxSync = (() => 1) as typeof dialog.showMessageBoxSync
+      dialog.showMessageBox = (async () => ({
+        response: 1,
+        checkboxChecked: false,
+      })) as typeof dialog.showMessageBox
+      dialog.showErrorBox = () => {}
+      BrowserWindow.getAllWindows()[0].setMinimumSize(0, 0)
+    })
+  }
+  await resizeApp(app, size)
   return { app, page }
 }
 
+export async function resizeApp(app: ElectronApplication, size: WindowSize) {
+  const tauri = tauriApps.get(app)
+  if (tauri) return layoutTauri(tauri, { size })
+  await app.evaluate(
+    ({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds),
+    size
+  )
+}
+
+export async function zoomApp(app: ElectronApplication, zoom: number) {
+  const tauri = tauriApps.get(app)
+  if (tauri) return layoutTauri(tauri, { zoom })
+  await app.evaluate(
+    ({ BrowserWindow }, factor) =>
+      BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(factor),
+    zoom
+  )
+}
+
+// What the app last copied.
+export async function copiedText(app: ElectronApplication): Promise<string | undefined> {
+  const tauri = tauriApps.get(app)
+  if (!tauri) return app.evaluate(({ clipboard }) => clipboard.readText())
+  const asked = await tauriHost(tauri)
+  return asked.filter(({ op }) => op === 'clipboard').at(-1)?.args.text as string | undefined
+}
+
 export async function closeApp(app: ElectronApplication) {
+  const tauri = tauriApps.get(app)
+  if (tauri) return closeTauri(tauri)
   await app
     .evaluate(({ BrowserWindow, dialog }) => {
       // The app's own unsaved-changes handler shows a native message box on unload; in a test nobody answers it and

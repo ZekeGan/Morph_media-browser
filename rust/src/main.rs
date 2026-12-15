@@ -344,7 +344,8 @@ fn main() {
 
             // WebView2 runs this in frames too; a frame must not see the tokens.
             let script = format!(
-                "if(window.top===window)window.__MORPH_SIDECAR__={{ports:{ports:?},token:'{token}',mediaToken:'{media_token}'}};\n{ADAPTER}"
+                "if(window.top===window)window.__MORPH_SIDECAR__={{ports:{ports:?},token:'{token}',mediaToken:'{media_token}',test:{test}}};\n{ADAPTER}",
+                test = test_data.is_some()
             );
             let media = format!("http://127.0.0.1:{}/m/{media_token}/", ports[0]);
             let dev = app.config().build.dev_url.clone().filter(|_| cfg!(debug_assertions));

@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { _electron as electron } from 'playwright-core'
 
 import { folderFile, projectFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
-import { closeApp } from './support/app'
+import { closeApp, launchApp, resizeApp } from './support/app'
 import { tinyPng } from './support/archive-fixture'
 
 const base = path.resolve('.test-output')
@@ -46,18 +45,8 @@ originals.set(
 const store = new WorkspaceStore(local, ['zh-TW'])
 await store.init()
 await store.update({ action: 'appearance', theme: 'glass', locale: 'zh-TW' }, [project.projectId])
-const env = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
-page.setDefaultTimeout(15000)
-await page.evaluate('window.__name=(target)=>target')
 const errors: string[] = []
-page.on('pageerror', (error) => errors.push(error.message))
+const { app, page } = await launchApp(local, errors)
 // R-556: scope and source grouping live inside the media toolbar's "檢視選項" Popover, with a quick-dismiss pill when active.
 const mediaOptions = () =>
   page.locator('.mixed-media-toolbar').getByRole('button', { name: '檢視選項', exact: true })
@@ -86,9 +75,7 @@ const layout = async (name: string) => {
   await page.locator('.media-view-select label').filter({ hasText: name }).click()
 }
 try {
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 1500, height: 950 })
-  )
+  await resizeApp(app, { width: 1500, height: 950 })
   await page.getByRole('button', { name: '開啟專案 Media scope', exact: true }).first().click()
   await page.getByRole('button', { name: '切換詳情內容', exact: true }).click()
   await page.locator('.media-thumbnail').waitFor()
@@ -252,11 +239,7 @@ try {
   await page.mouse.down()
   await page.mouse.move(divider.x + 102, divider.y + 50, { steps: 5 })
   await page.mouse.up()
-  await app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows()[0]
-    win.setMinimumSize(0, 0)
-    win.setBounds({ width: 700, height: 780 })
-  })
+  await resizeApp(app, { width: 700, height: 780 })
   assert.ok(
     await page
       .locator('.mixed-media-toolbar')
@@ -288,11 +271,5 @@ try {
   console.error(root)
   throw error
 } finally {
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      win.removeAllListeners('close')
-      win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-    }
-  })
   await closeApp(app)
 }

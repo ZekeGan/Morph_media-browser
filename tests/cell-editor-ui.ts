@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { _electron as electron } from 'playwright-core'
 
 import type { Cell, Project } from '../src/shared/model'
 
 import { folderFile, projectFile, readFolder, readJson } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { closeApp, openLayoutEditor } from './support/app'
+import {
+  closeApp,
+  copiedText,
+  launchApp,
+  openLayoutEditor,
+  resizeApp,
+  zoomApp,
+} from './support/app'
 
 const base = path.resolve('.test-output')
 await fs.mkdir(base, { recursive: true })
@@ -96,18 +102,8 @@ record.attributes = [
 await fs.writeFile(folderFile(media), JSON.stringify(record))
 await lib.scan()
 const originalRecord = await fs.readFile(folderFile(media))
-const env = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
 const errors: string[] = []
-page.on('pageerror', (error) => errors.push(error.message))
-page.setDefaultTimeout(15000)
-await page.evaluate('window.__name=(target)=>target')
+const { app, page } = await launchApp(local, errors)
 const button = (name: string) => page.getByRole('button', { name, exact: true })
 
 async function verifyCanvasDrag() {
@@ -135,11 +131,7 @@ async function verifyCanvasDrag() {
 }
 
 try {
-  await app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows()[0]
-    win.setMinimumSize(0, 0)
-    win.setBounds({ width: 1500, height: 900 })
-  })
+  await resizeApp(app, { width: 1500, height: 900 })
   await button('開啟專案 Cell Test').first().click()
   const card = page.locator('.folder-card').first()
   await card.getByText('Visible for false', { exact: true }).waitFor()
@@ -149,7 +141,7 @@ try {
   const copy = card.getByRole('button', { name: '複製 Flag', exact: true })
   await copy.click()
   await copy.getByText('已複製', { exact: true }).waitFor()
-  assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), 'false')
+  assert.equal(await copiedText(app), 'false')
   await openLayoutEditor(page)
   await page.locator('.editor-toolbar').waitFor()
   const palette = page.locator('.basic-palette .palette-item').first()
@@ -263,19 +255,12 @@ try {
     assert.equal(await page.locator('.palette-drag-ghost').count(), 0, 'the drag picture is gone')
   }
   await verifyCanvasDrag()
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1.25)
-  )
+  await zoomApp(app, 1.25)
   await verifyCanvasDrag()
-  await app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows()[0]
-    win.webContents.setZoomFactor(1)
-    win.setBounds({ width: 620, height: 800 })
-  })
+  await zoomApp(app, 1)
+  await resizeApp(app, { width: 620, height: 800 })
   await verifyCanvasDrag()
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 1500, height: 900 })
-  )
+  await resizeApp(app, { width: 1500, height: 900 })
   // A component whose content is cut off is outlined; selecting it offers quick fixes. "One row taller" until the
   // wrapped text fits clears the outline by itself (the check also runs after the grid's resize animation).
   const marked = page.locator('.editor-cell.cell-overflow[data-cell-id="overflow"]')
@@ -368,11 +353,5 @@ try {
   console.error('Artifacts: ' + root)
   throw error
 } finally {
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      win.removeAllListeners('close')
-      win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-    }
-  })
   await closeApp(app)
 }

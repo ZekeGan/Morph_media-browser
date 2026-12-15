@@ -3,7 +3,14 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { Library } from '../src/backend/library'
-import { closeApp, launchApp, openPanel, removeTestRoot, reportFailure } from './support/app'
+import {
+  closeApp,
+  launchApp,
+  openPanel,
+  removeTestRoot,
+  reportFailure,
+  resizeApp,
+} from './support/app'
 
 const base = path.resolve('.test-output')
 await fs.mkdir(base, { recursive: true })
@@ -50,9 +57,7 @@ try {
   await page.getByRole('tab', { name: /^設定/ }).click()
   await page.locator('.folder-panel-dock-settings').waitFor()
   // Narrow windows keep the same docked panel.
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 1000, height: 800 })
-  )
+  await resizeApp(app, { width: 1000, height: 800 })
   await page.locator('.folder-panel-dock-settings').waitFor()
   assert.equal(await page.locator('.mantine-Drawer-content').count(), 0)
   // R-471: there is no separate close button; the 內容 tab leaves settings.

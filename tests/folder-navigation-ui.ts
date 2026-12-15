@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { _electron as electron } from 'playwright-core'
 
 import { folderFile, projectFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
-import { closeApp } from './support/app'
+import { closeApp, launchApp, onTauri, resizeApp, zoomApp } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
 
 const base = path.resolve('.test-output')
@@ -59,18 +58,9 @@ await store.update(
   { action: 'appearance', theme: 'glass', locale: 'zh-TW' },
   projects.map((project) => project.projectId)
 )
-const env = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
-page.setDefaultTimeout(12000)
-await page.evaluate('window.__name=(target)=>target')
 const errors: string[] = []
-page.on('pageerror', (error) => errors.push(error.message))
+const { app, page } = await launchApp(local, errors)
+page.setDefaultTimeout(12000)
 const button = (name: string) => page.getByRole('button', { name, exact: true })
 const center = () => page.locator('.toolbar-nav')
 const right = () => page.locator('.folder-panel-header')
@@ -184,9 +174,10 @@ const side = async (
       },
       { point, delta }
     )
-  if (route !== 'native') {
+  // Only Electron also gets the side buttons as window commands; WebView2 sends the page's events alone.
+  if (route !== 'native' || onTauri) {
     assert.deepEqual(await dom(), [true, true, true])
-    if (route === 'dom') {
+    if (route === 'dom' || onTauri) {
       await page.evaluate(() => window.desktop.workspace())
       return
     }
@@ -224,12 +215,8 @@ const side = async (
   await page.evaluate(() => window.desktop.workspace())
 }
 try {
-  await app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows()[0]
-    win.setMinimumSize(0, 0)
-    win.setBounds({ width: 1500, height: 950 })
-    win.focus()
-  })
+  await resizeApp(app, { width: 1500, height: 950 })
+  if (!onTauri) await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].focus())
   await fs.mkdir(path.join(media, 'Untracked'))
   await button('開啟專案 Navigation').first().click()
   await button('切換詳情內容').click()
@@ -354,15 +341,11 @@ try {
   await current('Media')
   await go('C')
   await buttons(true, false)
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1.25)
-  )
+  await zoomApp(app, 1.25)
   await side(-1)
   await current('Media')
   await page.screenshot({ path: path.join(root, 'history.png') })
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1)
-  )
+  await zoomApp(app, 1)
   // R-410: a click on the folder that is already selected, then a double click, enters it. (The tree is still the
   // centre view from above; the cards are where folders are clicked and double-clicked.)
   await page.locator('.center-mode').getByText('卡片', { exact: true }).click()
@@ -432,11 +415,5 @@ try {
   console.error(root)
   throw error
 } finally {
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      win.removeAllListeners('close')
-      win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
-    }
-  })
   await closeApp(app)
 }

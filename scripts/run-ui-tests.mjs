@@ -1,6 +1,7 @@
 // Runs Electron UI tests (tests/*-ui.ts) against .output/app/ (rebuilt automatically when missing or older than the sources).
 //   node scripts/run-ui-tests.mjs                 every UI test (parallel, default 2 workers)
 //   node scripts/run-ui-tests.mjs --jobs 2        override worker count (also UI_TEST_JOBS; 1 for serial)
+//   node scripts/run-ui-tests.mjs --tauri …        the same tests on the Tauri version (R-629; not every test can yet)
 //   node scripts/run-ui-tests.mjs --smoke         the fast core set (~1 min)
 //   node scripts/run-ui-tests.mjs --changed       tests mapped from files changed vs origin/main (+ working tree)
 //   node scripts/run-ui-tests.mjs video media     tests whose file name contains any of the words
@@ -40,6 +41,8 @@ function stopStrayElectron() {
     '$root = $env:PROJECT_MODULES',
     '$all = @(Get-CimInstance Win32_Process -Filter "Name=\'electron.exe\'" | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($root) })',
     "$tests = @($all | Where-Object { $_.CommandLine -like '*--remote-debugging-port=0*' } | ForEach-Object { $_.ProcessId })",
+    // The Tauri version: its WebView2 profile is inside the test's folder.
+    `Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like '*\\.test-output\\*' -and $_.CommandLine -notlike '*--type=*' } | ForEach-Object { Stop-Process -Id $_.ParentProcessId -Force -ErrorAction SilentlyContinue }`,
     '$all | Where-Object { $tests -contains $_.ProcessId -or $tests -contains $_.ParentProcessId } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }',
   ].join('; ')
   spawnSync('powershell', ['-NoProfile', '-Command', script], {
@@ -62,11 +65,41 @@ function newestMtime(path) {
   )
 }
 
+// R-629: the Tauri version carries the same renderer and backend inside rust/target, so it is rebuilt the same way.
+const tauri = process.argv.includes('--tauri')
+if (tauri) {
+  const exe = 'rust/target/release/morph.exe'
+  const inputs = [
+    'src',
+    'rust/src',
+    'rust/adapter.js',
+    'rust/capabilities',
+    'rust/Cargo.toml',
+    'rust/tauri.conf.json',
+    'scripts/prepare-tauri.mjs',
+    'package.json',
+  ]
+  if (inputs.some((path) => newestMtime(path) > newestMtime(exe))) {
+    console.log('The Tauri build is older than the sources; building it first (2 to 5 minutes).')
+    const build = spawnSync('pnpm tauri:build', { encoding: 'utf8', shell: true })
+    if (build.status !== 0) {
+      console.log(
+        plain((build.stdout ?? '') + (build.stderr ?? ''))
+          .split('\n')
+          .slice(-60)
+          .join('\n')
+      )
+      console.log('Build failed; UI tests not run.')
+      process.exit(1)
+    }
+  }
+}
+
 const buildInputs = ['src', 'electron.vite.config.ts', 'package.json', 'tsconfig.json']
 const built = '.output/app'
 const builtAt =
   newestMtime(built + '/main') && newestMtime(built + '/renderer') ? newestMtime(built) : 0
-if (!builtAt || buildInputs.some((path) => newestMtime(path) > builtAt)) {
+if (!tauri && (!builtAt || buildInputs.some((path) => newestMtime(path) > builtAt))) {
   console.log(
     `Build is ${builtAt ? 'older than the sources' : 'missing'}; running typecheck and build first.`
   )
@@ -89,7 +122,7 @@ if (!builtAt || buildInputs.some((path) => newestMtime(path) > builtAt)) {
   }
   console.log(`Built in ${Math.round((Date.now() - started) / 1000)}s.`)
 }
-console.log('Build time:', new Date(newestMtime(built)).toLocaleString())
+if (!tauri) console.log('Build time:', new Date(newestMtime(built)).toLocaleString())
 
 // Kills only one timed-out test's own process tree (tsx + its Electron + helpers), leaving sibling parallel tests intact (R-582).
 function killProcessTree(pid) {
@@ -172,7 +205,11 @@ const execute = (name, workerId = 0) =>
       process.execPath,
       ['--experimental-transform-types', '--import', tsHook, `tests/${name}.ts`],
       {
-        env: { ...process.env, UI_TEST_WORKER: String(workerId) },
+        env: {
+          ...process.env,
+          UI_TEST_WORKER: String(workerId),
+          MORPH_UI_HOST: tauri ? 'tauri' : '',
+        },
         detached: process.platform !== 'win32',
       }
     )

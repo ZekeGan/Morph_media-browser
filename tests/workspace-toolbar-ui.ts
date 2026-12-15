@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { _electron as electron } from 'playwright-core'
 
 import { Library } from '../src/backend/library'
-import { closeApp } from './support/app'
+import { closeApp, launchApp, resizeApp } from './support/app'
 
 const base = path.resolve('.test-output')
 await fs.mkdir(base, { recursive: true })
@@ -20,23 +19,10 @@ await library.create(media, {
   depth: { mode: 'through', level: 5 },
 })
 const original = await fs.readFile(path.join(media, '.morph', 'folder.json'))
-const env = Object.fromEntries(
-  Object.entries({ ...process.env, MEDIA_VIEWER_TEST_DATA: local }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined
-  )
-)
-delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: ['.'], env, timeout: 30000 })
-const page = await app.firstWindow()
-page.setDefaultTimeout(15000)
-await page.evaluate('window.__name=(target)=>target')
+const { app, page } = await launchApp(local, [])
 const button = (name: string) => page.getByRole('button', { name, exact: true })
 try {
-  await app.evaluate(({ BrowserWindow }) => {
-    const w = BrowserWindow.getAllWindows()[0]
-    w.setMinimumSize(500, 400)
-    w.setBounds({ width: 1440, height: 900 })
-  })
+  await resizeApp(app, { width: 1440, height: 900 })
   await button('開啟專案 Toolbar').first().click()
   // One refresh control lives in the top bar next to the application settings; the old rescan / panel buttons are gone.
   assert.equal(await button('重新整理').count(), 1)
@@ -70,9 +56,7 @@ try {
   for (let i = 1; i < boxes.length; i++) {
     assert.ok(boxes[i - 1].right <= boxes[i].left + 0.5, 'path names do not overlap')
   }
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 560, height: 900 })
-  )
+  await resizeApp(app, { width: 560, height: 900 })
   // Too narrow: the folders fold away while the current one stays; clicking it lists the whole path.
   await crumbPath.getByRole('button', { name: 'Child', exact: true }).waitFor({ state: 'detached' })
   const current = crumbPath.locator('.breadcrumb-current')
@@ -88,9 +72,7 @@ try {
   await page.waitForFunction(
     () => document.querySelector('.breadcrumb-current')?.textContent?.trim() === 'Child'
   )
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 1440, height: 900 })
-  )
+  await resizeApp(app, { width: 1440, height: 900 })
   await crumbPath.getByRole('button', { name: 'Media', exact: true }).click()
   await page.waitForFunction(
     () => document.querySelector('.breadcrumb-current')?.textContent?.trim() === 'Media'
@@ -167,9 +149,7 @@ try {
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.file-overview .file-overview-toolbar').count(), 0)
   assert.equal(await button('檢視選項').count(), 0)
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setBounds({ width: 700, height: 760 })
-  )
+  await resizeApp(app, { width: 700, height: 760 })
   // R-578: in a narrow window the toolbar stays one row; the switches fold into one menu, nothing is cut off.
   await page.getByRole('button', { name: '瀏覽方式', exact: true }).waitFor()
   const bar = (await page.locator('.workspace-toolbar').boundingBox())!
@@ -188,11 +168,5 @@ try {
   console.error(root)
   throw error
 } finally {
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const w of BrowserWindow.getAllWindows()) {
-      w.removeAllListeners('close')
-      w.webContents.on('will-prevent-unload', (e) => e.preventDefault())
-    }
-  })
   await closeApp(app)
 }

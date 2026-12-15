@@ -31,6 +31,7 @@ import {
   listenToHost,
   pageOperation,
   pageReply,
+  testHost,
 } from './host'
 import { chromiumCipher } from './safe-storage'
 
@@ -192,6 +193,9 @@ const channels: Record<string, (...args: unknown[]) => Promise<unknown>> = {
     if (!file) throw new Error('需由檔案總管拖入實際字幕檔')
     return backend.channels['explorer:subtitleDrop'](rowId, file)
   },
+  ...(testData
+    ? { 'test:host': async (answers) => testHost(answers as Record<string, unknown> | null) }
+    : {}),
   // The window asks before it closes; true lets it close. unsaved: the page has changes not saved (beforeunload).
   'window:close': async (unsaved) => {
     const decision = backend.closeRequest()

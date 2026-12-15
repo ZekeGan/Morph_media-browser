@@ -3,7 +3,7 @@
 // HTTP. The host sets window.__MORPH_SIDECAR__ = { ports, token, mediaToken } just above this script.
 ;(() => {
   if (window.top !== window) return
-  const { ports, token, mediaToken } = window.__MORPH_SIDECAR__
+  const { ports, token, mediaToken, test } = window.__MORPH_SIDECAR__
   delete window.__MORPH_SIDECAR__
   // One port each for media, channels and control (src/backend/sidecar/sidecar.ts): none can use up another's connections.
   const [media, channels, control] = ports.map((port) => `http://127.0.0.1:${port}`)
@@ -139,6 +139,9 @@
       throw new Error('需由檔案總管拖入實際字幕檔')
     }
   }
+
+  // UI tests (tests/support/tauri.ts): answer the host's dialogs and read what it was asked.
+  if (test) window.__MORPH_TEST_HOST__ = (answers) => call('test:host', answers)
 
   window.media = {
     request: (request) => call('library:request', request),
