@@ -1,19 +1,30 @@
 // R-628: runs in the page before the app (Tauri initialization script) and provides what electron/preload.ts
 // provides - window.media, window.desktop, window.explorer - by talking to the Node sidecar (tauri/sidecar) over
-// HTTP. The host sets window.__MORPH_SIDECAR__ = { port, token } just above this script.
+// HTTP. The host sets window.__MORPH_SIDECAR__ = { ports, token, mediaToken } just above this script.
 ;(() => {
   if (window.top !== window) return
-  const { port, token } = window.__MORPH_SIDECAR__
+  const { ports, token, mediaToken } = window.__MORPH_SIDECAR__
   delete window.__MORPH_SIDECAR__
-  const base = `http://127.0.0.1:${port}`
+  // One port each for media, channels and control (tauri/sidecar/sidecar.ts): none can use up another's connections.
+  const [media, channels, control] = ports.map((port) => `http://127.0.0.1:${port}`)
   const tauri = () => window.__TAURI__
   const invoke = (command, args) => tauri().core.invoke(command, args)
 
   // R-627: the app makes every media address through shared/mediaUrl.ts, which reads this base.
-  window.__MORPH_MEDIA_BASE__ = `${base}/m/${token}/`
+  window.__MORPH_MEDIA_BASE__ = `${media}/m/${mediaToken}/`
+
+  // The packed page allows frames from any local port, as the port is only known now; narrow that to the media port.
+  // The host also cancels other frame addresses (keep_frames_local), but only after the request has started.
+  window.addEventListener('DOMContentLoaded', () => {
+    const policy = document.createElement('meta')
+    policy.httpEquiv = 'Content-Security-Policy'
+    policy.content = `frame-src ${media}; object-src ${media}`
+    document.head.append(policy)
+  })
 
   async function call(channel, ...args) {
-    const response = await fetch(`${base}/ipc/${encodeURIComponent(channel)}`, {
+    const urgent = channel === 'window:close' || args[0]?.action === 'cancelScan'
+    const response = await fetch(`${urgent ? control : channels}/ipc/${encodeURIComponent(channel)}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-morph-token': token },
       body: JSON.stringify(args),
@@ -35,7 +46,8 @@
   // longer side, never enlarged.
   async function decodeImage({ url, edge }) {
     if (typeof url !== 'string' || !url.startsWith(window.__MORPH_MEDIA_BASE__)) throw new Error('invalid')
-    const response = await fetch(url)
+    // A thumbnail is waiting for this; the media port may be full of such thumbnails.
+    const response = await fetch(control + url.slice(media.length))
     if (!response.ok) throw new Error('找不到圖片來源')
     const blob = await response.blob()
     const link = URL.createObjectURL(blob)
@@ -72,7 +84,7 @@
     }
   }
 
-  const events = new EventSource(`${base}/events?t=${token}`)
+  const events = new EventSource(`${control}/events?t=${token}`)
   for (const name of ['library:progress', 'explorer:subtitleProgress', 'window:closeWhenIdle']) {
     events.addEventListener(name, (event) => fire(name, JSON.parse(event.data)))
   }
@@ -85,7 +97,7 @@
     } catch (error) {
       reply = { id, error: String(error?.message ?? error) }
     }
-    await fetch(`${base}/page-reply`, {
+    await fetch(`${control}/page-reply`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-morph-token': token },
       body: JSON.stringify(reply),
@@ -101,6 +113,7 @@
   // The host asks before the window closes (tauri/app/src/main.rs): busy work and unsaved changes may keep it.
   let closing = false
   window.__MORPH_CLOSE_REQUESTED__ = async () => {
+    void invoke('close_seen')
     if (closing) return
     closing = true
     try {
@@ -115,24 +128,16 @@
     }
   }
 
-  // Dropped files carry no path in the page; WebView2 hands the file to the host, which answers with its path.
-  const drops = new Map()
-  window.chrome?.webview?.addEventListener('message', (event) => {
-    const { morphDrop, path } = event.data ?? {}
-    drops.get(morphDrop)?.(path)
-    drops.delete(morphDrop)
-  })
-  function droppedPath(file) {
-    const webview = window.chrome?.webview
-    if (!webview?.postMessageWithAdditionalObjects || !(file instanceof File)) return Promise.resolve('')
+  // A dropped file carries no path, and the page does not get one: WebView2 hands the file to the host, which tells
+  // the sidecar the path under this id.
+  function handOver(file) {
     const id = crypto.randomUUID()
-    return new Promise((resolve) => {
-      drops.set(id, resolve)
-      webview.postMessageWithAdditionalObjects(`morph-drop:${id}`, [file])
-      setTimeout(() => {
-        if (drops.delete(id)) resolve('')
-      }, 5000)
-    })
+    try {
+      window.chrome.webview.postMessageWithAdditionalObjects(`morph-drop:${id}`, [file])
+      return id
+    } catch {
+      throw new Error('需由檔案總管拖入實際字幕檔')
+    }
   }
 
   window.media = {
@@ -142,11 +147,7 @@
   window.explorer = {
     request: (request) => call('explorer:request', request),
     onSubtitleProgress: (callback) => on('explorer:subtitleProgress', callback),
-    async dropSubtitle(rowId, file) {
-      const filePath = await droppedPath(file)
-      if (!filePath) throw new Error('需由檔案總管拖入實際字幕檔')
-      return call('explorer:subtitleDrop', rowId, filePath)
-    },
+    dropSubtitle: async (rowId, file) => call('explorer:subtitleDrop', rowId, handOver(file)),
   }
   window.desktop = {
     // The mouse's back and forward buttons reach the page as buttons 3 and 4 (Electron also gets them natively).
@@ -187,6 +188,9 @@
     },
     onCloseWhenIdle: (callback) => on('window:closeWhenIdle', callback),
   }
+
+  // The Electron version has no browser menu on right click.
+  window.addEventListener('contextmenu', (event) => event.preventDefault())
 
   window.addEventListener(
     'keydown',

@@ -1,19 +1,22 @@
-# R-626 Tauri 試點
+# Tauri 版外殼
 
-只在 `tauri-spike` 分支。Tauri 殼（`tauri/`）載入現有畫面，主程序程式原封不動跑在 Node 側車（`sidecar/`），頁面經 `tauri/adapter.js` 取得原本 preload 提供的 `media`／`desktop`／`explorer`。
+只在 `tauri-spike` 分支。Rust 外殼（`app/`）用系統的 WebView2 載入現有畫面；主程序程式（`electron/backend.ts`）跑在 Node 側車（`sidecar/`）；頁面經 `app/adapter.js` 取得原本 preload 提供的 `media`／`desktop`／`explorer`。資料流與安全邊界見 [ARCHITECTURE](../docs/architecture/ARCHITECTURE.md#資料流與邊界)。
 
-## 建置與量測
+## 建置
+
+需要 Rust（MSVC）。產物是 `tauri/app/target/release/morph.exe`，首次約 4 分鐘，之後約 2 分鐘。
 
 ```powershell
-pnpm build
-node spike/prepare.mjs
-cd spike/tauri; ..\..\node_modules\.bin\tauri build; cd ../..
-pnpm exec tsx spike/measure.ts "<Electron 版 Morph.exe>" spike/tauri/target/release/morph-spike.exe <測試媒體資料夾> <暫存資料夾>
+pnpm tauri:build
 ```
 
-量測兩邊各用自己的暫存資料夾（Electron 用 `MEDIA_VIEWER_TEST_DATA`，Tauri 用 `MORPH_SPIKE_DATA`），不碰 `%APPDATA%\morph`。`MORPH_SPIKE_CHOOSE` 讓資料夾對話框自動回答，只給量測用。
+## 測試用環境變數
 
-## 結果（2026-12-11，0.44.0-beta.1，6 張 1600×1200 JPG＋20 秒 720p 影片三支）
+- `MEDIA_VIEWER_TEST_DATA=<資料夾>`：資料改放這裡，不碰 `%APPDATA%\morph`。視窗全透明、不搶焦點、滑鼠可穿過、不進工作列、靜音，也不開原生對話框與外部程式。
+- 再加 `MEDIA_VIEWER_TEST_INTERACTIVE=1` 或 `MEDIA_VIEWER_TEST_VISIBLE=1`：顯示一般視窗。
+- `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<埠>`：讓 Playwright 經 CDP 連線。等 `/json` 列出 `tauri.localhost` 再連，太早反覆連線會讓 WebView2 當掉。
+
+## 試點量測（R-626，2026-12-11，0.44.0-beta.1，6 張 1600×1200 JPG＋20 秒 720p 影片三支）
 
 | | Electron | Tauri＋Node 側車 |
 | --- | --- | --- |
@@ -21,6 +24,3 @@ pnpm exec tsx spike/measure.ts "<Electron 版 Morph.exe>" spike/tauri/target/rel
 | 記憶體（私有，啟動後靜置） | 382 MB | 387 MB（WebView2 306＋Node 73＋殼 6） |
 | 記憶體（私有，播完影片看完圖） | 566 MB | 633 MB（WebView2 466＋Node 94＋殼 6＋隱藏檔輔助 65） |
 | H.264 MKV／H.264 MP4／HEVC MP4 | 都能播、能跳轉 | 都能播、能跳轉 |
-| Playwright 驅動 | 原生 | 經 CDP 連 WebView2 可用 |
-
-試點沒做：影片縮圖（nativeImage）、金鑰加密（safeStorage）、啟動外部程式、拖入字幕、關閉時等候進行中的操作。

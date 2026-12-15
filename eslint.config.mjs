@@ -11,6 +11,7 @@ export default [
       'node_modules/**',
       'out/**',
       '.test-output/**',
+      'tauri/app/**',
       'electron/vendor/libarchive.mjs',
       '.claude/**',
       '.local-backups/**',
@@ -23,7 +24,7 @@ export default [
     ],
   },
   {
-    files: ['{src,shared,electron,tests,scripts}/**/*.{ts,tsx,mjs}'],
+    files: ['{src,shared,electron,tauri/sidecar,tests,scripts}/**/*.{ts,tsx,mjs}'],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {

@@ -15,6 +15,14 @@ use tauri_plugin_opener::OpenerExt;
 
 pub type Replies = Arc<Mutex<Option<ChildStdin>>>;
 
+/// One JSON message to the sidecar's stdin.
+pub fn send(replies: &Replies, message: &Value) {
+    if let Some(stdin) = replies.lock().unwrap().as_mut() {
+        let _ = writeln!(stdin, "{message}");
+        let _ = stdin.flush();
+    }
+}
+
 pub fn handle_line(app: &AppHandle, replies: &Replies, line: &str) {
     let Some(body) = line.strip_prefix("MORPH_HOST ") else { return };
     let Ok(request) = serde_json::from_str::<Value>(body) else { return };
@@ -27,10 +35,7 @@ pub fn handle_line(app: &AppHandle, replies: &Replies, line: &str) {
             Ok(value) => json!({ "id": id, "ok": true, "value": value }),
             Err(error) => json!({ "id": id, "ok": false, "error": error }),
         };
-        if let Some(stdin) = replies.lock().unwrap().as_mut() {
-            let _ = writeln!(stdin, "{reply}");
-            let _ = stdin.flush();
-        }
+        send(&replies, &reply);
     });
 }
 
@@ -103,6 +108,15 @@ fn message(app: &AppHandle, args: &Value, buttons: MessageDialogButtons) -> bool
 
 fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
     let b64 = base64::engine::general_purpose::STANDARD;
+    if crate::quiet_test() {
+        // Nobody can answer a dialog in a UI test: choosing is cancelled, "discard changes?" is accepted.
+        match op {
+            "chooseFolder" | "chooseFile" | "notice" | "reveal" | "openUrl" | "clipboard" => return Ok(Value::Null),
+            "openPath" => return Ok(json!("")),
+            "confirm" => return Ok(json!(true)),
+            _ => {}
+        }
+    }
     match op {
         "chooseFolder" => Ok(chosen(file_dialog(app, args).blocking_pick_folder())),
         "chooseFile" => Ok(chosen(file_dialog(app, args).blocking_pick_file())),

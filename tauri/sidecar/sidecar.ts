@@ -3,34 +3,66 @@
 //   POST /ipc/<channel>          the backend's channels (library:request, explorer:request, ...), and window:close
 //   GET  /events?t=<token>       events for the page (server-sent events)
 //   POST /page-reply             the page's answer to a page operation
-//   GET  /m/<token>/<media path> what media://<media path> serves (images, Range streams, covers)
-// Every request must carry the per-launch token and the exact Host 127.0.0.1:<port>; only the Tauri page's origin
-// may read the answers. The host (tauri/app) starts this with MORPH_TOKEN and reads the port from stdout.
+//   GET  /m/<media token>/<media path> what media://<media path> serves (images, Range streams, covers)
+// Every request needs the exact Host 127.0.0.1:<port> and a per-launch token. Media addresses have a token of their
+// own: a file shown in a frame can read its own address, and that must not open the channels. Everything but media
+// also needs the Tauri page's Origin. The host (tauri/app) passes both tokens and reads the port from stdout.
 import { execFileSync } from 'node:child_process'
-import { createReadStream, openSync, closeSync } from 'node:fs'
+import { constants, createReadStream, mkdirSync, openSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { Readable } from 'node:stream'
+import sharp from 'sharp'
 
 import { imageTypes } from '../../shared/images'
 import { setMediaUrlBase } from '../../shared/mediaUrl'
+
 import { type Backend, type Channel, type NativeHost, startBackend } from '../../electron/backend'
 import { THUMB_EDGE } from '../../electron/media-files'
 import { resolveUserDataDir } from '../../electron/userdata'
-
-import { connectPage, emit, hostOperation, listenToHost, pageOperation, pageReply } from './host'
+import {
+  connectPage,
+  disconnectPage,
+  droppedFile,
+  emit,
+  hostOperation,
+  listenToHost,
+  pageOperation,
+  pageReply,
+} from './host'
 import { chromiumCipher } from './safe-storage'
-import sharp from 'sharp'
 
 const token = process.env.MORPH_TOKEN ?? ''
-if (!/^[0-9a-f]{32}$/.test(token)) throw new Error('MORPH_TOKEN is required')
+const mediaToken = process.env.MORPH_MEDIA_TOKEN ?? ''
+if (![token, mediaToken].every((value) => /^[0-9a-f]{32}$/.test(value))) {
+  throw new Error('MORPH_TOKEN and MORPH_MEDIA_TOKEN are required')
+}
+// Games and players started from here inherit the environment.
+delete process.env.MORPH_TOKEN
+delete process.env.MORPH_MEDIA_TOKEN
 const testData = process.env.MEDIA_VIEWER_TEST_DATA
 // Tauri 2 on Windows serves the page from http://tauri.localhost; `pnpm tauri:dev` from Vite.
 const origins = new Set(['http://tauri.localhost'])
 if (process.env.MORPH_DEV_URL) origins.add(new URL(process.env.MORPH_DEV_URL).origin)
 
-listenToHost(() => process.exit(0))
+process.on('unhandledRejection', (error) => console.error(error))
+// The host may be gone while work is still being finished below.
+for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {})
+
+// The host is gone (closed, or ended by force): take no more requests, stop a scan, let writes under way finish.
+let running: Backend | undefined
+let stopping = false
+listenToHost(async () => {
+  stopping = true
+  const deadline = Date.now() + 60_000
+  running?.closeRequest()
+  while ((!running || running.busy()) && Date.now() < deadline) {
+    await new Promise((done) => setTimeout(done, 50))
+  }
+  process.exit(0)
+})
 
 // Same place as the Electron version: %APPDATA%\morph (R-587), or the UI tests' folder.
 let userData: string
@@ -38,24 +70,39 @@ if (testData) {
   userData = path.resolve(testData)
 } else {
   const resolved = resolveUserDataDir(process.env.APPDATA ?? '')
-  if (resolved.conflict)
+  if (resolved.conflict) {
     console.warn('Both morph and legacy media-viewer userData folders exist; using morph.')
+  }
   userData = resolved.dir
 }
 
-// The Electron version holds <userData>\lockfile open while it runs; both on the same data would overwrite each other.
-function electronRunning() {
-  try {
-    closeSync(openSync(path.join(userData, 'lockfile'), 'r+'))
-    return false
-  } catch (error) {
-    return ['EBUSY', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')
+// Two copies on the same data would overwrite each other. The Electron version holds <userData>\lockfile open,
+// unshared, while it runs, and does not start when it cannot; holding it the same way here works in both directions
+// and against a second sidecar. A copy that is just finishing its writes gets a moment to end.
+const EXCLUSIVE = 0x10000000 // libuv's UV_FS_O_EXLOCK
+
+async function lockUserData() {
+  mkdirSync(userData, { recursive: true })
+  for (let attempt = 0; ; attempt++) {
+    try {
+      openSync(path.join(userData, 'lockfile'), constants.O_RDWR | constants.O_CREAT | EXCLUSIVE)
+      return
+    } catch (error) {
+      const inUse = ['EBUSY', 'EPERM', 'EACCES'].includes(
+        (error as NodeJS.ErrnoException).code ?? ''
+      )
+      if (inUse && attempt < 15) {
+        await new Promise((done) => setTimeout(done, 200))
+        continue
+      }
+      console.error(error)
+      console.log('MORPH_SIDECAR_ERROR ' + (inUse ? 'in-use' : 'start'))
+      process.exit(1)
+    }
   }
 }
-if (electronRunning()) {
-  console.log('MORPH_SIDECAR_ERROR electron')
-  process.exit(1)
-}
+
+await lockUserData()
 
 const protocols = new Map<string, { ready: boolean; checked: number }>()
 const languages = (process.env.MORPH_LANGUAGES ?? '').split(',').filter(Boolean)
@@ -136,8 +183,15 @@ const host: NativeHost = {
 }
 
 const backend: Backend = await startBackend(userData, host, { testData: !!testData })
+running = backend
 const channels: Record<string, (...args: unknown[]) => Promise<unknown>> = {
   ...(backend.channels as Record<Channel, (...args: unknown[]) => Promise<unknown>>),
+  // R-628: the page only knows the id of a dropped file; its path comes from the host.
+  'explorer:subtitleDrop': async (rowId, dropId) => {
+    const file = await droppedFile(String(dropId))
+    if (!file) throw new Error('需由檔案總管拖入實際字幕檔')
+    return backend.channels['explorer:subtitleDrop'](rowId, file)
+  },
   // The window asks before it closes; true lets it close. unsaved: the page has changes not saved (beforeunload).
   'window:close': async (unsaved) => {
     const decision = backend.closeRequest()
@@ -202,19 +256,21 @@ function json(res: http.ServerResponse, value: unknown) {
   res.end(JSON.stringify(value))
 }
 
-let port = 0
-const mediaPrefix = `/m/${token}/`
+// Chromium opens at most six connections to one port. Media, channels, and what must always get through (events,
+// cancelling, closing, pictures the page decodes for a waiting thumbnail) each have a port, so none can block another.
+const ports: number[] = []
+const mediaPrefix = `/m/${mediaToken}/`
 
-const server = http.createServer(async (req, res) => {
+async function answer(req: http.IncomingMessage, res: http.ServerResponse) {
   try {
     // DNS rebinding: a web page that renames itself to 127.0.0.1 still sends its own name as Host.
-    if (req.headers.host !== `127.0.0.1:${port}`) {
+    if (req.headers.host !== `127.0.0.1:${req.socket.localPort}`) {
       res.statusCode = 421
       return res.end()
     }
     allowOrigin(req, res)
     if (req.method === 'OPTIONS') return res.end()
-    const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`)
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     if (url.pathname.startsWith(mediaPrefix)) {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.statusCode = 405
@@ -241,8 +297,10 @@ const server = http.createServer(async (req, res) => {
       }
       return await send(res, response)
     }
-    const given = req.headers['x-morph-token'] ?? url.searchParams.get('t')
-    if (given !== token) {
+    // EventSource cannot send a header.
+    const given =
+      url.pathname === '/events' ? url.searchParams.get('t') : req.headers['x-morph-token']
+    if (given !== token || !origins.has(req.headers.origin ?? '')) {
       res.statusCode = 403
       return res.end()
     }
@@ -251,7 +309,7 @@ const server = http.createServer(async (req, res) => {
       const write = (event: string, data: unknown) =>
         res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
       connectPage(write)
-      res.on('close', () => connectPage(undefined))
+      res.on('close', () => disconnectPage(write))
       return
     }
     if (url.pathname === '/page-reply' && req.method === 'POST') {
@@ -270,6 +328,10 @@ const server = http.createServer(async (req, res) => {
       res.statusCode = 404
       return res.end()
     }
+    if (stopping) {
+      res.statusCode = 503
+      return res.end()
+    }
     const args = await readJson(req)
     try {
       json(res, { ok: true, result: (await channel(...(Array.isArray(args) ? args : []))) ?? null })
@@ -281,15 +343,15 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) res.statusCode = 500
     res.end()
   }
-})
+}
 
-server.listen(0, '127.0.0.1', () => {
-  const address = server.address()
-  port = typeof address === 'object' && address ? address.port : 0
-  // R-627: addresses the backend hands out point at this server.
-  setMediaUrlBase(`http://127.0.0.1:${port}${mediaPrefix}`)
-  // The Tauri host reads this line to learn the port.
-  console.log(`MORPH_SIDECAR_PORT ${port}`)
-})
-
+for (let i = 0; i < 3; i++) {
+  const server = http.createServer((req, res) => void answer(req, res))
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  ports.push((server.address() as AddressInfo).port)
+}
+// R-627: addresses the backend hands out point at this server.
+setMediaUrlBase(`http://127.0.0.1:${ports[0]}${mediaPrefix}`)
 process.on('exit', () => backend.close())
+// The Tauri host reads this line: the ports for media, channels and control.
+console.log(`MORPH_SIDECAR_PORTS ${ports.join(' ')}`)

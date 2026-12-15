@@ -65,7 +65,8 @@ writeFileSync(
   readFileSync(indexFile, 'utf8').replace(
     /(img-src|media-src|frame-src|object-src|connect-src) ([^;"]*)/g,
     `$1 $2 ${sidecar}`
-  )
+    // Tauri's own commands (the window buttons) go over this address.
+  ).replace('connect-src ', 'connect-src ipc: http://ipc.localhost ')
 )
 
 // 4. node.exe for externalBin.

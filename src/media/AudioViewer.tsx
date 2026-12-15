@@ -3,6 +3,7 @@ import { Audio, AudioPlayer } from '@videojs/react/audio'
 import { useEffect, useRef, useState } from 'react'
 
 import type { MediaEntry } from '../../shared/explorer'
+import { audioCoverUrl } from '../../shared/mediaUrl'
 
 import { Icon } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
@@ -63,12 +64,10 @@ export function AudioViewer({
     let active = true
     let url: string | undefined
     const controller = new AbortController()
-    const source = new URL(file.url)
-    source.hostname = 'audio-cover'
     setEmbeddedCover(undefined)
     setEmbeddedError('')
     setCoverLoading(true)
-    void fetch(source, { signal: controller.signal })
+    void fetch(audioCoverUrl(file.url), { signal: controller.signal })
       .then(async (response) => {
         if (response.status === 204) return
         if (!response.ok) throw new Error(tr('內嵌封面無法讀取，仍可選擇資料夾圖片'))

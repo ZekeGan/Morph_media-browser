@@ -12,6 +12,11 @@ export function setMediaUrlBase(value: string) {
   base = value
 }
 
+// The embedded cover of the audio file at this 'file/' address.
+export function audioCoverUrl(fileUrl: string) {
+  return fileUrl.replace(mediaUrl('file/'), mediaUrl('audio-cover/'))
+}
+
 // path: '<host>/<rest>', for example 'file/<rowId>/<fileId>' or 'cover/<rowId>?full=1'.
 export function mediaUrl(path: string) {
   return (base ?? globalThis.__MORPH_MEDIA_BASE__ ?? 'media://') + path

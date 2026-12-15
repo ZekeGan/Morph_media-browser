@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type { MediaEntry } from '../../shared/explorer'
+import { audioCoverUrl } from '../../shared/mediaUrl'
 
 import { Icon, type IconName } from '../common/icons'
 
@@ -11,9 +12,7 @@ const limit = 300
 export function audioCover(url: string) {
   let cover = covers.get(url)
   if (!cover) {
-    const source = new URL(url)
-    source.hostname = 'audio-cover'
-    cover = fetch(source)
+    cover = fetch(audioCoverUrl(url))
       .then(async (response) =>
         response.status === 200 ? URL.createObjectURL(await response.blob()) : undefined
       )

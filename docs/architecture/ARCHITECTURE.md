@@ -1,6 +1,6 @@
 # 現況架構與定位
 
-> 最後確認：2026-12-10（R-618）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
+> 最後確認：2026-12-15（R-628）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
 
 依目前程式整理；版本與依賴查 package.json。此頁只持有模組責任，功能規格由 [任務索引](../README.md) 導向。舊 Next.js／View／Cell／DataType／JsonStorage 原型不是目標資料模型。
 
@@ -57,13 +57,30 @@ flowchart TB
 
 Renderer 負責畫面、草稿與互動；preload 只暴露受控 API；main 驗證請求與呼叫來源、執行檔案及系統操作。保留 contextIsolation、sandbox、停用 nodeIntegration（Beta 例外：`-beta` 版本以 `--no-sandbox` 關閉 Chromium 的程序沙箱，避免防毒注入 DLL 讓頁面程序中止；contextIsolation、nodeIntegration 停用與沙箱模式的 preload 不變，1.0.0 起自動恢復，見 C-149）；不能讓 renderer 任意讀路徑、執行命令或繞過 main 的身分／邊界檢查。renderer 沒有直接的 IPC，只能呼叫 preload 暴露的固定函式；唯一由畫面帶入的檔案路徑是拖入字幕：preload 用 `webUtils.getPathForFile` 從使用者實際拖入的檔案取得路徑，renderer 只能交出 File，無法指定路徑字串。
 
+主程序與視窗無關的部分在 `electron/backend.ts` 的 `startBackend`；視窗外殼只提供 `NativeHost`（對話框、剪貼簿、開啟檔案、金鑰加密、影片縮圖、視窗事件）。Electron 版的外殼是 `electron/main.ts`。Tauri 版（`tauri-spike` 分支）把同一份 backend 跑在 Node 側車裡：
+
+```mermaid
+flowchart LR
+  R["renderer · src/<br/>(WebView2)"]
+  A["adapter.js<br/>window.media · explorer · desktop"]
+  S["Node sidecar · tauri/sidecar<br/>startBackend"]
+  H["Rust shell · tauri/app<br/>window · dialogs · DPAPI · thumbnails"]
+  R <--> A
+  A <-->|"HTTP 127.0.0.1<br/>IPC token + Origin"| S
+  A -->|"media address<br/>media token"| S
+  A <-->|"own window only"| H
+  S <-->|"stdin / stdout"| H
+```
+
+側車只聽 127.0.0.1，每個請求都檢查 Host；IPC 與事件需要每次啟動產生的 token 加上 Tauri 頁面的 Origin，媒體網址用另一個 token，嵌入檢視的檔案讀得到自己的網址也不能呼叫 IPC。對話框、開檔與加密只由側車經 stdin/stdout 向 Rust 提出，頁面沒有這些權限。兩版共用 `%APPDATA%\morph`，以 Electron 的 `lockfile` 互斥，不能同時開。
+
 側鍵導覽由 main 的 `app-command` 經 `folder:navigate`／`desktop.onFolderNavigation` 傳入工作區；preload 同時接收原生命令與一般 mouseup，取消側鍵 DOM 預設動作，以短時間配對去重，兼容僅送一般事件的驅動。main 換算內容座標及縮放，BrowseWorkspace 再檢查命中區域、可見浮層與忙碌狀態，最後仍經 `visit` 驗證目的地；此通知不授予讀寫路徑權限。訂閱隨工作區卸載清除。
 
 ## 按問題找入口
 
 | 範圍 | 主要檔案／符號 | 責任 |
 | --- | --- | --- |
-| 啟動／IPC／協定／系統操作 | [main](../../electron/main.ts)、[userdata](../../electron/userdata.ts)、[preload](../../electron/preload.ts) | BrowserWindow、userData 啟動遷移、來源驗證、原生對話框、受控媒體串流 |
+| 啟動／IPC／協定／系統操作 | [main](../../electron/main.ts)、[userdata](../../electron/userdata.ts)、[preload](../../electron/preload.ts)；與外殼無關的啟動與分派在 [backend](../../electron/backend.ts)；Tauri 外殼在 [tauri/](../../tauri/README.md) | BrowserWindow、userData 啟動遷移、來源驗證、原生對話框、受控媒體串流 |
 | IPC 請求檢查與 library 分派 | [ipc-requests](../../electron/ipc-requests.ts)、[library-dispatch](../../electron/library-dispatch.ts) | 每個 IPC 入口先驗證呼叫來源，再檢查請求形狀（動作在允許清單、各欄位型別）；巢狀內容由寫入端驗證。library 請求在 library-dispatch 轉成 Library、備份與原生對話框呼叫，資料夾選擇以短期代號交給 renderer |
 | 專案與可攜記錄 | [library](../../electron/library.ts) `Library` | create/link/saveValues、身分、副本與復原；類別只保留協調與狀態，其餘函式在同層模組並由 `Library` 轉呼叫：[掃描與造訪](../../electron/library-scan.ts)、[欄位刪除](../../electron/library-field-removal.ts)、[專案移除](../../electron/library-removal.ts)、[清理與復原](../../electron/library-cleanup.ts)、[匯出](../../electron/library-export.ts)；移除與欄位刪除共用 [maintenance](../../electron/maintenance.ts) 的備份與回滾流程；[backup](../../electron/backup.ts) 管理備份資料夾 |
 | 原子檔案／路徑 | [files](../../electron/files.ts)、[hidden](../../electron/hidden.ts) | safePath/within、atomicJson、記錄備份／指紋、Windows 隱藏目錄 |

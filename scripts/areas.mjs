@@ -38,7 +38,16 @@ export const uiTestsOf = (files) => [
 export const sourceFiles = () =>
   spawnSync(
     'git',
-    ['ls-files', '--cached', '--others', '--exclude-standard', 'src', 'electron', 'shared'],
+    [
+      'ls-files',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      'src',
+      'electron',
+      'shared',
+      'tauri/sidecar',
+    ],
     { cwd: root, encoding: 'utf8' }
   )
     .stdout.split('\n')

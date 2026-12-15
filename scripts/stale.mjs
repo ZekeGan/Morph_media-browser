@@ -84,7 +84,7 @@ function main() {
       unconfirmed++
       continue
     }
-    const code = git('ls-files', 'src', 'electron', 'shared').filter((file) =>
+    const code = git('ls-files', 'src', 'electron', 'shared', 'tauri/sidecar').filter((file) =>
       owners.some((area) =>
         area.code.some((pattern) =>
           new RegExp(
@@ -129,7 +129,7 @@ function main() {
     'utilityProcess', // Electron API, discussed as an option
     'autoOpenContent', // old workspace setting, documented as ignored
   ])
-  const codeText = git('ls-files', 'src', 'electron', 'shared', 'scripts', 'tests')
+  const codeText = git('ls-files', 'src', 'electron', 'shared', 'tauri/sidecar', 'scripts', 'tests')
     .filter((file) => /\.(ts|tsx|mjs|cjs|js)$/.test(file))
     .map(read)
     .join('\n')
@@ -166,7 +166,7 @@ function main() {
 
   // 3d. Known limitations carry their areas and the date they were last confirmed, like spec cards (R-279).
   const areaCode = (ids) =>
-    git('ls-files', 'src', 'electron', 'shared').filter((file) =>
+    git('ls-files', 'src', 'electron', 'shared', 'tauri/sidecar').filter((file) =>
       areas
         .filter((area) => ids.includes(area.id))
         .some((area) =>

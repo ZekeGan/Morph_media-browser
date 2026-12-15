@@ -3,7 +3,6 @@
 // native.rs). Work only the page can do (decoding a picture) and events for the page go over the page's event
 // stream (/events), answered at /page-reply.
 import { randomUUID } from 'node:crypto'
-import readline from 'node:readline'
 
 type Reply = { ok: boolean; value?: unknown; error?: string }
 type Send = (event: string, data: unknown) => void
@@ -15,19 +14,60 @@ const waitingPage = new Map<
 >()
 let send: Send | undefined
 
-// stdin carries the host's answers; when it closes, the host is gone and so is the sidecar.
-export function listenToHost(onClose: () => void) {
-  const lines = readline.createInterface({ input: process.stdin })
-  lines.on('line', (line) => {
-    try {
-      const { id, ...reply } = JSON.parse(line) as Reply & { id: string }
+// Files dropped on the page, by the id the page gave them. The host sends the path here, never to the page.
+const drops = new Map<string, string>()
+const waitingDrops = new Map<string, (file: string) => void>()
+
+function receive(line: string) {
+  try {
+    const { id, drop, path, ...reply } = JSON.parse(line) as Reply & {
+      id?: string
+      drop?: string
+      path?: string
+    }
+    if (drop) {
+      const waiting = waitingDrops.get(drop)
+      if (waiting) waiting(path ?? '')
+      else drops.set(drop, path ?? '')
+      setTimeout(() => drops.delete(drop), 10_000).unref()
+    } else if (id) {
       waitingHost.get(id)?.(reply)
       waitingHost.delete(id)
-    } catch {
-      // Not an answer.
     }
+  } catch {
+    // Not a message from the host.
+  }
+}
+
+// stdin carries the host's messages; when it closes, the host is gone. Split at \n only: readline also splits at
+// U+2028 and U+2029, which may be in a folder's name.
+export function listenToHost(onClose: () => void) {
+  let rest = ''
+  process.stdin.setEncoding('utf8')
+  process.stdin.on('data', (chunk: string) => {
+    const lines = (rest + chunk).split('\n')
+    rest = lines.pop()!
+    lines.forEach(receive)
   })
-  lines.on('close', onClose)
+  process.stdin.on('close', () => {
+    for (const answer of waitingHost.values()) answer({ ok: false, error: '視窗已關閉' })
+    waitingHost.clear()
+    onClose()
+  })
+}
+
+export function droppedFile(id: string): Promise<string> {
+  const known = drops.get(id)
+  if (known !== undefined) return Promise.resolve(known)
+  return new Promise((resolve) => {
+    const done = (file: string) => {
+      clearTimeout(timer)
+      waitingDrops.delete(id)
+      resolve(file)
+    }
+    const timer = setTimeout(() => done(''), 5000)
+    waitingDrops.set(id, done)
+  })
 }
 
 export function hostOperation<T>(op: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -40,9 +80,14 @@ export function hostOperation<T>(op: string, args: Record<string, unknown> = {})
   })
 }
 
-export function connectPage(sender: Send | undefined): void {
+export function connectPage(sender: Send): void {
   send = sender
-  if (sender) return
+}
+
+// A reloaded page may connect before its old stream is seen to close; that close must not cut off the new one.
+export function disconnectPage(sender: Send): void {
+  if (send !== sender) return
+  send = undefined
   for (const waiting of waitingPage.values()) waiting.reject(new Error('視窗已關閉'))
   waitingPage.clear()
 }
