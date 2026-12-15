@@ -84,10 +84,12 @@ async function openTauri(env: Record<string, string>, program: string): Promise<
     env: {
       ...env,
       MEDIA_VIEWER_TEST_WEBVIEW: profileOf(env.MEDIA_VIEWER_TEST_DATA),
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+      MEDIA_VIEWER_TEST_DEBUG_PORT: String(port),
     },
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'pipe'],
   })
+  let errors = ''
+  child.stderr.on('data', (part) => (errors = (errors + part).slice(-2000)))
   const address = `http://127.0.0.1:${port}`
   const deadline = Date.now() + OPENS_WITHIN
   const fail = (why: string) => {
@@ -102,7 +104,7 @@ async function openTauri(env: Record<string, string>, program: string): Promise<
       .catch(() => undefined)
     seen = pages ? 'pages ' + JSON.stringify(pages.map((page) => page.url)) : 'port closed'
     if (pages?.some((page) => page.url.startsWith('http://tauri.localhost'))) break
-    if (child.exitCode !== null) return fail('it ended with ' + child.exitCode)
+    if (child.exitCode !== null) return fail(`it ended with ${child.exitCode}: ${errors}`)
     if (Date.now() > deadline) {
       return fail(`no page in time; ${seen}; started: ${startedBy(child.pid!)}`)
     }

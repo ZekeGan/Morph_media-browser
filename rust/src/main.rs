@@ -411,12 +411,21 @@ fn main() {
                     .visible(false)
                     .focused(false)
                     .focusable(false)
-                    .skip_taskbar(true)
-                    // wry's own defaults, and no pausing of a window nobody can see.
-                    .additional_browser_args(
-                        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
-                         --disable-backgrounding-occluded-windows --disable-renderer-backgrounding",
-                    );
+                    .skip_taskbar(true);
+            }
+            if test_data.is_some() {
+                // wry's own defaults.
+                let mut args = String::from("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection");
+                if quiet {
+                    // No pausing of a window nobody can see.
+                    args += ",CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows \
+                             --disable-renderer-backgrounding";
+                }
+                // For Playwright. WebView2's own environment variable does nothing on GitHub's runners.
+                if let Some(port) = std::env::var("MEDIA_VIEWER_TEST_DEBUG_PORT").ok().and_then(|p| p.parse::<u16>().ok()) {
+                    args += &format!(" --remote-debugging-port={port}");
+                }
+                window = window.additional_browser_args(&args);
             }
             let window = window.build()?;
             #[cfg(windows)]

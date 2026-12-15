@@ -16,7 +16,7 @@ pnpm tauri:build
 
 - `MEDIA_VIEWER_TEST_DATA=<資料夾>`：資料改放這裡，不碰 `%APPDATA%\morph`。視窗全透明、不搶焦點、滑鼠可穿過、不進工作列、靜音，也不開原生對話框與外部程式。
 - 再加 `MEDIA_VIEWER_TEST_INTERACTIVE=1` 或 `MEDIA_VIEWER_TEST_VISIBLE=1`：顯示一般視窗。
-- `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<埠>`：讓 Playwright 經 CDP 連線。等 `/json` 列出 `tauri.localhost` 再連，太早反覆連線會讓 WebView2 當掉。
+- `MEDIA_VIEWER_TEST_DEBUG_PORT=<埠>`（要同時設 `MEDIA_VIEWER_TEST_DATA`）：讓 Playwright 經 CDP 連線。等 `/json` 列出 `tauri.localhost` 再連，太早反覆連線會讓 WebView2 當掉。
 
 ## 試點量測（R-626，2026-12-11，0.44.0-beta.1，6 張 1600×1200 JPG＋20 秒 720p 影片三支）
 
