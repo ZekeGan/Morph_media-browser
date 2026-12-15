@@ -23,8 +23,6 @@ jobs:
         shell: pwsh
     env:
       TAG: ${{ github.ref_name }}
-      # The builds are not signed, so never pick up a certificate from the runner's machine.
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -46,13 +44,16 @@ jobs:
           "VERSION=$version" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           "version=$version" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
       - run: pnpm test
-      - run: pnpm dist --publish never
+      - run: pnpm dist
+      - run: pnpm check:packaged
+      - run: ./scripts/check-installer.ps1
       - name: Collect files and checksums
         run: |
           New-Item -ItemType Directory dist-upload | Out-Null
           $out = ".output/release/morph $env:VERSION"
-          Copy-Item "$out/Morph-Setup-$env:VERSION.exe", "$out/Morph-Portable-$env:VERSION.exe" dist-upload
-          Get-ChildItem dist-upload -Filter *.exe | ForEach-Object {
+          Copy-Item "$out/Morph-Setup-$env:VERSION.exe", "$out/Morph-Portable-$env:VERSION.zip" dist-upload
+          # In brackets: the list is complete before the file below is made, which must not hash itself.
+          (Get-ChildItem dist-upload) | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Out-File dist-upload/SHA256SUMS.txt -Encoding ascii
           Get-Content dist-upload/SHA256SUMS.txt

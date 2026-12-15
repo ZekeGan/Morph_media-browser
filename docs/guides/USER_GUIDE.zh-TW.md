@@ -9,7 +9,7 @@
 ## 第一部分：5 分鐘上手主線
 
 ### 步驟 1：安裝與認識資料位置
-從 [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) 下載執行檔（**免安裝版**雙擊即開，**安裝程式**裝給目前使用者；若出現 Windows SmartScreen 警告，點「**其他資訊 → 仍要執行**」）。
+從 [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) 下載執行檔（**免安裝版**解壓縮後開 `Morph.exe`，**安裝程式**裝給目前使用者；若出現 Windows SmartScreen 警告，點「**其他資訊 → 仍要執行**」）。
 
 - **你的原始檔案完全不會被搬移、改名或刪除**。
 - 每個資料夾的封面、標籤等資料存在該資料夾內的 `.morph` 隱藏目錄（跟著資料夾走；舊版 `.media-viewer` 會自動相容並平滑升級）。

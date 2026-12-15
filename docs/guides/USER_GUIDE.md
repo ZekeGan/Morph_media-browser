@@ -9,7 +9,7 @@ This guide is split into two parts: a **5-minute quick start** to set up your fi
 ## Part 1: 5-Minute Quick Start
 
 ### Step 1: Install & Understand Where Data Lives
-Download a build from [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) (**Portable** runs on double-click; **Installer** installs for the current user without admin rights. If Windows SmartScreen warns on first launch, click **More info → Run anyway**).
+Download a build from [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) (**Portable**: unzip, then open `Morph.exe`; **Installer** installs for the current user without admin rights. If Windows SmartScreen warns on first launch, click **More info → Run anyway**).
 
 - **Your original files are never moved, renamed, or deleted.**
 - Each folder's covers, tags, and fields are stored in a hidden `.morph` directory inside that folder (travels with your folder; legacy `.media-viewer` folders are read seamlessly and upgraded automatically on write).

@@ -20,6 +20,6 @@ The dependencies used by the application are licensed under MIT, Apache-2.0, BSD
 - **sharp** (`@img/sharp-win32-x64`) bundles libvips under the LGPL-3.0-or-later.
 - **libarchive** reads RAR and 7z comic archives. M:orph builds it to WebAssembly itself (`scripts/libarchive-wasm/`, output `src/backend/vendor/libarchive.mjs`) from libarchive (BSD-2-Clause; its RAR readers are its own implementation, not unRAR code), xz's liblzma (0BSD), zlib (zlib license) and bzip2 (bzip2 license). Their copyright notices and license texts ship with the application as `LICENSES-libarchive.txt` (source: `src/backend/vendor/libarchive-LICENSES.txt`).
 
-Their license texts are available in the installed packages (`pnpm licenses list`). The Electron runtime bundles Chromium and Node.js under their own licenses.
+Their license texts are available in the installed packages (`pnpm licenses list`). The application runs on Node.js and on Tauri and other Rust libraries; their license texts ship with it as `LICENSE-node.txt` and `LICENSES-rust.txt`. The window is drawn by Microsoft Edge WebView2, which is part of Windows and is not included.
 
 The application can fetch public information from third-party websites (for example E-Hentai, Steam, DLsite, VNDB and others) only when you ask it to. M:orph is not affiliated with, endorsed by or sponsored by any of them, and their names and trademarks belong to their owners.

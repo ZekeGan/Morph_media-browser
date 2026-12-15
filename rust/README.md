@@ -10,6 +10,8 @@
 pnpm tauri:build
 ```
 
+安裝檔與免安裝版用 `pnpm dist`（見 [IMPLEMENTATION](../docs/architecture/IMPLEMENTATION.md)）。電腦沒有 WebView2 時，安裝程式會下載安裝；免安裝版則顯示說明視窗。
+
 ## 測試用環境變數
 
 - `MEDIA_VIEWER_TEST_DATA=<資料夾>`：資料改放這裡，不碰 `%APPDATA%\morph`。視窗全透明、不搶焦點、滑鼠可穿過、不進工作列、靜音，也不開原生對話框與外部程式。

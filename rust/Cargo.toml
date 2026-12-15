@@ -1,6 +1,7 @@
 [package]
 name = "morph"
-version = "0.44.0-beta.1"
+# The app's version is in package.json (tauri.conf.json points there).
+version = "0.0.0"
 description = "M:orph"
 license = "GPL-3.0-or-later"
 edition = "2021"

@@ -2,8 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, tauri-spike]
   pull_request:
+
+permissions:
+  contents: read
 
 # The app is Windows-first (attribute reads, shell, ACL tests), so the checks run on Windows.
 jobs:
@@ -43,12 +46,46 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
-  # The Electron UI smoke tests need a real window, so they run on their own and do not block the quick checks;
+  # R-630: the installer and the portable version are built and started as a person would get them: unpacked, then
+  # installed, then removed again.
+  package:
+    needs: check
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm dist
+      - run: pnpm check:packaged
+      - name: Install, start, remove
+        run: ./scripts/check-installer.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: |
+            .output/release/*/*.exe
+            .output/release/*/*.zip
+          retention-days: 7
+
+  # The UI smoke tests need a real window, so they run on their own and do not block the quick checks;
   # a failure uploads the screenshots and test data.
   ui-smoke:
     needs: check
     runs-on: windows-latest
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [electron, tauri]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -60,10 +97,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: node scripts/run-ui-tests.mjs --smoke
+        if: matrix.host == 'electron'
+      - run: pnpm tauri:build
+        if: matrix.host == 'tauri'
+      - run: node scripts/run-ui-tests.mjs --smoke ${{ matrix.host == 'tauri' && '--tauri' || '' }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: ui-smoke-output
+          name: ui-smoke-output-${{ matrix.host }}
           path: .test-output
+          include-hidden-files: true
           retention-days: 7

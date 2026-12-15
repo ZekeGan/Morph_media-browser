@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Morph",
-  "version": "0.44.0-beta.1",
+  "version": "../package.json",
   "identifier": "io.github.zekegan.morph",
   "build": {
     "frontendDist": "dist"
@@ -15,15 +15,40 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["../build/icon.ico"],
-    "externalBin": ["binaries/node"],
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "../build/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/node"
+    ],
     "resources": {
-      "sidecar-dist/": "sidecar/"
+      "sidecar-dist/": "sidecar/",
+      "licenses/": "./"
     },
     "windows": {
-      "webviewInstallMode": { "type": "skip" },
-      "nsis": { "installMode": "currentUser" }
-    }
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "../build/icon.ico",
+        "installerHooks": "installer.nsh",
+        "languages": [
+          "English",
+          "TradChinese",
+          "SimpChinese",
+          "Japanese",
+          "Spanish"
+        ],
+        "displayLanguageSelector": false
+      }
+    },
+    "copyright": "Copyright (C) 2024-2026 Zeke Gan",
+    "publisher": "Zeke Gan",
+    "license": "GPL-3.0-or-later"
   }
 }

@@ -55,7 +55,7 @@ M:orph 是给 Windows 用的本地文件夹浏览器。漫画、小说、相册�
 
 ## 开始使用
 
-1. 到 [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) 下载 Windows **安装版**（不用管理员权限）或 **便携版**（双击即用）。第一次打开若弹出 Windows SmartScreen，点“更多信息 → 仍要运行”。
+1. 到 [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) 下载 Windows **安装版**（不用管理员权限）或 **便携版**（解压后打开 `Morph.exe`）。第一次打开若弹出 Windows SmartScreen，点“更多信息 → 仍要运行”。
 2. 点左下角“新增项目”，选你的收藏文件夹。
 3. 开始浏览文件，想改外观就从工具栏打开版面编辑器。
 

@@ -55,7 +55,7 @@ M:orph 是 Windows 本機資料夾瀏覽器。漫畫、小說、相簿、影音�
 
 ## 開始使用
 
-1. 到 [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) 下載 Windows **安裝版**（不用管理員權限）或 **免安裝版**（點兩下就能開）。第一次開啟若跳出 Windows SmartScreen，點「其他資訊 → 仍要執行」。
+1. 到 [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) 下載 Windows **安裝版**（不用管理員權限）或 **免安裝版**（解壓縮後開 `Morph.exe`）。第一次開啟若跳出 Windows SmartScreen，點「其他資訊 → 仍要執行」。
 2. 點左下角「新增專案」，選你的收藏資料夾。
 3. 開始逛檔案，想改外觀就從工具列開版面編輯器。
 

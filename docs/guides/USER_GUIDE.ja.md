@@ -9,7 +9,7 @@
 ## 第 1 部：5 分クイックスタート
 
 ### ステップ 1：インストールとデータの保存場所
-[GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) から Windows 版をダウンロードします（**ポータブル版**はダブルクリックですぐ起動、**インストーラー版**は管理者権限なしで現在のユーザー向けに導入されます。初回起動時に Windows SmartScreen が表示されたら「**詳細情報 → 実行**」をクリックしてください）。
+[GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) から Windows 版をダウンロードします（**ポータブル版**は展開して `Morph.exe` を開く、**インストーラー版**は管理者権限なしで現在のユーザー向けに導入されます。初回起動時に Windows SmartScreen が表示されたら「**詳細情報 → 実行**」をクリックしてください）。
 
 - **元のファイルは一切移動・名前変更・削除されません**。
 - 各フォルダーのカバーやタグなどの情報は、そのフォルダー内の隠しディレクトリ `.morph` に保存されます（フォルダーと一緒に移動でき、旧 `.media-viewer` も互換読み込みと自動アップグレードに対応）。

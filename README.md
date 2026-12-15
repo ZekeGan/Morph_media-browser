@@ -55,7 +55,7 @@ Card → Table → Tree, then click an item to preview it.
 
 ## Getting started
 
-1. Download the Windows **Installer** (no admin rights needed) or **Portable** build (double-click to run) from [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases). If Windows SmartScreen shows up on first launch, click **More info → Run anyway**.
+1. Download the Windows **Installer** (no admin rights needed) or **Portable** build (unzip, then open `Morph.exe`) from [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases). If Windows SmartScreen shows up on first launch, click **More info → Run anyway**.
 2. Click **New project** in the bottom-left and choose your collection folder.
 3. Start browsing, or open the layout editor from the toolbar to adjust how cards look.
 

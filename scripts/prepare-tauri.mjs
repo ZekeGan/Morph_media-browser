@@ -1,6 +1,7 @@
 // R-628: gathers what the Tauri build packs. Run after `pnpm build` (which writes .output/app/renderer).
 //   rust/dist/          the renderer, CSP widened to the sidecar at http://127.0.0.1:*
 //   rust/sidecar-dist/  sidecar.mjs (esbuild bundle) and sharp with its dependencies
+//   rust/licenses/      the license texts that go next to the program
 //   rust/binaries/      node.exe under the name Tauri's externalBin expects
 import { execFileSync } from 'node:child_process'
 import {
@@ -14,6 +15,8 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { nodeLicense, writeRustLicenses } from './rust-licenses.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const tauri = path.join(root, 'rust')
@@ -74,4 +77,17 @@ writeFileSync(
 // 4. node.exe for externalBin.
 mkdirSync(path.join(tauri, 'binaries'), { recursive: true })
 cpSync(process.execPath, path.join(tauri, 'binaries/node-x86_64-pc-windows-msvc.exe'))
+
+// 5. License texts (R-630).
+const licenses = path.join(tauri, 'licenses')
+rmSync(licenses, { recursive: true, force: true })
+mkdirSync(licenses)
+cpSync(path.join(root, 'LICENSE'), path.join(licenses, 'LICENSE.txt'))
+cpSync(path.join(root, 'NOTICE.md'), path.join(licenses, 'NOTICE.txt'))
+cpSync(
+  path.join(root, 'src/backend/vendor/libarchive-LICENSES.txt'),
+  path.join(licenses, 'LICENSES-libarchive.txt')
+)
+writeFileSync(path.join(licenses, 'LICENSE-node.txt'), nodeLicense())
+writeRustLicenses(path.join(tauri, 'Cargo.toml'), path.join(licenses, 'LICENSES-rust.txt'))
 console.log('tauri prepared')

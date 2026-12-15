@@ -55,7 +55,7 @@ M:orph は Windows 向けのローカルフォルダーブラウザーです。�
 
 ## はじめかた
 
-1. [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) から Windows 向けの**インストーラー版**（管理者権限不要）または**ポータブル版**（ダブルクリックで起動）をダウンロードします。初回起動時に Windows SmartScreen が出た場合は「詳細情報 → 実行」を選んでください。
+1. [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) から Windows 向けの**インストーラー版**（管理者権限不要）または**ポータブル版**（展開して `Morph.exe` を開く）をダウンロードします。初回起動時に Windows SmartScreen が出た場合は「詳細情報 → 実行」を選んでください。
 2. 左下の「プロジェクトを追加」からコレクションのフォルダーを選びます。
 3. そのまま閲覧できます。カードの見た目を変えたいときはツールバーからレイアウトエディターを開いてください。
 
