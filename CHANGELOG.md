@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- `pnpm measure` compares start time and memory of the two versions (R-631).
 - UI tests can drive the Tauri version (`--tauri`); the six smoke tests pass on both versions (R-629).
 - Project folders: all TypeScript now lives in `src/` (`ui`, `backend`, `shared`, `electron`), the Tauri shell in `rust/`, builds and packaged versions in `.output/`; no change in the app itself (R-637).
 - F12 no longer opens the developer tools.

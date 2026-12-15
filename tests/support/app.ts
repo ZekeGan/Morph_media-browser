@@ -29,11 +29,12 @@ export interface WindowSize {
 export async function launchApp(
   local: string,
   errors: string[],
-  size: WindowSize = { width: 1500, height: 900 }
+  size: WindowSize = { width: 1500, height: 900 },
+  host: 'electron' | 'tauri' = onTauri ? 'tauri' : 'electron'
 ): Promise<{ app: ElectronApplication; page: Page }> {
   let app: ElectronApplication
   let page: Page
-  if (onTauri) {
+  if (host === 'tauri') {
     const tauri = await launchTauri(testEnv(local))
     app = {
       evaluate: () => Promise.reject(new Error('This test step needs Electron (app.evaluate)')),
@@ -47,7 +48,7 @@ export async function launchApp(
   page.on('pageerror', (error) => errors.push(error.message))
   page.setDefaultTimeout(15000)
   await page.evaluate('window.__name=(target)=>target')
-  if (!onTauri) {
+  if (host === 'electron') {
     await app.evaluate(({ BrowserWindow, dialog }) => {
       // A native message box cannot be answered by the tests and would stall them until someone clicks it.
       // Answer "discard" at once; tests that check a prompt replace this stub themselves.
@@ -63,6 +64,9 @@ export async function launchApp(
   await resizeApp(app, size)
   return { app, page }
 }
+
+export const processId = (app: ElectronApplication) =>
+  tauriApps.get(app)?.child.pid ?? app.process().pid!
 
 export async function resizeApp(app: ElectronApplication, size: WindowSize) {
   const tauri = tauriApps.get(app)

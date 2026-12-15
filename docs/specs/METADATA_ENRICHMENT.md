@@ -1,6 +1,6 @@
 # 外部資料預覽與匯入
 
-> 最後確認：2026-12-03（R-599）。從網站補充資料夾資訊的現行規則。程式：`src/shared/sources.ts`、`src/backend/metadata.ts`、`src/backend/metadata-public.ts`、`src/backend/sources/`、`src/ui/metadata/FolderSourceImport.tsx`、`src/backend/explorer-source.ts`；測試：`tests/metadata.test.ts`、`tests/date-fields.test.ts`。
+> 最後確認：2026-12-15（R-599）。從網站補充資料夾資訊的現行規則。程式：`src/shared/sources.ts`、`src/backend/metadata.ts`、`src/backend/metadata-public.ts`、`src/backend/sources/`、`src/ui/metadata/FolderSourceImport.tsx`、`src/backend/explorer-source.ts`；測試：`tests/metadata.test.ts`、`tests/date-fields.test.ts`。
 
 已接入的來源以 `src/shared/sources.ts` 為準（目前：E-Hentai、ExHentai、Hitomi.la、nhentai、Bangumi、AniList、DLsite、Steam、VNDB、itch.io、MusicBrainz、Open Library、Pixiv、Wikimedia Commons、Wikidata、MangaDex、Kitsu、MangaUpdates、小説家になろう、Apple Music、Deezer、Danbooru、Google Books、BOOTH、カクヨム；需要使用者金鑰的 TMDB、SteamGridDB、FANZA／DMM；以及任何 HTTPS 網頁（Web））。此頁持有來源流程與人工值保護；程式入口：[metadata](../../src/backend/metadata.ts)、[Explorer](../../src/backend/explorer.ts) 的 metadataPreview／applyMetadata。
 
