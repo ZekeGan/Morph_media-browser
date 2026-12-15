@@ -3,9 +3,9 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { _electron as electron } from 'playwright-core'
 
-import { folderFile, projectFile } from '../electron/files'
-import { Library } from '../electron/library'
-import { WorkspaceStore } from '../electron/workspace'
+import { folderFile, projectFile } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { WorkspaceStore } from '../src/backend/workspace'
 import { closeApp } from './support/app'
 import { tinyPng } from './support/archive-fixture'
 

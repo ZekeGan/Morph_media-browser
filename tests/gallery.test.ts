@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { galleryLayout, galleryWindow, groupedGalleryLayout } from '../shared/gallery'
+import { galleryLayout, galleryWindow, groupedGalleryLayout } from '../src/shared/gallery'
 
 test('source groups keep original indices and collapse removes rendering work in every presentation', () => {
   for (const mode of ['manga', 'list', 'masonry'] as const) {

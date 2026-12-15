@@ -1,8 +1,8 @@
 # CELL 編輯器
 
-> 最後確認：2026-12-03（R-599）。積木（卡片版面）編輯器的現行規則。程式：`src/editor/Editor.tsx`、`src/editor/EditorPalette.tsx`、`src/editor/EditorInspector.tsx`、`src/cells/CellStyleEditor.tsx`、`src/editor/FieldManager.tsx`、`src/editor/FieldGroupPalette.tsx`、`src/editor/DisplaySource.tsx`、`src/editor/OptionTagsInput.tsx`、`src/editor/fieldTypes.ts`、`shared/fieldGroups.ts`、`shared/layouts.ts`；測試：`tests/field-types.test.ts`、`tests/date-fields.test.ts`、`tests/field-groups.test.ts`、`tests/cell-editor-ui.ts`、`tests/field-edit-ui.ts`、`tests/editor-fields-ui.ts`、`tests/cell-style-ui.ts`、`tests/decided-ui.ts`。
+> 最後確認：2026-12-03（R-599）。積木（卡片版面）編輯器的現行規則。程式：`src/ui/editor/Editor.tsx`、`src/ui/editor/EditorPalette.tsx`、`src/ui/editor/EditorInspector.tsx`、`src/ui/cells/CellStyleEditor.tsx`、`src/ui/editor/FieldManager.tsx`、`src/ui/editor/FieldGroupPalette.tsx`、`src/ui/editor/DisplaySource.tsx`、`src/ui/editor/OptionTagsInput.tsx`、`src/ui/editor/fieldTypes.ts`、`src/shared/fieldGroups.ts`、`src/shared/layouts.ts`；測試：`tests/field-types.test.ts`、`tests/date-fields.test.ts`、`tests/field-groups.test.ts`、`tests/cell-editor-ui.ts`、`tests/field-edit-ui.ts`、`tests/editor-fields-ui.ts`、`tests/cell-style-ui.ts`、`tests/decided-ui.ts`。
 
-本頁持有模板編輯與編輯器內的方案管理行為；CELL 種類只列在 [CELL_CATALOG](CELL_CATALOG.md)，瀏覽時的 CARD 工具列與方案切換由 [工作區](WORKSPACE_REVISION.md) 持有。實作入口：[Editor](../../src/editor/Editor.tsx)、[Card](../../src/cells/Card.tsx)、[shared/layouts](../../shared/layouts.ts)。
+本頁持有模板編輯與編輯器內的方案管理行為；CELL 種類只列在 [CELL_CATALOG](CELL_CATALOG.md)，瀏覽時的 CARD 工具列與方案切換由 [工作區](WORKSPACE_REVISION.md) 持有。實作入口：[Editor](../../src/ui/editor/Editor.tsx)、[Card](../../src/ui/cells/Card.tsx)、[src/shared/layouts](../../src/shared/layouts.ts)。
 
 ## 資料與畫布
 
@@ -56,14 +56,14 @@ CARD 專案方案與單一資料夾指定既有方案共用穩定方案身分；
 ### 組件與欄位區
 
 - 每列同一樣式：圖示（組件用圖示、欄位用型別符號）與名稱。組件列只有一行，用途在滑鼠提示；欄位列第二行是預覽值（沒有預覽時是型別）。尚未加入的欄位右側標「尚未加入」，已加入的不標次數（使用次數只在管理欄位：含所有方案與內容模板，只算顯示這個欄位本身或當備用的組件，群組的組件算在群組；滑過列出各版面的次數，例如「目前版面 2、遊戲資訊版面 1」）；右側還有「⋯」（只引用欄位、重新命名欄位、刪除欄位及資料；未保存版面時刪除停用並說明）。專案私有與有專案覆寫另標小徽章，完整的型別、來源與共用範圍在滑鼠提示。
-- 「你的欄位」按來源分組並可收合（沿用 `src/editor/fieldSources.ts`），順序固定為「群組 → 自建 → 各網站依名稱」，與欄位管理視窗相同；群組見 [欄位群組](#欄位群組)。欄位列「⋯」另有「欄位設定…」直接開欄位管理的該欄位詳細。標題列由左至右：「只看有值」、⚙ 管理欄位、＋ 新增欄位。引用後保留來源標示，來源不強制加進欄位別名。
+- 「你的欄位」按來源分組並可收合（沿用 `src/ui/editor/fieldSources.ts`），順序固定為「群組 → 自建 → 各網站依名稱」，與欄位管理視窗相同；群組見 [欄位群組](#欄位群組)。欄位列「⋯」另有「欄位設定…」直接開欄位管理的該欄位詳細。標題列由左至右：「只看有值」、⚙ 管理欄位、＋ 新增欄位。引用後保留來源標示，來源不強制加進欄位別名。
 - 面板頂端一個搜尋框比對組件名稱與用途、欄位名稱與來源（按來源篩選即搜尋來源名）。「只看有值」切換鈕在「你的欄位」標題列（只作用於欄位；收合時仍可切換），只留預覽資料夾有值的欄位，該區頂端顯示隱藏數量並提供「顯示全部」；沒有預覽資料夾時停用。篩選不移除畫布或備用來源。來源身分與共用範圍分開；手動修改網站欄位不改變原網站身分。
 - 空白畫布提供「從範本開始」與「加入第一個組件」入口；還沒有欄位時「你的欄位」提供「加入常用欄位」。
 - 基礎組件與資料型別使用 CELL 目錄的契約；沒有群組組件。
 
 ### 欄位管理視窗
 
-從「你的欄位」標題列的 ⚙ 或欄位列「⋯ › 欄位設定…」開啟（`src/editor/FieldManager.tsx`）。用途是一次看全部欄位並仔細設定；放上卡片仍用左側清單。這點寫在搜尋框旁的 `?` 提示，並有搜尋（名稱、用途、來源）與「新增欄位」；群組（R-226）另有「新增群組」。
+從「你的欄位」標題列的 ⚙ 或欄位列「⋯ › 欄位設定…」開啟（`src/ui/editor/FieldManager.tsx`）。用途是一次看全部欄位並仔細設定；放上卡片仍用左側清單。這點寫在搜尋框旁的 `?` 提示，並有搜尋（名稱、用途、來源）與「新增欄位」；群組（R-226）另有「新增群組」。
 
 - **清單＋詳細**：左清單與左側「你的欄位」同一結構（群組在最上方，再按來源分組、固定順序；尚未加入收成「＋ N 個尚未加入」，沒用到的來源預設收合）。每列一行：圖示、名稱、用途短名、使用次數（含其他方案）。窄視窗一次一欄，點選進入詳細、有返回鍵。
 - **欄位詳細**：名稱（改名）、用途與「改成…」（見 [欄位用途](#欄位用途)）、來源（點一下清單只留該來源）、資料例子（幾個資料夾有值、例舉值）、選項與選項顏色（只限單選；使用中的選項不能移除，每個最多 100 字）、所屬群組（移出或加入群組）、刪除（最下方；未保存版面時停用，先預覽影響，沿用 [自訂欄位刪除](#自訂欄位刪除)）。尚未加入的欄位只提供「只引用欄位」。
@@ -73,7 +73,7 @@ CARD 專案方案與單一資料夾指定既有方案共用穩定方案身分；
 
 ### 欄位用途
 
-新增欄位直接選用途卡，每張附圖示與例子；底層型別不變、不升資料格式（`src/editor/fieldTypes.ts`）。
+新增欄位直接選用途卡，每張附圖示與例子；底層型別不變、不升資料格式（`src/ui/editor/fieldTypes.ts`）。
 
 | 用途 | 例子 | 底層 |
 |---|---|---|
@@ -89,7 +89,7 @@ CARD 專案方案與單一資料夾指定既有方案共用穩定方案身分；
 - **日期與文字互換**：日期／日期和時間欄位的「改成文字」與文字欄位「改成…」裡的「日期」「日期和時間」。改成文字時，日期組件換成文字組件，讀這個欄位的大於／小於／距今條件移除（確認前顯示數量），其他條件保留；已存的值照原樣顯示。改成日期時，所有已存的值都要讀得成日期（規則同 [外部匯入](METADATA_ENRICHMENT.md#預覽套用與追溯)，只有年份不算），否則列出讀不成的值並拒絕；用在「等於／不等於」且比較值不是日期時要先改條件。資料夾記錄不改寫，卡片、表格、排序、條件與搜尋都把文字讀成日期；資料夾設定用欄位目前的用途編輯，保存時才改存成該型別。欄位在群組（多個成員）或備用來源中時不能切換。
 - 是／否欄位可在欄位詳細設定「是」「否」的顯示文字（各 1～20 字，留空用是／否），卡片、表格、資料夾設定與搜尋都用同一組文字。是／否組件的內容分頁另有「只在「是」時顯示」（條件：等於是）。
 
-- 選「單選」才出現選項輸入，用標籤輸入：逗號（含全形，輸入法輸入的也算）或 Enter 建立一個選項，與管理欄位的選項輸入相同（`src/editor/OptionTagsInput.tsx`）。清單與詳細用用途短名顯示型別。
+- 選「單選」才出現選項輸入，用標籤輸入：逗號（含全形，輸入法輸入的也算）或 Enter 建立一個選項，與管理欄位的選項輸入相同（`src/ui/editor/OptionTagsInput.tsx`）。清單與詳細用用途短名顯示型別。
 - **改用途**：欄位詳細的「改成…」只列可互換的文字、多個值、單選；確認前列出影響（幾個組件換呈現、已存的值不改寫、選項來源）。只改專案的欄位定義；資料夾記錄裡已存的值不改寫，顯示時轉換（文字與標籤互通規則見 [CELL 目錄](CELL_CATALOG.md)）。資料夾設定中，已存的值沿用原格式編輯並註明；尚未有值的資料夾依新定義輸入，多個值以半形或全形逗號拆分。
 - 改成「單選」時，選項是先前保留的選項加上目前資料夾的不同值（每個 1～100 字、合計最多 100 種）；沒有值時先輸入選項；改離時保留選項供日後使用，但移除選項顏色。
 - 切入或切出「單選」時，綁定此欄位的組件（含其他方案與內容模板）跟著換呈現，並移除新呈現不支援的設定；文字與多個值之間互換時組件保留原呈現。

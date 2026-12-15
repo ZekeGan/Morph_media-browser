@@ -5,8 +5,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { readFolder, saveFolder } from '../../electron/files'
-import { Library } from '../../electron/library'
+import { readFolder, saveFolder } from '../../src/backend/files'
+import { Library } from '../../src/backend/library'
 import { closeApp, launchApp, openLayoutEditor, removeTestRoot } from './app'
 
 const args = process.argv.slice(2)

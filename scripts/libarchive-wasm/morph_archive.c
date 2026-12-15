@@ -1,4 +1,4 @@
-// R-620: the small C interface M:orph calls in its own build of libarchive (electron/vendor/libarchive.mjs). Only
+// R-620: the small C interface M:orph calls in its own build of libarchive (src/backend/vendor/libarchive.mjs). Only
 // reading, only the RAR, RAR5 and 7-Zip formats; everything stays in the WebAssembly memory. Built by build.sh.
 #include <locale.h>
 #include <stddef.h>

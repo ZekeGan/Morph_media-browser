@@ -92,6 +92,6 @@ Open **Folder Settings** for any folder. A compact **Still to add** bar at the t
 - **Windows SmartScreen blocks launch?** Beta builds are currently unsigned—click **More info → Run anyway**.
 - **If I move a folder to another drive, is my data kept?** Yes. Keep the hidden `.morph` (or legacy `.media-viewer`) folder with it and reconnect the folder when creating a project at the new path.
 - **A video won't play?** The file may be damaged or use an unsupported codec—click **Open in external player** to hand it off to your system or configured player.
-- **How do I report bugs or security issues?** Open a GitHub Issue for general bugs; for security vulnerabilities, follow [SECURITY.md](../../SECURITY.md).
+- **How do I report bugs or security issues?** Open a GitHub Issue for general bugs; for security vulnerabilities, follow [SECURITY.md](../../.github/SECURITY.md).
 
 </details>

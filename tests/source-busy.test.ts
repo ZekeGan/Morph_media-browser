@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { busyWait, SourceError, sourceRequest, transientWait } from '../electron/metadata-common'
-import { musicBrainzTurn, pace } from '../electron/sources/musicbrainz'
-import { searchSources } from '../electron/sources/search'
+import { busyWait, SourceError, sourceRequest, transientWait } from '../src/backend/metadata-common'
+import { musicBrainzTurn, pace } from '../src/backend/sources/musicbrainz'
+import { searchSources } from '../src/backend/sources/search'
 
 // R-461: a site that refuses too many requests (429, or 503 as MusicBrainz answers it) is asked once more after the
 // wait it gives; a reply that does not come in time is "slow". Both used to read as "cannot connect".

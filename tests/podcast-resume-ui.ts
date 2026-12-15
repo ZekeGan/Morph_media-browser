@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Library } from '../electron/library'
+import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openPanel, removeTestRoot, reportFailure } from './support/app'
 
 // R-451: 從上次繼續 plays the podcast episode heard part of the way from where it was left, not from 0:00, and the

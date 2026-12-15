@@ -1,9 +1,9 @@
 // Interface text check (R-277): finds Chinese text that will not be translated when the app runs in another
 // language. Two places:
-//   window (src/)            text in components must go through tr(); a template made only of tr() parts is fine.
-//   main process (electron/, shared/)
+//   window (src/ui/)            text in components must go through tr(); a template made only of tr() parts is fine.
+//   main process (src/backend/, src/shared/)
 //                            messages shown in the window are translated by exact lookup, so a sentence needs a
-//                            key in src/i18n/messages.json; a message with values in it cannot be found and stays
+//                            key in src/ui/i18n/messages.json; a message with values in it cannot be found and stays
 //                            Chinese.
 // Main-process messages that already lacked a key are listed in scripts/i18n-baseline.json; only new ones fail, so
 // the gap cannot grow while the existing ones are translated.
@@ -19,7 +19,7 @@ import { LONG, wordingProblems } from './text-rules.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const baselineFile = path.join(root, 'scripts', 'i18n-baseline.json')
-const messages = JSON.parse(fs.readFileSync(path.join(root, 'src/i18n/messages.json'), 'utf8'))
+const messages = JSON.parse(fs.readFileSync(path.join(root, 'src/ui/i18n/messages.json'), 'utf8'))
 const squash = (text) => text.replace(/\s+/g, ' ').trim()
 const keys = new Set(Object.keys(messages).map(squash))
 const han = /\p{Script=Han}/u
@@ -30,7 +30,7 @@ const walk = (dir) =>
     return entry.isDirectory() ? walk(full) : /\.tsx?$/.test(entry.name) ? [full] : []
   })
 // Translation data itself, and lines a developer marks on purpose (`// i18n-ignore: why`).
-const skippedFiles = /^(src\/i18n\/|shared\/native-messages\.ts$)/
+const skippedFiles = /^src\/(ui\/i18n\/|shared\/native-messages\.ts$)/
 const ignored = (sf, node) => {
   const line = sf.getLineAndCharacterOfPosition(node.getStart()).line
   const lines = sf.text.split('\n')
@@ -46,7 +46,7 @@ const templateText = (node) =>
 
 const windowProblems = []
 const mainMessages = []
-for (const dir of ['src', 'electron', 'shared']) {
+for (const dir of ['src/ui', 'src/backend', 'src/electron', 'src/shared']) {
   for (const file of walk(path.join(root, dir))) {
     const name = slash(file)
     if (skippedFiles.test(name)) continue
@@ -68,7 +68,7 @@ for (const dir of ['src', 'electron', 'shared']) {
       if (text && han.test(text) && !ignored(sf, node)) {
         const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1
         const where = `${name}:${line}`
-        if (dir === 'src') {
+        if (dir === 'src/ui') {
           if (!translateCall(sf, node) && !keys.has(squash(text))) {
             windowProblems.push(`${where}  ${squash(text).slice(0, 70)}`)
           }
@@ -138,7 +138,10 @@ if (badWording.length) {
 const committed = (() => {
   try {
     return JSON.parse(
-      execFileSync('git', ['show', 'HEAD:src/i18n/messages.json'], { cwd: root, encoding: 'utf8' })
+      execFileSync('git', ['show', 'HEAD:src/ui/i18n/messages.json'], {
+        cwd: root,
+        encoding: 'utf8',
+      })
     )
   } catch {
     return {}

@@ -3,12 +3,12 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { browserRows } from '../shared/browse'
-import { DATA_DIR } from '../shared/model'
+import { browserRows } from '../src/shared/browse'
+import { DATA_DIR } from '../src/shared/model'
 
-import { ensureFolder, exists, folderFile, readFolder, saveFolder } from '../electron/files'
-import { detectGame, GAME_PROBE_LIMITS } from '../electron/game-detection'
-import { Library } from '../electron/library'
+import { ensureFolder, exists, folderFile, readFolder, saveFolder } from '../src/backend/files'
+import { detectGame, GAME_PROBE_LIMITS } from '../src/backend/game-detection'
+import { Library } from '../src/backend/library'
 
 const input = {
   name: 'Games',

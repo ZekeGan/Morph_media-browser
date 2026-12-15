@@ -15,11 +15,11 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { editLayoutRules } from '../../shared/layoutRules'
-import { cardPresets } from '../../shared/layouts'
+import { editLayoutRules } from '../../src/shared/layoutRules'
+import { cardPresets } from '../../src/shared/layouts'
 
-import { folderFile, readFolder, saveFolder } from '../../electron/files'
-import { Library } from '../../electron/library'
+import { folderFile, readFolder, saveFolder } from '../../src/backend/files'
+import { Library } from '../../src/backend/library'
 import { withoutFlush } from './app'
 import { zipFixture } from './archive-fixture'
 import { cover } from './demo-data'
@@ -66,7 +66,7 @@ type EngineSpec = {
   files: Record<string, string | Buffer>
 }
 
-// Covers all major game engine signatures supported in electron/game-detection.ts.
+// Covers all major game engine signatures supported in src/backend/game-detection.ts.
 const ENGINE_SPECS: EngineSpec[] = [
   {
     label: 'Unity',
@@ -914,9 +914,9 @@ async function buildEnvironment() {
 
 async function ensureBuilt() {
   try {
-    await fs.access(path.resolve('out/main/main.js'))
+    await fs.access(path.resolve('.output/app/main/main.js'))
   } catch {
-    throw new Error('Built app not found (out/main/main.js). Run `pnpm build` first.')
+    throw new Error('Built app not found (.output/app/main/main.js). Run `pnpm build` first.')
   }
 }
 

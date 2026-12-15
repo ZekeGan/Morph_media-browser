@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { foreignDispose, openArchive, readArchiveImage } from '../electron/archive-foreign'
+import { foreignDispose, openArchive, readArchiveImage } from '../src/backend/archive-foreign'
 import { rarFixture, sevenZipPages, tinyPng, zipFixture } from './support/archive-fixture'
 
 // R-407, R-620: CBR (RAR) and CB7 (7z) archives are read from memory by M:orph's own libarchive build (WebAssembly);

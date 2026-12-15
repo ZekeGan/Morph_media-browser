@@ -5,12 +5,12 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { _electron as electron } from 'playwright-core'
 
-import type { LocaleId } from '../shared/locales'
+import type { LocaleId } from '../src/shared/locales'
 
-import { folderFile, projectFile, readFolder, saveFolder } from '../electron/files'
-import { Library } from '../electron/library'
-import { WorkspaceStore } from '../electron/workspace'
-import { catalog } from '../src/i18n/catalog'
+import { folderFile, projectFile, readFolder, saveFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { WorkspaceStore } from '../src/backend/workspace'
+import { catalog } from '../src/ui/i18n/catalog'
 import { closeApp, withoutFlush } from './support/app'
 
 const base = path.resolve('.test-output')

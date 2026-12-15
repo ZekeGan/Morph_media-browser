@@ -3,9 +3,9 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { sectionIds, sectionProjects, type WorkspaceCommand } from '../shared/workspace'
+import { sectionIds, sectionProjects, type WorkspaceCommand } from '../src/shared/workspace'
 
-import { WorkspaceStore } from '../electron/workspace'
+import { WorkspaceStore } from '../src/backend/workspace'
 
 const unclassified = (ids: string[], prefs: Parameters<typeof sectionProjects>[1]) =>
   sectionProjects(ids, prefs, 'unclassified')

@@ -84,7 +84,7 @@ function main() {
       unconfirmed++
       continue
     }
-    const code = git('ls-files', 'src', 'electron', 'shared', 'tauri/sidecar').filter((file) =>
+    const code = git('ls-files', 'src').filter((file) =>
       owners.some((area) =>
         area.code.some((pattern) =>
           new RegExp(
@@ -129,7 +129,7 @@ function main() {
     'utilityProcess', // Electron API, discussed as an option
     'autoOpenContent', // old workspace setting, documented as ignored
   ])
-  const codeText = git('ls-files', 'src', 'electron', 'shared', 'tauri/sidecar', 'scripts', 'tests')
+  const codeText = git('ls-files', 'src', 'scripts', 'tests')
     .filter((file) => /\.(ts|tsx|mjs|cjs|js)$/.test(file))
     .map(read)
     .join('\n')
@@ -148,7 +148,7 @@ function main() {
 
   // 3c. Measured numbers written in the docs, compared with a fresh measurement (R-279). The first bundle is the
   // window's main script in the last build; run pnpm build first for a current figure.
-  const assets = path.join(root, 'out', 'renderer', 'assets')
+  const assets = path.join(root, '.output', 'app', 'renderer', 'assets')
   if (fs.existsSync(assets)) {
     const bytes = fs
       .readdirSync(assets)
@@ -166,7 +166,7 @@ function main() {
 
   // 3d. Known limitations carry their areas and the date they were last confirmed, like spec cards (R-279).
   const areaCode = (ids) =>
-    git('ls-files', 'src', 'electron', 'shared', 'tauri/sidecar').filter((file) =>
+    git('ls-files', 'src').filter((file) =>
       areas
         .filter((area) => ids.includes(area.id))
         .some((area) =>
@@ -201,19 +201,11 @@ function main() {
   }
 
   // 4. Translations no source text uses any more.
-  const source = git(
-    'ls-files',
-    '--cached',
-    '--others',
-    '--exclude-standard',
-    'src',
-    'shared',
-    'electron'
-  )
+  const source = git('ls-files', '--cached', '--others', '--exclude-standard', 'src')
     .filter((file) => /\.(ts|tsx)$/.test(file))
     .map((file) => read(file).replace(/\s+/g, ' '))
     .join('\n')
-  const messages = JSON.parse(read('src/i18n/messages.json'))
+  const messages = JSON.parse(read('src/ui/i18n/messages.json'))
   const unused = Object.keys(messages).filter((key) => !source.includes(key.replace(/\s+/g, ' ')))
   for (const key of unused.slice(0, 15)) note('沒有程式使用的語系文字', key)
   if (unused.length > 15) note('沒有程式使用的語系文字', `……共 ${unused.length} 筆`)

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { _electron as electron } from 'playwright-core'
 
-import { Library } from '../electron/library'
+import { Library } from '../src/backend/library'
 import { closeApp } from './support/app'
 
 const baseline = process.env.GALLERY_BENCH_BASELINE === '1'

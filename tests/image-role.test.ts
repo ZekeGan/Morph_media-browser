@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { type Cell, validateProject } from '../shared/model'
+import { type Cell, validateProject } from '../src/shared/model'
 
 import { modelProject } from './support/model-fixtures'
 

@@ -12,10 +12,10 @@ import {
   listBackups,
   locateBackupProject,
   previewBackup,
-} from '../electron/backup'
-import { folderFile, readFolder, saveFolder } from '../electron/files'
-import { Library } from '../electron/library'
-import { WorkspaceStore } from '../electron/workspace'
+} from '../src/backend/backup'
+import { folderFile, readFolder, saveFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { WorkspaceStore } from '../src/backend/workspace'
 
 // Backup and restore on controlled folders only: create, restore in place, a moved root, a tampered list.
 async function setup(t: { after: (fn: () => Promise<void>) => void }) {

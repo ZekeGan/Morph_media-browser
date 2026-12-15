@@ -10,7 +10,7 @@ S 編號包含區域／彈窗／覆蓋層，不是獨立頁面數量，也不是
 | S-04 | TREE | TreeView | [工作區](WORKSPACE_REVISION.md) |
 | S-05 | TABLE／LIST | BrowseWorkspace | [工作區](WORKSPACE_REVISION.md) |
 | S-06 | 通用資料夾編輯／設定 Drawer | FolderPanel、App | [資料模型](../architecture/FOLDER_PROJECT_MODEL.md) |
-| S-07 | CELL 編輯器 | Editor、shared/layouts | [編輯器](EDITOR_DESIGN.md)、[CELL](CELL_CATALOG.md) |
+| S-07 | CELL 編輯器 | Editor、src/shared/layouts | [編輯器](EDITOR_DESIGN.md)、[CELL](CELL_CATALOG.md) |
 | S-08 | 整合設定 | App、DesktopShell | [工作區](WORKSPACE_REVISION.md) |
 | S-09 | 搜尋跳窗 | SearchDialog、SearchIndex | [搜尋](SEARCH_DESIGN.md) |
 | S-10 | 問題／復原／重連 | App、Library | [儲存](../architecture/STORAGE_OPTIONS.md) |

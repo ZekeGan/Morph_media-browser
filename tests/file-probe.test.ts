@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { probeFile } from '../electron/explorer'
+import { probeFile } from '../src/backend/explorer'
 
 test('probeFile tells disguised and empty files from real media by their first bytes', async (t) => {
   const base = path.resolve('.test-output')

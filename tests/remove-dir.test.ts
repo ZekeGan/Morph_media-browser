@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { removeEmptiedDir } from '../electron/files'
+import { removeEmptiedDir } from '../src/backend/files'
 
 // R-227: a folder emptied a moment ago may still report ENOTEMPTY on Windows while another program closes its handle
 // on a deleted file. The retry must never wait for, or remove, anything the operation did not delete itself.

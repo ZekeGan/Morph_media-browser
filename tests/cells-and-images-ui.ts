@@ -5,9 +5,9 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { deflateSync } from 'node:zlib'
 
-import { type Cell, DATA_DIR, type Project } from '../shared/model'
+import { type Cell, DATA_DIR, type Project } from '../src/shared/model'
 
-import { crc32 } from '../electron/archive'
+import { crc32 } from '../src/backend/archive'
 import {
   ensureFolder,
   folderFile,
@@ -15,8 +15,8 @@ import {
   readFolder,
   readJson,
   saveFolder,
-} from '../electron/files'
-import { Library } from '../electron/library'
+} from '../src/backend/files'
+import { Library } from '../src/backend/library'
 import {
   closeApp,
   launchApp,

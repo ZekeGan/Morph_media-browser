@@ -3,11 +3,11 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { launchChoice, launchTemplate, launchTemplates } from '../shared/explorer'
+import { launchChoice, launchTemplate, launchTemplates } from '../src/shared/explorer'
 
-import { type DesktopOperations, Explorer } from '../electron/explorer'
-import { folderFile, readFolder } from '../electron/files'
-import { Library } from '../electron/library'
+import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import { folderFile, readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 
 test('launch actions: the cell picks its own action, falls back to the default, then to any launcher', () => {
   const le = { id: 'le', label: '用 LE 啟動', kind: 'shortcut' as const, color: '#123456' }

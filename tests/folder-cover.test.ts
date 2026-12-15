@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import type { Asset, FolderRow } from '../shared/model'
+import type { Asset, FolderRow } from '../src/shared/model'
 
-import { folderCoverAsset, folderCoverPicture } from '../src/cells/folderCover'
+import { folderCoverAsset, folderCoverPicture } from '../src/ui/cells/folderCover'
 
 const asset = (assetId: string, role?: Asset['role']): Asset => ({
   assetId,

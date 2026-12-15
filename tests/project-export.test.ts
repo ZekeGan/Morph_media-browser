@@ -3,12 +3,12 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { DATA_DIR } from '../shared/model'
-import { migrateRecord } from '../shared/project-export'
-import { NewerFormatError } from '../shared/upgrade'
+import { DATA_DIR } from '../src/shared/model'
+import { migrateRecord } from '../src/shared/project-export'
+import { NewerFormatError } from '../src/shared/upgrade'
 
-import { ensureFolder, exists, folderFile, readFolder, saveFolder } from '../electron/files'
-import { Library } from '../electron/library'
+import { ensureFolder, exists, folderFile, readFolder, saveFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 
 const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(64, 7)])
 

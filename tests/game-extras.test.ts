@@ -4,14 +4,19 @@ import path from 'node:path'
 import { test } from 'node:test'
 import zlib from 'node:zlib'
 
-import { validateDetails } from '../shared/model'
+import { validateDetails } from '../src/shared/model'
 
-import { type DesktopOperations, Explorer } from '../electron/explorer'
-import { readFolder, saveFolder } from '../electron/files'
-import { bundledSuggestions, engineSave, engineSaveFolder, storeUrl } from '../electron/game-extras'
-import { Library } from '../electron/library'
-import { RPYC_LIMIT } from '../electron/renpy-save'
-import { WorkspaceStore } from '../electron/workspace'
+import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import { readFolder, saveFolder } from '../src/backend/files'
+import {
+  bundledSuggestions,
+  engineSave,
+  engineSaveFolder,
+  storeUrl,
+} from '../src/backend/game-extras'
+import { Library } from '../src/backend/library'
+import { RPYC_LIMIT } from '../src/backend/renpy-save'
+import { WorkspaceStore } from '../src/backend/workspace'
 
 const base = path.resolve('.test-output')
 

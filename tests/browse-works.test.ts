@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { expandsOnOpen, treeStructure, worksBelow } from '../shared/browse'
-import { emptySample } from '../shared/kind'
-import type { FolderRecord, FolderRow } from '../shared/model'
+import { expandsOnOpen, treeStructure, worksBelow } from '../src/shared/browse'
+import { emptySample } from '../src/shared/kind'
+import type { FolderRecord, FolderRow } from '../src/shared/model'
 
 const none = emptySample()
 const pictures = { ...none, images: 20, total: 20 }

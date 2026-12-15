@@ -3,11 +3,11 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { gameActionTemplates, launchGap } from '../shared/explorer'
+import { gameActionTemplates, launchGap } from '../src/shared/explorer'
 
-import { type DesktopOperations, Explorer } from '../electron/explorer'
-import { folderFile, readFolder } from '../electron/files'
-import { Library } from '../electron/library'
+import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import { folderFile, readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 
 test('implicit launch template does not overwrite explicit templates', () => {
   assert.equal(gameActionTemplates({})[0].id, 'default-launch-game')

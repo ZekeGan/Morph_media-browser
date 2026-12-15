@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { cellField, groupValue } from '../shared/cells'
+import { cellField, groupValue } from '../src/shared/cells'
 import {
   addToGroup,
   bindCellToGroup,
@@ -14,11 +14,11 @@ import {
   renameGroup,
   reorderGroup,
   setGroupSource,
-} from '../shared/fieldGroups'
-import { type Cell, type FolderRow, type Project, validateProject } from '../shared/model'
-import { upgradeStored } from '../shared/upgrade'
+} from '../src/shared/fieldGroups'
+import { type Cell, type FolderRow, type Project, validateProject } from '../src/shared/model'
+import { upgradeStored } from '../src/shared/upgrade'
 
-import { withoutField } from '../electron/maintenance'
+import { withoutField } from '../src/backend/maintenance'
 import { modelProject } from './support/model-fixtures'
 
 const style = { textColor: '#ffffff', backgroundColor: 'transparent' }
@@ -224,7 +224,7 @@ test('a saved search on a dissolved group searches its first member', () => {
 })
 
 test('a field sharing a group cannot become a choice field', async () => {
-  const { switchTextType } = await import('../src/editor/fieldTypes')
+  const { switchTextType } = await import('../src/ui/editor/fieldTypes')
   const p = createGroup(base(), ['steam', 'dlsite'], 'Title', 'g1')
   assert.deepEqual(switchTextType(p, 'steam', 'enum', []), { error: 'group' })
   // Alone in its group it may.

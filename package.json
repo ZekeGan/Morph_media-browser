@@ -11,19 +11,19 @@
   },
   "private": true,
   "type": "module",
-  "main": "out/main/main.js",
+  "main": ".output/app/main/main.js",
   "scripts": {
     "dev": "electron-vite dev",
     "start": "electron-vite preview",
     "build": "tsc --noEmit && electron-vite build",
-    "tauri:build": "pnpm build && node tauri/prepare.mjs && cargo build --release --features tauri/custom-protocol --manifest-path tauri/app/Cargo.toml",
+    "tauri:build": "pnpm build && node scripts/prepare-tauri.mjs && cargo build --release --features tauri/custom-protocol --manifest-path rust/Cargo.toml",
     "dist": "pnpm build && electron-builder --win",
     "dist:dir": "pnpm build && electron-builder --win dir",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src shared electron tauri/sidecar tests scripts",
-    "lint:fix": "eslint --fix src shared electron tauri/sidecar tests scripts",
-    "format": "prettier --write \"{src,shared,electron,tauri/sidecar,tests,scripts}/**/*.{ts,tsx,mjs}\"",
-    "format:check": "prettier --check \"{src,shared,electron,tauri/sidecar,tests,scripts}/**/*.{ts,tsx,mjs}\"",
+    "lint": "eslint src tests scripts",
+    "lint:fix": "eslint --fix src tests scripts",
+    "format": "prettier --write \"{src,tests,scripts}/**/*.{ts,tsx,mjs}\"",
+    "format:check": "prettier --check \"{src,tests,scripts}/**/*.{ts,tsx,mjs}\"",
     "check:static": "node scripts/check-static.mjs",
     "pretest": "node scripts/clean-test-output.mjs --older-than 24 || exit 0",
     "test": "node scripts/run-unit-tests.mjs",
@@ -92,11 +92,11 @@
     "productName": "Morph",
     "copyright": "Copyright (C) 2024-2026 Zeke Gan",
     "directories": {
-      "output": "release/morph ${version}",
+      "output": ".output/release/morph ${version}",
       "buildResources": "build"
     },
     "files": [
-      "out/**/*",
+      ".output/app/**/*",
       "package.json"
     ],
     "asar": true,
@@ -150,7 +150,7 @@
         "to": "NOTICE.txt"
       },
       {
-        "from": "electron/vendor/libarchive-LICENSES.txt",
+        "from": "src/backend/vendor/libarchive-LICENSES.txt",
         "to": "LICENSES-libarchive.txt"
       }
     ]

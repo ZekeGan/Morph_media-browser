@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { defaultSearchSources, searchableSources, sourceForUrl } from '../shared/sources'
+import { defaultSearchSources, searchableSources, sourceForUrl } from '../src/shared/sources'
 
-import { isExplorerRequest } from '../electron/ipc-requests'
-import { metadata } from '../electron/metadata'
-import { SEARCH_QUERY_MAX, SEARCH_RESULTS_MAX, searchSources } from '../electron/sources/search'
+import { isExplorerRequest } from '../src/backend/ipc-requests'
+import { metadata } from '../src/backend/metadata'
+import { SEARCH_QUERY_MAX, SEARCH_RESULTS_MAX, searchSources } from '../src/backend/sources/search'
 import { tinyPng } from './support/archive-fixture'
 
 // R-418: search by folder name across five sources, and Wikidata items. Every request is answered by a fixed reply.

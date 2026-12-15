@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { isExplorerRequest, isLibraryRequest, isWorkspaceCommand } from '../electron/ipc-requests'
+import {
+  isExplorerRequest,
+  isLibraryRequest,
+  isWorkspaceCommand,
+} from '../src/backend/ipc-requests'
 
 test('library requests: known actions with the right field types pass', () => {
   assert.ok(isLibraryRequest({ action: 'snapshot' }))

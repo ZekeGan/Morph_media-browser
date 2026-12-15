@@ -1,0 +1,9 @@
+{
+  "files.exclude": {
+    "node_modules": true,
+    "graphify-out": true,
+    ".output": true,
+    ".test-output": true,
+    ".local-backups": true
+  }
+}

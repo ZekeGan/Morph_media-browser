@@ -3,17 +3,17 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { plainMessage } from '../shared/message'
-import { type Attribute, DATA_DIR, validateProject } from '../shared/model'
-import { parseQuery } from '../shared/query'
-import { parseSubtitles } from '../shared/subtitles'
+import { plainMessage } from '../src/shared/message'
+import { type Attribute, DATA_DIR, validateProject } from '../src/shared/model'
+import { parseQuery } from '../src/shared/query'
+import { parseSubtitles } from '../src/shared/subtitles'
 
-import { type DesktopOperations, Explorer } from '../electron/explorer'
-import { THUMBNAIL_WORKERS } from '../electron/explorer-stream'
-import { exists, folderFile, readFolder } from '../electron/files'
-import { Library } from '../electron/library'
-import { ehMetadata } from '../electron/metadata'
-import { SearchIndex } from '../electron/search-index'
+import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import { THUMBNAIL_WORKERS } from '../src/backend/explorer-stream'
+import { exists, folderFile, readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { ehMetadata } from '../src/backend/metadata'
+import { SearchIndex } from '../src/backend/search-index'
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
   const base = path.resolve('.test-output')
@@ -804,7 +804,7 @@ test('multiple optional image CELL slots remain independent and survive portable
   })
   row = lib.snapshot().rows[0]
   assert.equal(row.record!.details!.cellImages!['slot-two'], first)
-  const { folderFile } = await import('../electron/files')
+  const { folderFile } = await import('../src/backend/files')
   const before = await fs.readFile(folderFile(media), 'utf8')
   await assert.rejects(
     explorer.request({
@@ -918,7 +918,7 @@ test('Steam import is namespaced, preserves manual values and rejects a source c
       'Manual'
     )
     // Replacing would overwrite it, so it is refused without writing anything.
-    const { folderFile } = await import('../electron/files')
+    const { folderFile } = await import('../src/backend/files')
     const before = await fs.readFile(folderFile(media), 'utf8')
     await assert.rejects(
       explorer.request({

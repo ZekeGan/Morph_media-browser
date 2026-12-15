@@ -3,14 +3,14 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import type { MetadataVersion } from '../shared/explorer'
-import { validateFolder } from '../shared/model'
+import type { MetadataVersion } from '../src/shared/explorer'
+import { validateFolder } from '../src/shared/model'
 
-import { Explorer } from '../electron/explorer'
-import { readFolder } from '../electron/files'
-import { Library } from '../electron/library'
-import { metadata } from '../electron/metadata'
-import { pace, pickVersion } from '../electron/sources/musicbrainz'
+import { Explorer } from '../src/backend/explorer'
+import { readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { metadata } from '../src/backend/metadata'
+import { pace, pickVersion } from '../src/backend/sources/musicbrainz'
 import { tinyPng } from './support/archive-fixture'
 
 // R-449: a MusicBrainz album (release-group) lists its versions (releases), picks the one whose track count matches

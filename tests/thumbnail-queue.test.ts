@@ -4,8 +4,8 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import type { Explorer } from '../electron/explorer'
-import { queueThumbnail, thumbnail, THUMBNAIL_WORKERS } from '../electron/explorer-stream'
+import type { Explorer } from '../src/backend/explorer'
+import { queueThumbnail, thumbnail, THUMBNAIL_WORKERS } from '../src/backend/explorer-stream'
 
 // R-441: thumbnails are made a few at a time (never more than THUMBNAIL_WORKERS), the newest request first, and a
 // request the window gave up on is skipped without decoding anything.

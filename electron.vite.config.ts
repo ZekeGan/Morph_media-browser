@@ -59,13 +59,13 @@ const terminology: Record<string, Record<string, string>> = {
   },
 }
 
-// R-584: split src/i18n/messages.json into per-locale lazy chunks in renderer builds while keeping
+// R-584: split src/ui/i18n/messages.json into per-locale lazy chunks in renderer builds while keeping
 // messages.json as the single source of truth and keeping synchronous loading in Node unit tests.
 function localeChunksPlugin() {
   const loaderVirtual = '\0virtual:i18n-loader'
   const prefix = 'virtual:i18n/'
   const resolvedPrefix = '\0' + prefix
-  const messagesPath = resolve('src/i18n/messages.json')
+  const messagesPath = resolve('src/ui/i18n/messages.json')
   return {
     name: 'morph-locale-chunks',
     enforce: 'pre' as const,
@@ -125,19 +125,28 @@ export const loadLocaleTable = (locale) => {
 }
 
 export default defineConfig({
-  main: { build: { rollupOptions: { input: resolve('electron/main.ts') } } },
+  main: {
+    build: {
+      outDir: '.output/app/main',
+      rollupOptions: { input: resolve('src/electron/main.ts') },
+    },
+  },
   preload: {
     build: {
+      outDir: '.output/app/preload',
       rollupOptions: {
-        input: resolve('electron/preload.ts'),
+        input: resolve('src/electron/preload.ts'),
         output: { format: 'cjs', entryFileNames: 'preload.cjs' },
       },
     },
   },
   renderer: {
-    root: resolve('src'),
+    root: resolve('src/ui'),
     plugins: [localeChunksPlugin(), react()],
     define: { __APP_VERSION__: JSON.stringify(version) },
-    build: { rollupOptions: { input: resolve('src/index.html') } },
+    build: {
+      outDir: resolve('.output/app/renderer'),
+      rollupOptions: { input: resolve('src/ui/index.html') },
+    },
   },
 })

@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { fieldTypes } from '../shared/fields'
-import { type Cell, type Project, validateProject } from '../shared/model'
+import { fieldTypes } from '../src/shared/fields'
+import { type Cell, type Project, validateProject } from '../src/shared/model'
 
-import { orderedFieldSourceGroups } from '../src/editor/fieldSources'
+import { orderedFieldSourceGroups } from '../src/ui/editor/fieldSources'
 import {
   fieldPurposes,
   fieldUses,
   optionsFromValues,
   purposeChangeImpact,
   switchTextType,
-} from '../src/editor/fieldTypes'
-import { t as tr } from '../src/i18n'
+} from '../src/ui/editor/fieldTypes'
+import { t as tr } from '../src/ui/i18n'
 import { modelProject } from './support/model-fixtures'
 
 const style = { textColor: '#ffffff', backgroundColor: 'transparent' }
@@ -231,7 +231,7 @@ test('a field lists its uses once per layout, and only choice changes alter comp
 })
 
 test('date and date-and-time switch into each other; components follow (R-234)', async () => {
-  const { switchDateType } = await import('../src/editor/fieldTypes')
+  const { switchDateType } = await import('../src/ui/editor/fieldTypes')
   const p = project(
     [cell({ kind: 'field-date', attributeId: 'when', condition: undefined })],
     [{ alias: 'When', attributeId: 'when', type: 'datetime' }]
@@ -254,7 +254,7 @@ test('date and date-and-time switch into each other; components follow (R-234)',
 })
 
 test('yes/no wording is optional, 1-20 characters, and only on yes/no fields (R-234)', async () => {
-  const { yesNo } = await import('../src/editor/fieldTypes')
+  const { yesNo } = await import('../src/ui/editor/fieldTypes')
   const p = project([], [{ alias: 'Owned', attributeId: 'owned', type: 'boolean' }])
   const labelled = (patch: object): Project => ({
     ...p,

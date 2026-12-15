@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { Library } from '../electron/library'
+import { Library } from '../src/backend/library'
 
 // R-628: the Node sidecar of the Tauri version, run alone; this test plays the Rust host on its stdin and stdout.
 const token = 'a'.repeat(32)
@@ -21,7 +21,7 @@ interface Sidecar {
 }
 
 async function start(data: string): Promise<Sidecar> {
-  const child = spawn(process.execPath, ['--import', 'tsx', 'tauri/sidecar/sidecar.ts'], {
+  const child = spawn(process.execPath, ['--import', 'tsx', 'src/backend/sidecar/sidecar.ts'], {
     env: {
       ...process.env,
       MORPH_TOKEN: token,

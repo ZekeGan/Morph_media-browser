@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Library } from '../electron/library'
+import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openPanel, removeTestRoot, reportFailure } from './support/app'
 import { tinyPng } from './support/archive-fixture'
 

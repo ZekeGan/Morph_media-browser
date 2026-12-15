@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { formatLaunchArgs, parseLaunchArgs } from '../shared/launchArgs'
+import { formatLaunchArgs, parseLaunchArgs } from '../src/shared/launchArgs'
 
 test('Steam-style launch arguments handle Windows paths, quotes, round-trips and legacy JSON', () => {
   assert.deepEqual(parseLaunchArgs(''), [])

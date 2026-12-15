@@ -7,17 +7,17 @@ import {
   cellLists,
   mapCellLists,
   withOnlyCells,
-} from '../shared/cellLists'
-import { createGroup, dissolveGroup } from '../shared/fieldGroups'
-import { projectImageCells } from '../shared/layouts'
-import { type Cell, type Project, validateProject } from '../shared/model'
-import { settleFieldGroups } from '../shared/upgrade'
+} from '../src/shared/cellLists'
+import { createGroup, dissolveGroup } from '../src/shared/fieldGroups'
+import { projectImageCells } from '../src/shared/layouts'
+import { type Cell, type Project, validateProject } from '../src/shared/model'
+import { settleFieldGroups } from '../src/shared/upgrade'
 
-import { withoutField } from '../electron/maintenance'
-import { switchTextType } from '../src/editor/fieldTypes'
+import { withoutField } from '../src/backend/maintenance'
+import { switchTextType } from '../src/ui/editor/fieldTypes'
 import { modelProject } from './support/model-fixtures'
 
-// R-368: every routine that must reach every list of layout components goes through shared/cellLists. The fixture
+// R-368: every routine that must reach every list of layout components goes through src/shared/cellLists. The fixture
 // puts one cell bound to the same field in every kind of list the module knows, and each check below walks the
 // module's own list of kinds, so a kind added to the module without a routine covering it fails here.
 const style = { textColor: '#e4e6e8', backgroundColor: 'transparent' }

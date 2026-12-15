@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { metadata, steamMetadata } from '../electron/metadata'
+import { metadata, steamMetadata } from '../src/backend/metadata'
 
 test('ExHentai keeps its gallery identity while using the no-key metadata endpoint', async () => {
   const source = 'https://exhentai.org/g/12/abcdef0123/'

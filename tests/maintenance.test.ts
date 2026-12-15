@@ -10,10 +10,10 @@ import {
   projectFile,
   readFolder,
   readJson,
-} from '../electron/files'
-import { Library } from '../electron/library'
-import { stableRead } from '../electron/library-field-removal'
-import { applyMaintenance, MaintenanceFailure, managedTree } from '../electron/maintenance'
+} from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { stableRead } from '../src/backend/library-field-removal'
+import { applyMaintenance, MaintenanceFailure, managedTree } from '../src/backend/maintenance'
 
 async function fixture(t: { after: (callback: () => Promise<void>) => void }) {
   const base = path.resolve('.test-output')

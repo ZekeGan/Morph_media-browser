@@ -1,0 +1,435 @@
+// R-628: the Tauri host. The app's main-process code runs in Node (src/backend/sidecar, through src/backend/backend.ts),
+// started here; the page reaches it over HTTP through adapter.js, and native work comes back here (native.rs).
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod native;
+
+use std::io::{BufRead, BufReader};
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use tauri::webview::{NewWindowResponse, PermissionResponse};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+
+const ADAPTER: &str = include_str!("../adapter.js");
+
+// The dialog plugin replaces the page's alert() and confirm() with ones that answer later, so every
+// `if (confirm(...))` in the app would count as accepted at once. Registered before it, this keeps the browser's own.
+const KEEP_NATIVE_DIALOGS: &str = "for (const name of ['alert', 'confirm']) {
+  const native = window[name].bind(window)
+  Object.defineProperty(window, name, { get: () => native, set() {} })
+}";
+
+struct Sidecar {
+    child: Mutex<Option<Child>>,
+    stdin: native::Replies,
+    // Set when the app ends, so the end of the sidecar is expected.
+    ending: Arc<AtomicBool>,
+}
+
+// A close the page has not answered within this time closes anyway (a page that hangs must not keep the window).
+const CLOSE_ANSWER: Duration = Duration::from_secs(10);
+
+#[derive(Default)]
+struct Closing {
+    allowed: bool,
+    asked: Option<Instant>,
+}
+
+/// Tauri may hand out \\?\D:\... paths; Node cannot start a script from one.
+fn plain_path(path: PathBuf) -> PathBuf {
+    let text = path.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) => PathBuf::from(rest),
+        None => path,
+    }
+}
+
+/// node.exe and sidecar.mjs: bundled next to the app, or from the repository (scripts/prepare-tauri.mjs) during development.
+fn sidecar_command(app: &tauri::App) -> (PathBuf, PathBuf) {
+    let exe_dir = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
+    let bundled_node = exe_dir.join("node.exe");
+    if bundled_node.exists() {
+        let script = app.path().resource_dir().unwrap().join("sidecar").join("sidecar.mjs");
+        return (plain_path(bundled_node), plain_path(script));
+    }
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    (dir.join("binaries/node-x86_64-pc-windows-msvc.exe"), dir.join("sidecar-dist/sidecar.mjs"))
+}
+
+#[cfg(windows)]
+fn system_languages() -> String {
+    use windows::core::PWSTR;
+    use windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
+    unsafe {
+        let (mut count, mut size) = (0u32, 0u32);
+        if GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, None, &mut size).is_err() {
+            return String::new();
+        }
+        let mut buffer = vec![0u16; size as usize];
+        if GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, Some(PWSTR(buffer.as_mut_ptr())), &mut size)
+            .is_err()
+        {
+            return String::new();
+        }
+        String::from_utf16_lossy(&buffer)
+            .split('\0')
+            .filter(|name| !name.is_empty())
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+}
+
+// The sidecar and its ports: media, channels, control.
+fn start_sidecar(app: &tauri::App, token: &str, media_token: &str) -> Result<(Sidecar, Vec<u16>), String> {
+    let (node, script) = sidecar_command(app);
+    let mut command = Command::new(node);
+    command
+        .arg("--no-warnings")
+        .arg(script)
+        // Options meant for the user's own Node must not change ours.
+        .env_remove("NODE_OPTIONS")
+        .env_remove("MORPH_DEV_URL")
+        .env("MORPH_TOKEN", token)
+        .env("MORPH_MEDIA_TOKEN", media_token)
+        .env("MORPH_VERSION", app.package_info().version.to_string())
+        .env("MORPH_LANGUAGES", system_languages())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit());
+    if let Some(url) = app.config().build.dev_url.as_ref().filter(|_| cfg!(debug_assertions)) {
+        command.env("MORPH_DEV_URL", url.to_string());
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let mut child = command.spawn().map_err(|e| format!("無法啟動 Node：{e}"))?;
+    let stdin: native::Replies = Arc::new(Mutex::new(child.stdin.take()));
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let handle = app.handle().clone();
+    let ports = loop {
+        let Some(Ok(line)) = lines.next() else {
+            return Err("背景程序啟動失敗".into());
+        };
+        if let Some(list) = line.strip_prefix("MORPH_SIDECAR_PORTS ") {
+            break list.split_whitespace().map(str::parse).collect::<Result<Vec<u16>, _>>().map_err(|e| e.to_string())?;
+        }
+        if line.starts_with("MORPH_SIDECAR_ERROR in-use") {
+            return Err("另一個 M:orph 正在使用同一份資料，請先關閉它。".into());
+        }
+        // The sidecar asks for DPAPI before it can listen.
+        native::handle_line(&handle, &stdin, &line);
+    };
+    let replies = stdin.clone();
+    let ending = Arc::new(AtomicBool::new(false));
+    let expected = ending.clone();
+    std::thread::spawn(move || {
+        for line in lines.map_while(Result::ok) {
+            native::handle_line(&handle, &replies, &line);
+        }
+        // Without the sidecar nothing in the window works; say so instead of leaving it open.
+        if !expected.load(Ordering::SeqCst) {
+            if !quiet_test() {
+                handle
+                    .dialog()
+                    .message("背景程序意外停止，M:orph 會關閉。請重新開啟。")
+                    .title("M:orph")
+                    .kind(MessageDialogKind::Error)
+                    .blocking_show();
+            }
+            handle.exit(1);
+        }
+    });
+    Ok((Sidecar { child: Mutex::new(Some(child)), stdin, ending }, ports))
+}
+
+// The page received the close request: from here it may take as long as its dialogs do.
+#[tauri::command]
+fn close_seen(closing: tauri::State<Mutex<Closing>>) {
+    closing.lock().unwrap().asked = None;
+}
+
+// The page's answer to a close request (adapter.js __MORPH_CLOSE_REQUESTED__): close, or keep the window.
+#[tauri::command]
+fn close_window(window: tauri::WebviewWindow, closing: tauri::State<Mutex<Closing>>, allow: bool) {
+    let mut closing = closing.lock().unwrap();
+    closing.asked = None;
+    if allow {
+        closing.allowed = true;
+        drop(closing);
+        let _ = window.close();
+    }
+}
+
+fn trusted_page(url: &tauri::Url, dev: Option<&tauri::Url>) -> bool {
+    match dev {
+        Some(dev) => url.origin() == dev.origin(),
+        None => url.scheme() == "http" && url.host_str() == Some("tauri.localhost"),
+    }
+}
+
+/// Dropped files: the page posts `morph-drop:<id>` with the File; WebView2 gives it here with its path, which goes
+/// to the sidecar only. The page never sees or names a path.
+#[cfg(windows)]
+fn listen_for_drops(window: &tauri::WebviewWindow, replies: native::Replies) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs2,
+    };
+    use webview2_com::{take_pwstr, WebMessageReceivedEventHandler};
+    use windows::core::{Interface, PWSTR};
+
+    let _ = window.with_webview(move |webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else { return };
+        let handler = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut message = PWSTR::null();
+            if args.TryGetWebMessageAsString(&mut message).is_err() {
+                return Ok(());
+            }
+            let message = take_pwstr(message);
+            let Some(id) = message.strip_prefix("morph-drop:") else { return Ok(()) };
+            if id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+                return Ok(());
+            }
+            let mut path = String::new();
+            if let Ok(args) = args.cast::<ICoreWebView2WebMessageReceivedEventArgs2>() {
+                if let Ok(objects) = args.AdditionalObjects() {
+                    let mut count = 0u32;
+                    let _ = objects.Count(&mut count);
+                    if count > 0 {
+                        if let Ok(file) = objects.GetValueAtIndex(0).and_then(|o| o.cast::<ICoreWebView2File>()) {
+                            let mut value = PWSTR::null();
+                            if file.Path(&mut value).is_ok() {
+                                path = take_pwstr(value);
+                            }
+                        }
+                    }
+                }
+            }
+            native::send(&replies, &serde_json::json!({ "drop": id, "path": path }));
+            Ok(())
+        }));
+        let mut token = Default::default();
+        let _ = core.add_WebMessageReceived(&handler, &mut token);
+    });
+}
+
+/// A frame (the PDF viewer) may show the app's own media and nothing else from the web, this computer or a file.
+#[cfg(windows)]
+fn keep_frames_local(window: &tauri::WebviewWindow, media: String) {
+    use webview2_com::{take_pwstr, NavigationStartingEventHandler};
+    use windows::core::PWSTR;
+
+    let _ = window.with_webview(move |webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else { return };
+        let handler = NavigationStartingEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut uri = PWSTR::null();
+            args.Uri(&mut uri)?;
+            let uri = take_pwstr(uri);
+            let scheme = uri.split(':').next().unwrap_or("").to_ascii_lowercase();
+            if ["http", "https", "file", "ftp"].contains(&scheme.as_str()) && !uri.starts_with(&media) {
+                args.SetCancel(true)?;
+            }
+            Ok(())
+        }));
+        let mut token = Default::default();
+        let _ = core.add_FrameNavigationStarting(&handler, &mut token);
+    });
+}
+
+/// UI tests run the real app next to whatever the person is doing (as quietTest in src/electron/main.ts): the window is
+/// fully transparent, click-through, never activated, silent and not in the taskbar, and native.rs opens no dialog
+/// or program. It is still a visible window to WebView2, so the page renders at its normal speed.
+/// MEDIA_VIEWER_TEST_VISIBLE=1 or MEDIA_VIEWER_TEST_INTERACTIVE=1 shows a normal window.
+pub fn quiet_test() -> bool {
+    let set = |name: &str| std::env::var(name).is_ok_and(|value| value == "1");
+    std::env::var("MEDIA_VIEWER_TEST_DATA").is_ok_and(|dir| !dir.is_empty())
+        && !set("MEDIA_VIEWER_TEST_VISIBLE")
+        && !set("MEDIA_VIEWER_TEST_INTERACTIVE")
+}
+
+#[cfg(windows)]
+fn show_quietly(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_8;
+    use windows::core::Interface;
+    use windows::Win32::Foundation::COLORREF;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetLayeredWindowAttributes, LWA_ALPHA,
+    };
+
+    window.with_webview(|webview| unsafe {
+        if let Ok(core) = webview.controller().CoreWebView2().and_then(|core| core.cast::<ICoreWebView2_8>()) {
+            let _ = core.SetIsMuted(true);
+        }
+    })?;
+    // Through tao, so the window keeps these when it is maximized; this also makes it a layered window.
+    window.set_ignore_cursor_events(true)?;
+    unsafe {
+        // Only a window that is certainly transparent is shown.
+        SetLayeredWindowAttributes(window.hwnd()?, COLORREF(0), 0, LWA_ALPHA).map_err(|e| tauri::Error::Anyhow(e.into()))?;
+    }
+    window.show()
+}
+
+/// A crashed page process would leave a blank window; reload it (the data on disk is untouched).
+#[cfg(windows)]
+fn reload_after_crash(window: &tauri::WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+    };
+    use webview2_com::ProcessFailedEventHandler;
+
+    let _ = window.with_webview(|webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else { return };
+        let handler = ProcessFailedEventHandler::create(Box::new(|sender, args| {
+            let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+            args.ProcessFailedKind(&mut kind)?;
+            if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
+                sender.Reload()?;
+            }
+            Ok(())
+        }));
+        let mut token = Default::default();
+        let _ = core.add_ProcessFailed(&handler, &mut token);
+    });
+}
+
+fn main() {
+    let test_data = std::env::var("MEDIA_VIEWER_TEST_DATA").ok().filter(|dir| !dir.is_empty());
+    let mut builder = tauri::Builder::default();
+    // Like Electron's single-instance lock; UI tests run several copies, each with its own data.
+    if test_data.is_none() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }));
+    }
+    builder
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry>::new("native-dialogs").js_init_script(KEEP_NATIVE_DIALOGS).build(),
+        )
+        .plugin(tauri_plugin_dialog::init())
+        // Links are the app's business; the plugin would otherwise catch clicks on them in the page.
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .manage(Mutex::new(Closing::default()))
+        .invoke_handler(tauri::generate_handler![close_seen, close_window])
+        .setup(move |app| {
+            let token = uuid::Uuid::new_v4().simple().to_string();
+            let media_token = uuid::Uuid::new_v4().simple().to_string();
+            let (sidecar, ports) = match start_sidecar(app, &token, &media_token) {
+                Ok(started) => started,
+                Err(error) => {
+                    app.dialog()
+                        .message(error)
+                        .title("M:orph")
+                        .kind(MessageDialogKind::Error)
+                        .blocking_show();
+                    std::process::exit(1);
+                }
+            };
+            let replies = sidecar.stdin.clone();
+            app.manage(sidecar);
+
+            // WebView2 runs this in frames too; a frame must not see the tokens.
+            let script = format!(
+                "if(window.top===window)window.__MORPH_SIDECAR__={{ports:{ports:?},token:'{token}',mediaToken:'{media_token}'}};\n{ADAPTER}"
+            );
+            let media = format!("http://127.0.0.1:{}/m/{media_token}/", ports[0]);
+            let dev = app.config().build.dev_url.clone().filter(|_| cfg!(debug_assertions));
+            let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                .title("M:orph")
+                .inner_size(1280.0, 850.0)
+                .min_inner_size(760.0, 580.0)
+                .decorations(false)
+                .background_color(tauri::window::Color(0x20, 0x21, 0x24, 0xff))
+                // HTML drag and drop stays the page's (cards, subtitles); Tauri's own file drop would take it over.
+                .disable_drag_drop_handler()
+                // As in the Electron version: no reload, print or find keys, no form autofill, no permissions.
+                .browser_accelerator_keys(false)
+                .general_autofill_enabled(false)
+                .on_permission_request(|_, _| PermissionResponse::Deny)
+                .initialization_script(&script)
+                .on_navigation(move |url| trusted_page(url, dev.as_ref()))
+                .on_new_window(|_, _| NewWindowResponse::Deny);
+            if let Some(dir) = &test_data {
+                // UI tests: the WebView2 profile stays inside the test's folder.
+                window = window.data_directory(PathBuf::from(dir).join("webview"));
+            }
+            let quiet = quiet_test();
+            if quiet {
+                window = window
+                    .visible(false)
+                    .focused(false)
+                    .focusable(false)
+                    .skip_taskbar(true)
+                    // wry's own defaults, and no pausing of a window nobody can see.
+                    .additional_browser_args(
+                        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
+                         --disable-backgrounding-occluded-windows --disable-renderer-backgrounding",
+                    );
+            }
+            let window = window.build()?;
+            #[cfg(windows)]
+            if quiet {
+                show_quietly(&window)?;
+            }
+            #[cfg(windows)]
+            {
+                listen_for_drops(&window, replies);
+                keep_frames_local(&window, media);
+                reload_after_crash(&window);
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let closing = window.state::<Mutex<Closing>>();
+                let mut closing = closing.lock().unwrap();
+                if closing.allowed {
+                    closing.allowed = false;
+                    return;
+                }
+                if closing.asked.is_some_and(|asked| asked.elapsed() > CLOSE_ANSWER) {
+                    return;
+                }
+                api.prevent_close();
+                closing.asked.get_or_insert_with(Instant::now);
+                if let Some(webview) = window.app_handle().get_webview_window(window.label()) {
+                    let _ = webview.eval("window.__MORPH_CLOSE_REQUESTED__?.()");
+                }
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building the app")
+        .run(|app: &AppHandle, event| {
+            if let tauri::RunEvent::Exit = event {
+                let sidecar = app.state::<Sidecar>();
+                sidecar.ending.store(true, Ordering::SeqCst);
+                let child = sidecar.child.lock().unwrap().take();
+                if let Some(mut child) = child {
+                    // Closing stdin ends the sidecar once its writes are done. One that needs longer is left to finish
+                    // on its own (it gives up after a minute) and keeps the data locked until then.
+                    sidecar.stdin.lock().unwrap().take();
+                    let deadline = Instant::now() + Duration::from_secs(3);
+                    while Instant::now() < deadline {
+                        if let Ok(Some(_)) = child.try_wait() {
+                            return;
+                        }
+                        std::thread::sleep(Duration::from_millis(50));
+                    }
+                }
+            }
+        });
+}

@@ -3,9 +3,9 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { Explorer } from '../electron/explorer'
-import { readFolder, saveFolder } from '../electron/files'
-import { Library } from '../electron/library'
+import { Explorer } from '../src/backend/explorer'
+import { readFolder, saveFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 
 const base = path.resolve('.test-output')
 

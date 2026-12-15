@@ -1,4 +1,4 @@
-// Runs Electron UI tests (tests/*-ui.ts) against out/ (rebuilt automatically when missing or older than the sources).
+// Runs Electron UI tests (tests/*-ui.ts) against .output/app/ (rebuilt automatically when missing or older than the sources).
 //   node scripts/run-ui-tests.mjs                 every UI test (parallel, default 2 workers)
 //   node scripts/run-ui-tests.mjs --jobs 2        override worker count (also UI_TEST_JOBS; 1 for serial)
 //   node scripts/run-ui-tests.mjs --smoke         the fast core set (~1 min)
@@ -50,8 +50,8 @@ function stopStrayElectron() {
 
 stopStrayElectron()
 
-// The tests launch `electron .` against out/, so a build older than its sources shows the old UI. Rebuild first when
-// out/ is missing or any source/config file is newer than the build output.
+// The tests launch `electron .` against .output/app/, so a build older than its sources shows the old UI. Rebuild first when
+// .output/app/ is missing or any source/config file is newer than the build output.
 function newestMtime(path) {
   if (!existsSync(path)) return 0
   const stat = statSync(path)
@@ -62,15 +62,10 @@ function newestMtime(path) {
   )
 }
 
-const buildInputs = [
-  'src',
-  'shared',
-  'electron',
-  'electron.vite.config.ts',
-  'package.json',
-  'tsconfig.json',
-]
-const builtAt = newestMtime('out/main') && newestMtime('out/renderer') ? newestMtime('out') : 0
+const buildInputs = ['src', 'electron.vite.config.ts', 'package.json', 'tsconfig.json']
+const built = '.output/app'
+const builtAt =
+  newestMtime(built + '/main') && newestMtime(built + '/renderer') ? newestMtime(built) : 0
 if (!builtAt || buildInputs.some((path) => newestMtime(path) > builtAt)) {
   console.log(
     `Build is ${builtAt ? 'older than the sources' : 'missing'}; running typecheck and build first.`
@@ -94,7 +89,7 @@ if (!builtAt || buildInputs.some((path) => newestMtime(path) > builtAt)) {
   }
   console.log(`Built in ${Math.round((Date.now() - started) / 1000)}s.`)
 }
-console.log('Build time:', new Date(newestMtime('out')).toLocaleString())
+console.log('Build time:', new Date(newestMtime(built)).toLocaleString())
 
 // Kills only one timed-out test's own process tree (tsx + its Electron + helpers), leaving sibling parallel tests intact (R-582).
 function killProcessTree(pid) {

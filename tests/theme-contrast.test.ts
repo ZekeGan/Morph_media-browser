@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 
 // WCAG contrast of the colours the three themes use for text, so a palette tweak cannot quietly make text hard to read.
-const css = fs.readFileSync('src/themes/themes.css', 'utf8')
+const css = fs.readFileSync('src/ui/themes/themes.css', 'utf8')
 
 function tokens(theme: string): Record<string, string> {
   const block = css

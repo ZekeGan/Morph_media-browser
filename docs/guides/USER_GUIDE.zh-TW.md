@@ -92,6 +92,6 @@
 - **Windows SmartScreen 擋住？** 目前測試版未簽章，點「其他資訊 → 仍要執行」即可。
 - **資料夾搬到別顆硬碟，記錄還在嗎？** 在。只要 `.morph`（或舊版 `.media-viewer`）跟著搬過去，在新位置建專案時接回即可。
 - **影片播不出來？** 可能是檔案損壞或編碼瀏覽器不支援，點「用外部播放器開啟」交給系統或自訂播放器。
-- **如何回報問題或漏洞？** 一般問題請開 GitHub Issue；安全漏洞請依 [SECURITY.md](../../SECURITY.md) 私下回報。
+- **如何回報問題或漏洞？** 一般問題請開 GitHub Issue；安全漏洞請依 [SECURITY.md](../../.github/SECURITY.md) 私下回報。
 
 </details>

@@ -2,7 +2,7 @@
 
 最後確認：2026-12-02（R-608）
 
-一個專案的卡片版面與詳情版面，都由同一套規則決定，在同一個「版面配置」視窗設定。程式：[layoutRules.ts](../../shared/layoutRules.ts)。
+一個專案的卡片版面與詳情版面，都由同一套規則決定，在同一個「版面配置」視窗設定。程式：[layoutRules.ts](../../src/shared/layoutRules.ts)。
 
 ## 決定順序
 

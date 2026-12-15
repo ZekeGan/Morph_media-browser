@@ -7,7 +7,7 @@ import {
   PODCAST_FOLDERS,
   type PodcastStore,
   trimStore,
-} from '../src/media/podcast'
+} from '../src/ui/media/podcast'
 
 test('an episode is new, started after five seconds, finished with under a minute left (R-390)', () => {
   assert.equal(listenState(undefined), 'new')

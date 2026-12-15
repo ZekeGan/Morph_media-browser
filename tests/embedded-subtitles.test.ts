@@ -6,13 +6,13 @@ import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { deflateSync } from 'node:zlib'
 
-import { assText, cuesToSrt, parseSubtitles } from '../shared/subtitles'
-import { decodeVobsub, parseVobsubHeader, vobsubTiming } from '../shared/vobsub'
+import { assText, cuesToSrt, parseSubtitles } from '../src/shared/subtitles'
+import { decodeVobsub, parseVobsubHeader, vobsubTiming } from '../src/shared/vobsub'
 
-import { type DesktopOperations, Explorer } from '../electron/explorer'
-import { isExplorerRequest } from '../electron/ipc-requests'
-import { Library } from '../electron/library'
-import { LIMITS, readMkvSubtitles, readPicturePackets } from '../electron/mkv-subtitles'
+import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import { isExplorerRequest } from '../src/backend/ipc-requests'
+import { Library } from '../src/backend/library'
+import { LIMITS, readMkvSubtitles, readPicturePackets } from '../src/backend/mkv-subtitles'
 
 // R-412: subtitle tracks inside MKV files. The files here are built byte by byte (and, when ffmpeg is installed, by
 // ffmpeg), so the reader is checked against real structure and against damaged and hostile input.

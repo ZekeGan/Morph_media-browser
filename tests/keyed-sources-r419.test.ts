@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { metadata } from '../electron/metadata'
-import { TMDB_EPISODES_MAX, TMDB_SEASONS_MAX } from '../electron/sources/keyed'
-import { searchSources } from '../electron/sources/search'
+import { metadata } from '../src/backend/metadata'
+import { TMDB_EPISODES_MAX, TMDB_SEASONS_MAX } from '../src/backend/sources/keyed'
+import { searchSources } from '../src/backend/sources/search'
 
 // R-419: TMDB in the name search (only with a key), TMDB series seasons and episodes; SteamGridDB
 // no longer asks for hero/logo/icon (R-511).

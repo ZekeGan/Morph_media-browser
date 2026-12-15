@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { classifyError, errorMessage } from '../shared/notifications'
+import { classifyError, errorMessage } from '../src/shared/notifications'
 
 test('IPC error prefixes are removed from user-facing messages', () => {
   assert.equal(

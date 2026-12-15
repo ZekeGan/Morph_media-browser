@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { sourceForUrl } from '../shared/sources'
+import { sourceForUrl } from '../src/shared/sources'
 
-import { metadata } from '../electron/metadata'
-import { storeLink, VNDB_STORE_MISSING } from '../electron/sources/vndb'
+import { metadata } from '../src/backend/metadata'
+import { storeLink, VNDB_STORE_MISSING } from '../src/backend/sources/vndb'
 
 const asked: unknown[] = []
 const releases: unknown[] = []

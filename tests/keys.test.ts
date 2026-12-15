@@ -3,12 +3,12 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { KEY_MAYBE_NSFW, KEY_MISSING, KEY_REJECTED, keySites } from '../shared/keys'
+import { KEY_MAYBE_NSFW, KEY_MISSING, KEY_REJECTED, keySites } from '../src/shared/keys'
 
-import { Explorer } from '../electron/explorer'
-import { type KeyCipher, KeyStore } from '../electron/keys'
-import { Library } from '../electron/library'
-import { metadata } from '../electron/metadata'
+import { Explorer } from '../src/backend/explorer'
+import { type KeyCipher, KeyStore } from '../src/backend/keys'
+import { Library } from '../src/backend/library'
+import { metadata } from '../src/backend/metadata'
 
 const base = path.resolve('.test-output')
 // A stand-in for the operating system's encryption: reversible, but never the plain text.
@@ -69,7 +69,10 @@ test('keys are stored encrypted on this computer and the window only learns whet
   // Every key site has fields, steps and a test page the sources know.
   for (const site of keySites) {
     assert.ok(site.fields.length && site.steps && site.sample, site.id)
-    assert.ok((await import('../shared/sources')).sourceForUrl(site.sample) === site.id, site.id)
+    assert.ok(
+      (await import('../src/shared/sources')).sourceForUrl(site.sample) === site.id,
+      site.id
+    )
   }
 })
 
@@ -112,7 +115,7 @@ test('keyed sources: missing keys stop before any request, keys travel the way e
   )
   // R-321: removed keyed sites (here AniDB, whose API was plain HTTP) are ordinary web pages now, fetched like any
   // other page over HTTPS; no source may use plain HTTP.
-  const { sourceForUrl } = await import('../shared/sources')
+  const { sourceForUrl } = await import('../src/shared/sources')
   for (const url of [
     'https://anidb.net/anime/1',
     'https://www.imdb.com/title/tt0133093/',

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { _electron as electron, type Locator } from 'playwright-core'
 
-import { Library } from '../electron/library'
+import { Library } from '../src/backend/library'
 import { closeApp } from './support/app'
 
 const base = path.resolve('.test-output')

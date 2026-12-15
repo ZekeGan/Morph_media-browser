@@ -18,9 +18,9 @@ The data flow and the process boundary are drawn in [ARCHITECTURE](../architectu
 
 | Area | Entry points |
 | --- | --- |
-| Main process, IPC, file access | `electron/main.ts`, `electron/preload.ts`, `electron/library.ts`, `electron/explorer.ts` |
-| Shared contracts and validation | `shared/model.ts`, `shared/explorer.ts`, `shared/workspace.ts` |
-| UI | `src/App.tsx`, `src/browse/BrowseWorkspace.tsx`, `src/editor/Editor.tsx` |
+| Main process, IPC, file access | `src/electron/main.ts`, `src/electron/preload.ts`, `src/backend/library.ts`, `src/backend/explorer.ts` |
+| Shared contracts and validation | `src/shared/model.ts`, `src/shared/explorer.ts`, `src/shared/workspace.ts` |
+| UI | `src/ui/App.tsx`, `src/ui/browse/BrowseWorkspace.tsx`, `src/ui/editor/Editor.tsx` |
 
 Module responsibilities: [ARCHITECTURE](../architecture/ARCHITECTURE.md#按問題找入口). Decisions and what superseded what: [DECISIONS](../DECISIONS.md). End-user documentation: [User guide](USER_GUIDE.md).
 

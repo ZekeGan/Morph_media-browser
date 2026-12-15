@@ -3,13 +3,13 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { plainMessage } from '../shared/message'
-import { DATA_DIR } from '../shared/model'
+import { plainMessage } from '../src/shared/message'
+import { DATA_DIR } from '../src/shared/model'
 
-import { type DesktopOperations, Explorer } from '../electron/explorer'
-import { exists, readFolder } from '../electron/files'
-import { fetchImageUrl, privateAddress } from '../electron/image-url'
-import { Library } from '../electron/library'
+import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import { exists, readFolder } from '../src/backend/files'
+import { fetchImageUrl, privateAddress } from '../src/backend/image-url'
+import { Library } from '../src/backend/library'
 
 const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(64, 1)])
 const pub = async () => ['93.184.216.34']

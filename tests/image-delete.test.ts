@@ -3,11 +3,11 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { DATA_DIR } from '../shared/model'
+import { DATA_DIR } from '../src/shared/model'
 
-import { type DesktopOperations, Explorer } from '../electron/explorer'
-import { exists, folderFile, readFolder, saveFolder } from '../electron/files'
-import { Library } from '../electron/library'
+import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import { exists, folderFile, readFolder, saveFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 
 const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(64, 1)])
 

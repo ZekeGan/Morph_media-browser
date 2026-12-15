@@ -3,7 +3,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { test } from 'node:test'
 
-import { checkedLookup, pinnedFetch } from '../electron/pinned-fetch'
+import { checkedLookup, pinnedFetch } from '../src/backend/pinned-fetch'
 
 const lookup = (
   answer: { address: string; family: number }[],
@@ -81,7 +81,7 @@ test('R-334: addresses written as IPs are checked, and the plain fetch handed do
   t.after(() => {
     globalThis.fetch = original
   })
-  const { fetchImageUrl } = await import('../electron/image-url')
+  const { fetchImageUrl } = await import('../src/backend/image-url')
   // A host that does not resolve: the pinned connection fails, and the spy standing in for fetch is never called.
   await assert.rejects(
     fetchImageUrl('https://cover.invalid/a.png', {

@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createGroup, dissolveGroup } from '../shared/fieldGroups'
+import { createGroup, dissolveGroup } from '../src/shared/fieldGroups'
 import {
   addPreset,
   fromPanelEditor,
   panelCells,
   panelEditorProject,
   selectPreset,
-} from '../shared/layouts'
-import { type Cell, type FolderRow, type Project, validateProject } from '../shared/model'
+} from '../src/shared/layouts'
+import { type Cell, type FolderRow, type Project, validateProject } from '../src/shared/model'
 
-import { withoutField } from '../electron/maintenance'
+import { withoutField } from '../src/backend/maintenance'
 import { modelProject } from './support/model-fixtures'
 
 // R-409: the right-panel layouts (book templates before), edited with the editor's layout tools.

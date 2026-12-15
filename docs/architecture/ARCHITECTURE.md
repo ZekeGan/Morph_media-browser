@@ -25,13 +25,15 @@ flowchart LR
   class FR,PS source
 ```
 
-行程邊界與模組：只有 main 碰檔案系統，每個模組的責任見下方「按問題找入口」。`shared/`（型別與純邏輯）由 renderer 與 main 共同引用。三層之間的引用方向由 `scripts/check-layers.mjs` 在提交前檢查（renderer 與 shared 不引用 main，shared 也不引用 renderer、Node、React）。renderer 的 `src/` 依功能分資料夾，名稱對應 [領域登錄表](../areas.json)（`browse/`、`panel/`、`editor/`、`media/`、`video/` 等；共用元件在 `common/`，全域樣式在 `styles/`，主題與語系在 `themes/`、`i18n/`）；功能專屬的 css 與元件放在同一資料夾，`App.tsx`、`main.tsx` 留在 `src/` 根目錄。
+資料夾（C-154）：所有 TypeScript 在 `src/`——`src/ui/` 畫面、`src/backend/` 後端（Electron 與 Tauri 兩版共用，不引用 Electron）、`src/shared/` 共用型別與純邏輯、`src/electron/` Electron 外殼；`rust/` 是 Tauri 外殼。建置結果與安裝檔在 `.output/`。
+
+行程邊界與模組：只有 main 碰檔案系統，每個模組的責任見下方「按問題找入口」。`src/shared/`（型別與純邏輯）由 renderer 與 main 共同引用。三層之間的引用方向由 `scripts/check-layers.mjs` 在提交前檢查（renderer 與 shared 不引用 main，shared 也不引用 renderer、Node、React）。renderer 的 `src/ui/` 依功能分資料夾，名稱對應 [領域登錄表](../areas.json)（`browse/`、`panel/`、`editor/`、`media/`、`video/` 等；共用元件在 `common/`，全域樣式在 `styles/`，主題與語系在 `themes/`、`i18n/`）；功能專屬的 css 與元件放在同一資料夾，`App.tsx`、`main.tsx` 留在 `src/ui/` 根目錄。
 
 ```mermaid
 flowchart TB
-  R["renderer · src/<br/>App · DesktopShell · BrowseWorkspace<br/>Editor · FolderPanel · Viewers"]
+  R["renderer · src/ui/<br/>App · DesktopShell · BrowseWorkspace<br/>Editor · FolderPanel · Viewers"]
   P["preload<br/>window.media · explorer · desktop"]
-  M["main · electron/<br/>Library · Explorer · game-detection · game-extras<br/>SearchIndex · WorkspaceStore · metadata"]
+  M["main · src/backend/<br/>Library · Explorer · game-detection · game-extras<br/>SearchIndex · WorkspaceStore · metadata"]
   subgraph S["Storage and outside"]
     direction LR
     Rec[("Portable records<br/>source of truth")]
@@ -53,18 +55,18 @@ flowchart TB
   classDef source fill:#FAEEDA,stroke:#854F0B,color:#633806
   class Rec source
 ```
-`src/main.tsx → PlaybackProvider → App → DesktopShell / BrowseWorkspace → window.media / explorer / desktop → preload → main → Library / Explorer / WorkspaceStore`
+`src/ui/main.tsx → PlaybackProvider → App → DesktopShell / BrowseWorkspace → window.media / explorer / desktop → preload → main → Library / Explorer / WorkspaceStore`
 
 Renderer 負責畫面、草稿與互動；preload 只暴露受控 API；main 驗證請求與呼叫來源、執行檔案及系統操作。保留 contextIsolation、sandbox、停用 nodeIntegration（Beta 例外：`-beta` 版本以 `--no-sandbox` 關閉 Chromium 的程序沙箱，避免防毒注入 DLL 讓頁面程序中止；contextIsolation、nodeIntegration 停用與沙箱模式的 preload 不變，1.0.0 起自動恢復，見 C-149）；不能讓 renderer 任意讀路徑、執行命令或繞過 main 的身分／邊界檢查。renderer 沒有直接的 IPC，只能呼叫 preload 暴露的固定函式；唯一由畫面帶入的檔案路徑是拖入字幕：preload 用 `webUtils.getPathForFile` 從使用者實際拖入的檔案取得路徑，renderer 只能交出 File，無法指定路徑字串。
 
-主程序與視窗無關的部分在 `electron/backend.ts` 的 `startBackend`；視窗外殼只提供 `NativeHost`（對話框、剪貼簿、開啟檔案、金鑰加密、影片縮圖、視窗事件）。Electron 版的外殼是 `electron/main.ts`。Tauri 版（`tauri-spike` 分支）把同一份 backend 跑在 Node 側車裡：
+主程序與視窗無關的部分在 `src/backend/backend.ts` 的 `startBackend`；視窗外殼只提供 `NativeHost`（對話框、剪貼簿、開啟檔案、金鑰加密、影片縮圖、視窗事件）。Electron 版的外殼是 `src/electron/main.ts`。Tauri 版（`tauri-spike` 分支）把同一份 backend 跑在 Node 側車裡：
 
 ```mermaid
 flowchart LR
-  R["renderer · src/<br/>(WebView2)"]
+  R["renderer · src/ui/<br/>(WebView2)"]
   A["adapter.js<br/>window.media · explorer · desktop"]
-  S["Node sidecar · tauri/sidecar<br/>startBackend"]
-  H["Rust shell · tauri/app<br/>window · dialogs · DPAPI · thumbnails"]
+  S["Node sidecar · src/backend/sidecar<br/>startBackend"]
+  H["Rust shell · rust<br/>window · dialogs · DPAPI · thumbnails"]
   R <--> A
   A <-->|"HTTP 127.0.0.1<br/>IPC token + Origin"| S
   A -->|"media address<br/>media token"| S
@@ -80,29 +82,29 @@ flowchart LR
 
 | 範圍 | 主要檔案／符號 | 責任 |
 | --- | --- | --- |
-| 啟動／IPC／協定／系統操作 | [main](../../electron/main.ts)、[userdata](../../electron/userdata.ts)、[preload](../../electron/preload.ts)；與外殼無關的啟動與分派在 [backend](../../electron/backend.ts)；Tauri 外殼在 [tauri/](../../tauri/README.md) | BrowserWindow、userData 啟動遷移、來源驗證、原生對話框、受控媒體串流 |
-| IPC 請求檢查與 library 分派 | [ipc-requests](../../electron/ipc-requests.ts)、[library-dispatch](../../electron/library-dispatch.ts) | 每個 IPC 入口先驗證呼叫來源，再檢查請求形狀（動作在允許清單、各欄位型別）；巢狀內容由寫入端驗證。library 請求在 library-dispatch 轉成 Library、備份與原生對話框呼叫，資料夾選擇以短期代號交給 renderer |
-| 專案與可攜記錄 | [library](../../electron/library.ts) `Library` | create/link/saveValues、身分、副本與復原；類別只保留協調與狀態，其餘函式在同層模組並由 `Library` 轉呼叫：[掃描與造訪](../../electron/library-scan.ts)、[欄位刪除](../../electron/library-field-removal.ts)、[專案移除](../../electron/library-removal.ts)、[清理與復原](../../electron/library-cleanup.ts)、[匯出](../../electron/library-export.ts)；移除與欄位刪除共用 [maintenance](../../electron/maintenance.ts) 的備份與回滾流程；[backup](../../electron/backup.ts) 管理備份資料夾 |
-| 原子檔案／路徑 | [files](../../electron/files.ts)、[hidden](../../electron/hidden.ts) | safePath/within、atomicJson、記錄備份／指紋、Windows 隱藏目錄 |
-| 媒體／縮圖／字幕／遊戲動作 | [explorer](../../electron/explorer.ts) `Explorer` | attributes、request 協調；其餘函式在同層模組並由 `Explorer` 轉呼叫：[請求分派](../../electron/explorer-dispatch.ts)、[內容列表](../../electron/explorer-content.ts)、[串流與縮圖](../../electron/explorer-stream.ts)、[閒置時預產縮圖](../../electron/thumbnail-warm.ts)（R-505，畫面閒置時由 `warmThumbnails` 請求開始、任何輸入即停）、[圖片縮圖解碼](../../electron/thumbnail-decode.ts)（R-518，sharp）、[外部資料與圖片網址](../../electron/explorer-source.ts)、[檔案總覽](../../electron/explorer-overview.ts)、[圖片網址](../../electron/image-url.ts)（對外連線經 [pinned-fetch](../../electron/pinned-fetch.ts)：在連線當下查 DNS 並拒絕私有位址，R-334）、[媒體檔案分類](../../electron/media-files.ts)；另有 content/overview/stream/thumbnail、目標綁定與執行、外部資料套用 |
-| 遊戲辨識 | [game-detection](../../electron/game-detection.ts) | 有限探測、證據與 ROOT 邊界 |
-| 遊戲附加功能 | [game-extras](../../electron/game-extras.ts) | Steam App ID、商店網址、依引擎推算存檔資料夾、附帶程式與說明書建議（R-305～R-310），全部唯讀；由 `Explorer` 的 gameExtras／gameAvailability（R-409，卡片上多個遊戲的附加按鈕可用性，一次最多 60 筆、不偵測引擎）／runExtra 等請求呼叫。直接啟動的 EXE 結束時，main 把遊玩時間寫進 `WorkspaceStore`（本機設定，不進可攜記錄） |
-| 搜尋索引 | [search-index](../../electron/search-index.ts) `SearchIndex` | Node SQLite、Unicode 子字串 grams、分頁；可重建，非資料來源 |
-| 本機 UI 設定 | [workspace](../../electron/workspace.ts) `WorkspaceStore` | 群組／排序／窗格／偏好，驗證、保存、尺寸正規化；settings-package／settings-file 處理允許清單、移轉預覽與備份復原 |
-| 外部來源 | [metadata](../../electron/metadata.ts) | [sources](../../shared/sources.ts) 分類註冊、metadata（E-Hentai、Steam）與 metadata-public（共用請求、主機檢查、封面）固定端點；[sources/](../../electron/sources/config.ts) 一站一個轉接器加共用來源設定；[metadata-common](../../electron/metadata-common.ts) 大小限制與錯誤分類、來源預覽與追溯 |
-| 契約與驗證 | [model](../../shared/model.ts)（R-369：只重新匯出 [modelTypes](../../shared/modelTypes.ts) 型別與上限、[modelValidation](../../shared/modelValidation.ts) 驗證、[modelCells](../../shared/modelCells.ts) 組件輔助）、[explorer](../../shared/explorer.ts)、[workspace](../../shared/workspace.ts) | 型別及寫入前的 runtime 驗證（validateProject、validateDetails 等）；IPC 入口的形狀檢查在 ipc-requests。修改 IPC 時型別、ipc-requests 與呼叫端一起改 |
-| 操作通知契約 | [notifications](../../shared/notifications.ts)、[Toasts](../../src/notices/Toasts.tsx) | main／Explorer 以完成數與問題數建立通知等級；App 接收 notice，例外明確標為 error；Toasts 負責標題、角色及收起時機。專案匯出、清理等操作的顯示文字由 main 組合；均屬瞬時回應，不改可攜 schema |
-| 共用純邏輯 | [browse](../../shared/browse.ts)、[layouts](../../shared/layouts.ts)、[fieldGroups](../../shared/fieldGroups.ts)、[cellLists](../../shared/cellLists.ts)、[images](../../shared/images.ts)、[query](../../shared/query.ts)、[subtitles](../../shared/subtitles.ts)、[reader](../../shared/reader.ts)、[gallery](../../shared/gallery.ts) | 模式／樹分支、方案、欄位群組、版面清單走訪（R-368：唯一列舉專案所有元件清單的地方，刪欄位、群組、型別轉換、驗證、搜尋索引都經它）、格式、查詢、字幕解析、閱讀分頁及適應尺寸、圖庫尺寸與可見範圍模型 |
-| 應用狀態／外框 | [App](../../src/App.tsx)、[DesktopShell](../../src/shell/DesktopShell.tsx)、[ProjectSettings](../../src/settings/ProjectSettings.tsx) | snapshot／草稿／保存、側欄、搜尋入口與視窗控制 |
-| 全域外觀／語言／圖示 | [ApplicationSettings](../../src/settings/ApplicationSettings.tsx)、[themes](../../src/themes/ThemeProvider.tsx)、[i18n](../../src/i18n/index.ts)、[icons](../../src/common/icons.tsx) | 主題／語言預覽與本機保存、共用 CSS 變數、介面翻譯；不改寫使用者資料 |
-| 瀏覽與設定 | [BrowseWorkspace](../../src/browse/BrowseWorkspace.tsx)（狀態與導覽）、[BrowseToolbar](../../src/browse/BrowseToolbar.tsx)（工具列）、[BrowsePanel](../../src/browse/BrowsePanel.tsx)（詳情面板）、[BrowseNav](../../src/browse/BrowseNav.tsx)（返回／前進與路徑）、[FolderCards](../../src/browse/FolderCards.tsx)（卡片格）、`useCardSettings`／`useTableColumns`（CARD 顯示設定保存、TABLE 欄位順序）、[TreeView](../../src/browse/TreeView.tsx)、[FolderPanel](../../src/panel/FolderPanel.tsx)（資料夾設定；網站匯入、欄位輸入、圖片分頁分別在 FolderSourceImport、FolderFieldInput、FolderImages） | 三模式、歷史、獨立右區、設定分頁；TREE 用 React Flow＋Dagre；排序在 `shared/browse.ts` 的 `sortRows` |
-| CELL／內容 | [Card](../../src/cells/Card.tsx)、[Editor](../../src/editor/Editor.tsx)（狀態與畫布）、[EditorPalette](../../src/editor/EditorPalette.tsx)（左側組件與欄位）、[EditorInspector](../../src/editor/EditorInspector.tsx)（右側組件設定）、[FolderContent](../../src/panel/FolderContent.tsx)（讀取資料夾內容、選頁）、[FolderPage](../../src/panel/FolderPage.tsx)（資料夾頁骨架與各頁的區塊表）、[GamePage](../../src/game/GamePage.tsx)（遊戲頁） | 共用編輯引擎、分開版面、各屬性內容；資料夾頁（遊戲、書籍、媒體）共用同一骨架，各頁只填區塊 |
-| 統一媒體／音訊 | [MediaBrowser](../../src/media/MediaBrowser.tsx)、[MediaViewer](../../src/media/MediaViewer.tsx)、[MediaQueue](../../src/media/MediaQueue.tsx)、[AudioViewer](../../src/media/AudioViewer.tsx) | 跨層 `overview`、來源身分、來源分組與圖片／文件單來源清單；舊四分類以共用媒體頁相容讀取，保留單檔預覽。main 的 `audio-cover` 透過 Explorer 與 music-metadata 讀取封面，播放器仍用 Video.js；影音由 [PlaybackProvider](../../src/media/Playback.tsx) 在 App 外持有唯一工作階段、跨專案佇列與大小視窗呈現。轉換僅增可選的 mediaSourceCategory，保留舊內容模板與原始分類恢復入口 |
-| 媒體／搜尋／通知 | [Gallery](../../src/gallery/Gallery.tsx)、[Reader](../../src/reader/Reader.tsx)、[VideoViewer](../../src/video/VideoViewer.tsx)、[SearchDialog](../../src/search/SearchDialog.tsx)、[Toasts](../../src/notices/Toasts.tsx) | 相簿／閱讀器、Video.js、查詢 UI、右下通知；漫畫與小說閱讀器共用的按鍵／滾輪掛載在 [readerInput](../../src/common/readerInput.ts) |
-| 影片控制與本機音量 | [VideoControls](../../src/video/VideoControls.tsx)、[useVideoAudio](../../src/media/useVideoAudio.ts) | native video 操作、控制列、可選接續；本機音量經 WorkspaceStore 保存。main 的 `window:state` 另發布可見／最小化狀態，供播放器暫停與取消倒數 |
-| 影片字幕設定畫面 | [VideoSubtitleSettings](../../src/video/VideoSubtitleSettings.tsx) | 控制列內受控字幕群組、來源選擇、外觀／時間／編碼欄位；狀態、讀取／解析／保存由 VideoViewer 管理，選單留在播放器容器內 |
-| 檔案總覽／文件 | [FileOverview](../../src/files/FileOverview.tsx)、[DocumentViewer](../../src/documents/DocumentViewer.tsx)、[archive](../../electron/archive.ts)、[archive-foreign](../../electron/archive-foreign.ts) | 已納管來源分頁／虛擬列、來源身分與生命週期；ZIP 受限直接讀取、RAR／7z 以自行編譯的 libarchive WebAssembly（`electron/vendor/libarchive.mjs`）在記憶體內唯讀解出單張圖片、PDF 內建 viewer，原文件唯讀 |
-| 影片／字幕樣式 | [video-player.css](../../src/video/video-player.css) | 播放區、字幕、檔案列、控制列、設定與響應式規則集中於此；main.tsx 在共用 style.css 後、themes.css 前固定載入，主題仍持有色票及共用圓角覆蓋。播放器 JS 維持延遲載入 |
+| 啟動／IPC／協定／系統操作 | [main](../../src/electron/main.ts)、[userdata](../../src/backend/userdata.ts)、[preload](../../src/electron/preload.ts)；與外殼無關的啟動與分派在 [backend](../../src/backend/backend.ts)；Tauri 外殼在 [tauri/](../../rust/README.md) | BrowserWindow、userData 啟動遷移、來源驗證、原生對話框、受控媒體串流 |
+| IPC 請求檢查與 library 分派 | [ipc-requests](../../src/backend/ipc-requests.ts)、[library-dispatch](../../src/backend/library-dispatch.ts) | 每個 IPC 入口先驗證呼叫來源，再檢查請求形狀（動作在允許清單、各欄位型別）；巢狀內容由寫入端驗證。library 請求在 library-dispatch 轉成 Library、備份與原生對話框呼叫，資料夾選擇以短期代號交給 renderer |
+| 專案與可攜記錄 | [library](../../src/backend/library.ts) `Library` | create/link/saveValues、身分、副本與復原；類別只保留協調與狀態，其餘函式在同層模組並由 `Library` 轉呼叫：[掃描與造訪](../../src/backend/library-scan.ts)、[欄位刪除](../../src/backend/library-field-removal.ts)、[專案移除](../../src/backend/library-removal.ts)、[清理與復原](../../src/backend/library-cleanup.ts)、[匯出](../../src/backend/library-export.ts)；移除與欄位刪除共用 [maintenance](../../src/backend/maintenance.ts) 的備份與回滾流程；[backup](../../src/backend/backup.ts) 管理備份資料夾 |
+| 原子檔案／路徑 | [files](../../src/backend/files.ts)、[hidden](../../src/backend/hidden.ts) | safePath/within、atomicJson、記錄備份／指紋、Windows 隱藏目錄 |
+| 媒體／縮圖／字幕／遊戲動作 | [explorer](../../src/backend/explorer.ts) `Explorer` | attributes、request 協調；其餘函式在同層模組並由 `Explorer` 轉呼叫：[請求分派](../../src/backend/explorer-dispatch.ts)、[內容列表](../../src/backend/explorer-content.ts)、[串流與縮圖](../../src/backend/explorer-stream.ts)、[閒置時預產縮圖](../../src/backend/thumbnail-warm.ts)（R-505，畫面閒置時由 `warmThumbnails` 請求開始、任何輸入即停）、[圖片縮圖解碼](../../src/backend/thumbnail-decode.ts)（R-518，sharp）、[外部資料與圖片網址](../../src/backend/explorer-source.ts)、[檔案總覽](../../src/backend/explorer-overview.ts)、[圖片網址](../../src/backend/image-url.ts)（對外連線經 [pinned-fetch](../../src/backend/pinned-fetch.ts)：在連線當下查 DNS 並拒絕私有位址，R-334）、[媒體檔案分類](../../src/backend/media-files.ts)；另有 content/overview/stream/thumbnail、目標綁定與執行、外部資料套用 |
+| 遊戲辨識 | [game-detection](../../src/backend/game-detection.ts) | 有限探測、證據與 ROOT 邊界 |
+| 遊戲附加功能 | [game-extras](../../src/backend/game-extras.ts) | Steam App ID、商店網址、依引擎推算存檔資料夾、附帶程式與說明書建議（R-305～R-310），全部唯讀；由 `Explorer` 的 gameExtras／gameAvailability（R-409，卡片上多個遊戲的附加按鈕可用性，一次最多 60 筆、不偵測引擎）／runExtra 等請求呼叫。直接啟動的 EXE 結束時，main 把遊玩時間寫進 `WorkspaceStore`（本機設定，不進可攜記錄） |
+| 搜尋索引 | [search-index](../../src/backend/search-index.ts) `SearchIndex` | Node SQLite、Unicode 子字串 grams、分頁；可重建，非資料來源 |
+| 本機 UI 設定 | [workspace](../../src/backend/workspace.ts) `WorkspaceStore` | 群組／排序／窗格／偏好，驗證、保存、尺寸正規化；settings-package／settings-file 處理允許清單、移轉預覽與備份復原 |
+| 外部來源 | [metadata](../../src/backend/metadata.ts) | [sources](../../src/shared/sources.ts) 分類註冊、metadata（E-Hentai、Steam）與 metadata-public（共用請求、主機檢查、封面）固定端點；[sources/](../../src/backend/sources/config.ts) 一站一個轉接器加共用來源設定；[metadata-common](../../src/backend/metadata-common.ts) 大小限制與錯誤分類、來源預覽與追溯 |
+| 契約與驗證 | [model](../../src/shared/model.ts)（R-369：只重新匯出 [modelTypes](../../src/shared/modelTypes.ts) 型別與上限、[modelValidation](../../src/shared/modelValidation.ts) 驗證、[modelCells](../../src/shared/modelCells.ts) 組件輔助）、[explorer](../../src/shared/explorer.ts)、[workspace](../../src/shared/workspace.ts) | 型別及寫入前的 runtime 驗證（validateProject、validateDetails 等）；IPC 入口的形狀檢查在 ipc-requests。修改 IPC 時型別、ipc-requests 與呼叫端一起改 |
+| 操作通知契約 | [notifications](../../src/shared/notifications.ts)、[Toasts](../../src/ui/notices/Toasts.tsx) | main／Explorer 以完成數與問題數建立通知等級；App 接收 notice，例外明確標為 error；Toasts 負責標題、角色及收起時機。專案匯出、清理等操作的顯示文字由 main 組合；均屬瞬時回應，不改可攜 schema |
+| 共用純邏輯 | [browse](../../src/shared/browse.ts)、[layouts](../../src/shared/layouts.ts)、[fieldGroups](../../src/shared/fieldGroups.ts)、[cellLists](../../src/shared/cellLists.ts)、[images](../../src/shared/images.ts)、[query](../../src/shared/query.ts)、[subtitles](../../src/shared/subtitles.ts)、[reader](../../src/shared/reader.ts)、[gallery](../../src/shared/gallery.ts) | 模式／樹分支、方案、欄位群組、版面清單走訪（R-368：唯一列舉專案所有元件清單的地方，刪欄位、群組、型別轉換、驗證、搜尋索引都經它）、格式、查詢、字幕解析、閱讀分頁及適應尺寸、圖庫尺寸與可見範圍模型 |
+| 應用狀態／外框 | [App](../../src/ui/App.tsx)、[DesktopShell](../../src/ui/shell/DesktopShell.tsx)、[ProjectSettings](../../src/ui/settings/ProjectSettings.tsx) | snapshot／草稿／保存、側欄、搜尋入口與視窗控制 |
+| 全域外觀／語言／圖示 | [ApplicationSettings](../../src/ui/settings/ApplicationSettings.tsx)、[themes](../../src/ui/themes/ThemeProvider.tsx)、[i18n](../../src/ui/i18n/index.ts)、[icons](../../src/ui/common/icons.tsx) | 主題／語言預覽與本機保存、共用 CSS 變數、介面翻譯；不改寫使用者資料 |
+| 瀏覽與設定 | [BrowseWorkspace](../../src/ui/browse/BrowseWorkspace.tsx)（狀態與導覽）、[BrowseToolbar](../../src/ui/browse/BrowseToolbar.tsx)（工具列）、[BrowsePanel](../../src/ui/browse/BrowsePanel.tsx)（詳情面板）、[BrowseNav](../../src/ui/browse/BrowseNav.tsx)（返回／前進與路徑）、[FolderCards](../../src/ui/browse/FolderCards.tsx)（卡片格）、`useCardSettings`／`useTableColumns`（CARD 顯示設定保存、TABLE 欄位順序）、[TreeView](../../src/ui/browse/TreeView.tsx)、[FolderPanel](../../src/ui/panel/FolderPanel.tsx)（資料夾設定；網站匯入、欄位輸入、圖片分頁分別在 FolderSourceImport、FolderFieldInput、FolderImages） | 三模式、歷史、獨立右區、設定分頁；TREE 用 React Flow＋Dagre；排序在 `src/shared/browse.ts` 的 `sortRows` |
+| CELL／內容 | [Card](../../src/ui/cells/Card.tsx)、[Editor](../../src/ui/editor/Editor.tsx)（狀態與畫布）、[EditorPalette](../../src/ui/editor/EditorPalette.tsx)（左側組件與欄位）、[EditorInspector](../../src/ui/editor/EditorInspector.tsx)（右側組件設定）、[FolderContent](../../src/ui/panel/FolderContent.tsx)（讀取資料夾內容、選頁）、[FolderPage](../../src/ui/panel/FolderPage.tsx)（資料夾頁骨架與各頁的區塊表）、[GamePage](../../src/ui/game/GamePage.tsx)（遊戲頁） | 共用編輯引擎、分開版面、各屬性內容；資料夾頁（遊戲、書籍、媒體）共用同一骨架，各頁只填區塊 |
+| 統一媒體／音訊 | [MediaBrowser](../../src/ui/media/MediaBrowser.tsx)、[MediaViewer](../../src/ui/media/MediaViewer.tsx)、[MediaQueue](../../src/ui/media/MediaQueue.tsx)、[AudioViewer](../../src/ui/media/AudioViewer.tsx) | 跨層 `overview`、來源身分、來源分組與圖片／文件單來源清單；舊四分類以共用媒體頁相容讀取，保留單檔預覽。main 的 `audio-cover` 透過 Explorer 與 music-metadata 讀取封面，播放器仍用 Video.js；影音由 [PlaybackProvider](../../src/ui/media/Playback.tsx) 在 App 外持有唯一工作階段、跨專案佇列與大小視窗呈現。轉換僅增可選的 mediaSourceCategory，保留舊內容模板與原始分類恢復入口 |
+| 媒體／搜尋／通知 | [Gallery](../../src/ui/gallery/Gallery.tsx)、[Reader](../../src/ui/reader/Reader.tsx)、[VideoViewer](../../src/ui/video/VideoViewer.tsx)、[SearchDialog](../../src/ui/search/SearchDialog.tsx)、[Toasts](../../src/ui/notices/Toasts.tsx) | 相簿／閱讀器、Video.js、查詢 UI、右下通知；漫畫與小說閱讀器共用的按鍵／滾輪掛載在 [readerInput](../../src/ui/common/readerInput.ts) |
+| 影片控制與本機音量 | [VideoControls](../../src/ui/video/VideoControls.tsx)、[useVideoAudio](../../src/ui/media/useVideoAudio.ts) | native video 操作、控制列、可選接續；本機音量經 WorkspaceStore 保存。main 的 `window:state` 另發布可見／最小化狀態，供播放器暫停與取消倒數 |
+| 影片字幕設定畫面 | [VideoSubtitleSettings](../../src/ui/video/VideoSubtitleSettings.tsx) | 控制列內受控字幕群組、來源選擇、外觀／時間／編碼欄位；狀態、讀取／解析／保存由 VideoViewer 管理，選單留在播放器容器內 |
+| 檔案總覽／文件 | [FileOverview](../../src/ui/files/FileOverview.tsx)、[DocumentViewer](../../src/ui/documents/DocumentViewer.tsx)、[archive](../../src/backend/archive.ts)、[archive-foreign](../../src/backend/archive-foreign.ts) | 已納管來源分頁／虛擬列、來源身分與生命週期；ZIP 受限直接讀取、RAR／7z 以自行編譯的 libarchive WebAssembly（`src/backend/vendor/libarchive.mjs`）在記憶體內唯讀解出單張圖片、PDF 內建 viewer，原文件唯讀 |
+| 影片／字幕樣式 | [video-player.css](../../src/ui/video/video-player.css) | 播放區、字幕、檔案列、控制列、設定與響應式規則集中於此；main.tsx 在共用 style.css 後、themes.css 前固定載入，主題仍持有色票及共用圓角覆蓋。播放器 JS 維持延遲載入 |
 
 先 `rg -n "符號" 相關目錄`，再讀函式及呼叫端；不為定位一個問題全讀以上檔案。
 

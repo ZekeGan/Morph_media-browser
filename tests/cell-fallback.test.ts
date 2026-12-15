@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { columnValue, fallbackColumns, sortRows } from '../shared/browse'
-import { cellField, isFilled } from '../shared/cells'
-import { addCommonFields, extremePreviewRow, rowCells, samplePreviewRow } from '../shared/layouts'
+import { columnValue, fallbackColumns, sortRows } from '../src/shared/browse'
+import { cellField, isFilled } from '../src/shared/cells'
+import {
+  addCommonFields,
+  extremePreviewRow,
+  rowCells,
+  samplePreviewRow,
+} from '../src/shared/layouts'
 import {
   type Cell,
   cellsWithoutField,
@@ -11,9 +16,9 @@ import {
   type FolderRow,
   type Project,
   validateProject,
-} from '../shared/model'
+} from '../src/shared/model'
 
-import { fieldSource, fieldSourceGroups, rowFieldAttributes } from '../src/editor/fieldSources'
+import { fieldSource, fieldSourceGroups, rowFieldAttributes } from '../src/ui/editor/fieldSources'
 import { modelProject } from './support/model-fixtures'
 
 const row = (values: Record<string, unknown>): FolderRow =>

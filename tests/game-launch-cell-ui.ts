@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import type { Cell } from '../shared/model'
+import type { Cell } from '../src/shared/model'
 
-import { ensureFolder, folderFile, readFolder } from '../electron/files'
-import { Library } from '../electron/library'
+import { ensureFolder, folderFile, readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openLayoutEditor, removeTestRoot, reportFailure } from './support/app'
 
 // The "launch game" cell: disabled until the folder has a bound launch file, enabled afterwards. Never clicked here.

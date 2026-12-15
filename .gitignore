@@ -11,8 +11,7 @@
 
 # next.js
 /.next/
-/out/
-/dist-electron/
+/.output/
 
 # production
 # /build holds the app icons (build/icon.ico, build/icon.png); they are source assets and stay tracked
@@ -45,9 +44,6 @@ next-env.d.ts
 
 # graphify (rebuildable code graph)
 graphify-out/
-
-# packaged builds
-/release
 
 # Saved store pages used only to write source adapters; never committed.
 samples/

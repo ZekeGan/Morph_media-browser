@@ -1,14 +1,14 @@
 name: libarchive wasm
 
 # R-620: builds M:orph's own libarchive WebAssembly (scripts/libarchive-wasm/build.sh) from pinned, checksummed sources.
-# Runs by hand or when the build files or the committed electron/vendor/libarchive.mjs change. The result is uploaded
+# Runs by hand or when the build files or the committed src/backend/vendor/libarchive.mjs change. The result is uploaded
 # as an artifact for a person to commit (the app's build itself needs no emscripten), and the job fails while the
 # committed file differs from what the scripts build: a script change shows red until its new build is committed.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [scripts/libarchive-wasm/**, electron/vendor/libarchive.mjs, .github/workflows/libarchive-wasm.yml]
+    paths: [scripts/libarchive-wasm/**, src/backend/vendor/libarchive.mjs, .github/workflows/libarchive-wasm.yml]
 
 permissions:
   contents: read
@@ -20,13 +20,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: bash scripts/libarchive-wasm/build.sh
-      - run: sha256sum electron/vendor/libarchive.mjs
+      - run: sha256sum src/backend/vendor/libarchive.mjs
       - name: Compare with the committed build
         if: always()
-        run: test -z "$(git -c safe.directory='*' status --porcelain -- electron/vendor/libarchive.mjs)"
+        run: test -z "$(git -c safe.directory='*' status --porcelain -- src/backend/vendor/libarchive.mjs)"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: libarchive-wasm
-          path: electron/vendor/libarchive.mjs
+          path: src/backend/vendor/libarchive.mjs
           retention-days: 14

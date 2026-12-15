@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Library } from '../electron/library'
+import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
 
 // R-399, R-622: a Markdown file opens as a document (not in the novel reader) typeset (headings, lists, tables, code),

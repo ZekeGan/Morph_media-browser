@@ -6,12 +6,12 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { Locator, Page } from 'playwright-core'
 
-import type { Cell } from '../../shared/model'
-import type { ThemeId } from '../../shared/themes'
+import type { Cell } from '../../src/shared/model'
+import type { ThemeId } from '../../src/shared/themes'
 
-import { readFolder, saveFolder } from '../../electron/files'
-import { Library } from '../../electron/library'
-import { WorkspaceStore } from '../../electron/workspace'
+import { readFolder, saveFolder } from '../../src/backend/files'
+import { Library } from '../../src/backend/library'
+import { WorkspaceStore } from '../../src/backend/workspace'
 import { closeApp, launchApp, removeTestRoot } from './app'
 import { buildDemoLibrary, demoDetails } from './demo-data'
 

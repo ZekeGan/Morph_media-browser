@@ -5,12 +5,12 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { _electron as electron } from 'playwright-core'
 
-import type { LocaleId } from '../shared/locales'
-import { nativeText } from '../shared/native-messages'
+import type { LocaleId } from '../src/shared/locales'
+import { nativeText } from '../src/shared/native-messages'
 
-import { folderFile } from '../electron/files'
-import { Library } from '../electron/library'
-import { catalog } from '../src/i18n/catalog'
+import { folderFile } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { catalog } from '../src/ui/i18n/catalog'
 import { closeApp } from './support/app'
 
 // R-474: the fields that differ between two records, as "path: before → after".

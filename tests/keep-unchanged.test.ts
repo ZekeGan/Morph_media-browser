@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { keepUnchanged, sameData } from '../src/common/keepUnchanged'
+import { keepUnchanged, sameData } from '../src/ui/common/keepUnchanged'
 
 test('R-501: equal data is the same, any difference is not', () => {
   assert.ok(sameData({ a: [1, { b: 'x' }], c: null }, { c: null, a: [1, { b: 'x' }] }))

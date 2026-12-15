@@ -4,8 +4,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
-import { readFolder } from '../electron/files'
-import { Library } from '../electron/library'
+import { readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
 
 // R-256: webtoon mode. Tall pages suggest it once; it shows one gapless column whose width the toolbar slider and

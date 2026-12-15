@@ -3,10 +3,10 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { textAsDate, unifyTarget } from '../shared/unifyDates'
+import { textAsDate, unifyTarget } from '../src/shared/unifyDates'
 
-import { folderFile, readFolder } from '../electron/files'
-import { Library } from '../electron/library'
+import { folderFile, readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 
 test('R-364: text is read as the field date type; only text next to one date type is unified', () => {
   assert.equal(textAsDate('2026-07-20T00:38:17', 'datetime'), '2026-07-20T00:38:17')

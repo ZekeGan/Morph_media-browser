@@ -3,15 +3,15 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import type { EmbeddedSubtitleInfo } from '../shared/explorer'
-import { validateDetails } from '../shared/modelValidation'
-import { chooseSubtitleTrack, trackPreference } from '../shared/subtitleTrack'
-import { externalPlayerArgs, externalPlayerKind } from '../shared/videoPlayer'
+import type { EmbeddedSubtitleInfo } from '../src/shared/explorer'
+import { validateDetails } from '../src/shared/modelValidation'
+import { chooseSubtitleTrack, trackPreference } from '../src/shared/subtitleTrack'
+import { externalPlayerArgs, externalPlayerKind } from '../src/shared/videoPlayer'
 
-import { type DesktopOperations, Explorer } from '../electron/explorer'
-import { readFolder } from '../electron/files'
-import { isExplorerRequest } from '../electron/ipc-requests'
-import { Library } from '../electron/library'
+import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import { readFolder } from '../src/backend/files'
+import { isExplorerRequest } from '../src/backend/ipc-requests'
+import { Library } from '../src/backend/library'
 
 const track = (
   number: number,

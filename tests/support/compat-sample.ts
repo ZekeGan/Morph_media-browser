@@ -4,9 +4,9 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Explorer } from '../../electron/explorer'
-import { Library } from '../../electron/library'
-import { WorkspaceStore } from '../../electron/workspace'
+import { Explorer } from '../../src/backend/explorer'
+import { Library } from '../../src/backend/library'
+import { WorkspaceStore } from '../../src/backend/workspace'
 
 // Absolute paths in the sample are stored as this placeholder and filled in where the copy lands.
 export const SHELF = '__COMPAT_SHELF__'

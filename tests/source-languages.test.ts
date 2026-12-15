@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { metadata } from '../electron/metadata'
-import { pickByLanguage, pickFromMap, tmdbLanguage } from '../electron/sources/language'
-import { VN_FIRST_WORK } from '../electron/sources/vndb'
+import { metadata } from '../src/backend/metadata'
+import { pickByLanguage, pickFromMap, tmdbLanguage } from '../src/backend/sources/language'
+import { VN_FIRST_WORK } from '../src/backend/sources/vndb'
 import { tinyPng } from './support/archive-fixture'
 
 // R-381 / R-393: external sources by preferred language, VNDB releases, MusicBrainz albums and covers. Every request

@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { chromiumCipher } from '../tauri/sidecar/safe-storage'
+import { chromiumCipher } from '../src/backend/sidecar/safe-storage'
 
 // DPAPI itself needs the Tauri host; here it only marks the bytes, so the file handling can be checked.
 const dpapi = async (data: Buffer, protect: boolean) => {

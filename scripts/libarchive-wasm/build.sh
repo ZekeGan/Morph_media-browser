@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R-620: builds electron/vendor/libarchive.mjs, M:orph's own WebAssembly build of libarchive for reading CBR (RAR) and
+# R-620: builds src/backend/vendor/libarchive.mjs, M:orph's own WebAssembly build of libarchive for reading CBR (RAR) and
 # CB7 (7z), from pinned, checksummed sources. Runs in the emscripten/emsdk container (see
 # .github/workflows/libarchive-wasm.yml); the result is committed, so building the app needs no emscripten.
 # Modelled on libarchive.js (lib/tools in nika-begiashvili/libarchivejs): emscripten's zlib and bzip2 ports, xz built
@@ -50,10 +50,10 @@ emmake make install
 
 functions=_malloc,_free,_morph_open,_morph_next,_morph_status,_morph_error,_morph_format,_morph_read,_morph_close
 functions=$functions,_morph_entry_name,_morph_entry_size,_morph_entry_kind,_morph_entry_encrypted,_morph_version
-mkdir -p "$root/electron/vendor"
+mkdir -p "$root/src/backend/vendor"
 emcc -O2 "$here/morph_archive.c" -I"$prefix/include" "$prefix/lib/libarchive.a" "$prefix/lib/liblzma.a" $ports \
   -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createLibarchive -sENVIRONMENT=node -sSINGLE_FILE=1 \
   -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2GB -sEXPORTED_FUNCTIONS="$functions" \
   -sEXPORTED_RUNTIME_METHODS=cwrap,UTF8ToString,HEAPU8 -sINCOMING_MODULE_JS_API=print,printErr \
-  -o "$root/electron/vendor/libarchive.mjs"
-node -e "import('$root/electron/vendor/libarchive.mjs').then(async (m) => { const lib = await m.default(); console.log(lib.UTF8ToString(lib._morph_version())) })"
+  -o "$root/src/backend/vendor/libarchive.mjs"
+node -e "import('$root/src/backend/vendor/libarchive.mjs').then(async (m) => { const lib = await m.default(); console.log(lib.UTF8ToString(lib._morph_version())) })"

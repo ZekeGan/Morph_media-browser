@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Library } from '../electron/library'
+import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openLayoutConfig, removeTestRoot, reportFailure } from './support/app'
 
 const base = path.resolve('.test-output')

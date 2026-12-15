@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { keySites } from '../shared/keys'
+import { keySites } from '../src/shared/keys'
 
-import { Library } from '../electron/library'
+import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
 
 // R-285: the website keys tab lists every keyed site, and pasting a keyed site's address in the import panel says a

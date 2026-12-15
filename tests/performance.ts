@@ -4,11 +4,11 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { performance } from 'node:perf_hooks'
 
-import type { Snapshot } from '../shared/model'
-import { filterRows, sortRows } from '../shared/search'
+import type { Snapshot } from '../src/shared/model'
+import { filterRows, sortRows } from '../src/shared/search'
 
-import { type DesktopOperations, Explorer } from '../electron/explorer'
-import { Library } from '../electron/library'
+import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import { Library } from '../src/backend/library'
 
 async function measure(operation: () => unknown | Promise<unknown>, count = 24) {
   for (let i = 0; i < 3; i++) await operation()

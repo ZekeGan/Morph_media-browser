@@ -3,13 +3,13 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { browserRows, folderBreadcrumbs, maxBrowseDepth } from '../shared/browse'
-import { editorFields, saveCardPreset } from '../shared/layouts'
-import { DATA_DIR, validateProject } from '../shared/model'
+import { browserRows, folderBreadcrumbs, maxBrowseDepth } from '../src/shared/browse'
+import { editorFields, saveCardPreset } from '../src/shared/layouts'
+import { DATA_DIR, validateProject } from '../src/shared/model'
 
-import { ensureFolder, exists, folderFile, projectFile } from '../electron/files'
-import { Library } from '../electron/library'
-import { WorkspaceStore } from '../electron/workspace'
+import { ensureFolder, exists, folderFile, projectFile } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { WorkspaceStore } from '../src/backend/workspace'
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
   const base = path.resolve('.test-output')

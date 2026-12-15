@@ -15,7 +15,7 @@
 | `pnpm format`／`pnpm format:check` | Prettier（設定見 prettier.config.cjs）；只涵蓋 src、shared、electron、tests、scripts 的 ts／tsx／mjs，不含 CSS、JSON 與文件。提交前跑 format:check |
 | `pnpm lint`／`pnpm lint:fix` | ESLint（設定見 eslint.config.mjs）；檢查單一宣告、多行大括號、重複 import、import 分組排序與區塊空行，涵蓋 src、shared、electron、tests、scripts；pre-commit 檢查暫存檔（改到設定檔時跑全站），CI 每次跑全站 |
 | `pnpm test:workspace` | 現行完整 Electron UI：`tests/workspace-ui.ts`；runner 會自動確保建置為最新 |
-| `pnpm dist`／`pnpm dist:dir` | 先 build，再用 electron-builder 產生 `release/morph <版本>/` 內的安裝程式（每個版本一個資料夾，舊版保留）與免安裝版（`dist:dir` 只產生未封裝資料夾）；設定在 package.json 的 `build`，圖示在 `build/`，未簽章 |
+| `pnpm dist`／`pnpm dist:dir` | 先 build，再用 electron-builder 產生 `.output/release/morph <版本>/` 內的安裝程式（每個版本一個資料夾，舊版保留）與免安裝版（`dist:dir` 只產生未封裝資料夾）；設定在 package.json 的 `build`，圖示在 `build/`，未簽章 |
 | `pnpm test:ui:all`／`:smoke`／`:changed` | 依序執行 `tests/*-ui.ts` 並計時；`:smoke` 為核心 6 項（約 1～2 分鐘），`:changed` 依改動檔（對比 origin/main 與工作樹）對應測試，對應表沒涵蓋的檔案會列出並改跑 smoke，也可加檔名片段如 `pnpm test:ui:all video`；任一失敗會自動重跑一次，第二次才過的標為 FLAKY（拖放類測試怕滑鼠干擾，跑測試時請勿操作滑鼠）；重跑仍失敗才非零結束；單一測試超過 4 分鐘（`UI_TEST_TIMEOUT` 秒數可改）視為卡住，標 TIMEOUT 並停掉其 Electron，不重跑。對應來自 [領域登錄表](../areas.json)。GitHub Actions（`.github/workflows/ci.yml`，Windows）推送時跑 typecheck、lint、format:check 與 `pnpm test`，不跑 UI 測試。提交前由 `.githooks/pre-commit` 自動跑型別檢查、格式檢查、ESLint 檢查、UI 測試名稱檢查（`scripts/check-ui-names.mjs`：測試找的按鈕／文字須仍存在於程式或語系檔）、領域登錄表檢查（`node scripts/areas.mjs check`：每個原始檔都屬於某個領域）與所提交 Markdown 的連結檢查（`pnpm install` 會啟用）；CI 另有不阻擋合併的 UI smoke 工作。UI runner 啟動時會先印出 out/ 建置時間，並在 out/ 缺少或比 src／shared／electron／建置設定舊時自動先跑 `pnpm build`；也會先停掉上次測試遺留的 Electron 行程（只限 Playwright 啟動、命令列帶 `--remote-debugging-port=0` 的本專案 Electron 與其子行程；`pnpm dev` 開的視窗不受影響，可以邊開 dev 邊跑測試，R-456）；測試時應用程式視窗預設全透明、可點穿、不取得焦點也不進工作列（要看畫面設 `MEDIA_VIEWER_TEST_VISIBLE=1`（半透明、可點穿、不搶焦點））；原生訊息方塊（如「放棄未保存的變更」）由 `tests/support/app.ts` 的 `launchApp` 自動回答，`closeApp` 關閉時略過未保存提示，所有 UI 測試都用 `closeApp` 結束；要驗證提示本身的測試自行替換 stub；全數通過時會刪除該次在 `.test-output` 新增的產物（失敗時保留供檢查）；`pnpm clean:test` 清除過期產物並保留 `fixtures` |
 | `pnpm shot <類型>` | `tests/support/shot.ts`：以內建範例資料（game／manga／album／other）開專案並截圖，可設 `--width`、`--height`、`--mode`、`--child`、`--settings`、`--out`；輸出於 `.test-output/shot/`，執行完自動清除暫存資料 |
 | `pnpm detect <資料夾…> [--children]` | `tests/support/detect.ts`：唯讀執行遊戲引擎偵測並印出引擎與證據；`--children` 逐一檢查子資料夾（一整個遊戲資料夾）。不寫入、不建記錄、不啟動任何程式 |
@@ -28,7 +28,7 @@
 | `pnpm status`（`--short`） | 依 [需求清單](../WORK_ITEMS.md) 印出每次回覆結尾的狀態區塊 |
 | `pnpm stale` | 收尾時點名可能過時的內容：領域登錄表缺漏、程式在「最後確認」之後改過的規格卡、文件提到不存在的檔案、沒有程式使用的語系文字、清單殘留的完成項目、規格裡的「待實作」與過大的規格；只提示不阻擋（`--strict` 才失敗） |
 | `node scripts/areas.mjs check／readme／which <檔案>` | 領域登錄表：檢查涵蓋、重產 [README](../README.md) 定位表、查某個檔案屬於哪個領域與該跑哪些 UI 測試 |
-| `node scripts/check-layers.mjs` | 分層引用檢查：`src/` 不得引用 `electron/`、Electron 或 Node 內建模組，`shared/` 不得引用 `src/`、`electron/`、Electron、Node、React 或 Mantine，`electron/` 不得引用 `src/`；`import type` 不受限。pre-commit 自動執行 |
+| `node scripts/check-layers.mjs` | 分層引用檢查：`src/ui/` 不得引用 `src/backend/`、Electron 或 Node 內建模組，`src/shared/` 不得引用 `src/ui/`、`src/backend/`、Electron、Node、React 或 Mantine，`src/backend/` 不得引用 `src/ui/`；`import type` 不受限。pre-commit 自動執行 |
 | `pnpm shot:docs [名稱…]` | `tests/support/docs-shots.ts`：用 `demo-data.ts` 產生的自製示範收藏（自製封面、虛構標題）重拍文件截圖，寫入 `docs/images/`；需先 `pnpm build`，示範資料建在磁碟根目錄的 `Morph-Demo` 並於結束時刪除 |
 
 不要臆造 lint／舊 UI script；需新命令先查 package.json。未改依賴且環境可用，不例行安裝或更新套件。
@@ -70,7 +70,7 @@
 
 每次發行必做，文案契約由 [UI_RULES](../specs/UI_RULES.md#文案與語系一致性) 持有。一般開發先局部同步；發行前以版本相對上次發行的完整改動為範圍核對，另補既有未受檢查覆蓋的介面，不只看最後一次 commit。
 
-1. 自動檢查（每次提交都跑）：`appearance.test.ts` 確認每個經過 tr() 的字串有五語系且佔位符一致（遞迴掃 src）；`scripts/check-i18n.mjs` 擋下畫面上不經 tr() 的中文，以及主程序新增、沒有翻譯鍵的訊息（主程序訊息以整句比對翻譯；帶數值的句子用 `shared/message.ts` 的 `fmt('…{0}…', 值)` 送出，畫面翻譯整句後再填值，紀錄與測試用 `plainMessage()` 取回繁中原句）；`pnpm stale` 點名沒有程式使用的翻譯。主程序既有缺口列在 `scripts/i18n-baseline.json`，翻譯或移除後用 `--update-baseline` 更新，只能變少。同一支檢查也擋下用到禁用詞（`scripts/text-rules.mjs`，見 [UI_RULES](../specs/UI_RULES.md#介面文字)）的新句子；既有的在 `scripts/wording-baseline.json`，改好後用 `--update-wording` 更新，只能變少。
+1. 自動檢查（每次提交都跑）：`appearance.test.ts` 確認每個經過 tr() 的字串有五語系且佔位符一致（遞迴掃 src/ui）；`scripts/check-i18n.mjs` 擋下畫面上不經 tr() 的中文，以及主程序新增、沒有翻譯鍵的訊息（主程序訊息以整句比對翻譯；帶數值的句子用 `src/shared/message.ts` 的 `fmt('…{0}…', 值)` 送出，畫面翻譯整句後再填值，紀錄與測試用 `plainMessage()` 取回繁中原句）；`pnpm stale` 點名沒有程式使用的翻譯。主程序既有缺口列在 `scripts/i18n-baseline.json`，翻譯或移除後用 `--update-baseline` 更新，只能變少。同一支檢查也擋下用到禁用詞（`scripts/text-rules.mjs`，見 [UI_RULES](../specs/UI_RULES.md#介面文字)）的新句子；既有的在 `scripts/wording-baseline.json`，改好後用 `--update-wording` 更新，只能變少。
 2. 發行時人工抽查：用英文與日文截本版新增／改動的畫面，看截斷、換行、殘留中文與 Tooltip；資料名稱與使用者內容不得被翻譯。用受控資料，不操作實際收藏。
 3. 收尾只在 WORK_ITEMS 保留未解差距與必要證據入口，不另產翻譯報告；缺漏或顯示問題未解時，發行驗收不得標為通過，未測情境明列限制。
 
@@ -120,7 +120,7 @@
 
 - **單一宣告**：每個 `const`／`let` 獨立宣告，不用逗號串接多個變數或 React `useState`。
 - **控制流大括號**：跨行或巢狀的 `if`／`for`／`while`／`else` 一律加 `{}`；單行 guard clause（如 `if (this.closed) return`）可省略。
-- **Import 規範**：所有 `import` 置於檔案最上方、不重複引入同一路徑，依「Node 內建與外部套件 → `shared/` → 同層與子模組 → CSS」分組，組間留一行空行。
+- **Import 規範**：所有 `import` 置於檔案最上方、不重複引入同一路徑，依「Node 內建與外部套件 → `src/shared/` → 同層與子模組 → CSS」分組，組間留一行空行。
 - **區塊留白**：頂層宣告（import 區塊、型別定義、函式／方法）以及元件內邏輯段落（state、effect、handler、return）之間留一行空行，避免全檔緊貼無留白。
 
 ### 命名約定
@@ -130,7 +130,7 @@
 - **函式與方法**：用動賓片語表明動作（例如 readCheckedRecord、updateFolderDetails、requestLibrary、requestExplorer），避免過短或名詞化（如 `act`、`run`、`record`、`details`）。
 - **驗證與型別守衛**：統一以 `is*`／`isValid*` 開頭（如 `isFolderKind`、isPlainObject、isValidAsset）。
 - **參數名稱**：跨多行函式、驗證器與複雜 callback 避免單字母參數（`v`、`a`、`f`、`r`、`p`），改用有語意的名詞（`value`、`asset`、`field`、`row`、`project`）。
-- **新檔檔名**：React 元件用 `PascalCase.tsx`、custom hook 用 `use*.ts`（如 `useCardSettings.ts`）、`electron/` 與 `shared/` 的新建純 TypeScript 模組統一用 `kebab-case.ts`；既有舊檔不為風格單獨搬移。
+- **新檔檔名**：React 元件用 `PascalCase.tsx`、custom hook 用 `use*.ts`（如 `useCardSettings.ts`）、`src/backend/` 與 `src/shared/` 的新建純 TypeScript 模組統一用 `kebab-case.ts`；既有舊檔不為風格單獨搬移。
 
 ### 結構與單檔規模
 

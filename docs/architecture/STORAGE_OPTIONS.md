@@ -1,12 +1,12 @@
 # 可攜儲存與清理安全
 
-> 最後確認：2026-12-03（R-599）。可攜記錄的寫入、清理、移除與復原規則；程式：`electron/files.ts`、`electron/maintenance.ts`、`electron/library-removal.ts`。
+> 最後確認：2026-12-03（R-599）。可攜記錄的寫入、清理、移除與復原規則；程式：`src/backend/files.ts`、`src/backend/maintenance.ts`、`src/backend/library-removal.ts`。
 
 本頁持有資料安全及失敗語意，適用所有寫入／掃描／遷移／清理工作。身分與共用值語意見 [資料模型](FOLDER_PROJECT_MODEL.md)；位置與程式入口見 [架構](ARCHITECTURE.md)。原研究／舊方案見 [封存原文](../history/agent-docs-before-cleanup.md#storage-options)。
 
 ## 權威與寫入
 
-- 可攜 JSON 與受管資產是資料來源；SQLite／縮圖可重建，不能拿索引覆蓋原值。記錄有 schemaVersion、revision 與穩定 ID；實際契約查 shared/model.ts。
+- 可攜 JSON 與受管資產是資料來源；SQLite／縮圖可重建，不能拿索引覆蓋原值。記錄有 schemaVersion、revision 與穩定 ID；實際契約查 src/shared/model.ts。
 - 寫入採暫存、同步及原子替換，使用 revision／指紋偵測過期資料並保留可恢復備份。衝突不靜默覆蓋；單程式寫入序列不宣稱跨程序交易保證。
 - 損壞原檔保留，復原不得用空預設蓋掉好資料；保留受損副本供診斷，未知檔案不當成垃圾刪除。格式升版／遷移先定義相容性、備份、失敗回復與驗收，再寫資料；規則見 [DATA_FORMAT](DATA_FORMAT.md#格式升級與相容規則)（可攜記錄讀取時升級、存檔才寫回，`%APPDATA%` 啟動時升級並先備份，較新版本的資料唯讀不寫入）。
 - 圖片 CELL 可用自身穩定位置 ID 綁定 FolderDetails.cellImages 中的 assetId，資產仍屬資料夾共用可攜資料；舊無位置 ID 的圖片 CELL 保留封面／首張相容回退。新的空白組件不自動借用首張圖片。新增綁定不自動初始化其他資料夾，失敗寫入須撤回新複製資產。
@@ -51,7 +51,7 @@
 
 </details>
 
-欄位刪除與完全移除共用 [maintenance](../../electron/maintenance.ts) 的檔案驗證／樹外備份／復原流程。備份在 userData/maintenance-backups/<token>，manifest 記原位置及雜湊；恢復前須確認身分、停止相關寫入且不覆蓋後續資料。完全移除先持久化祖先排除及連結停止，再刪受管資料，主記錄最後；若資料復原不完整，停止設定與本機記憶狀態保持一致，避免下次掃描建立空白身分。
+欄位刪除與完全移除共用 [maintenance](../../src/backend/maintenance.ts) 的檔案驗證／樹外備份／復原流程。備份在 userData/maintenance-backups/<token>，manifest 記原位置及雜湊；恢復前須確認身分、停止相關寫入且不覆蓋後續資料。完全移除先持久化祖先排除及連結停止，再刪受管資料，主記錄最後；若資料復原不完整，停止設定與本機記憶狀態保持一致，避免下次掃描建立空白身分。
 
 ## 必要驗證
 

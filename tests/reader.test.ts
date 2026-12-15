@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { defaultTreeCollapsed, visibleTreeRows } from '../shared/browse'
-import type { FolderRow } from '../shared/model'
+import { defaultTreeCollapsed, visibleTreeRows } from '../src/shared/browse'
+import type { FolderRow } from '../src/shared/model'
 import {
   bookFinished,
   readerArrowStep,
   readingGroups,
   savedPlace,
   spreadGeometry,
-} from '../shared/reader'
+} from '../src/shared/reader'
 
 test('reader groups preserve first-page and odd-page rules; RTL reverses only arrow navigation', () => {
   assert.deepEqual(readingGroups(5, true, false), [[0, 1], [2, 3], [4]])

@@ -1,8 +1,8 @@
-// Layer check (R-248): the renderer (src/) runs sandboxed in the window, the main process (electron/) owns files and
-// the system, and shared/ is plain logic both use. Imports must not cross those lines:
-//   src/      may not import electron/, Electron or Node built-ins
-//   shared/   may not import src/, electron/, Electron, Node built-ins, React or Mantine
-//   electron/ may not import src/
+// Layer check (R-248): the renderer (src/ui/) runs sandboxed in the window, the backend (src/backend/) owns files and
+// the system, src/electron/ is the Electron shell, and src/shared/ is plain logic all use. Not allowed:
+//   src/ui/       importing src/backend/, src/electron/, Electron or Node built-ins
+//   src/shared/   importing any other layer, Electron, Node built-ins, React or Mantine
+//   src/backend/  importing src/ui/, src/electron/ or Electron (it also runs in the Tauri version)
 // `import type` is allowed everywhere: types vanish at build time. Run by .githooks/pre-commit (about 0.1 s).
 import fs from 'node:fs'
 import { builtinModules } from 'node:module'
@@ -14,16 +14,21 @@ const root = path.resolve(
 )
 const builtins = new Set(builtinModules.flatMap((name) => [name, 'node:' + name]))
 const rules = {
-  src: { folders: ['electron'], packages: (name) => name === 'electron' || builtins.has(name) },
-  shared: {
-    folders: ['src', 'electron'],
+  'src/ui': {
+    folders: ['src/backend', 'src/electron'],
+    packages: (name) => name === 'electron' || builtins.has(name),
+  },
+  'src/shared': {
+    folders: ['src/ui', 'src/backend', 'src/electron'],
     packages: (name) =>
       name === 'electron' ||
       builtins.has(name) ||
       /^(react|react-dom)(\/|$)/.test(name) ||
       name.startsWith('@mantine/'),
   },
-  electron: { folders: ['src'], packages: () => false },
+  // R-628: the backend also runs without Electron, in the Tauri version's Node sidecar.
+  'src/backend': { folders: ['src/ui', 'src/electron'], packages: (name) => name === 'electron' },
+  'src/electron': { folders: ['src/ui'], packages: () => false },
 }
 const files = (dir) =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -51,7 +56,9 @@ for (const [layer, rule] of Object.entries(rules)) {
       if (spec.startsWith('.')) {
         const target = path
           .relative(root, path.resolve(path.dirname(file), spec))
-          .split(path.sep)[0]
+          .split(path.sep)
+          .slice(0, 2)
+          .join('/')
         if (rule.folders.includes(target)) problems.push(`${where} imports ${target}/ (${spec})`)
       } else if (rule.packages(spec)) problems.push(`${where} imports ${spec}`)
     }
@@ -62,4 +69,4 @@ if (problems.length) {
   for (const problem of problems) console.error('  ' + problem)
   process.exit(1)
 }
-console.log('Layers: no imports cross src/, shared/ and electron/.')
+console.log('Layers: no imports cross src/ui, src/shared, src/backend and src/electron.')

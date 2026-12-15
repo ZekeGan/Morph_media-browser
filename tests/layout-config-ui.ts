@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import type { Cell } from '../shared/model'
+import type { Cell } from '../src/shared/model'
 
-import { projectFile } from '../electron/files'
-import { Library } from '../electron/library'
+import { projectFile } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openLayoutConfig, removeTestRoot, reportFailure } from './support/app'
 
 // R-413: the layout configuration window. A folder that is not a work takes its level's layout, a work its kind's;

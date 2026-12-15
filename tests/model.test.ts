@@ -6,8 +6,8 @@ import {
   validateFolder,
   validateProject,
   withoutGroupCells,
-} from '../shared/model'
-import { NewerFormatError } from '../shared/upgrade'
+} from '../src/shared/model'
+import { NewerFormatError } from '../src/shared/upgrade'
 
 import { modelDetails, modelFolder, modelProject } from './support/model-fixtures'
 

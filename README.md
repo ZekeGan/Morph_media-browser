@@ -84,7 +84,7 @@ For full walkthroughs, data locations, backups, and recovery, see the [5-Minute 
 
 ## Reporting issues
 
-For bugs or suggestions, open an issue on [GitHub Issues](https://github.com/ZekeGan/Morph_media-browser/issues) with your M:orph version, Windows version, steps to reproduce, and screenshots. Hide personal folder paths, and do not upload private collections or unauthorized files. For security vulnerabilities, report them privately following [SECURITY.md](SECURITY.md).
+For bugs or suggestions, open an issue on [GitHub Issues](https://github.com/ZekeGan/Morph_media-browser/issues) with your M:orph version, Windows version, steps to reproduce, and screenshots. Hide personal folder paths, and do not upload private collections or unauthorized files. For security vulnerabilities, report them privately following [SECURITY.md](.github/SECURITY.md).
 
 ## Project status
 

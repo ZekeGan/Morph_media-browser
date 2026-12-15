@@ -13,19 +13,19 @@
 
 ## 待查收
 
-- **R-628** Tauri 第②步：Node 側車正式化，補齊試點缺的主程序功能 ｜大｜安全邊界｜無｜領域：core、game、media、metadata｜依賴：R-627
-  驗收：見回報的 30 秒清單：開啟 tauri/app/target/release/morph.exe（先關 Electron 版），看對話框、啟動遊戲先問再開、按取消不會啟動、未保存提示、拖標題列
+- **R-637** 整理資料夾：TypeScript 集中到 src/ui/，Tauri 外殼移到 rust/ ｜大｜一般｜無｜領域：core｜依賴：R-628
+  驗收：根目錄只剩 src、rust、tests、scripts、docs、build 等；pnpm dev 能開，畫面和之前一樣
 
 ## 進行中
 
-## 已核定（未做）
-
-- **R-637** 整理資料夾：TypeScript 集中到 src/，Tauri 外殼移到 rust/ ｜大｜一般｜無｜領域：core｜依賴：R-628
-  只搬位置、不改功能，R-628 查收後、R-629 之前做。src/ui（現在的 src/）、src/backend（electron/ 扣掉外殼＋tauri/sidecar/）、src/shared、src/electron（只剩 main.ts、preload.ts）；rust/（現在的 tauri/app/）。同批改建置、檢查腳本、areas.json、CI、文件路徑與 graphify；自動產生的 out、release 能改位置的集中到一個隱藏資料夾，其餘在編輯器隱藏；SECURITY.md、CONTRIBUTING.md 移到 .github/。build/ 的圖示等移除 Electron 時併進 rust/。.next、.codex-remote-attachments 刪除前先問；note/ 是使用者的，不動。驗證：型別、全部單元測試、UI 測試結果與搬之前相同。
+- **R-631** Tauri：量測開啟時間與記憶體（兩版對照、空白 WebView2 基準） ｜小｜一般｜無｜領域：core｜依賴：R-629
+  各情境用同一種算法（整個程序樹的私有記憶體，另記工作集）：剛開啟、開著真實規模的測試資料夾靜置、看圖播片後、離開圖片影片後、縮到工作列。拆出 WebView2、Node、PowerShell 各佔多少；開啟時間拆成 Node 就緒與畫面出現。加一個空白 WebView2 視窗當基準，分清基本開銷與 M:orph 自己用的。做成可重跑的腳本，視窗隱形。完成後停下，和使用者訂目標再決定 R-634、R-635 的範圍。使用者看到的待機約 200 MB，算法與版本未確認。
 
 - **R-629** Tauri 第②步：UI 測試框架能經 CDP 驅動 Tauri 版，先跑通 smoke ｜中｜一般｜無｜領域：core｜依賴：R-628
   只在 tauri-spike 分支。tests/support/app.ts 加 Tauri 啟動方式；測試裡用 app.evaluate 改 Electron 對話框的地方改成經側車的測試開關。目標：smoke 兩邊都能跑，其餘在 R-636（2026-12-15 拆開，讓後面的改動先有自動檢查）。
   已有（R-628）：設了 MEDIA_VIEWER_TEST_DATA 的 Tauri 版視窗隱形、不搶焦點、不開對話框（選擇一律取消、放棄變更一律同意）；要補的是讓測試指定對話框答案。連線要等 /json 列出 tauri.localhost，太早反覆連 CDP 會讓 WebView2 當掉；剛編譯完的第一次啟動可能超過 15 秒。拖檔要用 CDP 的 DOM.setFileInputFiles。PDF 檢視尚未在 Tauri 版測過。
+
+## 已核定（未做）
 
 - **R-636** Tauri：其餘 UI 測試都能驅動 Tauri 版 ｜大｜一般｜無｜領域：core｜依賴：R-629
   從 R-629 拆出（2026-12-15）。目標：pnpm test:ui:all 兩邊都能跑，發布 Tauri 版前完成。
@@ -38,11 +38,8 @@
 
 ## 已登記（未核定）
 
-- **R-631** Tauri：量測開啟時間與記憶體（兩版對照、空白 WebView2 基準） ｜小｜一般｜無｜領域：core｜依賴：R-629
-  各情境用同一種算法（整個程序樹的私有記憶體，另記工作集）：剛開啟、開著真實規模的測試資料夾靜置、看圖播片後、離開圖片影片後、縮到工作列。拆出 WebView2、Node、PowerShell 各佔多少；開啟時間拆成 Node 就緒與畫面出現。加一個空白 WebView2 視窗當基準，分清基本開銷與 M:orph 自己用的。做成可重跑的腳本，視窗隱形。完成後停下，和使用者訂目標再決定 R-634、R-635 的範圍。使用者看到的待機約 200 MB，算法與版本未確認。
-
 - **R-632** Tauri：隱藏檔改由 Rust 判斷，拿掉常駐的 PowerShell ｜小｜一般｜無｜領域：core、files｜依賴：R-629
-  electron/hidden.ts 的常駐 PowerShell 在看圖播片後量到約 65 MB；Tauri 版改經 NativeHost 向 Rust 查隱藏與系統屬性，Electron 版照舊。待機能省多少由量測確認。
+  src/backend/hidden.ts 的常駐 PowerShell 在看圖播片後量到約 65 MB；Tauri 版改經 NativeHost 向 Rust 查隱藏與系統屬性，Electron 版照舊。待機能省多少由量測確認。
 
 - **R-633** Tauri：先顯示視窗，Node 同時在背景啟動；縮小到工作列時讓 WebView2 休眠 ｜中｜安全邊界｜無｜領域：core｜依賴：R-629
   啟動：現在要等側車回報連接埠才開視窗。休眠：用 WebView2 的 TrySuspend 與 MemoryUsageTargetLevel，還原時立刻恢復；正在播放音樂或影片時不休眠。和隱藏檔那項同批做，安全審查只做一次。

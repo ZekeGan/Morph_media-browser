@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { lengthPause, MediaFacts } from '../electron/media-facts'
+import { lengthPause, MediaFacts } from '../src/backend/media-facts'
 
 // A silent mono WAV of the given length in seconds (44.1 kHz, 16 bit).
 function wav(seconds: number) {

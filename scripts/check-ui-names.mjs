@@ -26,10 +26,8 @@ const tests =
 const squash = (text) => text.replace(/\s+/g, ' ')
 
 // Everything the window can show: component and main-process source text, plus every translation.
-const sources = ['src', 'shared', 'electron'].flatMap((dir) =>
-  walk(path.join(root, dir), /\.(ts|tsx)$/)
-)
-const messages = JSON.parse(fs.readFileSync(path.join(root, 'src/i18n/messages.json'), 'utf8'))
+const sources = ['src'].flatMap((dir) => walk(path.join(root, dir), /\.(ts|tsx)$/))
+const messages = JSON.parse(fs.readFileSync(path.join(root, 'src/ui/i18n/messages.json'), 'utf8'))
 const texts = [
   ...sources.map((file) => squash(fs.readFileSync(file, 'utf8'))),
   ...Object.entries(messages).flatMap(([key, values]) =>

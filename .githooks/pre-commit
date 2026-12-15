@@ -7,7 +7,7 @@ pnpm format:check
 if git diff --cached --name-only | grep -q '^eslint\.config\.mjs$'; then
   pnpm lint
 else
-  lint_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(src|shared|electron|tauri/sidecar|tests|scripts)/.*\.(ts|tsx|mjs)$' || true)
+  lint_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(src|tests|scripts)/.*\.(ts|tsx|mjs)$' || true)
   if [ -n "$lint_files" ]; then
     pnpm exec eslint $lint_files
   fi

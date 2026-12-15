@@ -6,11 +6,11 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { _electron as electron, type Locator } from 'playwright-core'
 
-import { DATA_DIR } from '../shared/model'
+import { DATA_DIR } from '../src/shared/model'
 
-import { folderFile } from '../electron/files'
-import { Library } from '../electron/library'
 import packageInfo from '../package.json'
+import { folderFile } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 import { closeApp, openLayoutEditor } from './support/app'
 
 const base = path.resolve('.test-output')

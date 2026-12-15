@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { metadata } from '../electron/metadata'
-import { decodePage, pageMeta } from '../electron/sources/web'
+import { metadata } from '../src/backend/metadata'
+import { decodePage, pageMeta } from '../src/backend/sources/web'
 import { tinyPng } from './support/archive-fixture'
 
 // Public addresses for every host, except the ones a test makes private.
@@ -270,7 +270,7 @@ test('R-284 / R-292 adapters ask only their own API and read the work (fixed rep
 })
 
 test('every IPv6 spelling of a private IPv4 address counts as private', async () => {
-  const { privateAddress } = await import('../electron/image-url')
+  const { privateAddress } = await import('../src/backend/image-url')
   for (const ip of [
     '::ffff:7f00:1',
     '::ffff:127.0.0.1',

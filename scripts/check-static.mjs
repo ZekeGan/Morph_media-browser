@@ -52,9 +52,7 @@ const docs = ['CLAUDE.md', 'README.md', ...walkDocs(path.join(root, 'docs'))].fi
 )
 const missingRefs = []
 for (const file of docs) {
-  for (const match of read(file).matchAll(
-    /`((?:src|electron|shared|tests|scripts)\/[\w./-]+\.\w+)`/g
-  )) {
+  for (const match of read(file).matchAll(/`((?:src|rust|tests|scripts)\/[\w./-]+\.\w+)`/g)) {
     if (!fs.existsSync(path.join(root, match[1])) && !match[1].includes('*')) {
       missingRefs.push(`${file}: ${match[1]}`)
     }
@@ -65,20 +63,16 @@ if (missingRefs.length) {
   failed = true
 }
 
-// 2. Translations in src/i18n/messages.json must be referenced by source code.
-const codeFiles = [
-  ...walkCode(path.join(root, 'src')),
-  ...walkCode(path.join(root, 'shared')),
-  ...walkCode(path.join(root, 'electron')),
-]
+// 2. Translations in src/ui/i18n/messages.json must be referenced by source code.
+const codeFiles = [...walkCode(path.join(root, 'src'))]
 const corpus = codeFiles
   .map((file) => fs.readFileSync(file, 'utf8').replace(/\s+/g, ' '))
   .join('\n')
-const messages = JSON.parse(read('src/i18n/messages.json'))
+const messages = JSON.parse(read('src/ui/i18n/messages.json'))
 const unusedKeys = Object.keys(messages).filter((key) => !corpus.includes(key.replace(/\s+/g, ' ')))
 if (unusedKeys.length) {
   console.error(
-    `Unused i18n keys in src/i18n/messages.json (${unusedKeys.length}):\n  ` +
+    `Unused i18n keys in src/ui/i18n/messages.json (${unusedKeys.length}):\n  ` +
       unusedKeys.slice(0, 20).join('\n  ')
   )
   failed = true

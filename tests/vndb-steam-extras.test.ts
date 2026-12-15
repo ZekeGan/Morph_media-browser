@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { parseDate } from '../shared/fields'
+import { parseDate } from '../src/shared/fields'
 
-import { metadata } from '../electron/metadata'
-import { steamLanguage } from '../electron/sources/language'
+import { metadata } from '../src/backend/metadata'
+import { steamLanguage } from '../src/backend/sources/language'
 import { tinyPng } from './support/archive-fixture'
 
 // R-418: VNDB tags, play time, rating, links, engine and screenshots; Steam in the preferred language with screenshots.

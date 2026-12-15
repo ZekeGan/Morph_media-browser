@@ -1,6 +1,6 @@
 // Packaged start check (R-278), step 6 of docs/architecture/RELEASING.md, after pnpm dist:
 //   pnpm check:packaged
-// Starts the unpacked build in release/morph <version>/win-unpacked with a throw-away data folder (never the real
+// Starts the unpacked build in .output/release/morph <version>/win-unpacked with a throw-away data folder (never the real
 // one), waits for the home page and checks the status bar shows this version and the window reports no errors.
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -9,7 +9,7 @@ import { _electron as electron } from 'playwright-core'
 import { closeApp, testEnv } from './app'
 
 const version = JSON.parse(await fs.readFile('package.json', 'utf8')).version as string
-const executable = path.resolve('release', `morph ${version}`, 'win-unpacked', 'Morph.exe')
+const executable = path.resolve('.output/release', `morph ${version}`, 'win-unpacked', 'Morph.exe')
 await fs.access(executable).catch(() => {
   console.error(`No packaged build at ${executable}; run pnpm dist first.`)
   process.exit(1)

@@ -50,7 +50,7 @@ jobs:
       - name: Collect files and checksums
         run: |
           New-Item -ItemType Directory dist-upload | Out-Null
-          $out = "release/morph $env:VERSION"
+          $out = ".output/release/morph $env:VERSION"
           Copy-Item "$out/Morph-Setup-$env:VERSION.exe", "$out/Morph-Portable-$env:VERSION.exe" dist-upload
           Get-ChildItem dist-upload -Filter *.exe | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"

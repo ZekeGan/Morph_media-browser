@@ -6,7 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 
-import { DATA_DIR, defaultCells, type Project, validateFolder } from '../shared/model'
+import { DATA_DIR, defaultCells, type Project, validateFolder } from '../src/shared/model'
 
 import {
   atomicJson,
@@ -19,9 +19,9 @@ import {
   restoreJson,
   safePath,
   saveFolder,
-} from '../electron/files'
-import { hideDirectories } from '../electron/hidden'
-import { Library } from '../electron/library'
+} from '../src/backend/files'
+import { hideDirectories } from '../src/backend/hidden'
+import { Library } from '../src/backend/library'
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
   const base = path.resolve('.test-output')

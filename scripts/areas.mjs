@@ -28,7 +28,7 @@ const slash = (file) => file.replace(/\\/g, '/')
 export const areasOf = (file) =>
   matchers.filter(({ patterns }) => patterns.some((p) => p.test(slash(file)))).map((m) => m.area)
 
-export const isSource = (file) => /^(src|electron|shared)\//.test(slash(file))
+export const isSource = (file) => /^src\//.test(slash(file))
 const expand = (tests) => tests.flatMap((name) => (name === '@smoke' ? smoke : [name]))
 
 export const uiTestsOf = (files) => [
@@ -36,20 +36,10 @@ export const uiTestsOf = (files) => [
 ]
 
 export const sourceFiles = () =>
-  spawnSync(
-    'git',
-    [
-      'ls-files',
-      '--cached',
-      '--others',
-      '--exclude-standard',
-      'src',
-      'electron',
-      'shared',
-      'tauri/sidecar',
-    ],
-    { cwd: root, encoding: 'utf8' }
-  )
+  spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
     .stdout.split('\n')
     .filter(Boolean)
 

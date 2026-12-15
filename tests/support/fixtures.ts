@@ -3,7 +3,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Library } from '../../electron/library'
+import { Library } from '../../src/backend/library'
 import { removeTestRoot, withoutFlush } from './app'
 
 export const TINY_PNG = Buffer.from(

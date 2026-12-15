@@ -18,11 +18,11 @@
         "specs/WORKSPACE_REVISION.md#工作區介面細節"
       ],
       "code": [
-        "src/shell/DesktopShell*",
-        "src/shell/CreateProjectDialog*",
-        "src/useCreateProject*",
-        "electron/workspace.ts",
-        "shared/workspace.ts"
+        "src/ui/shell/DesktopShell*",
+        "src/ui/shell/CreateProjectDialog*",
+        "src/ui/useCreateProject*",
+        "src/backend/workspace.ts",
+        "src/shared/workspace.ts"
       ],
       "ui": [
         "workspace-ui",
@@ -41,31 +41,31 @@
         "specs/WORKSPACE_REVISION.md#card-專屬控制"
       ],
       "code": [
-        "src/browse/BrowseWorkspace*",
-        "src/browse/BrowseToolbar*",
-        "src/browse/BrowsePanel*",
-        "src/browse/BrowseNav*",
-        "src/browse/FolderCards*",
-        "src/browse/FolderMenu*",
-        "src/browse/useCardSettings*",
-        "src/browse/useWidthDrag*",
-        "src/browse/useFolderMarks*",
-        "src/browse/useWarmThumbnails*",
-        "src/browse/useTableColumns*",
-        "src/browse/TreeView*",
-        "src/browse/TreeCardNode*",
-        "src/browse/tree-card*",
-        "src/browse/FolderTable*",
-        "src/browse/SortMenu*",
-        "src/browse/ViewToggle*",
-        "src/browse/KindBatchBar*",
-        "src/browse/folderStats*",
-        "src/browse/folderKind*",
-        "src/browse/refresh*",
-        "src/common/keepUnchanged*",
-        "shared/sameData*",
-        "shared/browse*",
-        "shared/kind*"
+        "src/ui/browse/BrowseWorkspace*",
+        "src/ui/browse/BrowseToolbar*",
+        "src/ui/browse/BrowsePanel*",
+        "src/ui/browse/BrowseNav*",
+        "src/ui/browse/FolderCards*",
+        "src/ui/browse/FolderMenu*",
+        "src/ui/browse/useCardSettings*",
+        "src/ui/browse/useWidthDrag*",
+        "src/ui/browse/useFolderMarks*",
+        "src/ui/browse/useWarmThumbnails*",
+        "src/ui/browse/useTableColumns*",
+        "src/ui/browse/TreeView*",
+        "src/ui/browse/TreeCardNode*",
+        "src/ui/browse/tree-card*",
+        "src/ui/browse/FolderTable*",
+        "src/ui/browse/SortMenu*",
+        "src/ui/browse/ViewToggle*",
+        "src/ui/browse/KindBatchBar*",
+        "src/ui/browse/folderStats*",
+        "src/ui/browse/folderKind*",
+        "src/ui/browse/refresh*",
+        "src/ui/common/keepUnchanged*",
+        "src/shared/sameData*",
+        "src/shared/browse*",
+        "src/shared/kind*"
       ],
       "ui": [
         "folder-navigation-ui",
@@ -93,18 +93,18 @@
         "specs/MEDIA_WORKSPACE.md#資料夾詳情"
       ],
       "code": [
-        "src/panel/RightPanel*",
-        "src/panel/FolderPanel*",
-        "src/panel/FolderParts*",
-        "src/panel/FolderPage*",
-        "src/panel/FolderContent*",
-        "src/panel/FilePage*",
-        "src/panel/FolderAdvanced*",
-        "src/panel/FolderFieldInput*",
-        "src/editor/fieldSources*",
-        "src/panel/FolderImages*",
-        "src/metadata/FolderSourceImport*",
-        "src/panel/PanelSkeleton*"
+        "src/ui/panel/RightPanel*",
+        "src/ui/panel/FolderPanel*",
+        "src/ui/panel/FolderParts*",
+        "src/ui/panel/FolderPage*",
+        "src/ui/panel/FolderContent*",
+        "src/ui/panel/FilePage*",
+        "src/ui/panel/FolderAdvanced*",
+        "src/ui/panel/FolderFieldInput*",
+        "src/ui/editor/fieldSources*",
+        "src/ui/panel/FolderImages*",
+        "src/ui/metadata/FolderSourceImport*",
+        "src/ui/panel/PanelSkeleton*"
       ],
       "ui": [
         "settings-dock-ui",
@@ -126,9 +126,9 @@
         "specs/MEDIA_WORKSPACE.md#檔案顯示與隱藏規則"
       ],
       "code": [
-        "src/files/FileOverview*",
-        "electron/explorer-overview*",
-        "electron/hidden*"
+        "src/ui/files/FileOverview*",
+        "src/backend/explorer-overview*",
+        "src/backend/hidden*"
       ],
       "ui": [
         "file-overview-ui",
@@ -150,33 +150,33 @@
         "specs/MEDIA_WORKSPACE.md#音樂播放故障與選型"
       ],
       "code": [
-        "src/media/MediaBrowser*",
-        "src/media/MediaQueue*",
-        "src/media/MediaViewer*",
-        "src/media/AudioViewer*",
-        "src/media/Playback*",
-        "src/media/FileMenu*",
-        "src/media/useVideoAudio*",
-        "src/media/MediaThumb*",
-        "src/media/fileLabels*",
-        "src/media/AlbumView*",
-        "src/media/cardPlay*",
-        "src/media/podcast*",
-        "src/media/videoPlace*",
-        "src/media/VideoHeader*",
-        "src/media/playOrder*",
-        "src/media/media-workspace.css",
-        "shared/media*",
-        "shared/album*",
-        "shared/explorer*",
-        "electron/media-files*",
-        "electron/explorer.ts",
-        "electron/explorer-dispatch*",
-        "electron/explorer-content*",
-        "electron/explorer-source*",
-        "electron/explorer-stream*",
-        "electron/thumbnail-warm*",
-        "electron/thumbnail-decode*"
+        "src/ui/media/MediaBrowser*",
+        "src/ui/media/MediaQueue*",
+        "src/ui/media/MediaViewer*",
+        "src/ui/media/AudioViewer*",
+        "src/ui/media/Playback*",
+        "src/ui/media/FileMenu*",
+        "src/ui/media/useVideoAudio*",
+        "src/ui/media/MediaThumb*",
+        "src/ui/media/fileLabels*",
+        "src/ui/media/AlbumView*",
+        "src/ui/media/cardPlay*",
+        "src/ui/media/podcast*",
+        "src/ui/media/videoPlace*",
+        "src/ui/media/VideoHeader*",
+        "src/ui/media/playOrder*",
+        "src/ui/media/media-workspace.css",
+        "src/shared/media*",
+        "src/shared/album*",
+        "src/shared/explorer*",
+        "src/backend/media-files*",
+        "src/backend/explorer.ts",
+        "src/backend/explorer-dispatch*",
+        "src/backend/explorer-content*",
+        "src/backend/explorer-source*",
+        "src/backend/explorer-stream*",
+        "src/backend/thumbnail-warm*",
+        "src/backend/thumbnail-decode*"
       ],
       "ui": [
         "media-scope-ui",
@@ -203,11 +203,11 @@
         "specs/ALBUM_VIEWER_DESIGN.md#圖片閱讀器"
       ],
       "code": [
-        "src/gallery/Gallery*",
-        "shared/gallery*",
-        "shared/images*",
-        "electron/image-url*",
-        "electron/pinned-fetch*"
+        "src/ui/gallery/Gallery*",
+        "src/shared/gallery*",
+        "src/shared/images*",
+        "src/backend/image-url*",
+        "src/backend/pinned-fetch*"
       ],
       "ui": [
         "gallery-performance-ui",
@@ -229,10 +229,10 @@
         "specs/MANGA_VIEWER_DESIGN.md#漫畫閱讀器"
       ],
       "code": [
-        "src/reader/Reader*",
-        "src/reader/Webtoon*",
-        "src/common/readerInput*",
-        "shared/reader*"
+        "src/ui/reader/Reader*",
+        "src/ui/reader/Webtoon*",
+        "src/ui/common/readerInput*",
+        "src/shared/reader*"
       ],
       "ui": [
         "reader-ui",
@@ -253,10 +253,10 @@
         "specs/NOVEL_READER.md#閱讀紀錄"
       ],
       "code": [
-        "src/novel/*",
-        "src/common/readerInput*",
-        "electron/novel*",
-        "shared/novel*"
+        "src/ui/novel/*",
+        "src/ui/common/readerInput*",
+        "src/backend/novel*",
+        "src/shared/novel*"
       ],
       "ui": [
         "novel-ui",
@@ -281,15 +281,15 @@
         "specs/VIDEO_VIEWER_DESIGN.md#拖入字幕與同步設定"
       ],
       "code": [
-        "src/video/Video*",
-        "src/video/embeddedLabel*",
-        "src/video/video-player.css",
-        "shared/subtitles*",
-        "shared/vobsub*",
-        "shared/videoPlayer*",
-        "shared/subtitleTrack*",
-        "electron/embedded-subtitles*",
-        "electron/mkv-subtitles*"
+        "src/ui/video/Video*",
+        "src/ui/video/embeddedLabel*",
+        "src/ui/video/video-player.css",
+        "src/shared/subtitles*",
+        "src/shared/vobsub*",
+        "src/shared/videoPlayer*",
+        "src/shared/subtitleTrack*",
+        "src/backend/embedded-subtitles*",
+        "src/backend/mkv-subtitles*"
       ],
       "ui": [
         "video-player-ui",
@@ -310,10 +310,10 @@
         "specs/DOCUMENT_VIEWER_DESIGN.md#pdf"
       ],
       "code": [
-        "src/documents/DocumentViewer*",
-        "electron/archive*",
-        "electron/vendor/libarchive*",
-        "src/documents/MarkdownDocument*"
+        "src/ui/documents/DocumentViewer*",
+        "src/backend/archive*",
+        "src/backend/vendor/libarchive*",
+        "src/ui/documents/MarkdownDocument*"
       ],
       "ui": [
         "reader-ui",
@@ -338,28 +338,28 @@
         "specs/LAYOUT_RULES.md"
       ],
       "code": [
-        "src/editor/Editor*",
-        "src/editor/editorDrag*",
-        "src/editor/editorOps*",
-        "src/editor/useOverflowMeasure*",
-        "src/editor/settleGrid*",
-        "src/editor/layoutName*",
-        "src/editor/editorKinds*",
-        "src/editor/commonFields*",
-        "src/editor/importedFieldLabels*",
-        "src/editor/fieldSources*",
-        "src/editor/FieldManager*",
-        "src/editor/FieldGroup*",
-        "src/editor/DisplaySource*",
-        "src/editor/OptionTagsInput*",
-        "src/editor/ConditionEditor*",
-        "src/editor/InspectorControls*",
-        "shared/fieldGroups*",
-        "shared/cellLists*",
-        "src/editor/fieldTypes*",
-        "shared/layouts*",
-        "shared/layoutRules*",
-        "src/browse/LayoutConfig*"
+        "src/ui/editor/Editor*",
+        "src/ui/editor/editorDrag*",
+        "src/ui/editor/editorOps*",
+        "src/ui/editor/useOverflowMeasure*",
+        "src/ui/editor/settleGrid*",
+        "src/ui/editor/layoutName*",
+        "src/ui/editor/editorKinds*",
+        "src/ui/editor/commonFields*",
+        "src/ui/editor/importedFieldLabels*",
+        "src/ui/editor/fieldSources*",
+        "src/ui/editor/FieldManager*",
+        "src/ui/editor/FieldGroup*",
+        "src/ui/editor/DisplaySource*",
+        "src/ui/editor/OptionTagsInput*",
+        "src/ui/editor/ConditionEditor*",
+        "src/ui/editor/InspectorControls*",
+        "src/shared/fieldGroups*",
+        "src/shared/cellLists*",
+        "src/ui/editor/fieldTypes*",
+        "src/shared/layouts*",
+        "src/shared/layoutRules*",
+        "src/ui/browse/LayoutConfig*"
       ],
       "ui": [
         "cell-editor-ui",
@@ -392,24 +392,24 @@
         "specs/CELL_CATALOG.md#新增組件與型別"
       ],
       "code": [
-        "src/cells/Card*",
-        "src/cells/folderCover*",
-        "src/cells/PanelContent*",
-        "src/cells/MediaInfoCell*",
-        "src/cells/folderFacts*",
-        "electron/media-facts*",
-        "src/cells/GameExtraCell*",
-        "src/cells/panelContext*",
-        "src/cells/CellStyleEditor*",
-        "src/cells/TagList*",
-        "src/cells/EnumColors*",
-        "src/cells/Fallback*",
-        "src/cells/cells.css",
-        "src/cells/cellStyle*",
-        "src/cells/cellRegistry*",
-        "shared/cells*",
-        "shared/cardGrid*",
-        "shared/fields*"
+        "src/ui/cells/Card*",
+        "src/ui/cells/folderCover*",
+        "src/ui/cells/PanelContent*",
+        "src/ui/cells/MediaInfoCell*",
+        "src/ui/cells/folderFacts*",
+        "src/backend/media-facts*",
+        "src/ui/cells/GameExtraCell*",
+        "src/ui/cells/panelContext*",
+        "src/ui/cells/CellStyleEditor*",
+        "src/ui/cells/TagList*",
+        "src/ui/cells/EnumColors*",
+        "src/ui/cells/Fallback*",
+        "src/ui/cells/cells.css",
+        "src/ui/cells/cellStyle*",
+        "src/ui/cells/cellRegistry*",
+        "src/shared/cells*",
+        "src/shared/cardGrid*",
+        "src/shared/fields*"
       ],
       "ui": [
         "cell-editor-ui",
@@ -442,11 +442,11 @@
         "specs/SEARCH_DESIGN.md#索引與保存"
       ],
       "code": [
-        "src/search/SearchDialog*",
-        "src/search/search-dialog.css",
-        "shared/query*",
-        "shared/search*",
-        "electron/search-index*"
+        "src/ui/search/SearchDialog*",
+        "src/ui/search/search-dialog.css",
+        "src/shared/query*",
+        "src/shared/search*",
+        "src/backend/search-index*"
       ],
       "ui": [
         "search-dialog-ui"
@@ -464,16 +464,16 @@
         "specs/GAME_VIEWER_DESIGN.md#路徑參數與執行責任"
       ],
       "code": [
-        "src/game/GameActions*",
-        "src/game/GamePage*",
-        "src/game/GameExtras*",
-        "src/game/gameAvailability*",
-        "src/game/useGameExtras*",
-        "src/game/playtime*",
-        "electron/game-extras*",
-        "electron/renpy-save*",
-        "src/game/game-actions.css",
-        "shared/launchArgs*"
+        "src/ui/game/GameActions*",
+        "src/ui/game/GamePage*",
+        "src/ui/game/GameExtras*",
+        "src/ui/game/gameAvailability*",
+        "src/ui/game/useGameExtras*",
+        "src/ui/game/playtime*",
+        "src/backend/game-extras*",
+        "src/backend/renpy-save*",
+        "src/ui/game/game-actions.css",
+        "src/shared/launchArgs*"
       ],
       "ui": [
         "game-actions-ui",
@@ -495,9 +495,9 @@
         "specs/GAME_ENGINE_DETECTION.md#驗收與演進"
       ],
       "code": [
-        "electron/game-detection*",
-        "electron/library-scan*",
-        "src/game/BoundaryFlag*"
+        "src/backend/game-detection*",
+        "src/backend/library-scan*",
+        "src/ui/game/BoundaryFlag*"
       ],
       "ui": [
         "shell-checks-ui",
@@ -517,17 +517,17 @@
         "specs/METADATA_DECLINED.md"
       ],
       "code": [
-        "electron/metadata*",
-        "electron/source-images*",
-        "electron/sources/*",
-        "electron/keys*",
-        "shared/keys*",
-        "src/settings/SiteKeys*",
-        "src/settings/SourceLanguageSetting*",
-        "shared/sources*",
-        "src/metadata/importSource*",
-        "src/metadata/ImageUrlImport*",
-        "src/metadata/FolderSourceImport*"
+        "src/backend/metadata*",
+        "src/backend/source-images*",
+        "src/backend/sources/*",
+        "src/backend/keys*",
+        "src/shared/keys*",
+        "src/ui/settings/SiteKeys*",
+        "src/ui/settings/SourceLanguageSetting*",
+        "src/shared/sources*",
+        "src/ui/metadata/importSource*",
+        "src/ui/metadata/ImageUrlImport*",
+        "src/ui/metadata/FolderSourceImport*"
       ],
       "ui": [
         "media-feedback-ui",
@@ -562,25 +562,25 @@
         "specs/UI_RULES.md#保存焦點與狀態"
       ],
       "code": [
-        "src/settings/ApplicationSettings*",
-        "src/settings/ExternalProgramSetting*",
-        "src/themes/ThemeProvider*",
-        "src/themes/themes.css",
-        "src/i18n/*",
-        "src/styles/mantine.css",
-        "src/styles/style.css",
-        "src/common/icons*",
-        "src/common/IconLabel*",
-        "src/common/BrandMark*",
-        "src/common/HelpTip*",
-        "src/common/TipIconButton*",
-        "src/common/CollapsibleSection*",
-        "src/common/useListDrag*",
-        "src/common/inputModality*",
-        "shared/themes*",
-        "shared/locales*",
-        "shared/native-messages*",
-        "shared/message*"
+        "src/ui/settings/ApplicationSettings*",
+        "src/ui/settings/ExternalProgramSetting*",
+        "src/ui/themes/ThemeProvider*",
+        "src/ui/themes/themes.css",
+        "src/ui/i18n/*",
+        "src/ui/styles/mantine.css",
+        "src/ui/styles/style.css",
+        "src/ui/common/icons*",
+        "src/ui/common/IconLabel*",
+        "src/ui/common/BrandMark*",
+        "src/ui/common/HelpTip*",
+        "src/ui/common/TipIconButton*",
+        "src/ui/common/CollapsibleSection*",
+        "src/ui/common/useListDrag*",
+        "src/ui/common/inputModality*",
+        "src/shared/themes*",
+        "src/shared/locales*",
+        "src/shared/native-messages*",
+        "src/shared/message*"
       ],
       "ui": [
         "appearance-ui"
@@ -598,13 +598,13 @@
         "specs/UI_RULES.md#保存焦點與狀態"
       ],
       "code": [
-        "src/App.tsx",
-        "src/useSnapshot*",
-        "src/useDrafts*",
-        "src/notices/Toasts*",
-        "src/notices/errors*",
-        "src/notices/ErrorBoundary*",
-        "shared/notifications*"
+        "src/ui/App.tsx",
+        "src/ui/useSnapshot*",
+        "src/ui/useDrafts*",
+        "src/ui/notices/Toasts*",
+        "src/ui/notices/errors*",
+        "src/ui/notices/ErrorBoundary*",
+        "src/shared/notifications*"
       ],
       "ui": [
         "notifications-ui",
@@ -624,12 +624,12 @@
         "architecture/STORAGE_OPTIONS.md#必要驗證"
       ],
       "code": [
-        "electron/library.ts",
-        "electron/library-cleanup*",
-        "electron/files*",
-        "electron/maintenance*",
-        "shared/model*",
-        "src/storage/ProblemsDialog*"
+        "src/backend/library.ts",
+        "src/backend/library-cleanup*",
+        "src/backend/files*",
+        "src/backend/maintenance*",
+        "src/shared/model*",
+        "src/ui/storage/ProblemsDialog*"
       ],
       "ui": [
         "@smoke",
@@ -650,7 +650,7 @@
         "architecture/DATA_FORMAT.md#格式升級與相容規則"
       ],
       "code": [
-        "shared/upgrade*"
+        "src/shared/upgrade*"
       ],
       "ui": [
         "shell-checks-ui"
@@ -669,12 +669,12 @@
         "specs/WORKSPACE_REVISION.md#設定包移轉"
       ],
       "code": [
-        "electron/backup*",
-        "electron/settings-*",
-        "electron/library-export*",
-        "shared/backup*",
-        "shared/project-export*",
-        "src/settings/ApplicationSettings*"
+        "src/backend/backup*",
+        "src/backend/settings-*",
+        "src/backend/library-export*",
+        "src/shared/backup*",
+        "src/shared/project-export*",
+        "src/ui/settings/ApplicationSettings*"
       ],
       "ui": [
         "backup-ui",
@@ -694,12 +694,12 @@
         "architecture/STORAGE_OPTIONS.md#移除單一專案"
       ],
       "code": [
-        "src/settings/ProjectSettings*",
-        "electron/library-removal*",
-        "electron/library-field-maintenance*",
-        "electron/library-field-removal*",
-        "electron/library-field-unify*",
-        "shared/unifyDates*"
+        "src/ui/settings/ProjectSettings*",
+        "src/backend/library-removal*",
+        "src/backend/library-field-maintenance*",
+        "src/backend/library-field-removal*",
+        "src/backend/library-field-unify*",
+        "src/shared/unifyDates*"
       ],
       "ui": [
         "decided-ui",
@@ -719,18 +719,18 @@
         "architecture/ARCHITECTURE.md#按問題找入口"
       ],
       "code": [
-        "electron/main.ts",
-        "electron/backend.ts",
-        "tauri/sidecar/sidecar.ts",
-        "tauri/sidecar/host.ts",
-        "tauri/sidecar/safe-storage.ts",
-        "electron/userdata.ts",
-        "electron/ipc-requests.ts",
-        "electron/library-dispatch.ts",
-        "electron/preload.ts",
-        "src/main.tsx",
-        "src/index.html",
-        "src/env.d.ts"
+        "src/electron/main.ts",
+        "src/backend/backend.ts",
+        "src/backend/sidecar/sidecar.ts",
+        "src/backend/sidecar/host.ts",
+        "src/backend/sidecar/safe-storage.ts",
+        "src/backend/userdata.ts",
+        "src/backend/ipc-requests.ts",
+        "src/backend/library-dispatch.ts",
+        "src/electron/preload.ts",
+        "src/ui/main.tsx",
+        "src/ui/index.html",
+        "src/ui/env.d.ts"
       ],
       "ui": [
         "@smoke"

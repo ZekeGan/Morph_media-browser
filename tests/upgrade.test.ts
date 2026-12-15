@@ -4,17 +4,17 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { detectFolderKind } from '../shared/kind'
-import { plainMessage } from '../shared/message'
+import { detectFolderKind } from '../src/shared/kind'
+import { plainMessage } from '../src/shared/message'
 import {
   type Cell,
   type FolderRow,
   type Project,
   validateFolder,
   validateProject,
-} from '../shared/model'
-import { classifyError, errorMessage } from '../shared/notifications'
-import { migrateRecord } from '../shared/project-export'
+} from '../src/shared/model'
+import { classifyError, errorMessage } from '../src/shared/notifications'
+import { migrateRecord } from '../src/shared/project-export'
 import {
   FORMAT_VERSION,
   type FormatKind,
@@ -23,7 +23,7 @@ import {
   UPGRADE_STEPS,
   upgradeFormat,
   upgradeStored,
-} from '../shared/upgrade'
+} from '../src/shared/upgrade'
 
 import {
   ensureFolder,
@@ -32,10 +32,10 @@ import {
   readJson,
   restoreJson,
   saveFolder,
-} from '../electron/files'
-import { Library } from '../electron/library'
-import { managedTree } from '../electron/maintenance'
-import { WorkspaceStore } from '../electron/workspace'
+} from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { managedTree } from '../src/backend/maintenance'
+import { WorkspaceStore } from '../src/backend/workspace'
 import { modelProject } from './support/model-fixtures'
 
 // A folder record as version 1 wrote it (R-387): shared values, a project's private values, fields this version does

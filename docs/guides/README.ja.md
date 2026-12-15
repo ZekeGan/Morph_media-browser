@@ -84,7 +84,7 @@ M:orph は Windows 向けのローカルフォルダーブラウザーです。�
 
 ## 不具合の報告
 
-不具合や提案は [GitHub Issues](https://github.com/ZekeGan/Morph_media-browser/issues) へお願いします。M:orph と Windows のバージョン、再現手順、スクリーンショットを添えてください。ユーザー名などが分かる個人パスは隠し、非公開コレクションや再配布権のないファイルは添付しないでください。セキュリティ上の問題は [SECURITY.md](../../SECURITY.md) に沿って非公開で報告してください。
+不具合や提案は [GitHub Issues](https://github.com/ZekeGan/Morph_media-browser/issues) へお願いします。M:orph と Windows のバージョン、再現手順、スクリーンショットを添えてください。ユーザー名などが分かる個人パスは隠し、非公開コレクションや再配布権のないファイルは添付しないでください。セキュリティ上の問題は [SECURITY.md](../../.github/SECURITY.md) に沿って非公開で報告してください。
 
 ## プロジェクトの状況
 

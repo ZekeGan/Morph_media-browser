@@ -3,11 +3,11 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { _electron as electron } from 'playwright-core'
 
-import { addPreset, presetDraft, syncPresetDraft } from '../shared/layouts'
+import { addPreset, presetDraft, syncPresetDraft } from '../src/shared/layouts'
 
-import { folderFile, readFolder, saveFolder } from '../electron/files'
-import { Library } from '../electron/library'
-import { WorkspaceStore } from '../electron/workspace'
+import { folderFile, readFolder, saveFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { WorkspaceStore } from '../src/backend/workspace'
 import { closeApp, openLayoutEditor } from './support/app'
 
 const base = path.resolve('.test-output')

@@ -6,19 +6,19 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { plainMessage } from '../shared/message'
-import { DATA_DIR, LEGACY_DATA_DIR } from '../shared/model'
+import { plainMessage } from '../src/shared/message'
+import { DATA_DIR, LEGACY_DATA_DIR } from '../src/shared/model'
 import {
   checkManifest,
   EXPORT_KIND,
   EXPORT_VERSION,
   exportPathRole,
   normalizeExportPath,
-} from '../shared/project-export'
-import { FORMAT_VERSION } from '../shared/upgrade'
+} from '../src/shared/project-export'
+import { FORMAT_VERSION } from '../src/shared/upgrade'
 
-import { createBackup, previewBackup } from '../electron/backup'
-import { Explorer } from '../electron/explorer'
+import { createBackup, previewBackup } from '../src/backend/backup'
+import { Explorer } from '../src/backend/explorer'
 import {
   ensureFolder,
   exists,
@@ -27,12 +27,12 @@ import {
   projectFile,
   readFolder,
   saveFolder,
-} from '../electron/files'
-import { hiddenFileNames } from '../electron/hidden'
-import { Library } from '../electron/library'
-import { managedTree } from '../electron/maintenance'
-import { resolveUserDataDir } from '../electron/userdata'
-import { WorkspaceStore } from '../electron/workspace'
+} from '../src/backend/files'
+import { hiddenFileNames } from '../src/backend/hidden'
+import { Library } from '../src/backend/library'
+import { managedTree } from '../src/backend/maintenance'
+import { resolveUserDataDir } from '../src/backend/userdata'
+import { WorkspaceStore } from '../src/backend/workspace'
 
 const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',

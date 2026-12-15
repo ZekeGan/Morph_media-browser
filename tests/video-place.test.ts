@@ -12,7 +12,7 @@ import {
   type VideoPlaces,
   watchState,
   withPlace,
-} from '../src/media/videoPlace'
+} from '../src/ui/media/videoPlace'
 
 test('videos under five minutes are not remembered (R-405)', () => {
   assert.equal(remembers(299), false)

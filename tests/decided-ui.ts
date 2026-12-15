@@ -3,11 +3,11 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { _electron as electron } from 'playwright-core'
 
-import { defaultWorkspace } from '../shared/workspace'
+import { defaultWorkspace } from '../src/shared/workspace'
 
-import { folderFile } from '../electron/files'
-import { Library } from '../electron/library'
-import { exportSettings } from '../electron/settings-package'
+import { folderFile } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { exportSettings } from '../src/backend/settings-package'
 import { closeApp, openLayoutEditor } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
 

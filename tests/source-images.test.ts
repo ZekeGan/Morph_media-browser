@@ -3,13 +3,13 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { DATA_DIR, validateFolder } from '../shared/model'
+import { DATA_DIR, validateFolder } from '../src/shared/model'
 
-import { type DesktopOperations, Explorer } from '../electron/explorer'
-import { readFolder } from '../electron/files'
-import { Library } from '../electron/library'
-import { metadata } from '../electron/metadata'
-import { downloadSourceImages, MAX_TOTAL_BYTES } from '../electron/source-images'
+import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import { readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { metadata } from '../src/backend/metadata'
+import { downloadSourceImages, MAX_TOTAL_BYTES } from '../src/backend/source-images'
 
 // R-422: the picture lists of VNDB, Steam and SteamGridDB are downloaded for the preview and imported by position.
 // Every request is answered by a fixed reply; nothing touches the network.

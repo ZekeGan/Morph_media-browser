@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { cellVisible, ruleText } from '../shared/cells'
+import { cellVisible, ruleText } from '../src/shared/cells'
 import {
   type Cell,
   cellsWithoutField,
   type FolderRow,
   type Project,
   validateProject,
-} from '../shared/model'
+} from '../src/shared/model'
 
 import { modelProject } from './support/model-fixtures'
 

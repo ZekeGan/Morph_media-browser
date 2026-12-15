@@ -3,13 +3,13 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { cellVisible, copyableValue, numericDisplay } from '../shared/cells'
-import { type Cell, type FolderRow, validateProject } from '../shared/model'
+import { cellVisible, copyableValue, numericDisplay } from '../src/shared/cells'
+import { type Cell, type FolderRow, validateProject } from '../src/shared/model'
 
-import { folderFile } from '../electron/files'
-import { Library } from '../electron/library'
-import { withoutField } from '../electron/maintenance'
-import { localDragPosition } from '../src/editor/editorDrag'
+import { folderFile } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { withoutField } from '../src/backend/maintenance'
+import { localDragPosition } from '../src/ui/editor/editorDrag'
 import { modelFolder, modelProject } from './support/model-fixtures'
 
 const row: FolderRow = {

@@ -9,13 +9,13 @@ import {
   markdownAsBook,
   pageNumbered,
   sampleOf,
-} from '../shared/kind'
-import { isGameFolder, isToolFolder } from '../shared/media'
-import type { FolderRow } from '../shared/model'
+} from '../src/shared/kind'
+import { isGameFolder, isToolFolder } from '../src/shared/media'
+import type { FolderRow } from '../src/shared/model'
 
-import { type DesktopOperations, Explorer } from '../electron/explorer'
-import { readFolder } from '../electron/files'
-import { Library } from '../electron/library'
+import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import { readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 
 const row = (details?: object, boundary?: object) =>
   ({

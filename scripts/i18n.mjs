@@ -1,4 +1,4 @@
-// Adds interface text in all five languages to src/i18n/messages.json (R-358). Keys are the zh-TW sentence.
+// Adds interface text in all five languages to src/ui/i18n/messages.json (R-358). Keys are the zh-TW sentence.
 //   pnpm i18n add <file.json> [--force]
 // The file maps each zh-TW sentence to its other four languages, as a list or an object:
 //   { "上次讀到第 {0} 頁": ["上次读到第 {0} 页", "Last read: page {0}", "前回は {0} ページまで", "Última lectura: página {0}"] }
@@ -53,7 +53,7 @@ function usedAt(root, key) {
   const needle = key.replace(/\s+/g, ' ')
   const files = execFileSync(
     'git',
-    ['ls-files', '--cached', '--others', '--exclude-standard', 'src', 'shared', 'electron'],
+    ['ls-files', '--cached', '--others', '--exclude-standard', 'src'],
     {
       cwd: root,
       encoding: 'utf8',
@@ -71,9 +71,12 @@ function usedAt(root, key) {
 
 function diff(ref = 'origin/main') {
   const root = path.resolve(import.meta.dirname, '..')
-  const now = JSON.parse(fs.readFileSync(path.join(root, 'src/i18n/messages.json'), 'utf8'))
+  const now = JSON.parse(fs.readFileSync(path.join(root, 'src/ui/i18n/messages.json'), 'utf8'))
   const before = JSON.parse(
-    execFileSync('git', ['show', ref + ':src/i18n/messages.json'], { cwd: root, encoding: 'utf8' })
+    execFileSync('git', ['show', ref + ':src/ui/i18n/messages.json'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
   )
   const added = Object.keys(now).filter((key) => !(key in before))
   const removed = Object.keys(before).filter((key) => !(key in now))
@@ -101,7 +104,7 @@ function main() {
     )
     process.exit(command ? 2 : 0)
   }
-  const target = path.resolve(import.meta.dirname, '../src/i18n/messages.json')
+  const target = path.resolve(import.meta.dirname, '../src/ui/i18n/messages.json')
   const { messages, added } = addMessages(
     JSON.parse(fs.readFileSync(target, 'utf8')),
     JSON.parse(fs.readFileSync(path.resolve(file), 'utf8')),

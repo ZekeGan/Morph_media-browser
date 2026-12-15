@@ -3,10 +3,10 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { _electron as electron } from 'playwright-core'
 
-import { type Cell, DATA_DIR } from '../shared/model'
+import { type Cell, DATA_DIR } from '../src/shared/model'
 
-import { folderFile, readFolder } from '../electron/files'
-import { Library } from '../electron/library'
+import { folderFile, readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 import { closeApp, openLayoutEditor } from './support/app'
 import { tinyPng } from './support/archive-fixture'
 

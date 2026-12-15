@@ -8,8 +8,8 @@ import {
   editLayoutRules,
   layoutLevel,
   type LayoutRule,
-} from '../shared/layoutRules'
-import type { FolderRow, Project } from '../shared/model'
+} from '../src/shared/layoutRules'
+import type { FolderRow, Project } from '../src/shared/model'
 
 // A folder `depth` rows deep (the project root is depth 1); `kind` set by hand makes it a work of that kind.
 const folder = (id: string, depth: number, kind?: string) =>

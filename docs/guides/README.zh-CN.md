@@ -84,7 +84,7 @@ M:orph 是给 Windows 用的本地文件夹浏览器。漫画、小说、相册�
 
 ## 反馈问题
 
-遇到 Bug 或有建议请到 [GitHub Issues](https://github.com/ZekeGan/Morph_media-browser/issues) 提交，附上 M:orph 版本、Windows 版本、复现步骤和截图。记得隐去个人文件夹路径，也不要上传私密收藏或未授权文件。安全漏洞请按 [SECURITY.md](../../SECURITY.md) 私下反馈。
+遇到 Bug 或有建议请到 [GitHub Issues](https://github.com/ZekeGan/Morph_media-browser/issues) 提交，附上 M:orph 版本、Windows 版本、复现步骤和截图。记得隐去个人文件夹路径，也不要上传私密收藏或未授权文件。安全漏洞请按 [SECURITY.md](../../.github/SECURITY.md) 私下反馈。
 
 ## 项目状态
 

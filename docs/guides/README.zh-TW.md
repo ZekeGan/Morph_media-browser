@@ -84,7 +84,7 @@ M:orph 是 Windows 本機資料夾瀏覽器。漫畫、小說、相簿、影音�
 
 ## 回報問題
 
-一般問題或建議請開 [GitHub Issues](https://github.com/ZekeGan/Morph_media-browser/issues)，附上 M:orph 版本、Windows 版本、重現步驟與截圖。記得遮掉個人資料夾路徑，也不要上傳私密收藏或未授權檔案。安全漏洞請依 [SECURITY.md](../../SECURITY.md) 私下回報。
+一般問題或建議請開 [GitHub Issues](https://github.com/ZekeGan/Morph_media-browser/issues)，附上 M:orph 版本、Windows 版本、重現步驟與截圖。記得遮掉個人資料夾路徑，也不要上傳私密收藏或未授權檔案。安全漏洞請依 [SECURITY.md](../../.github/SECURITY.md) 私下回報。
 
 ## 專案狀態
 

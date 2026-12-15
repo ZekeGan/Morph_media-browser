@@ -3,14 +3,14 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { detectFolderKind, sampleOf } from '../shared/kind'
-import { validateDetails } from '../shared/model'
-import { bookPercent, latestNovel, packagePath, rubyPieces } from '../shared/novel'
+import { detectFolderKind, sampleOf } from '../src/shared/kind'
+import { validateDetails } from '../src/shared/model'
+import { bookPercent, latestNovel, packagePath, rubyPieces } from '../src/shared/novel'
 
-import { Explorer } from '../electron/explorer'
-import { readFolder } from '../electron/files'
-import { Library } from '../electron/library'
-import { decodeText, isbnOf, readNovel, splitChapters } from '../electron/novel'
+import { Explorer } from '../src/backend/explorer'
+import { readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { decodeText, isbnOf, readNovel, splitChapters } from '../src/backend/novel'
 import { tinyPng, zipFixture } from './support/archive-fixture'
 
 const base = path.resolve('.test-output')

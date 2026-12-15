@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { readFolder } from '../electron/files'
-import { Library } from '../electron/library'
+import { readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
 

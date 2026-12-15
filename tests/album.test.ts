@@ -11,7 +11,7 @@ import {
   shuffled,
   trackClock,
   trackKey,
-} from '../shared/album'
+} from '../src/shared/album'
 
 const track = (name: string, folderDisc?: number, rowId = 'r'): AlbumTrack => ({
   key: trackKey(rowId, name),

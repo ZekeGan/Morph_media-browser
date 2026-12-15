@@ -3,21 +3,21 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 import ts from 'typescript'
 
-import { defaultCells } from '../shared/model'
+import { defaultCells } from '../src/shared/model'
 
-import { cellColors } from '../src/cells/cellStyle'
-import { fieldTypeLabel, setLocale, t as tr } from '../src/i18n'
-import { catalog } from '../src/i18n/catalog'
+import { cellColors } from '../src/ui/cells/cellStyle'
+import { fieldTypeLabel, setLocale, t as tr } from '../src/ui/i18n'
+import { catalog } from '../src/ui/i18n/catalog'
 
 test('every UI message has complete translations and preserves substitution values', () => {
   const sources = new Set<string>()
-  const files = (fs.readdirSync('src', { recursive: true }) as string[]).filter((file) =>
+  const files = (fs.readdirSync('src/ui', { recursive: true }) as string[]).filter((file) =>
     /\.tsx?$/.test(file)
   )
   for (const file of files) {
     const sf = ts.createSourceFile(
       file,
-      fs.readFileSync('src/' + file, 'utf8'),
+      fs.readFileSync('src/ui/' + file, 'utf8'),
       ts.ScriptTarget.Latest,
       true,
       ts.ScriptKind.TSX

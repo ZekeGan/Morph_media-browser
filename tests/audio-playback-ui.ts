@@ -6,9 +6,9 @@ import { promisify } from 'node:util'
 import { _electron as electron } from 'playwright-core'
 import { createServer } from 'vite'
 
-import { projectFile } from '../electron/files'
-import { Library } from '../electron/library'
-import { WorkspaceStore } from '../electron/workspace'
+import { projectFile } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { WorkspaceStore } from '../src/backend/workspace'
 import { closeApp } from './support/app'
 import { videoFixture } from './support/video-fixture'
 
@@ -136,7 +136,7 @@ delete env.ELECTRON_RUN_AS_NODE
 const server = process.env.AUDIO_DEV_RENDERER
   ? await createServer({
       configFile: false,
-      root: path.resolve('src'),
+      root: path.resolve('src/ui'),
       esbuild: { jsx: 'automatic' },
       define: {
         __APP_VERSION__: JSON.stringify(

@@ -3,8 +3,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { _electron as electron } from 'playwright-core'
 
-import { folderFile, projectFile } from '../electron/files'
-import { Library } from '../electron/library'
+import { folderFile, projectFile } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 import { closeApp } from './support/app'
 
 const base = path.resolve('.test-output')

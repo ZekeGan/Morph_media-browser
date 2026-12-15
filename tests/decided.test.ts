@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { validFieldValue } from '../shared/fields'
+import { validFieldValue } from '../src/shared/fields'
 import {
   addPreset,
   presetDraft,
@@ -12,16 +12,16 @@ import {
   rowCells,
   selectPreset,
   syncPresetDraft,
-} from '../shared/layouts'
-import { systemLocale } from '../shared/locales'
-import { fieldValue, validateProject } from '../shared/model'
-import { defaultWorkspace } from '../shared/workspace'
+} from '../src/shared/layouts'
+import { systemLocale } from '../src/shared/locales'
+import { fieldValue, validateProject } from '../src/shared/model'
+import { defaultWorkspace } from '../src/shared/workspace'
 
-import { Explorer } from '../electron/explorer'
-import { readFolder } from '../electron/files'
-import { Library } from '../electron/library'
-import { exportSettings } from '../electron/settings-package'
-import { pruneSettingBackups, WorkspaceStore } from '../electron/workspace'
+import { Explorer } from '../src/backend/explorer'
+import { readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
+import { exportSettings } from '../src/backend/settings-package'
+import { pruneSettingBackups, WorkspaceStore } from '../src/backend/workspace'
 import { modelProject } from './support/model-fixtures'
 
 async function directory(

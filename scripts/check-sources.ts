@@ -4,10 +4,10 @@
 //   pnpm check:sources                  every source
 //   pnpm check:sources hitomi steam     only these sources
 //   pnpm check:sources hitomi=<url>     another work for a source (for example when the sample was taken down)
-import { type MetadataSourceId, metadataSources } from '../shared/sources'
+import { type MetadataSourceId, metadataSources } from '../src/shared/sources'
 
-import { metadata } from '../electron/metadata'
-import { SourceError } from '../electron/metadata-common'
+import { metadata } from '../src/backend/metadata'
+import { SourceError } from '../src/backend/metadata-common'
 
 // One public, long-lived work per source (ExHentai galleries are read through the same public API as E-Hentai).
 // Sources that need the user's own key (R-285–R-290) are listed as skipped: this check runs without keys.

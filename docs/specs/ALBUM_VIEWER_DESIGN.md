@@ -1,6 +1,6 @@
 # 圖片／相簿內容與圖片檢視窗
 
-> 最後確認：2026-12-02（R-601）。相簿與圖片檢視窗的現行規則；共用焦點與媒體生命週期見 [UI_RULES](UI_RULES.md)，跨層檔案總覽見 [媒體工作區](MEDIA_WORKSPACE.md#檔案總覽)。程式：`src/gallery/Gallery.tsx`、`src/reader/Reader.tsx`、`shared/gallery.ts`；取捨見 [決策索引](../DECISIONS.md)（C-81、C-83、C-85）。線稿不指定最終風格，格式不限於早期的四種。
+> 最後確認：2026-12-02（R-601）。相簿與圖片檢視窗的現行規則；共用焦點與媒體生命週期見 [UI_RULES](UI_RULES.md)，跨層檔案總覽見 [媒體工作區](MEDIA_WORKSPACE.md#檔案總覽)。程式：`src/ui/gallery/Gallery.tsx`、`src/ui/reader/Reader.tsx`、`src/shared/gallery.ts`；取捨見 [決策索引](../DECISIONS.md)（C-81、C-83、C-85）。線稿不指定最終風格，格式不限於早期的四種。
 
 <a id="已確認要求"></a>
 
@@ -32,7 +32,7 @@
 | **程式內獨立檢視覆蓋層（C-83 已選）** | 可共用漫畫縮放、載入與退出能力，實作及狀態同步較少；不能拖出主程式到另一螢幕。 |
 | 原生獨立 Electron 視窗（未採用） | 可跨螢幕、與主畫面並排；需額外處理視窗生命週期、受控讀檔及同步。 |
 
-目前使用程式內覆蓋層。要跨螢幕原生視窗需另立需求，仍透過 main 建立受控視窗；目前 `electron/main.ts` 預設拒絕新視窗。
+目前使用程式內覆蓋層。要跨螢幕原生視窗需另立需求，仍透過 main 建立受控視窗；目前 `src/electron/main.ts` 預設拒絕新視窗。
 
 <a id="圖片閱讀器縮放修正待實作"></a>
 

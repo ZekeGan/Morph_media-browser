@@ -7,7 +7,7 @@ import path from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { _electron as electron } from 'playwright-core'
 
-import { Library } from '../../electron/library'
+import { Library } from '../../src/backend/library'
 import { closeApp, removeTestRoot, testEnv, withoutFlush } from './app'
 
 type BundleMetrics = {
@@ -73,8 +73,8 @@ const percentile = (values: number[], p: number) => {
 }
 
 async function readBundleMetrics(): Promise<BundleMetrics> {
-  const mainStat = await fs.stat(path.resolve('out/main/main.js'))
-  const assetsDir = path.resolve('out/renderer/assets')
+  const mainStat = await fs.stat(path.resolve('.output/app/main/main.js'))
+  const assetsDir = path.resolve('.output/app/renderer/assets')
   const entries = await fs.readdir(assetsDir)
   let rendererIndexJs = 0
   let rendererTotalJs = 0

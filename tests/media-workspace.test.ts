@@ -5,7 +5,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 
-import type { MediaEntry } from '../shared/explorer'
+import type { MediaEntry } from '../src/shared/explorer'
 import {
   isGameFolder,
   matchesMedia,
@@ -13,15 +13,15 @@ import {
   mediaQueue,
   sortMedia,
   visibleFile,
-} from '../shared/media'
-import type { FolderRow } from '../shared/model'
-import { defaultWorkspace } from '../shared/workspace'
+} from '../src/shared/media'
+import type { FolderRow } from '../src/shared/model'
+import { defaultWorkspace } from '../src/shared/workspace'
 
-import { Explorer } from '../electron/explorer'
-import { folderFile } from '../electron/files'
-import { hiddenFileNames } from '../electron/hidden'
-import { Library } from '../electron/library'
-import { validateWorkspace } from '../electron/workspace'
+import { Explorer } from '../src/backend/explorer'
+import { folderFile } from '../src/backend/files'
+import { hiddenFileNames } from '../src/backend/hidden'
+import { Library } from '../src/backend/library'
+import { validateWorkspace } from '../src/backend/workspace'
 
 const entry = (
   id: string,

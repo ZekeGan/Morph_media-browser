@@ -3,10 +3,10 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { _electron as electron } from 'playwright-core'
 
-import type { Cell, Project } from '../shared/model'
+import type { Cell, Project } from '../src/shared/model'
 
-import { folderFile, projectFile, readFolder, readJson } from '../electron/files'
-import { Library } from '../electron/library'
+import { folderFile, projectFile, readFolder, readJson } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 import { closeApp, openLayoutEditor } from './support/app'
 
 const base = path.resolve('.test-output')

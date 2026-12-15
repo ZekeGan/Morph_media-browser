@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { placeCells, rowsFor } from '../shared/cardGrid'
-import type { Cell } from '../shared/model'
+import { placeCells, rowsFor } from '../src/shared/cardGrid'
+import type { Cell } from '../src/shared/model'
 
 const cell = (
   cellId: string,

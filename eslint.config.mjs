@@ -9,22 +9,21 @@ export default [
   {
     ignores: [
       'node_modules/**',
-      'out/**',
+      '.output/**',
       '.test-output/**',
-      'tauri/app/**',
-      'electron/vendor/libarchive.mjs',
+      'rust/**',
+      'src/backend/vendor/libarchive.mjs',
       '.claude/**',
       '.local-backups/**',
       '.next/**',
       '.codex-remote-attachments/**',
       'graphify-out/**',
-      'release/**',
       'build/**',
       'docs/**',
     ],
   },
   {
-    files: ['{src,shared,electron,tauri/sidecar,tests,scripts}/**/*.{ts,tsx,mjs}'],
+    files: ['{src,tests,scripts}/**/*.{ts,tsx,mjs}'],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
@@ -48,7 +47,7 @@ export default [
             // Node built-ins and external packages.
             ['^node:', '^@?\\w'],
             // Shared pure-logic and contract modules.
-            ['^(\\.\\./)+shared/'],
+            ['^(\\.\\./)+(src/)?shared/'],
             // Same-layer and child relative imports (excluding CSS).
             ['^\\.\\.(?!/?$)', '^\\.\\./?$', '^\\./(?=.*/)(?!/?$)', '^\\.(?!/?$)', '^\\./?$'],
             // Side-effect and CSS imports last.
@@ -81,7 +80,7 @@ export default [
   },
   {
     // CSS cascade order in main.tsx is significant: style.css -> video-player.css -> themes.css.
-    files: ['src/main.tsx'],
+    files: ['src/ui/main.tsx'],
     rules: {
       'simple-import-sort/imports': 'off',
     },

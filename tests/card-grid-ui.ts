@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import type { Cell } from '../shared/model'
+import type { Cell } from '../src/shared/model'
 
-import { ensureFolder, folderFile, readFolder } from '../electron/files'
-import { Library } from '../electron/library'
+import { ensureFolder, folderFile, readFolder } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
 
 // R-398: a row whose components are all hidden collapses, and a component set to grow takes the rows its content needs

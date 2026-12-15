@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import type { Project } from '../shared/model'
+import type { Project } from '../src/shared/model'
 
-import { folderFile, projectFile, readFolder, readJson } from '../electron/files'
-import { Library } from '../electron/library'
+import { folderFile, projectFile, readFolder, readJson } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openLayoutEditor, removeTestRoot, reportFailure } from './support/app'
 
 // The editor's "Your fields" section (source groups, not-yet-added rows, search, create from search, value filter,

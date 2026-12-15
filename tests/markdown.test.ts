@@ -6,10 +6,10 @@ import test from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { countFile, emptySample } from '../shared/kind'
+import { countFile, emptySample } from '../src/shared/kind'
 
-import { readNovel } from '../electron/novel'
-import { MarkdownChapter } from '../src/novel/MarkdownChapter'
+import { readNovel } from '../src/backend/novel'
+import { MarkdownChapter } from '../src/ui/novel/MarkdownChapter'
 
 const html = (text: string) => renderToStaticMarkup(createElement(MarkdownChapter, { text }))
 

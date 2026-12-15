@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { sourceForUrl } from '../shared/sources'
+import { sourceForUrl } from '../src/shared/sources'
 
-import { metadata } from '../electron/metadata'
+import { metadata } from '../src/backend/metadata'
 import { tinyPng } from './support/archive-fixture'
 
 type Reply = string | object | Buffer | number

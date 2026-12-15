@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { fmt, hasMessage, plainMessage, renderMessages } from '../shared/message'
-import { errorMessage } from '../shared/notifications'
+import { fmt, hasMessage, plainMessage, renderMessages } from '../src/shared/message'
+import { errorMessage } from '../src/shared/notifications'
 
-import { setLocale, t } from '../src/i18n'
+import { setLocale, t } from '../src/ui/i18n'
 
 test('marked messages fill their values back in for plain text', () => {
   const text = fmt('建立資料夾資訊失敗：{0}', 'D:\\收藏\\a "b"')

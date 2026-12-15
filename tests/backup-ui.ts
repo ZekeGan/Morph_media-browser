@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { folderFile } from '../electron/files'
-import { Library } from '../electron/library'
+import { folderFile } from '../src/backend/files'
+import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
 
 // Backup and restore from the application settings, on a controlled folder.
