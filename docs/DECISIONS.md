@@ -112,3 +112,4 @@
 - <a id="c-151cbrcb7-改用自行編譯的-libarchive-webassembly2026-12-10"></a>[C-151](decisions/2026-12.md#c-151cbrcb7-改用自行編譯的-libarchive-webassembly2026-12-10) CBR／CB7 改用自行編譯的 libarchive WebAssembly
 - <a id="c-152markdown-依用途分成文件與章節書2026-12-10"></a>[C-152](decisions/2026-12.md#c-152markdown-依用途分成文件與章節書2026-12-10) Markdown 依用途分成文件與章節書
 - <a id="c-153保留瀏覽器畫面外殼換成-tauri記憶體靠休眠與畫面減重2026-12-15"></a>[C-153](decisions/2026-12.md#c-153保留瀏覽器畫面外殼換成-tauri記憶體靠休眠與畫面減重2026-12-15) 保留瀏覽器畫面，外殼換成 Tauri，記憶體靠休眠與畫面減重
+- <a id="c-154後端長期逐塊換成-rustelectron-先移除typescript-集中到-src2026-12-15"></a>[C-154](decisions/2026-12.md#c-154後端長期逐塊換成-rustelectron-先移除typescript-集中到-src2026-12-15) 後端長期逐塊換成 Rust，Electron 先移除，TypeScript 集中到 src/

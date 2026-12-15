@@ -20,6 +20,9 @@
 
 ## 已核定（未做）
 
+- **R-637** 整理資料夾：TypeScript 集中到 src/，Tauri 外殼移到 rust/ ｜大｜一般｜無｜領域：core｜依賴：R-628
+  只搬位置、不改功能，R-628 查收後、R-629 之前做。src/ui（現在的 src/）、src/backend（electron/ 扣掉外殼＋tauri/sidecar/）、src/shared、src/electron（只剩 main.ts、preload.ts）；rust/（現在的 tauri/app/）。同批改建置、檢查腳本、areas.json、CI、文件路徑與 graphify；自動產生的 out、release 能改位置的集中到一個隱藏資料夾，其餘在編輯器隱藏；SECURITY.md、CONTRIBUTING.md 移到 .github/。build/ 的圖示等移除 Electron 時併進 rust/。.next、.codex-remote-attachments 刪除前先問；note/ 是使用者的，不動。驗證：型別、全部單元測試、UI 測試結果與搬之前相同。
+
 - **R-629** Tauri 第②步：UI 測試框架能經 CDP 驅動 Tauri 版，先跑通 smoke ｜中｜一般｜無｜領域：core｜依賴：R-628
   只在 tauri-spike 分支。tests/support/app.ts 加 Tauri 啟動方式；測試裡用 app.evaluate 改 Electron 對話框的地方改成經側車的測試開關。目標：smoke 兩邊都能跑，其餘在 R-636（2026-12-15 拆開，讓後面的改動先有自動檢查）。
   已有（R-628）：設了 MEDIA_VIEWER_TEST_DATA 的 Tauri 版視窗隱形、不搶焦點、不開對話框（選擇一律取消、放棄變更一律同意）；要補的是讓測試指定對話框答案。連線要等 /json 列出 tauri.localhost，太早反覆連 CDP 會讓 WebView2 當掉；剛編譯完的第一次啟動可能超過 15 秒。拖檔要用 CDP 的 DOM.setFileInputFiles。PDF 檢視尚未在 Tauri 版測過。
@@ -29,6 +32,9 @@
 
 - **R-630** Tauri 第②步：打包與發布改用 Tauri（NSIS 安裝檔＋可攜版），CI 同步 ｜中｜安全邊界｜無｜領域：core｜依賴：R-628、R-629、R-636
   只在 tauri-spike 分支。不內嵌 WebView2 安裝程式（維持小安裝檔）、不開自動檢查更新；SignPath 申請未通過，檔案不簽章。合併回 main 與第一個 Tauri 版發布前先問使用者。
+
+- **R-638** 移除 Electron 外殼，只維護 Tauri 版 ｜中｜安全邊界｜無｜領域：core｜依賴：R-630、R-637
+  Tauri 測試版發布、使用者用一陣子確認沒問題後才做，開始前先問。刪 src/electron/、electron 相關套件與打包設定、C-149 沙箱例外，圖示併進 rust/；Electron 版的 UI 測試啟動方式一併移除。完成後才開始把後端換成 Rust。
 
 ## 已登記（未核定）
 
