@@ -370,7 +370,7 @@ export type ExplorerRequest =
       value: unknown
       mode: 'replace' | 'add' | 'remove'
     }
-  | { action: 'reading'; rowId: string; revision: number; prefs: ReadingPrefs }
+  | { action: 'reading'; rowId: string; prefs: ReadingPrefs }
   | {
       action: 'folderKind'
       rowId: string

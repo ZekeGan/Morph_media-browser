@@ -47,7 +47,6 @@ export async function buildCompatSample(dir: string) {
     await explorer.request({
       action: 'reading',
       rowId: book.rowId,
-      revision: book.record!.revision,
       prefs: { mode: 'manga', page: 2, spread: true, rtl: true, firstSingle: false },
     })
     const notes = rows().find((row) => row.name === 'Notes')!

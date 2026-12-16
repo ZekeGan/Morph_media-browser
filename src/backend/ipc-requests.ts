@@ -130,7 +130,7 @@ const explorer: Record<ExplorerRequest['action'], Shape> = {
   attributes: { ...revisionRow, values: list(object, 10_000), private: bool },
   restoreAttribute: { ...revisionRow, attributeId: ref },
   batch: { rows, attributeId: ref, value: any, mode: oneOf('replace', 'add', 'remove') },
-  reading: { ...revisionRow, prefs: object },
+  reading: { rowId: ref, prefs: object },
   folderKind: { ...revisionRow, kind: nullable(ref) },
   folderKinds: { rows, kind: nullable(ref) },
   playback: {

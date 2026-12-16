@@ -3,7 +3,12 @@
 import { Alert, Button, Checkbox, Group, Modal, Stack } from '@mantine/core'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { type ExplorerRequest, type ExplorerResponse, panelEditorStart } from '../shared/explorer'
+import {
+  type ExplorerRequest,
+  type ExplorerResponse,
+  panelEditorStart,
+  type ReadingPrefs,
+} from '../shared/explorer'
 import { type FolderKind, isFolderKind } from '../shared/kind'
 import { editLayoutRules } from '../shared/layoutRules'
 import {
@@ -350,6 +355,8 @@ export function App() {
   }
   const closeDetailRow = () => setSelectedRowId(undefined)
 
+  // The last manga reading place sent for each row (see requestExplorer).
+  const latestReading = useRef(new Map<string, ReadingPrefs>())
   const requestExplorer = async (
     request: ExplorerRequest
   ): Promise<ExplorerResponse | undefined> => {
@@ -372,13 +379,21 @@ export function App() {
       setIsBusy(true)
       setBusyAction(request.action)
     }
-    if (request.action === 'reading') patchReading(request.rowId, request.prefs)
+    if (request.action === 'reading') {
+      latestReading.current.set(request.rowId, request.prefs)
+      patchReading(request.rowId, request.prefs)
+    }
     try {
       const result = await window.explorer.request(request)
       const nextSnapshot = result.snapshot
       if (nextSnapshot) {
         if (deferSnapshot) takeLater(nextSnapshot)
         else takeSnapshot(nextSnapshot)
+      }
+      // R-648: the answer to an earlier save must not bring the older place back while a newer one is on its way.
+      if (request.action === 'reading') {
+        const latest = latestReading.current.get(request.rowId)
+        if (latest && latest !== request.prefs) patchReading(request.rowId, latest)
       }
       if (result.notice) setNotice(result.notice)
       return result

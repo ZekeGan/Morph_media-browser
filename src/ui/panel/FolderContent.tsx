@@ -472,7 +472,6 @@ export function FolderContent({
                   void run({
                     action: 'reading',
                     rowId: row.rowId,
-                    revision: row.record.revision,
                     prefs,
                   })
                 }
@@ -699,7 +698,6 @@ export function FolderContent({
                     void run({
                       action: 'reading',
                       rowId: row.rowId,
-                      revision: row.record.revision,
                       prefs,
                     })
                   }

@@ -1145,8 +1145,7 @@ test('R-474: saving the same reading place again does not rewrite the record', a
     .rows[0]
   const file = folderFile(media)
   const save = async (prefs: Record<string, unknown>) => {
-    const revision = (await readFolder(media)).revision
-    await explorer.request({ action: 'reading', rowId: row.rowId, revision, prefs })
+    await explorer.request({ action: 'reading', rowId: row.rowId, prefs })
   }
   await save({ page: 3, rtl: true })
   const saved = await fs.readFile(file, 'utf8')
@@ -1157,6 +1156,16 @@ test('R-474: saving the same reading place again does not rewrite the record', a
   await save({ page: 4, rtl: true })
   assert.equal((await readFolder(media)).details?.reading?.page, 4)
   assert.equal((await readFolder(media)).revision, JSON.parse(saved).revision + 1)
+  // R-648: left twice in quick succession: the later place is kept, and the rest of the record stays.
+  const before = await readFolder(media)
+  // The app puts every request that writes in the library's queue.
+  await Promise.all([5, 9].map((page) => lib.run(() => save({ page, rtl: true }))))
+  const after = await readFolder(media)
+  assert.equal(after.details?.reading?.page, 9)
+  assert.equal(after.revision, before.revision + 2)
+  before.revision = after.revision
+  before.details!.reading = after.details!.reading
+  assert.deepEqual(after, before)
 })
 test('R-505: idle warm-up makes the listed folders’ thumbnails once, stops on an empty list', async (t) => {
   const { root, media, lib, explorer } = await fixture(t)

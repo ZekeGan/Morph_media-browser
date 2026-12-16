@@ -197,7 +197,6 @@ export function MediaViewer({
                       void run({
                         action: 'reading',
                         rowId: row.rowId,
-                        revision: row.record.revision,
                         prefs,
                       })
                     }

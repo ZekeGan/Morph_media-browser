@@ -469,8 +469,8 @@ try {
     if (await reader().isVisible()) await page.keyboard.press('Escape')
     await reader().waitFor({ state: 'hidden' })
   }
-  // R-522: leaving saves the place without waiting for it, and the next save carries the record's revision, so the
-  // reader is opened again only once the record holds that page (and the window has the new revision).
+  // R-522: leaving saves the place without waiting for it, so the reader is opened again only once the record holds
+  // that page.
   const savedPage = async (index: number) => {
     const file = path.join(comic, '.morph', 'folder.json')
     for (let i = 0; i < 100; i++) {

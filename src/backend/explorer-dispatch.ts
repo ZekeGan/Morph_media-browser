@@ -283,12 +283,17 @@ export async function dispatchRequest(
         ),
       }
     }
-    case 'reading':
+    case 'reading': {
+      // R-648: like the other reading places, saved onto the record as it is now. Leaving the reader twice in quick
+      // succession sends the second place before the window knows the revision the first one made.
+      const row = await ex.library.checkedRow(req.rowId, true)
+      const current = await readFolder(row.path)
       return ex.after(
-        await ex.details(req.rowId, req.revision, (d) => {
+        await ex.details(req.rowId, current.revision, (d) => {
           d.reading = req.prefs
         })
       )
+    }
     case 'folderKind': {
       if (req.kind !== null && !isFolderKind(req.kind)) throw new Error('資料夾類型不合法')
       // R-380: a folder made a game by hand is a game main folder too, so this one choice brings up the game page
