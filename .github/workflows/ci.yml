@@ -28,24 +28,6 @@ jobs:
       - run: node scripts/check-static.mjs
       - run: pnpm test
 
-  # R-220 step 1: the data tests on macOS show which code assumes Windows (paths, attributes, shell). Informational
-  # only: it never blocks the Windows checks, and failures are the list of work for a Mac version.
-  macos-data:
-    runs-on: macos-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 10
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
-
   # R-630: the installer and the portable version are built and started as a person would get them: unpacked, then
   # installed, then removed again.
   package:

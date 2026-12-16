@@ -20,7 +20,8 @@ for (const line of text.split('\n')) {
   if (item && current) {
     const [title, ...fields] = item[2].split('｜').map((part) => part.trim())
     const areas = /領域：([^｜]+)/.exec(item[2])?.[1].trim() ?? ''
-    sections.get(current).push({ id: item[1], title, fields, areas })
+    const after = /依賴：([^｜]+)/.exec(item[2])?.[1].match(/R-\d+/g) ?? []
+    sections.get(current).push({ id: item[1], title, fields, areas, after })
   }
 }
 const list = (name) => sections.get(name) ?? []
@@ -45,10 +46,13 @@ if (process.argv.includes('--short')) {
   if (decide.length) lines.push(`⚠ 待你決定（${decide.length}）：${names(decide)}`)
   if (review.length) lines.push(`✔ 待你查收（${review.length}）：${names(review)}`)
   if (doing.length) lines.push(`… 進行中（${doing.length}）：${names(doing)}`)
-  if (approved.length) {
+  // An item waits until what it depends on is built (handed over for review counts as built).
+  const unbuilt = new Set([decide, doing, approved, logged, parked].flat().map((item) => item.id))
+  const ready = approved.filter((item) => !item.after.some((id) => unbuilt.has(id)))
+  if (ready.length) {
     // Approved items that share an area are suggested together (one read of the code, one test run).
     const byArea = new Map()
-    for (const item of approved) {
+    for (const item of ready) {
       const key = item.areas.split(/[、,]/)[0]?.trim() || '—'
       byArea.set(key, [...(byArea.get(key) ?? []), item])
     }
