@@ -8,7 +8,7 @@
 | --- | --- |
 | `pnpm dev` | 開發用視窗：準備側車後以 `tauri dev` 開啟，畫面由 Vite 提供並即時更新；改後端（`src/backend`）要重開，改 `rust/` 會自動重編。需要 Rust，第一次要編譯數分鐘。用的是真實的 `%APPDATA%\morph`，安裝版要先關閉 |
 | `pnpm build` | `tsc --noEmit` 後把畫面建置到 `rust/dist` |
-| `pnpm tauri:build` | `pnpm build`、準備側車並編譯 `rust/target/release/morph.exe`（首次約 4 分鐘，之後約 2 分鐘）；UI 測試、截圖與量測都用它 |
+| `pnpm tauri:build` | `pnpm build`、準備側車並編譯出 `rust/target/release/` 裡的 `morph.exe`（首次約 4 分鐘，之後約 2 分鐘）；UI 測試、截圖與量測都用它 |
 | `pnpm typecheck` | 單獨型別檢查；若本輪已 build 成功，不再重跑 |
 | `pnpm exec tsx --test tests/<name>.test.ts` | 受影響資料測試 |
 | `pnpm test` | 所有 `tests/*.test.ts`，適用跨模組風險／交付 |
