@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const tauri = path.join(root, 'rust')
 const sidecarDist = path.join(tauri, 'sidecar-dist')
 
-// 1. Sidecar bundle; sharp stays a real package.
+// 1. Sidecar bundle.
 rmSync(sidecarDist, { recursive: true, force: true })
 const pnpmStore = path.join(root, 'node_modules/.pnpm')
 const esbuildDir = readdirSync(pnpmStore).find((name) => name.startsWith('esbuild@'))
@@ -24,7 +24,6 @@ execFileSync(
     '--platform=node',
     '--format=esm',
     '--target=node22',
-    '--external:sharp',
     "--banner:js=import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);",
     `--outfile=${path.join(sidecarDist, 'sidecar.mjs')}`,
     '--log-level=warning',
@@ -32,21 +31,11 @@ execFileSync(
   { cwd: root, stdio: 'inherit' }
 )
 
-// 2. sharp and the packages next to it in pnpm's store (its own dependencies), resolved as real folders.
-const sharpDir = readdirSync(pnpmStore).find((name) => name.startsWith('sharp@'))
-const sharpModules = path.join(pnpmStore, sharpDir, 'node_modules')
-for (const name of ['sharp', 'detect-libc', 'semver', '@img/colour', '@img/sharp-win32-x64']) {
-  cpSync(path.join(sharpModules, name), path.join(sidecarDist, 'node_modules', name), {
-    recursive: true,
-    dereference: true,
-  })
-}
-
-// 3. node.exe for externalBin.
+// 2. node.exe for externalBin.
 mkdirSync(path.join(tauri, 'binaries'), { recursive: true })
 cpSync(process.execPath, path.join(tauri, 'binaries/node-x86_64-pc-windows-msvc.exe'))
 
-// 4. License texts (R-630).
+// 3. License texts (R-630).
 const licenses = path.join(tauri, 'licenses')
 rmSync(licenses, { recursive: true, force: true })
 mkdirSync(licenses)

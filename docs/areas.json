@@ -177,7 +177,7 @@
         "src/backend/explorer-source*",
         "src/backend/explorer-stream*",
         "src/backend/thumbnail-warm*",
-        "src/backend/thumbnail-decode*"
+        "rust/core/src/thumbnail*"
       ],
       "ui": [
         "media-scope-ui",
@@ -191,8 +191,7 @@
         "explorer.test.ts",
         "album.test.ts",
         "podcast.test.ts",
-        "video-place.test.ts",
-        "thumbnail-decode.test.ts"
+        "video-place.test.ts"
       ]
     },
     {
@@ -208,7 +207,8 @@
         "src/shared/gallery*",
         "src/shared/images*",
         "src/backend/image-url*",
-        "src/backend/pinned-fetch*"
+        "src/backend/pinned-fetch*",
+        "rust/core/src/thumbnail*"
       ],
       "ui": [
         "gallery-performance-ui",
@@ -730,7 +730,8 @@
         "src/ui/main.tsx",
         "src/ui/shell/StartScreen*",
         "src/ui/index.html",
-        "src/ui/env.d.ts"
+        "src/ui/env.d.ts",
+        "rust/core/src/lib.rs"
       ],
       "ui": [
         "@smoke",

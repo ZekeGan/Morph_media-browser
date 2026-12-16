@@ -14,7 +14,6 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { Readable } from 'node:stream'
-import sharp from 'sharp'
 
 import { imageTypes } from '../../shared/images'
 import { setMediaUrlBase } from '../../shared/mediaUrl'
@@ -148,21 +147,13 @@ const host: NativeHost = {
     )
   ),
   async videoThumbnail(file) {
-    const { width, height, bgra } = await hostOperation<{
-      width: number
-      height: number
-      bgra: string
-    }>('videoThumbnail', { path: file })
-    const pixels = Buffer.from(bgra, 'base64')
-    for (let i = 0; i < pixels.length; i += 4) {
-      const blue = pixels[i]
-      pixels[i] = pixels[i + 2]
-      pixels[i + 2] = blue
-    }
-    return sharp(pixels, { raw: { width, height, channels: 4 } })
-      .removeAlpha()
-      .jpeg({ quality: 85 })
-      .toBuffer()
+    return Buffer.from(await hostOperation<string>('videoThumbnail', { path: file }), 'base64')
+  },
+  async pictureThumbnail(file) {
+    return Buffer.from(
+      await hostOperation<string>('pictureThumbnail', { path: file, edge: THUMB_EDGE }),
+      'base64'
+    )
   },
   async decodeImage(url) {
     return Buffer.from(

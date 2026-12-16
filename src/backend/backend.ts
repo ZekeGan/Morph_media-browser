@@ -16,7 +16,6 @@ import { isExplorerRequest, isLibraryRequest, isWorkspaceCommand, ref } from './
 import { type KeyCipher, KeyStore } from './keys'
 import { Library } from './library'
 import { libraryDispatcher } from './library-dispatch'
-import { decodeThumbnail, SHARP_TYPES } from './thumbnail-decode'
 import { WorkspaceStore } from './workspace'
 
 export interface FileFilter {
@@ -43,7 +42,9 @@ export interface NativeHost {
   cipher: KeyCipher
   // The shell's thumbnail of a video, as a JPEG.
   videoThumbnail(file: string): Promise<Buffer>
-  // A picture the window decodes (BMP, ICO, an audio file's cover): a JPEG at most THUMB_EDGE on its longer side.
+  // A picture of THUMBNAIL_TYPES as a JPEG at most THUMB_EDGE on its longer side (R-639).
+  pictureThumbnail(file: string): Promise<Buffer>
+  // The same for a picture the page decodes (AVIF, BMP, ICO, an audio file's cover).
   decodeImage(url: string): Promise<Buffer>
   // The served bytes of a project asset (an image the user added).
   fileResponse(file: string, request: Request): Promise<globalThis.Response>
@@ -52,6 +53,8 @@ export interface NativeHost {
   // Events for the page: library:progress, explorer:subtitleProgress, window:closeWhenIdle.
   send(channel: string, payload?: unknown): void
 }
+
+const THUMBNAIL_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
 
 export type Channel =
   | 'library:request'
@@ -182,13 +185,13 @@ export async function startBackend(
       // A box, not a fixed size: the shell keeps the aspect ratio. 160x90 looked blurry in tiles.
       if (mime?.startsWith('video/')) return host.videoThumbnail(file)
       const picture = !!url?.startsWith(mediaUrl('file/'))
-      // R-518: pictures are decoded here with sharp from the checked file; an audio file's embedded cover, BMP,
-      // ICO and files sharp cannot read still go to the window.
-      if (picture && mime && SHARP_TYPES.has(mime)) {
+      // R-639: the host decodes the checked file; an audio file's embedded cover, other formats and files the host
+      // cannot read go to the page.
+      if (picture && mime && THUMBNAIL_TYPES.has(mime)) {
         try {
-          return await decodeThumbnail(file)
+          return await host.pictureThumbnail(file)
         } catch {
-          // The window decoder below tries the same file.
+          // The page's decoder below tries the same file.
         }
       }
       if (!url || !(picture || url.startsWith(mediaUrl('audio-cover/')))) {

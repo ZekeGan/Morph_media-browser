@@ -1,0 +1,252 @@
+// R-639: picture thumbnails. Everything is decoded by Rust code: a damaged or hostile picture ends in an error, not in
+// foreign memory. What is refused here (AVIF, BMP, ICO, CMYK, damaged files) the window's own decoder tries instead.
+use std::fs::File;
+use std::io::{Cursor, Read};
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
+
+use fast_image_resize::images::Image;
+use fast_image_resize::{PixelType, Resizer};
+use image::codecs::{gif::GifDecoder, png::PngDecoder, webp::WebPDecoder};
+use image::metadata::Orientation;
+use image::{DynamicImage, GrayImage, ImageDecoder, ImageFormat, Limits, RgbImage, RgbaImage};
+use jpeg_decoder::{CodingProcess, Decoder, PixelFormat};
+use jpeg_encoder::{ChromaSubsamplingMethod, ColorType, Encoder, SamplingFactor};
+use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
+
+const MAX_BYTES: u64 = 100 * 1024 * 1024;
+const MAX_PIXELS: u64 = 100_000_000;
+// Running out of memory ends the whole window; unlike a panic, it cannot be caught. So what a decoder may ask for is
+// checked before it does, larger pictures are decoded one at a time, and one that needs more is left to the page.
+const LARGE_PIXELS: u64 = 24_000_000;
+const LARGE_WEBP_FILE: usize = 2 * 1024 * 1024;
+const MAX_DECODED_BYTES: u64 = 400 * 1024 * 1024;
+// A colour profile unpacked from a PNG, and its rows.
+const MAX_PNG_BYTES: u64 = 64 * 1024 * 1024;
+// A progressive JPEG has about ten scans; each one, even empty, costs a pass over the whole picture.
+const MAX_SCANS: usize = 100;
+static LARGE: Mutex<()> = Mutex::new(());
+const QUALITY: u8 = 85;
+
+type Result<T> = std::result::Result<T, String>;
+
+fn text(error: impl std::fmt::Display) -> String {
+    error.to_string()
+}
+
+/// Already at the thumbnail's size, but not turned yet.
+struct Picture {
+    image: DynamicImage,
+    orientation: Orientation,
+    icc: Option<Vec<u8>>,
+}
+
+/// The picture as a JPEG whose longer side is at most `edge`: never enlarged, turned the way the camera says, in sRGB,
+/// the first frame of an animation, transparency on black.
+pub fn thumbnail(file: &Path, edge: u32) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    File::open(file).map_err(text)?.take(MAX_BYTES + 1).read_to_end(&mut bytes).map_err(text)?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err("the file is too large".into());
+    }
+    // The header decides, not the name.
+    let picture = match image::guess_format(&bytes).map_err(text)? {
+        ImageFormat::Jpeg => jpeg(&bytes, edge)?,
+        ImageFormat::Png => {
+            let decoder = PngDecoder::with_limits(Cursor::new(&bytes), limit(MAX_PNG_BYTES)).map_err(text)?;
+            other(decoder, edge, 1, false)?
+        }
+        ImageFormat::Gif => other(GifDecoder::new(Cursor::new(&bytes)).map_err(text)?, edge, 1, false)?,
+        ImageFormat::WebP => {
+            check_webp(bytes.get(12..).unwrap_or_default(), &mut None)?;
+            let decoder = WebPDecoder::new(Cursor::new(&bytes)).map_err(text)?;
+            // Besides the result it holds the frame, the canvas of an animation or the transparency.
+            other(decoder, edge, 3, bytes.len() > LARGE_WEBP_FILE)?
+        }
+        _ => return Err("not a format read here".into()),
+    };
+    let mut flat = on_black(picture.image);
+    if let Some(icc) = picture.icc {
+        to_srgb(&mut flat, &icc)?;
+    }
+    let mut upright = DynamicImage::ImageRgb8(flat);
+    upright.apply_orientation(picture.orientation);
+    let upright = upright.into_rgb8();
+    encode(&upright, upright.width(), upright.height(), ColorType::Rgb)
+}
+
+/// What the Windows shell gives as a video's thumbnail.
+pub fn jpeg_from_bgra(pixels: &[u8], width: u32, height: u32) -> Result<Vec<u8>> {
+    encode(pixels, width, height, ColorType::Bgra)
+}
+
+fn encode(pixels: &[u8], width: u32, height: u32, color: ColorType) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut encoder = Encoder::new(&mut out, QUALITY);
+    encoder.set_sampling_factor(SamplingFactor::F_2_2);
+    encoder.set_chroma_subsampling_method(ChromaSubsamplingMethod::Average);
+    encoder.set_optimized_huffman_tables(true);
+    let side = |length: u32| u16::try_from(length).map_err(text);
+    encoder.encode(pixels, side(width)?, side(height)?, color).map_err(text)?;
+    Ok(out)
+}
+
+fn limit(bytes: u64) -> Limits {
+    let mut limits = Limits::no_limits();
+    limits.max_alloc = Some(bytes);
+    limits
+}
+
+/// Refuses a picture that is too large; a `large` one holds the returned guard while it is decoded.
+fn check_size(width: u32, height: u32, large: bool) -> Result<Option<MutexGuard<'static, ()>>> {
+    let pixels = u64::from(width) * u64::from(height);
+    if pixels == 0 || pixels > MAX_PIXELS {
+        return Err("the picture has too many pixels".into());
+    }
+    Ok((large || pixels > LARGE_PIXELS).then(|| LARGE.lock().unwrap_or_else(|broken| broken.into_inner())))
+}
+
+/// The decoder trusts the sizes a WebP declares: a chunk must be inside the file, and a frame inside its canvas.
+fn check_webp(mut chunks: &[u8], canvas: &mut Option<(u32, u32)>) -> Result<()> {
+    let word = |bytes: &[u8], at: usize| {
+        bytes.get(at..at + 4).map(|four| u32::from_le_bytes([four[0], four[1], four[2], four[3]]))
+    };
+    while let Some(size) = word(chunks, 4) {
+        let (name, size) = (&chunks[..4], size as usize);
+        let body = chunks[8..].get(..size).ok_or("a WebP chunk runs past the end of the file")?;
+        let frame = match name {
+            b"VP8X" => {
+                let (Some(wide), Some(high)) = (word(body, 4), word(body, 6)) else {
+                    return Err("a WebP header is cut short".into());
+                };
+                *canvas = Some(((wide & 0xff_ffff) + 1, (high >> 8) + 1));
+                None
+            }
+            b"VP8 " => word(body, 6).map(|sides| (sides & 0x3fff, (sides >> 16) & 0x3fff)),
+            b"VP8L" => word(body, 1).map(|sides| ((sides & 0x3fff) + 1, ((sides >> 14) & 0x3fff) + 1)),
+            b"ANMF" => {
+                check_webp(body.get(16..).unwrap_or_default(), canvas)?;
+                None
+            }
+            _ => None,
+        };
+        if let (Some(frame), Some(canvas)) = (frame, *canvas) {
+            if frame.0 > canvas.0 || frame.1 > canvas.1 {
+                return Err("a WebP frame is larger than its canvas".into());
+            }
+        }
+        // Chunks start at even places; the last one may lack its padding.
+        chunks = chunks.get(8 + size + size % 2..).unwrap_or_default();
+    }
+    Ok(())
+}
+
+/// The size that fits `edge` on its longer side; a smaller picture keeps its own.
+fn fitted(width: u32, height: u32, edge: u32) -> (u32, u32) {
+    let longer = width.max(height);
+    if longer <= edge {
+        return (width, height);
+    }
+    let side = |length: u32| ((f64::from(length) * f64::from(edge) / f64::from(longer)).round() as u32).max(1);
+    (side(width), side(height))
+}
+
+// Decoded at the smallest eighth that still covers the thumbnail: less time, and for a 12 megapixel photo a sixteenth
+// of the memory.
+fn jpeg(bytes: &[u8], edge: u32) -> Result<Picture> {
+    if bytes.windows(2).filter(|pair| pair == &[0xff, 0xda]).nth(MAX_SCANS).is_some() {
+        return Err("the JPEG has too many scans".into());
+    }
+    let mut decoder = Decoder::new(Cursor::new(bytes));
+    decoder.read_info().map_err(text)?;
+    let info = decoder.info().ok_or("no size")?;
+    let (width, height) = (u32::from(info.width), u32::from(info.height));
+    let _turn = check_size(width, height, false)?;
+    let grey = info.pixel_format == PixelFormat::L8;
+    // All its coefficients are kept, whatever the scale.
+    let coefficients = u64::from(width) * u64::from(height) * if grey { 2 } else { 6 };
+    if info.coding_process == CodingProcess::DctProgressive && coefficients > MAX_DECODED_BYTES {
+        return Err("the picture needs too much memory".into());
+    }
+    if info.coding_process == CodingProcess::Lossless || !(grey || info.pixel_format == PixelFormat::RGB24) {
+        return Err("not an RGB or grey JPEG".into());
+    }
+    let size = fitted(width, height, edge);
+    let side = |length: u32| u16::try_from(length).map_err(text);
+    // The decoder is content when one side is covered; only the longer one counts.
+    let (wide, high) = if width >= height { (side(size.0)?, u16::MAX) } else { (u16::MAX, side(size.1)?) };
+    let (width, height) = decoder.scale(wide, high).map_err(text)?;
+    let (width, height) = (u32::from(width), u32::from(height));
+    let pixels = decoder.decode().map_err(text)?;
+    let image = if grey {
+        GrayImage::from_raw(width, height, pixels).map(DynamicImage::ImageLuma8)
+    } else {
+        RgbImage::from_raw(width, height, pixels).map(DynamicImage::ImageRgb8)
+    };
+    let orientation =
+        decoder.exif_data().and_then(Orientation::from_exif_chunk).unwrap_or(Orientation::NoTransforms);
+    Ok(Picture { image: fit(image.ok_or("unexpected pixel count")?, size)?, orientation, icc: decoder.icc_profile() })
+}
+
+// `copies`: how many times the size of its result the decoder may hold.
+fn other(mut decoder: impl ImageDecoder, edge: u32, copies: u64, large: bool) -> Result<Picture> {
+    let (width, height) = decoder.dimensions();
+    let turn = check_size(width, height, large)?;
+    if decoder.total_bytes() * copies > MAX_DECODED_BYTES {
+        return Err("the picture needs too much memory".into());
+    }
+    // A GIF's first frame can be larger than its canvas.
+    let frame = if turn.is_some() { MAX_DECODED_BYTES } else { LARGE_PIXELS * 4 };
+    decoder.set_limits(limit(frame)).map_err(text)?;
+    let orientation = decoder.orientation().map_err(text)?;
+    let icc = decoder.icc_profile().map_err(text)?;
+    let image = fit(DynamicImage::from_decoder(decoder).map_err(text)?, fitted(width, height, edge))?;
+    Ok(Picture { image, orientation, icc })
+}
+
+fn fit(image: DynamicImage, (to_width, to_height): (u32, u32)) -> Result<DynamicImage> {
+    let (width, height) = (image.width(), image.height());
+    let alpha = image.color().has_alpha();
+    if (width, height) == (to_width, to_height) {
+        return Ok(if alpha { image.into_rgba8().into() } else { image.into_rgb8().into() });
+    }
+    let (pixels, kind) = if alpha {
+        (image.into_rgba8().into_raw(), PixelType::U8x4)
+    } else {
+        (image.into_rgb8().into_raw(), PixelType::U8x3)
+    };
+    let source = Image::from_vec_u8(width, height, pixels, kind).map_err(text)?;
+    let mut small = Image::new(to_width, to_height, kind);
+    // Lanczos by default, with colours weighted by their opacity.
+    Resizer::new().resize(&source, &mut small, None).map_err(text)?;
+    let pixels = small.into_vec();
+    let image = if alpha {
+        RgbaImage::from_raw(to_width, to_height, pixels).map(DynamicImage::ImageRgba8)
+    } else {
+        RgbImage::from_raw(to_width, to_height, pixels).map(DynamicImage::ImageRgb8)
+    };
+    image.ok_or_else(|| "unexpected pixel count".into())
+}
+
+fn on_black(image: DynamicImage) -> RgbImage {
+    match image {
+        DynamicImage::ImageRgba8(image) => RgbImage::from_fn(image.width(), image.height(), |x, y| {
+            let [red, green, blue, alpha] = image.get_pixel(x, y).0;
+            image::Rgb([red, green, blue].map(|part| ((u32::from(part) * u32::from(alpha) + 127) / 255) as u8))
+        }),
+        image => image.into_rgb8(),
+    }
+}
+
+fn to_srgb(image: &mut RgbImage, icc: &[u8]) -> Result<()> {
+    // A damaged profile, or one for grey pictures, changes nothing.
+    let Ok(profile) = ColorProfile::new_from_slice(icc) else { return Ok(()) };
+    if profile.color_space != DataColorSpace::Rgb {
+        return Ok(());
+    }
+    let transform = profile
+        .create_transform_8bit(Layout::Rgb, &ColorProfile::new_srgb(), Layout::Rgb, TransformOptions::default())
+        .map_err(text)?;
+    let source = image.as_raw().clone();
+    transform.transform(&source, image).map_err(text)
+}

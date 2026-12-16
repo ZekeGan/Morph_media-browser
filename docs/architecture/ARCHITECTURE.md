@@ -59,19 +59,21 @@ flowchart TB
 
 Renderer 負責畫面、草稿與互動；`rust/adapter.js` 只暴露受控 API；main 驗證請求與呼叫來源、執行檔案及系統操作。頁面在 WebView2 的程序沙箱裡，沒有 Node；Tauri 只給它操作自己視窗的權限（`rust/capabilities/default.json`）。不能讓 renderer 任意讀路徑、執行命令或繞過 main 的身分／邊界檢查。唯一由畫面帶入的檔案是拖入字幕：路徑由 WebView2 交給 Rust 外殼再給側車，renderer 只能交出 File，看不到也無法指定路徑字串。
 
-後端由 `src/backend/backend.ts` 的 `startBackend` 啟動，跑在 Node 側車裡；外殼經 `NativeHost` 提供只有它能做的事（對話框、剪貼簿、開啟檔案、金鑰加密、影片縮圖、視窗事件）：
+後端由 `src/backend/backend.ts` 的 `startBackend` 啟動，跑在 Node 側車裡；外殼經 `NativeHost` 提供只有它能做的事（對話框、剪貼簿、開啟檔案、金鑰加密、圖片與影片縮圖、視窗事件）。從 Node 換到 Rust 的工作（C-155）放在 `rust/core`，不依賴 Tauri，用 `pnpm test:rust` 單獨測試；側車檢查路徑後以 `hostOperation` 只傳路徑與參數，取回結果：
 
 ```mermaid
 flowchart LR
   R["renderer · src/ui/<br/>(WebView2)"]
   A["adapter.js<br/>window.media · explorer · desktop"]
   S["Node sidecar · src/backend/sidecar<br/>startBackend"]
-  H["Rust shell · rust<br/>window · dialogs · DPAPI · thumbnails · hidden attribute"]
+  H["Rust shell · rust<br/>window · dialogs · DPAPI · hidden attribute"]
+  C["rust/core<br/>picture thumbnails"]
   R <--> A
   A <-->|"HTTP 127.0.0.1<br/>IPC token + Origin"| S
   A -->|"media address<br/>media token"| S
   A <-->|"own window, sidecar ports"| H
   S <-->|"stdin / stdout"| H
+  H --> C
 ```
 
 側車只聽 127.0.0.1，每個請求都檢查 Host；IPC 與事件需要每次啟動產生的 token 加上 Tauri 頁面的 Origin，媒體網址用另一個 token，嵌入檢視的檔案讀得到自己的網址也不能呼叫 IPC。對話框、開檔、加密與隱藏屬性只由側車經 stdin/stdout 向 Rust 提出，頁面沒有這些權限；設定隱藏只接受 `.morph`／`.media-viewer` 資料夾。沒有外殼時（單元測試與 `pnpm detect`）由一個 PowerShell 輔助程序代勞（`src/backend/hidden.ts`）。
@@ -88,7 +90,7 @@ flowchart LR
 | IPC 請求檢查與 library 分派 | [ipc-requests](../../src/backend/ipc-requests.ts)、[library-dispatch](../../src/backend/library-dispatch.ts) | 每個 IPC 入口先驗證呼叫來源，再檢查請求形狀（動作在允許清單、各欄位型別）；巢狀內容由寫入端驗證。library 請求在 library-dispatch 轉成 Library、備份與原生對話框呼叫，資料夾選擇以短期代號交給 renderer |
 | 專案與可攜記錄 | [library](../../src/backend/library.ts) `Library` | create/link/saveValues、身分、副本與復原；類別只保留協調與狀態，其餘函式在同層模組並由 `Library` 轉呼叫：[掃描與造訪](../../src/backend/library-scan.ts)、[欄位刪除](../../src/backend/library-field-removal.ts)、[專案移除](../../src/backend/library-removal.ts)、[清理與復原](../../src/backend/library-cleanup.ts)、[匯出](../../src/backend/library-export.ts)；移除與欄位刪除共用 [maintenance](../../src/backend/maintenance.ts) 的備份與回滾流程；[backup](../../src/backend/backup.ts) 管理備份資料夾 |
 | 原子檔案／路徑 | [files](../../src/backend/files.ts)、[hidden](../../src/backend/hidden.ts) | safePath/within、atomicJson、記錄備份／指紋、Windows 隱藏目錄 |
-| 媒體／縮圖／字幕／遊戲動作 | [explorer](../../src/backend/explorer.ts) `Explorer` | attributes、request 協調；其餘函式在同層模組並由 `Explorer` 轉呼叫：[請求分派](../../src/backend/explorer-dispatch.ts)、[內容列表](../../src/backend/explorer-content.ts)、[串流與縮圖](../../src/backend/explorer-stream.ts)、[閒置時預產縮圖](../../src/backend/thumbnail-warm.ts)（R-505，畫面閒置時由 `warmThumbnails` 請求開始、任何輸入即停）、[圖片縮圖解碼](../../src/backend/thumbnail-decode.ts)（R-518，sharp）、[外部資料與圖片網址](../../src/backend/explorer-source.ts)、[檔案總覽](../../src/backend/explorer-overview.ts)、[圖片網址](../../src/backend/image-url.ts)（對外連線經 [pinned-fetch](../../src/backend/pinned-fetch.ts)：在連線當下查 DNS 並拒絕私有位址，R-334）、[媒體檔案分類](../../src/backend/media-files.ts)；另有 content/overview/stream/thumbnail、目標綁定與執行、外部資料套用 |
+| 媒體／縮圖／字幕／遊戲動作 | [explorer](../../src/backend/explorer.ts) `Explorer` | attributes、request 協調；其餘函式在同層模組並由 `Explorer` 轉呼叫：[請求分派](../../src/backend/explorer-dispatch.ts)、[內容列表](../../src/backend/explorer-content.ts)、[串流與縮圖](../../src/backend/explorer-stream.ts)、[閒置時預產縮圖](../../src/backend/thumbnail-warm.ts)（R-505，畫面閒置時由 `warmThumbnails` 請求開始、任何輸入即停）、[圖片縮圖解碼](../../rust/core/src/thumbnail.rs)（R-639，Rust；由 `NativeHost.pictureThumbnail` 交給外殼）、[外部資料與圖片網址](../../src/backend/explorer-source.ts)、[檔案總覽](../../src/backend/explorer-overview.ts)、[圖片網址](../../src/backend/image-url.ts)（對外連線經 [pinned-fetch](../../src/backend/pinned-fetch.ts)：在連線當下查 DNS 並拒絕私有位址，R-334）、[媒體檔案分類](../../src/backend/media-files.ts)；另有 content/overview/stream/thumbnail、目標綁定與執行、外部資料套用 |
 | 遊戲辨識 | [game-detection](../../src/backend/game-detection.ts) | 有限探測、證據與 ROOT 邊界 |
 | 遊戲附加功能 | [game-extras](../../src/backend/game-extras.ts) | Steam App ID、商店網址、依引擎推算存檔資料夾、附帶程式與說明書建議（R-305～R-310），全部唯讀；由 `Explorer` 的 gameExtras／gameAvailability（R-409，卡片上多個遊戲的附加按鈕可用性，一次最多 60 筆、不偵測引擎）／runExtra 等請求呼叫。直接啟動的 EXE 結束時，main 把遊玩時間寫進 `WorkspaceStore`（本機設定，不進可攜記錄） |
 | 搜尋索引 | [search-index](../../src/backend/search-index.ts) `SearchIndex` | Node SQLite、Unicode 子字串 grams、分頁；可重建，非資料來源 |

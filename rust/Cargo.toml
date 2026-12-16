@@ -1,3 +1,6 @@
+[workspace]
+members = ["core"]
+
 [package]
 name = "morph"
 # The app's version is in package.json (tauri.conf.json points there).
@@ -10,6 +13,7 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+morph-core = { path = "core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
@@ -37,5 +41,32 @@ windows = { version = "0.62", features = [
 codegen-units = 1
 lto = true
 opt-level = "s"
-panic = "abort"
 strip = true
+
+# Decoding pictures is worth the space; everything else stays small.
+[profile.release.package]
+fast_image_resize.opt-level = 3
+fdeflate.opt-level = 3
+gif.opt-level = 3
+image.opt-level = 3
+image-webp.opt-level = 3
+jpeg-decoder.opt-level = 3
+jpeg-encoder.opt-level = 3
+miniz_oxide.opt-level = 3
+morph-core.opt-level = 3
+png.opt-level = 3
+weezl.opt-level = 3
+
+# Without this `pnpm dev` takes a second for each thumbnail.
+[profile.dev.package]
+fast_image_resize.opt-level = 3
+fdeflate.opt-level = 3
+gif.opt-level = 3
+image.opt-level = 3
+image-webp.opt-level = 3
+jpeg-decoder.opt-level = 3
+jpeg-encoder.opt-level = 3
+miniz_oxide.opt-level = 3
+morph-core.opt-level = 3
+png.opt-level = 3
+weezl.opt-level = 3

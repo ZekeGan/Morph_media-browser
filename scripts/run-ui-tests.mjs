@@ -80,6 +80,7 @@ const exe = 'rust/target/release/morph.exe'
 const inputs = [
   'src',
   'rust/src',
+  'rust/core',
   'rust/adapter.js',
   'rust/build.rs',
   'rust/capabilities',

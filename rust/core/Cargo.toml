@@ -1,0 +1,17 @@
+[package]
+name = "morph-core"
+version = "0.0.0"
+description = "M:orph's own work on files, without the window"
+license = "GPL-3.0-or-later"
+edition = "2021"
+publish = false
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["gif", "png", "webp"] }
+fast_image_resize = "6"
+jpeg-encoder = { version = "0.7", features = ["simd"] }
+moxcms = "0.8"
+jpeg-decoder = { version = "0.3", default-features = false }
+
+[dev-dependencies]
+flate2 = "1"

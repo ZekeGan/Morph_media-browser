@@ -41,7 +41,8 @@ export function writeRustLicenses(manifest, target) {
   // Many crates carry the same text; each text is written once, under all its crates.
   const texts = new Map()
   for (const crate of metadata.packages) {
-    if (!used.has(crate.id) || crate.id === metadata.resolve.root) continue
+    // Without a source it is one of M:orph's own.
+    if (!used.has(crate.id) || !crate.source) continue
     const dir = path.dirname(crate.manifest_path)
     const files = readdirSync(dir).filter((name) =>
       /^(licen[cs]e|copying|notice|unlicense)/i.test(name)

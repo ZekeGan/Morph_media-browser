@@ -27,6 +27,7 @@ jobs:
       - run: pnpm format:check
       - run: node scripts/check-static.mjs
       - run: pnpm test
+      - run: pnpm test:rust
 
   # R-630: the installer and the portable version are built and started as a person would get them: unpacked, then
   # installed, then removed again.

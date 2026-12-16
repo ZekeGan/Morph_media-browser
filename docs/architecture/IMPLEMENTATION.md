@@ -12,6 +12,7 @@
 | `pnpm typecheck` | 單獨型別檢查；若本輪已 build 成功，不再重跑 |
 | `pnpm exec tsx --test tests/<name>.test.ts` | 受影響資料測試 |
 | `pnpm test` | 所有 `tests/*.test.ts`，適用跨模組風險／交付 |
+| `pnpm test:rust` | `rust/core` 的測試（不含視窗外殼）；第一次要編譯約 2 分鐘，之後數秒 |
 | `pnpm format`／`pnpm format:check` | Prettier（設定見 prettier.config.cjs）；只涵蓋 src、tests、scripts 的 ts／tsx／mjs，不含 CSS、JSON 與文件。提交前跑 format:check |
 | `pnpm lint`／`pnpm lint:fix` | ESLint（設定見 eslint.config.mjs）；檢查單一宣告、多行大括號、重複 import、import 分組排序與區塊空行，涵蓋 src、tests、scripts；pre-commit 檢查暫存檔（改到設定檔時跑全站），CI 每次跑全站 |
 | `pnpm test:workspace` | 現行完整 UI：`tests/workspace-ui.ts`；runner 會自動確保建置為最新 |

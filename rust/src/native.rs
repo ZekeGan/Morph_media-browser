@@ -2,11 +2,13 @@
 // `MORPH_HOST {"id","op","args"}` to its stdout; the answer goes back as one JSON line on its stdin. The page
 // never reaches these operations: dialogs, the shell, the clipboard and encryption stay out of its permissions.
 use std::io::Write;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::process::ChildStdin;
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
+use morph_core::thumbnail;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_clipboard_manager::ClipboardExt;
@@ -28,15 +30,23 @@ pub fn handle_line(app: &AppHandle, replies: &Replies, line: &str) {
     let Ok(request) = serde_json::from_str::<Value>(body) else { return };
     let app = app.clone();
     let replies = replies.clone();
+    let (id, unanswered) = (request["id"].clone(), replies.clone());
     // Dialogs block until answered; every operation gets its own thread so the others keep going.
-    std::thread::spawn(move || {
+    let started = std::thread::Builder::new().spawn(move || {
         let id = request["id"].clone();
-        let reply = match run(&app, request["op"].as_str().unwrap_or(""), &request["args"]) {
+        let op = request["op"].as_str().unwrap_or("");
+        // A panic (a decoder's bug on a strange file) is an error for the sidecar too, or it would wait for ever.
+        let result = catch_unwind(AssertUnwindSafe(|| run(&app, op, &request["args"])))
+            .unwrap_or_else(|_| Err(format!("{op} failed")));
+        let reply = match result {
             Ok(value) => json!({ "id": id, "ok": true, "value": value }),
             Err(error) => json!({ "id": id, "ok": false, "error": error }),
         };
         send(&replies, &reply);
     });
+    if let Err(error) = started {
+        send(&unanswered, &json!({ "id": id, "ok": false, "error": error.to_string() }));
+    }
 }
 
 fn text(args: &Value, key: &str) -> String {
@@ -142,7 +152,12 @@ fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
         }
         "videoThumbnail" => {
             let (width, height, bgra) = windows_native::shell_thumbnail(&path_arg(args, "path")?, 480)?;
-            Ok(json!({ "width": width, "height": height, "bgra": b64.encode(bgra) }))
+            Ok(json!(b64.encode(thumbnail::jpeg_from_bgra(&bgra, width as u32, height as u32)?)))
+        }
+        // R-639: the sidecar has checked the file and keeps the result.
+        "pictureThumbnail" => {
+            let edge = args["edge"].as_u64().filter(|edge| (16..=4096).contains(edge)).ok_or("無效的尺寸")?;
+            Ok(json!(b64.encode(thumbnail::thumbnail(&path_arg(args, "path")?, edge as u32)?)))
         }
         "hiddenNames" => Ok(json!(windows_native::hidden_names(&path_arg(args, "path")?)?)),
         // Only the app's own record folders; the sidecar has checked that they are inside a linked project.
