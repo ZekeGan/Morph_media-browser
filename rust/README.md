@@ -1,6 +1,6 @@
 # Tauri 版外殼
 
-只在 `tauri-spike` 分支。Rust 外殼（本資料夾）用系統的 WebView2 載入現有畫面；主程序程式（`src/backend/backend.ts`）跑在 Node 側車（[`src/backend/sidecar/`](../src/backend/sidecar/sidecar.ts)）；頁面經 `adapter.js` 取得原本 preload 提供的 `media`／`desktop`／`explorer`。資料流與安全邊界見 [ARCHITECTURE](../docs/architecture/ARCHITECTURE.md#資料流與邊界)。
+Rust 外殼（本資料夾）用系統的 WebView2 載入畫面（`dist/`，由 `pnpm build` 產生）；後端程式（`src/backend/backend.ts`）跑在 Node 側車（[`src/backend/sidecar/`](../src/backend/sidecar/sidecar.ts)）；頁面經 `adapter.js` 取得 `media`／`desktop`／`explorer`。資料流與安全邊界見 [ARCHITECTURE](../docs/architecture/ARCHITECTURE.md#資料流與邊界)。
 
 ## 建置
 
@@ -29,7 +29,7 @@ pnpm tauri:build
 
 ## 開啟時間與記憶體（R-631，2026-12-15）
 
-`pnpm measure`（先 `pnpm build`、`pnpm tauri:build`）：302 個資料夾、150 張 4000×3000 照片、3 支 1080p 影片，視窗隱形。單位 MB，「保留／實際佔用」；實際佔用是工作管理員預設顯示的那種算法。記憶體每版量一輪，各情境有數十 MB 的波動。
+`pnpm measure`（先 `pnpm tauri:build`；Electron 版已移除，數字留作比較）：302 個資料夾、150 張 4000×3000 照片、3 支 1080p 影片，視窗隱形。單位 MB，「保留／實際佔用」；實際佔用是工作管理員預設顯示的那種算法。記憶體每版量一輪，各情境有數十 MB 的波動。
 
 | 情境 | Electron | Tauri |
 | --- | --- | --- |

@@ -6,39 +6,38 @@
 
 | 命令 | 用途 |
 | --- | --- |
-| `pnpm dev` | Electron＋Vite 開發 |
-| `pnpm build` | `tsc --noEmit` 後建置 Electron／renderer |
-| `pnpm start` | 預覽已建置應用 |
+| `pnpm dev` | 開發用視窗：準備側車後以 `tauri dev` 開啟，畫面由 Vite 提供並即時更新；改後端（`src/backend`）要重開，改 `rust/` 會自動重編。需要 Rust，第一次要編譯數分鐘。用的是真實的 `%APPDATA%\morph`，安裝版要先關閉 |
+| `pnpm build` | `tsc --noEmit` 後把畫面建置到 `rust/dist` |
+| `pnpm tauri:build` | `pnpm build`、準備側車並編譯 `rust/target/release/morph.exe`（首次約 4 分鐘，之後約 2 分鐘）；UI 測試、截圖與量測都用它 |
 | `pnpm typecheck` | 單獨型別檢查；若本輪已 build 成功，不再重跑 |
 | `pnpm exec tsx --test tests/<name>.test.ts` | 受影響資料測試 |
 | `pnpm test` | 所有 `tests/*.test.ts`，適用跨模組風險／交付 |
-| `pnpm format`／`pnpm format:check` | Prettier（設定見 prettier.config.cjs）；只涵蓋 src、shared、electron、tests、scripts 的 ts／tsx／mjs，不含 CSS、JSON 與文件。提交前跑 format:check |
-| `pnpm lint`／`pnpm lint:fix` | ESLint（設定見 eslint.config.mjs）；檢查單一宣告、多行大括號、重複 import、import 分組排序與區塊空行，涵蓋 src、shared、electron、tests、scripts；pre-commit 檢查暫存檔（改到設定檔時跑全站），CI 每次跑全站 |
-| `pnpm test:workspace` | 現行完整 Electron UI：`tests/workspace-ui.ts`；runner 會自動確保建置為最新 |
-| `pnpm dist`（`--dir` 只產生免安裝資料夾） | 建置並打包 Tauri 版到 `.output/release/morph <版本>/`：`Morph-Setup-<版本>.exe`（NSIS）、`Morph-Portable-<版本>.zip` 與解開的 `portable/`。約 5 分鐘，需要 Rust，未簽章；設定在 `rust/tauri.conf.json`，安裝程式的附加步驟在 `rust/installer.nsh` |
+| `pnpm format`／`pnpm format:check` | Prettier（設定見 prettier.config.cjs）；只涵蓋 src、tests、scripts 的 ts／tsx／mjs，不含 CSS、JSON 與文件。提交前跑 format:check |
+| `pnpm lint`／`pnpm lint:fix` | ESLint（設定見 eslint.config.mjs）；檢查單一宣告、多行大括號、重複 import、import 分組排序與區塊空行，涵蓋 src、tests、scripts；pre-commit 檢查暫存檔（改到設定檔時跑全站），CI 每次跑全站 |
+| `pnpm test:workspace` | 現行完整 UI：`tests/workspace-ui.ts`；runner 會自動確保建置為最新 |
+| `pnpm dist`（`--dir` 只產生免安裝資料夾） | 建置並打包到 `.output/release/morph <版本>/`：`Morph-Setup-<版本>.exe`（NSIS）、`Morph-Portable-<版本>.zip` 與解開的 `portable/`。約 5 分鐘，需要 Rust，未簽章；設定在 `rust/tauri.conf.json`，安裝程式的附加步驟在 `rust/installer.nsh` |
 | `pnpm check:packaged` | 用暫時的資料夾啟動打包後的程式，確認首頁、版本、授權檔與沒有錯誤 |
-| `pnpm dist:electron` | 舊的 Electron 打包（electron-builder），R-638 移除 |
-| `pnpm test:ui:all`／`:smoke`／`:changed` | 依序執行 `tests/*-ui.ts` 並計時；`:smoke` 為核心 6 項（約 1～2 分鐘），`:changed` 依改動檔（對比 origin/main 與工作樹）對應測試，對應表沒涵蓋的檔案會列出並改跑 smoke，也可加檔名片段如 `pnpm test:ui:all video`；任一失敗會自動重跑一次，第二次才過的標為 FLAKY（拖放類測試怕滑鼠干擾，跑測試時請勿操作滑鼠）；重跑仍失敗才非零結束；單一測試超過 4 分鐘（`UI_TEST_TIMEOUT` 秒數可改）視為卡住，標 TIMEOUT 並停掉其 Electron，不重跑。對應來自 [領域登錄表](../areas.json)。GitHub Actions（`.github/workflows/ci.yml`，Windows）推送時跑 typecheck、lint、format:check 與 `pnpm test`，不跑 UI 測試。提交前由 `.githooks/pre-commit` 自動跑型別檢查、格式檢查、ESLint 檢查、UI 測試名稱檢查（`scripts/check-ui-names.mjs`：測試找的按鈕／文字須仍存在於程式或語系檔）、領域登錄表檢查（`node scripts/areas.mjs check`：每個原始檔都屬於某個領域）與所提交 Markdown 的連結檢查（`pnpm install` 會啟用）；CI 另有不阻擋合併的 UI smoke 工作。UI runner 啟動時會先印出 out/ 建置時間，並在 out/ 缺少或比 src／shared／electron／建置設定舊時自動先跑 `pnpm build`；也會先停掉上次測試遺留的 Electron 行程（只限 Playwright 啟動、命令列帶 `--remote-debugging-port=0` 的本專案 Electron 與其子行程；`pnpm dev` 開的視窗不受影響，可以邊開 dev 邊跑測試，R-456）；測試時應用程式視窗預設全透明、可點穿、不取得焦點也不進工作列（要看畫面設 `MEDIA_VIEWER_TEST_VISIBLE=1`（半透明、可點穿、不搶焦點））；原生訊息方塊（如「放棄未保存的變更」）由 `tests/support/app.ts` 的 `launchApp` 自動回答，`closeApp` 關閉時略過未保存提示，所有 UI 測試都用 `closeApp` 結束；要驗證提示本身的測試自行替換 stub；全數通過時會刪除該次在 `.test-output` 新增的產物（失敗時保留供檢查）；`pnpm clean:test` 清除過期產物並保留 `fixtures` |
-| `pnpm measure [--runs N] [--only electron｜tauri｜blank]` | 兩版的開啟時間與記憶體（R-631），約 10 分鐘，視窗隱形；結果與比較見 [rust/README](../../rust/README.md#開啟時間與記憶體r-6312026-12-15) |
-| `pnpm test:ui:all --tauri`（`:smoke`、`:changed` 與檔名片段同樣可加 `--tauri`） | 同一份 UI 測試改跑 Tauri 版（R-629、R-636），需要時先重編（2～5 分鐘）；全部約 13 分鐘。測試只經 `tests/support/app.ts` 的函式操作外殼（`launchApp`、`resizeApp`、`minimizeApp`、`chooseNext`、`hostCalls`、`stubFetch`、`closeWindow`…），兩版都能跑；直接用 `app.evaluate` 的步驟只能跑 Electron 版，要用 `onTauri` 隔開。視窗 20 秒內沒開好會自動重開，最多三次。WebView2 的設定檔放系統暫存資料夾：專案若在傳統硬碟，連續寫入會塞到視窗開不起來 |
-| `node scripts/run-ui-tests.mjs --failed`（可加 `--tauri`） | 只重跑該版本上次失敗的測試；修正時用這個，全部測試留到一批完成時跑一次 |
+| `pnpm test:ui:all`／`:smoke`／`:changed` | 依序執行 `tests/*-ui.ts` 並計時；`:smoke` 為核心 6 項（約 1～2 分鐘），`:changed` 依改動檔（對比 origin/main 與工作樹）對應測試，對應表沒涵蓋的檔案會列出並改跑 smoke，也可加檔名片段如 `pnpm test:ui:all video`；任一失敗會自動重跑一次，第二次才過的標為 FLAKY（拖放類測試怕滑鼠干擾，跑測試時請勿操作滑鼠）；重跑仍失敗才非零結束；單一測試超過 4 分鐘（`UI_TEST_TIMEOUT` 秒數可改）視為卡住，標 TIMEOUT 並停掉它的視窗，不重跑。對應來自 [領域登錄表](../areas.json)。GitHub Actions（`.github/workflows/ci.yml`，Windows）推送時跑 typecheck、lint、format:check 與 `pnpm test`，不跑 UI 測試。提交前由 `.githooks/pre-commit` 自動跑型別檢查、格式檢查、ESLint 檢查、UI 測試名稱檢查（`scripts/check-ui-names.mjs`：測試找的按鈕／文字須仍存在於程式或語系檔）、領域登錄表檢查（`node scripts/areas.mjs check`：每個原始檔都屬於某個領域）與所提交 Markdown 的連結檢查（`pnpm install` 會啟用）；CI 另有不阻擋合併的 UI smoke 工作。UI runner 啟動時若 `morph.exe` 缺少或比原始檔與建置設定舊，會先跑 `pnpm tauri:build`（2～5 分鐘）；也會先停掉上次測試遺留的視窗（只限 WebView2 設定檔在測試暫存資料夾的；安裝版與 `pnpm dev` 不受影響，R-456）；`pnpm dev` 開著時側車檔案被占用，不能重編或打包，要先關掉它；測試時應用程式視窗預設全透明、可點穿、不取得焦點也不進工作列（要看畫面設 `MEDIA_VIEWER_TEST_VISIBLE=1`，會顯示一般視窗）；原生訊息方塊（如「放棄未保存的變更」）不會真的跳出，由測試事先給答案；所有 UI 測試都用 `closeApp` 結束；要驗證提示本身用 `unsavedPrompt`；全數通過時會刪除該次在 `.test-output` 新增的產物（失敗時保留供檢查）；`pnpm clean:test` 清除過期產物並保留 `fixtures` |
+| `pnpm measure [--runs N] [--only app｜blank]` | 開啟時間與記憶體（R-631），約 10 分鐘，視窗隱形；結果與比較見 [rust/README](../../rust/README.md#開啟時間與記憶體r-6312026-12-15) |
+| UI 測試的寫法 | 測試只經 `tests/support/app.ts` 的函式操作外殼（`launchApp`、`resizeApp`、`minimizeApp`、`chooseNext`、`hostCalls`、`stubFetch`、`closeWindow`…）。頁面大小與縮放是模擬的，透明視窗本身不變。視窗 20 秒內沒開好會自動重開，最多三次。WebView2 的設定檔放系統暫存資料夾：專案若在傳統硬碟，連續寫入會塞到視窗開不起來 |
+| `node scripts/run-ui-tests.mjs --failed` | 只重跑上次失敗的測試；修正時用這個，全部測試留到一批完成時跑一次 |
 | `pnpm shot <類型>` | `tests/support/shot.ts`：以內建範例資料（game／manga／album／other）開專案並截圖，可設 `--width`、`--height`、`--mode`、`--child`、`--settings`、`--out`；輸出於 `.test-output/shot/`，執行完自動清除暫存資料 |
 | `pnpm detect <資料夾…> [--children]` | `tests/support/detect.ts`：唯讀執行遊戲引擎偵測並印出引擎與證據；`--children` 逐一檢查子資料夾（一整個遊戲資料夾）。不寫入、不建記錄、不啟動任何程式 |
 | `node scripts/run-ui-tests.mjs <名稱> --verbose` | 照常跑，另外顯示測試自己印出的內容（除錯用）。平常的輸出只有建置是否完成、每個測試的結果，失敗時是錯誤訊息、停在測試哪一行、頁面訊息與截圖位置 |
-| `node scripts/run-ui-tests.mjs <名稱> --repeat N` | 指定的 UI 測試各跑 N 次、不重試，量偶發失敗；每次都有逾時與 Electron 清理。要連跑測試一律用這個，不手寫迴圈直接 `tsx` |
+| `node scripts/run-ui-tests.mjs <名稱> --repeat N` | 指定的 UI 測試各跑 N 次、不重試，量偶發失敗；每次都有逾時與視窗清理。要連跑測試一律用這個，不手寫迴圈直接 `tsx` |
 | `pnpm item add／approve／start／review／accept／confirm` | 需求清單的例行修改：登記（自動取下一個編號、檢查領域）、移到各節、移到待查收並寫驗收步驟、刪除已查收的；`confirm` 把規格卡或已知限制的「最後確認」改成今天。不帶參數印用法 |
 | `pnpm i18n add <檔案.json>` | 一次加入五種語系的介面文字；檢查每種語言都有、`{0}` 佔位符一致，用到禁用詞的句子不收（R-515），已有的句子要加 `--force` 才取代 |
 | `pnpm i18n diff [ref]` | 列出相對 ref（預設 origin/main，即這批還沒推送的部分）新增、改翻譯與移除的介面文字，新句子附使用位置；每批收尾貼進回報 |
-| `pnpm verify:old <測試> [--ref <提交>]` | 在 `.test-output` 另開 git worktree，用目前的測試跑舊版程式（預設上一次提交），證明新測試抓得到舊錯誤；工作目錄不動，結束後移除 worktree（`node_modules` 以連結共用，先拆連結再刪） |
+| `pnpm verify:old <測試> [--ref <提交>]` | 在 `.test-output` 另開 git worktree，用目前的測試跑舊版程式（預設上一次提交），證明新測試抓得到舊錯誤；工作目錄不動，結束後移除 worktree（`node_modules` 以連結共用，先拆連結再刪）。舊版要重新編譯，第一次約 5 分鐘，編好的套件留在 `.output/verify-old`；只能用在 R-638（移除 Electron）之後的提交 |
 | `pnpm status`（`--short`） | 依 [需求清單](../WORK_ITEMS.md) 印出每次回覆結尾的狀態區塊 |
 | `pnpm stale` | 收尾時點名可能過時的內容：領域登錄表缺漏、程式在「最後確認」之後改過的規格卡、文件提到不存在的檔案、沒有程式使用的語系文字、清單殘留的完成項目、規格裡的「待實作」與過大的規格；只提示不阻擋（`--strict` 才失敗） |
 | `node scripts/areas.mjs check／readme／which <檔案>` | 領域登錄表：檢查涵蓋、重產 [README](../README.md) 定位表、查某個檔案屬於哪個領域與該跑哪些 UI 測試 |
-| `node scripts/check-layers.mjs` | 分層引用檢查：`src/ui/` 不得引用 `src/backend/`、Electron 或 Node 內建模組，`src/shared/` 不得引用 `src/ui/`、`src/backend/`、Electron、Node、React 或 Mantine，`src/backend/` 不得引用 `src/ui/`；`import type` 不受限。pre-commit 自動執行 |
-| `pnpm shot:docs [名稱…]` | `tests/support/docs-shots.ts`：用 `demo-data.ts` 產生的自製示範收藏（自製封面、虛構標題）重拍文件截圖，寫入 `docs/images/`；需先 `pnpm build`，示範資料建在磁碟根目錄的 `Morph-Demo` 並於結束時刪除 |
+| `node scripts/check-layers.mjs` | 分層引用檢查：`src/ui/` 不得引用 `src/backend/` 或 Node 內建模組，`src/shared/` 不得引用 `src/ui/`、`src/backend/`、Node、React 或 Mantine，`src/backend/` 不得引用 `src/ui/`；`import type` 不受限。pre-commit 自動執行 |
+| `pnpm shot:docs [名稱…]` | `tests/support/docs-shots.ts`：用 `demo-data.ts` 產生的自製示範收藏（自製封面、虛構標題）重拍文件截圖，寫入 `docs/images/`；需先 `pnpm tauri:build`，示範資料建在磁碟根目錄的 `Morph-Demo` 並於結束時刪除 |
 
 不要臆造 lint／舊 UI script；需新命令先查 package.json。未改依賴且環境可用，不例行安裝或更新套件。
 
-應用內沒有開啟 DevTools 的按鍵；需要時以 `--remote-debugging-port` 從外部瀏覽器連線。修改主程序後須重新啟動應用。
+應用內沒有開啟 DevTools 的按鍵；需要時設 `MEDIA_VIEWER_TEST_DATA` 與 `MEDIA_VIEWER_TEST_DEBUG_PORT`，從外部瀏覽器連線（見 [rust/README](../../rust/README.md#測試用環境變數)）。修改後端後須重新啟動應用。
 
 ## 文件檢查
 
@@ -58,7 +57,7 @@
 | 文案／低風險樣式 | 目標區域檢視；無畫面則明說未執行 | 尺寸、焦點、可捲動範圍改變才加相關尺寸／互動 |
 | 共用型別／純邏輯 | 對應測試＋typecheck，或需要建置時以 build 取代 typecheck | 呼叫契約跨模組才補相關端 |
 | 導覽／CELL／窗格互動 | 受影響模式與狀態保存的目標操作；需要打包程式時 build 一次 | 共用選取／歷史／模板改動才補其他模式 |
-| main／preload／媒體協定 | build＋受控 Electron 路徑；來源／邊界與錯誤處理 | IPC／共用串流變更再加相關媒體 |
+| 後端／Rust 外殼／媒體網址 | build＋受控路徑；來源／邊界與錯誤處理 | IPC／共用串流變更再加相關媒體 |
 | 可攜寫入／身分／覆寫／遷移／清理 | 受控資料樹的成功及失敗／取消／復原路徑，確認原檔及無關資料保留 | 涵蓋專案或資料契約擴大，才跑完整資料回歸 |
 | 跨模組／明確發版驗收 | build、完整資料測試、適用的現行 UI runner；發版必完成 [文案／語系關卡](#發行前文案與語系關卡)；完整步驟見 [RELEASING](RELEASING.md#定版步驟只在使用者說要發布時做) | 性能／平台／真實樣本有具體風險才另測 |
 
@@ -84,7 +83,7 @@
 不維護逐檔清單（容易過時）；用下列方式找：
 
 - **改了某個原始檔，要跑哪些 UI 測試**：`pnpm test:ui:changed` 依 [領域登錄表](../areas.json) 挑選，並列出沒有歸入領域的檔案；新增原始檔時同批加進登錄表（pre-commit 會擋）。`node scripts/areas.mjs which <檔案>` 可單查。
-- **某個功能有沒有測試**：`rg -l "<按鈕文字或函式名>" tests/`；資料測試是 `tests/*.test.ts`，UI 測試是 `tests/*-ui.ts`，共用 Electron 啟動與關閉在 `tests/support/app.ts`（測試程序裡要先建上百個資料夾記錄時包在 `withoutFlush` 裡，跳過逐檔寫入磁碟，只影響準備資料，R-507），資料 fixture 在 `tests/support/model-fixtures.ts`。
+- **某個功能有沒有測試**：`rg -l "<按鈕文字或函式名>" tests/`；資料測試是 `tests/*.test.ts`，UI 測試是 `tests/*-ui.ts`，共用的啟動與關閉在 `tests/support/app.ts`（測試程序裡要先建上百個資料夾記錄時包在 `withoutFlush` 裡，跳過逐檔寫入磁碟，只影響準備資料，R-507），資料 fixture 在 `tests/support/model-fixtures.ts`。
 - **UI 測試找的按鈕還在不在**：`node scripts/check-ui-names.mjs`（pre-commit 已自動執行）。
 
 需要額外參數或環境的測試：
@@ -92,7 +91,7 @@
 | 測試 | 參數 |
 | --- | --- |
 | `video-player-ui` | `--list` 列出群組，`--group controls`／`subtitles`／`appearance` 只跑指定群組；`appearance` 群組寫出 `computed-styles.json`，設 `VIDEO_CSS_REFERENCE` 指向舊的 JSON 可比對樣式重整前後 |
-| `audio-playback-ui` | `AUDIO_DEV_RENDERER=1` 用 Vite renderer 驗證 StrictMode；`AUDIO_SAMPLE` 指向經授權的唯讀樣本（只複製副本進測試樹） |
+| `audio-playback-ui` | `AUDIO_SAMPLE` 指向經授權的唯讀樣本（只複製副本進測試樹） |
 | `workspace-polish-ui` | `POLISH_SCOPE=layout`／`folders` 只跑其中一部分 |
 | `gallery-performance-ui` | `GALLERY_BENCH_BASELINE=1` 只量測、略過新能力斷言 |
 | `tests/performance.ts` | 性能工作按需執行，不是日常門檻；`POC_PERF_COUNT=10000` 放大實體掃描，結果 JSON 在 `.test-output/` |

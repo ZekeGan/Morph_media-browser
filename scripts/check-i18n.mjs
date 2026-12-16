@@ -46,7 +46,7 @@ const templateText = (node) =>
 
 const windowProblems = []
 const mainMessages = []
-for (const dir of ['src/ui', 'src/backend', 'src/electron', 'src/shared']) {
+for (const dir of ['src/ui', 'src/backend', 'src/shared']) {
   for (const file of walk(path.join(root, dir))) {
     const name = slash(file)
     if (skippedFiles.test(name)) continue

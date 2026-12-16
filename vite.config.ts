@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'electron-vite'
+import { defineConfig } from 'vite'
 
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version as string
 
@@ -124,29 +124,18 @@ export const loadLocaleTable = (locale) => {
   }
 }
 
+// The window's page. `pnpm build` writes it to rust/dist, which the Tauri program carries; `pnpm dev` serves it at the
+// address rust/tauri.conf.json names (devUrl).
 export default defineConfig({
-  main: {
-    build: {
-      outDir: '.output/app/main',
-      rollupOptions: { input: resolve('src/electron/main.ts') },
-    },
-  },
-  preload: {
-    build: {
-      outDir: '.output/app/preload',
-      rollupOptions: {
-        input: resolve('src/electron/preload.ts'),
-        output: { format: 'cjs', entryFileNames: 'preload.cjs' },
-      },
-    },
-  },
-  renderer: {
-    root: resolve('src/ui'),
-    plugins: [localeChunksPlugin(), react()],
-    define: { __APP_VERSION__: JSON.stringify(version) },
-    build: {
-      outDir: resolve('.output/app/renderer'),
-      rollupOptions: { input: resolve('src/ui/index.html') },
-    },
+  root: resolve('src/ui'),
+  plugins: [localeChunksPlugin(), react()],
+  define: { __APP_VERSION__: JSON.stringify(version) },
+  server: { port: 5173, strictPort: true },
+  build: {
+    outDir: resolve('rust/dist'),
+    emptyOutDir: true,
+    // Read from the program itself, not downloaded: smaller names would only make errors harder to read.
+    minify: false,
+    reportCompressedSize: false,
   },
 })

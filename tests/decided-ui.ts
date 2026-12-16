@@ -7,7 +7,7 @@ import { defaultWorkspace } from '../src/shared/workspace'
 import { folderFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { exportSettings } from '../src/backend/settings-package'
-import { chooseNext, closeApp, launchApp, onTauri, openLayoutEditor } from './support/app'
+import { chooseNext, closeApp, launchApp, openLayoutEditor } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
 
 const base = path.resolve('.test-output')
@@ -268,13 +268,7 @@ try {
   await page.locator('.document-viewer iframe').waitFor()
   await page.waitForTimeout(1600)
   await page.screenshot({ path: path.join(screens, 'pdf.png') })
-  // WebView2's own PDF viewer is not a frame that tests can see.
-  if (!onTauri) {
-    assert.ok(
-      page.frames().some((frame) => frame.url().startsWith('chrome-extension:')),
-      'native PDF viewer must load'
-    )
-  }
+  // WebView2's own PDF viewer is not a frame that tests can see; a failure to load is.
   assert.equal(
     page.frames().some((frame) => frame.url().startsWith('chrome-error:')),
     false,

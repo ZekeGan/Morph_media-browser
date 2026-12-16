@@ -58,16 +58,17 @@ fn plain_path(path: PathBuf) -> PathBuf {
     }
 }
 
-/// node.exe and sidecar.mjs: bundled next to the app, or from the repository (scripts/prepare-tauri.mjs) during development.
+/// node.exe and sidecar.mjs: bundled next to the app, or from the repository (scripts/prepare-tauri.mjs)
+/// during development (`pnpm dev`).
 fn sidecar_command(app: &tauri::App) -> (PathBuf, PathBuf) {
-    let exe_dir = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
-    let bundled_node = exe_dir.join("node.exe");
-    if bundled_node.exists() {
-        let script = app.path().resource_dir().unwrap().join("sidecar").join("sidecar.mjs");
-        return (plain_path(bundled_node), plain_path(script));
+    // Only a debug build: on another computer the repository's path could hold anyone's node.exe.
+    if cfg!(debug_assertions) {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        return (dir.join("binaries/node-x86_64-pc-windows-msvc.exe"), dir.join("sidecar-dist/sidecar.mjs"));
     }
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    (dir.join("binaries/node-x86_64-pc-windows-msvc.exe"), dir.join("sidecar-dist/sidecar.mjs"))
+    let node = std::env::current_exe().unwrap().parent().unwrap().join("node.exe");
+    let script = app.path().resource_dir().unwrap().join("sidecar").join("sidecar.mjs");
+    (plain_path(node), plain_path(script))
 }
 
 #[cfg(windows)]
@@ -258,7 +259,7 @@ fn keep_frames_local(window: &tauri::WebviewWindow, ports: watch::Receiver<Optio
     });
 }
 
-/// UI tests run the real app next to whatever the person is doing (as quietTest in src/electron/main.ts): the window is
+/// UI tests run the real app next to whatever the person is doing : the window is
 /// fully transparent, click-through, never activated, silent and not in the taskbar, and native.rs opens no dialog
 /// or program. It is still a visible window to WebView2, so the page renders at its normal speed.
 /// MEDIA_VIEWER_TEST_VISIBLE=1 or MEDIA_VIEWER_TEST_INTERACTIVE=1 shows a normal window.
@@ -342,7 +343,7 @@ fn main() {
     require_webview2();
     let test_data = std::env::var("MEDIA_VIEWER_TEST_DATA").ok().filter(|dir| !dir.is_empty());
     let mut builder = tauri::Builder::default();
-    // Like Electron's single-instance lock; UI tests run several copies, each with its own data.
+    // One copy for the person; UI tests run several copies, each with its own data.
     if test_data.is_none() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
@@ -393,7 +394,7 @@ fn main() {
                 .background_color(tauri::window::Color(0x20, 0x21, 0x24, 0xff))
                 // HTML drag and drop stays the page's (cards, subtitles); Tauri's own file drop would take it over.
                 .disable_drag_drop_handler()
-                // As in the Electron version: no reload, print or find keys, no form autofill, no permissions.
+                // No reload, print or find keys, no form autofill, no permissions.
                 .browser_accelerator_keys(false)
                 .general_autofill_enabled(false)
                 .on_permission_request(|_, _| PermissionResponse::Deny)

@@ -1,6 +1,6 @@
-// R-628: everything the main process does that does not depend on the window host. src/electron/main.ts (Electron)
-// and src/backend/sidecar/sidecar.ts (the Node sidecar of the Tauri host) both start the app through startBackend and
-// give it a NativeHost for what only the host can do: dialogs, clipboard, the shell, encryption and the window.
+// R-628: everything the backend does that does not depend on the window host. src/backend/sidecar/sidecar.ts (the Node
+// sidecar of the Tauri host) starts the app through startBackend and gives it a NativeHost for what only the host can
+// do: dialogs, clipboard, the shell, encryption and the window.
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 
@@ -65,7 +65,7 @@ export type CloseDecision = 'close' | 'wait' | 'busy'
 export interface Backend {
   explorer: Explorer
   channels: Record<Channel, (...args: unknown[]) => Promise<unknown>>
-  // media://<host>/<parts> - the same answer whichever host serves it.
+  // What the address <media base><host>/<parts> serves.
   media(host: string, parts: string[], request: Request): Promise<globalThis.Response>
   text: (source: Parameters<typeof nativeText>[0]) => string
   busy(): boolean

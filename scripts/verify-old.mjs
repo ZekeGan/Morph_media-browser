@@ -18,24 +18,26 @@ if (!words.length) {
   process.exit(2)
 }
 const dir = path.join(root, '.test-output', 'old-' + Date.now())
+// Compiled crates are kept between runs, apart from the current build.
+const target = path.join(root, '.output', 'verify-old')
 const run = (command, commandArgs, options = {}) =>
   spawnSync(command, commandArgs, { encoding: 'utf8', shell: true, ...options })
 
-// The junction to node_modules is removed before the worktree, so deleting the worktree can never reach the real
-// dependencies.
+// The junctions are removed before the worktree, so deleting it can never reach the real folders.
 function cleanUp() {
-  const modules = path.join(dir, 'node_modules')
-  try {
-    if (fs.lstatSync(modules).isSymbolicLink() || fs.existsSync(modules)) fs.unlinkSync(modules)
-  } catch {
+  for (const link of ['node_modules', 'rust/target'].map((name) => path.join(dir, name))) {
     try {
-      fs.rmdirSync(modules)
+      fs.unlinkSync(link)
     } catch {
-      // Not created.
+      try {
+        fs.rmdirSync(link)
+      } catch {
+        // Not created.
+      }
     }
-  }
-  if (fs.existsSync(path.join(dir, 'node_modules'))) {
-    throw new Error('node_modules link still present; leaving ' + dir + ' for manual removal')
+    if (fs.existsSync(link)) {
+      throw new Error(link + ' still present; leaving ' + dir + ' for manual removal')
+    }
   }
   run('git', ['worktree', 'remove', '--force', JSON.stringify(dir)], { cwd: root })
   run('git', ['worktree', 'prune'], { cwd: root })
@@ -64,12 +66,14 @@ try {
     fs.cpSync(path.join(root, file), path.join(dir, file), { force: true })
   }
   console.log(`Building ${ref} in ${path.relative(root, dir)} …`)
-  const build = run('pnpm', ['build'], { cwd: dir, timeout: 5 * 60 * 1000 })
+  fs.mkdirSync(target, { recursive: true })
+  fs.symlinkSync(target, path.join(dir, 'rust', 'target'), 'junction')
+  const build = run('pnpm', ['tauri:build'], { cwd: dir, timeout: 15 * 60 * 1000 })
   if (build.status !== 0) {
     throw new Error('build of ' + ref + ' failed:\n' + (build.stdout + build.stderr).slice(-1500))
   }
   console.log(`Running ${words.join(' ')} against ${ref} …`)
-  // The runner in the worktree keeps its per-test timeout and Electron cleanup.
+  // The runner in the worktree keeps its per-test timeout and cleanup.
   const test = run('node', [path.join('scripts', 'run-ui-tests.mjs'), ...words], {
     cwd: dir,
     timeout: 10 * 60 * 1000,

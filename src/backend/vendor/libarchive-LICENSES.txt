@@ -1,4 +1,4 @@
-Licenses of the libraries built into electron/vendor/libarchive.mjs (RAR and 7z reading).
+Licenses of the libraries built into src/backend/vendor/libarchive.mjs (RAR and 7z reading).
 Built from source by scripts/libarchive-wasm/build.sh; see NOTICE for details.
 
 ========================================================================

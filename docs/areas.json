@@ -720,7 +720,6 @@
         "architecture/ARCHITECTURE.md#按問題找入口"
       ],
       "code": [
-        "src/electron/main.ts",
         "src/backend/backend.ts",
         "src/backend/sidecar/sidecar.ts",
         "src/backend/sidecar/host.ts",
@@ -728,7 +727,6 @@
         "src/backend/userdata.ts",
         "src/backend/ipc-requests.ts",
         "src/backend/library-dispatch.ts",
-        "src/electron/preload.ts",
         "src/ui/main.tsx",
         "src/ui/shell/StartScreen*",
         "src/ui/index.html",

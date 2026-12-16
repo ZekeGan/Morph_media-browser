@@ -264,10 +264,8 @@ test('app settings are upgraded once at start-up after the old file is kept; new
   assert.equal(await fs.readFile(file, 'utf8'), newer)
 })
 
-test('newer-version errors survive the IPC prefix and are classified for the window', () => {
-  const text = errorMessage(
-    `Error: Error invoking remote method 'library:request': Error: ${new NewerFormatError('project', 3).message}`
-  )
+test('newer-version errors survive the error prefix and are classified for the window', () => {
+  const text = errorMessage(`Error: ${new NewerFormatError('project', 3).message}`)
   assert.equal(classifyError(text), 'newer')
   assert.equal(isNewerFormat(text), true)
   assert.equal(classifyError('記錄損壞、版本不支援或不屬於本程式；原檔保留'), 'unknown')

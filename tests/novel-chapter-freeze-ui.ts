@@ -71,7 +71,11 @@ const chapterNumber = async () =>
   )
 let passed = false
 try {
-  await win.getByRole('button', { name: '開啟專案 Shelf', exact: true }).first().click()
+  // The window opens before the backend has read these 1500 folders, which takes a while on a busy disk.
+  await win
+    .getByRole('button', { name: '開啟專案 Shelf', exact: true })
+    .first()
+    .click({ timeout: 60000 })
   await win.getByRole('button', { name: '切換詳情內容', exact: true }).click()
   await win.getByRole('button', { name: /^(開始|繼續)閱讀 long.epub$/ }).click()
   await reader().waitFor()

@@ -1,14 +1,16 @@
 // Performance benchmark script for comparing batches (R-581).
 // Measures: startup to first paint, opening 1,000 folders, scroll FPS, process memory, and bundle size.
 //   tsx tests/support/bench.ts [--runs 1] [--folders 1000] [--out path.json] [--compare base.json] [--json]
-// Needs a current build (`pnpm build`).
+// Memory is private MB (tests/support/memory.ts), not comparable with reports made before R-638.
+// Needs a current build (`pnpm tauri:build`).
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { performance } from 'node:perf_hooks'
-import { _electron as electron } from 'playwright-core'
 
 import { Library } from '../../src/backend/library'
-import { closeApp, removeTestRoot, testEnv, withoutFlush } from './app'
+import { closeApp, processId, removeTestRoot, resizeApp, testEnv, withoutFlush } from './app'
+import { memory } from './memory'
+import { launchTauri } from './tauri'
 
 type BundleMetrics = {
   mainJsKB: number
@@ -73,8 +75,8 @@ const percentile = (values: number[], p: number) => {
 }
 
 async function readBundleMetrics(): Promise<BundleMetrics> {
-  const mainStat = await fs.stat(path.resolve('.output/app/main/main.js'))
-  const assetsDir = path.resolve('.output/app/renderer/assets')
+  const mainStat = await fs.stat(path.resolve('rust/sidecar-dist/sidecar.mjs'))
+  const assetsDir = path.resolve('rust/dist/assets')
   const entries = await fs.readdir(assetsDir)
   let rendererIndexJs = 0
   let rendererTotalJs = 0
@@ -131,9 +133,9 @@ async function createFixture(root: string, count: number) {
 
 async function runOnce(local: string): Promise<RunMetrics> {
   const tStart = performance.now()
-  const app = await electron.launch({ args: ['.'], env: testEnv(local), timeout: 30000 })
+  const app = await launchTauri(testEnv(local))
   try {
-    const page = await app.firstWindow()
+    const { page } = app
     const firstWindowMs = performance.now() - tStart
     page.setDefaultTimeout(30000)
     await page.locator('.desktop-shell').waitFor({ state: 'visible' })
@@ -145,11 +147,7 @@ async function runOnce(local: string): Promise<RunMetrics> {
     )
     const firstPaintMs = performance.now() - tStart
 
-    await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows()[0]
-      win.setMinimumSize(0, 0)
-      win.setBounds({ width: 1500, height: 900 })
-    })
+    await resizeApp(app, { width: 1500, height: 900 })
 
     const projectBtn = page.getByRole('button', { name: /Bench1000/ }).first()
     await projectBtn.waitFor({ state: 'visible' })
@@ -192,21 +190,10 @@ async function runOnce(local: string): Promise<RunMetrics> {
     const scrollFrameP95Ms = percentile(scrollStats.deltas, 95)
     const scrollDroppedFrames = scrollStats.deltas.filter((dt) => dt > 25).length
 
-    const metrics = await app.evaluate(({ app: electronApp }) =>
-      electronApp.getAppMetrics().map((proc) => ({
-        type: proc.type,
-        workingSetKB: proc.memory.workingSetSize,
-      }))
-    )
-    const memoryTotalMB = metrics.reduce((sum, proc) => sum + proc.workingSetKB, 0) / 1024
-    const memoryMainMB =
-      metrics
-        .filter((proc) => proc.type === 'Browser')
-        .reduce((sum, proc) => sum + proc.workingSetKB, 0) / 1024
-    const memoryRendererMB =
-      metrics
-        .filter((proc) => proc.type === 'Tab')
-        .reduce((sum, proc) => sum + proc.workingSetKB, 0) / 1024
+    const used = memory(processId(app))
+    const memoryTotalMB = used.private
+    const memoryRendererMB = used.parts.msedgewebview2 ?? 0
+    const memoryMainMB = memoryTotalMB - memoryRendererMB
 
     const jsHeapMB = await page.evaluate(() => {
       const mem = (globalThis.performance as unknown as { memory?: { usedJSHeapSize: number } })

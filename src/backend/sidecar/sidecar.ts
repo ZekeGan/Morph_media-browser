@@ -1,9 +1,9 @@
-// R-628: the Node side of the Tauri host. It starts the app through src/backend/backend.ts, as src/electron/main.ts
-// does, and serves on 127.0.0.1 what Electron serves over IPC and media://:
+// R-628: the Node side of the Tauri host. It starts the app through src/backend/backend.ts
+// and serves on 127.0.0.1:
 //   POST /ipc/<channel>          the backend's channels (library:request, explorer:request, ...), and window:close
 //   GET  /events?t=<token>       events for the page (server-sent events)
 //   POST /page-reply             the page's answer to a page operation
-//   GET  /m/<media token>/<media path> what media://<media path> serves (images, Range streams, covers)
+//   GET  /m/<media token>/<media path> media (images, Range streams, covers)
 // Every request needs the exact Host 127.0.0.1:<port> and a per-launch token. Media addresses have a token of their
 // own: a file shown in a frame can read its own address, and that must not open the channels. Everything but media
 // also needs the Tauri page's Origin. The host (rust) passes both tokens and reads the port from stdout.
@@ -44,7 +44,7 @@ if (![token, mediaToken].every((value) => /^[0-9a-f]{32}$/.test(value))) {
 delete process.env.MORPH_TOKEN
 delete process.env.MORPH_MEDIA_TOKEN
 const testData = process.env.MEDIA_VIEWER_TEST_DATA
-// Tauri 2 on Windows serves the page from http://tauri.localhost; `pnpm tauri:dev` from Vite.
+// Tauri 2 on Windows serves the page from http://tauri.localhost; `pnpm dev` from Vite.
 const origins = new Set(['http://tauri.localhost'])
 if (process.env.MORPH_DEV_URL) origins.add(new URL(process.env.MORPH_DEV_URL).origin)
 
@@ -67,7 +67,7 @@ listenToHost(async () => {
   process.exit(0)
 })
 
-// Same place as the Electron version: %APPDATA%\morph (R-587), or the UI tests' folder.
+// Same place as the Electron version (up to 0.44): %APPDATA%\morph (R-587), or the UI tests' folder.
 let userData: string
 if (testData) {
   userData = path.resolve(testData)
@@ -79,7 +79,7 @@ if (testData) {
   userData = resolved.dir
 }
 
-// Two copies on the same data would overwrite each other. The Electron version holds <userData>\lockfile open,
+// Two copies on the same data would overwrite each other. The Electron version (up to 0.44) holds <userData>\lockfile open,
 // unshared, while it runs, and does not start when it cannot; holding it the same way here works in both directions
 // and against a second sidecar. A copy that is just finishing its writes gets a moment to end.
 const EXCLUSIVE = 0x10000000 // libuv's UV_FS_O_EXLOCK

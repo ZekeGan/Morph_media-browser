@@ -3,7 +3,6 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { createServer } from 'vite'
 
 import { projectFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
@@ -126,23 +125,6 @@ const projects = library.snapshot().projects.map((link) => link.projectId)
 const store = new WorkspaceStore(local, ['zh-TW'])
 await store.init()
 await store.update({ action: 'appearance', theme: 'glass', locale: 'zh-TW' }, projects)
-const server = process.env.AUDIO_DEV_RENDERER
-  ? await createServer({
-      configFile: false,
-      root: path.resolve('src/ui'),
-      esbuild: { jsx: 'automatic' },
-      define: {
-        __APP_VERSION__: JSON.stringify(
-          JSON.parse(await fs.readFile('package.json', 'utf8')).version
-        ),
-      },
-      server: { host: '127.0.0.1', port: 0 },
-    })
-  : undefined
-if (server) {
-  await server.listen()
-  process.env.ELECTRON_RENDERER_URL = server.resolvedUrls!.local[0]
-}
 const errors: string[] = []
 const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 page.setDefaultTimeout(15000)
@@ -537,8 +519,7 @@ try {
           results.push((await fetch(entry.url.replace('/file/', '/audio-cover/'))).status)
         }
         results.push(
-          (await fetch((window.__MORPH_MEDIA_BASE__ ?? 'media://') + 'audio-cover/unknown/unknown'))
-            .status
+          (await fetch(window.__MORPH_MEDIA_BASE__ + 'audio-cover/unknown/unknown')).status
         )
         return results
       })
@@ -576,5 +557,4 @@ try {
   throw error
 } finally {
   await closeApp(app)
-  await server?.close()
 }

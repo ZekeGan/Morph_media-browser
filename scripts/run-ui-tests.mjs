@@ -1,14 +1,13 @@
-// Runs Electron UI tests (tests/*-ui.ts) against .output/app/ (rebuilt automatically when missing or older than the sources).
+// Runs the UI tests (tests/*-ui.ts) on the built app, rebuilt first when missing or older than the sources.
 //   node scripts/run-ui-tests.mjs                 every UI test (parallel, default 2 workers)
 //   node scripts/run-ui-tests.mjs --jobs 2        override worker count (also UI_TEST_JOBS; 1 for serial)
-//   node scripts/run-ui-tests.mjs --tauri …        the same tests on the Tauri version (R-629; not every test can yet)
 //   node scripts/run-ui-tests.mjs --smoke         the fast core set (~1 min)
 //   node scripts/run-ui-tests.mjs --changed       tests mapped from files changed vs origin/main (+ working tree)
-//   node scripts/run-ui-tests.mjs --failed        only what failed in the last run (with --tauri: of the Tauri version)
+//   node scripts/run-ui-tests.mjs --failed        only what failed in the last run
 //   node scripts/run-ui-tests.mjs video media     tests whose file name contains any of the words
 //   node scripts/run-ui-tests.mjs game --repeat 8 run each chosen test 8 times (no retry) to measure flakiness;
 //                                                 always use this instead of looping `tsx tests/x-ui.ts` by hand,
-//                                                 so every run keeps the timeout and the stray-Electron cleanup
+//                                                 so every run keeps the timeout and the cleanup of left-over windows
 //   node scripts/run-ui-tests.mjs novel --verbose also show everything the tests print (console.log while debugging)
 // The output stays short: the build says only that it ran (its full output only when it fails), and a failed test
 // shows its error, the line of the test it stopped at and where its screenshots are, not the whole log.
@@ -42,26 +41,14 @@ const all = readdirSync('tests')
   .map((name) => name.replace(/\.ts$/, ''))
   .sort()
 
-// An Electron left over from an interrupted run can make the next run hang. Only test windows are stopped: Electron
-// from this project's node_modules that Playwright started (its command line carries --remote-debugging-port=0),
-// with their helper processes. `pnpm dev`'s window and other Electron-based programs are left alone (R-456).
-function stopStrayElectron() {
-  if (process.platform !== 'win32') return
-  const script = [
-    '$root = $env:PROJECT_MODULES',
-    '$all = @(Get-CimInstance Win32_Process -Filter "Name=\'electron.exe\'" | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($root) })',
-    "$tests = @($all | Where-Object { $_.CommandLine -like '*--remote-debugging-port=0*' } | ForEach-Object { $_.ProcessId })",
-    // The Tauri version: its WebView2 profile is in the folder of test profiles.
-    `Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like '*\\morph-test-webview\\*' -and $_.CommandLine -notlike '*--type=*' } | ForEach-Object { Stop-Process -Id $_.ParentProcessId, $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
-    '$all | Where-Object { $tests -contains $_.ProcessId -or $tests -contains $_.ParentProcessId } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }',
-  ].join('; ')
-  spawnSync('powershell', ['-NoProfile', '-Command', script], {
-    env: { ...process.env, PROJECT_MODULES: resolve('node_modules') },
-    stdio: 'ignore',
-  })
+// A window left over from an interrupted run can make the next run hang. Only test windows are stopped: their WebView2
+// profile is in the folder of test profiles. The installed app and `pnpm dev` are left alone (R-456).
+function stopStrayWindows() {
+  const script = `Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like '*\\morph-test-webview\\*' -and $_.CommandLine -notlike '*--type=*' } | ForEach-Object { Stop-Process -Id $_.ParentProcessId, $_.ProcessId -Force -ErrorAction SilentlyContinue }`
+  spawnSync('powershell', ['-NoProfile', '-Command', script], { stdio: 'ignore' })
 }
 
-// Where tests/support/tauri.ts puts the WebView2 profiles of the Tauri version.
+// Where tests/support/tauri.ts puts the WebView2 profiles.
 function removeProfiles() {
   try {
     rmSync(join(tmpdir(), 'morph-test-webview'), {
@@ -75,11 +62,10 @@ function removeProfiles() {
   }
 }
 
-stopStrayElectron()
+stopStrayWindows()
 removeProfiles()
 
-// The tests launch `electron .` against .output/app/, so a build older than its sources shows the old UI. Rebuild first when
-// .output/app/ is missing or any source/config file is newer than the build output.
+// The program carries the page and the backend inside rust/target, so a build older than its sources shows the old app.
 function newestMtime(path) {
   if (!existsSync(path)) return 0
   const stat = statSync(path)
@@ -90,51 +76,26 @@ function newestMtime(path) {
   )
 }
 
-// R-629: the Tauri version carries the same renderer and backend inside rust/target, so it is rebuilt the same way.
-const tauri = process.argv.includes('--tauri')
-if (tauri) {
-  const exe = 'rust/target/release/morph.exe'
-  const inputs = [
-    'src',
-    'rust/src',
-    'rust/adapter.js',
-    'rust/capabilities',
-    'rust/Cargo.toml',
-    'rust/tauri.conf.json',
-    'scripts/prepare-tauri.mjs',
-    'package.json',
-  ]
-  if (inputs.some((path) => newestMtime(path) > newestMtime(exe))) {
-    console.log('The Tauri build is older than the sources; building it first (2 to 5 minutes).')
-    const build = spawnSync('pnpm tauri:build', { encoding: 'utf8', shell: true })
-    if (build.status !== 0) {
-      console.log(
-        plain((build.stdout ?? '') + (build.stderr ?? ''))
-          .split('\n')
-          .slice(-60)
-          .join('\n')
-      )
-      console.log('Build failed; UI tests not run.')
-      process.exit(1)
-    }
-  }
-}
-
-const buildInputs = ['src', 'electron.vite.config.ts', 'package.json', 'tsconfig.json']
-const built = '.output/app'
-const builtAt =
-  newestMtime(built + '/main') && newestMtime(built + '/renderer') ? newestMtime(built) : 0
-if (!tauri && (!builtAt || buildInputs.some((path) => newestMtime(path) > builtAt))) {
-  console.log(
-    `Build is ${builtAt ? 'older than the sources' : 'missing'}; running typecheck and build first.`
-  )
+const exe = 'rust/target/release/morph.exe'
+const inputs = [
+  'src',
+  'rust/src',
+  'rust/adapter.js',
+  'rust/build.rs',
+  'rust/capabilities',
+  'rust/icons',
+  'rust/Cargo.toml',
+  'rust/Cargo.lock',
+  'rust/tauri.conf.json',
+  'scripts/prepare-tauri.mjs',
+  'vite.config.ts',
+  'tsconfig.json',
+  'package.json',
+]
+if (inputs.some((path) => newestMtime(path) > newestMtime(exe))) {
+  console.log('The build is missing or older than the sources; building it first (2 to 5 minutes).')
   const started = Date.now()
-  const tscBin = resolve('node_modules/typescript/bin/tsc')
-  const viteBin = resolve('node_modules/electron-vite/bin/electron-vite.js')
-  let build = spawnSync(process.execPath, [tscBin, '--noEmit'], { encoding: 'utf8' })
-  if (build.status === 0) {
-    build = spawnSync(process.execPath, [viteBin, 'build'], { encoding: 'utf8' })
-  }
+  const build = spawnSync('pnpm tauri:build', { encoding: 'utf8', shell: true })
   if (build.status !== 0) {
     console.log(
       plain((build.stdout ?? '') + (build.stderr ?? ''))
@@ -147,9 +108,8 @@ if (!tauri && (!builtAt || buildInputs.some((path) => newestMtime(path) > builtA
   }
   console.log(`Built in ${Math.round((Date.now() - started) / 1000)}s.`)
 }
-if (!tauri) console.log('Build time:', new Date(newestMtime(built)).toLocaleString())
 
-// Kills only one timed-out test's own process tree (tsx + its Electron + helpers), leaving sibling parallel tests intact (R-582).
+// Kills only one timed-out test's own process tree (node + its window + helpers), leaving sibling parallel tests intact (R-582).
 function killProcessTree(pid) {
   if (!pid) return
   if (process.platform === 'win32') {
@@ -179,7 +139,7 @@ const words = args.filter(
     (repeatAt < 0 || index !== repeatAt + 1) &&
     (jobsAt < 0 || index !== jobsAt + 1)
 )
-const lastFailed = resolve('.test-output', `last-failed-${tauri ? 'tauri' : 'electron'}.json`)
+const lastFailed = resolve('.test-output', 'last-failed.json')
 let chosen
 if (args.includes('--smoke')) chosen = smoke
 else if (args.includes('--failed')) {
@@ -237,7 +197,6 @@ const execute = (name, workerId = 0) =>
         env: {
           ...process.env,
           UI_TEST_WORKER: String(workerId),
-          MORPH_UI_HOST: tauri ? 'tauri' : '',
         },
         detached: process.platform !== 'win32',
       }
@@ -328,7 +287,7 @@ const wallSeconds = Math.round((Date.now() - wallStart) / 1000)
 const failed = results.filter((r) => !r.ok)
 mkdirSync('.test-output', { recursive: true })
 writeFileSync(lastFailed, JSON.stringify(failed.map((r) => r.name)))
-stopStrayElectron()
+stopStrayWindows()
 removeProfiles()
 if (results.some((r) => r.flaky)) {
   console.log(
@@ -346,7 +305,7 @@ console.log(
 )
 if (!failed.length && existsSync(outputDir)) {
   for (const entry of readdirSync(outputDir)) {
-    if (!existing.has(entry) && entry !== 'fixtures' && !entry.startsWith('last-failed-')) {
+    if (!existing.has(entry) && entry !== 'fixtures' && !entry.startsWith('last-failed')) {
       try {
         rmSync(join(outputDir, entry), { recursive: true, force: true })
       } catch {

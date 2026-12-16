@@ -21,9 +21,8 @@
 
 | 項目 | 內容與取捨 | 建議 |
 | --- | --- | --- |
-| 分層引用檢查 | 參考 VS Code 依執行環境分層並用 lint 禁止跨層引用；`src`／`electron`／`shared` 已是這個分法、目前無違規，但只靠慣例。加進 pre-commit：renderer 不得引用 src/backend/，src/shared/ 不得引用 Node／Electron／React | 成本低、最值得做 |
 | IPC 合約只寫一份 | 目前型別在 src/shared/、入口檢查在 src/backend/ipc-requests.ts，兩份可能不同步。改成由同一份定義同時產生型別與檢查 | 中等，可與下一個新增 IPC 的需求一起做 |
-| 耗時工作移出主程序 | 掃描與 SQLite 在 main；圖片縮圖 2026-11-25 起也由 main 以 sharp 解碼（C-147），但解碼在 sharp 的工作執行緒，不占 main 的 JS 執行緒。大型收藏若讓 IPC 卡住，可用 Electron `utilityProcess` | 出現卡頓再做 |
+| 耗時工作移出主程序 | 掃描與 SQLite 在 main；圖片縮圖 2026-11-25 起也由 main 以 sharp 解碼（C-147），但解碼在 sharp 的工作執行緒，不占 main 的 JS 執行緒。大型收藏若讓 IPC 卡住，換成 Rust 的那幾塊（R-641、R-642）會一併解決 | 出現卡頓再做 |
 | 狀態放在 React 之外 | R-243 已把兩個最大元件的部分狀態移到各自的 hook；再改成小 store、以事件通知畫面還沒決定 | 出現重繪效能問題再做 |
 
 不採用：依賴注入框架、擴充套件 API、monorepo，規模不需要。

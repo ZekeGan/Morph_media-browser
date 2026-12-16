@@ -5,16 +5,11 @@ import path from 'node:path'
 import { chromium } from 'playwright-core'
 
 import { Library } from '../src/backend/library'
-import { onTauri, removeTestRoot, reportFailure } from './support/app'
+import { removeTestRoot, reportFailure } from './support/app'
 import { closeTauri, launchTauri, showTauri } from './support/tauri'
 
-// R-632, R-633, the Tauri version only: the window opens while the backend still starts, in the last theme's colours;
+// R-632, R-633: the window opens while the backend still starts, in the last theme's colours;
 // nothing starts PowerShell; a minimized window sleeps, except while something plays, and goes on when it is back.
-if (!onTauri) {
-  console.log('PASS skipped: only the Tauri version opens its window before the backend. ')
-  process.exit(0)
-}
-
 const base = path.resolve('.test-output')
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'window-start-ui-'))

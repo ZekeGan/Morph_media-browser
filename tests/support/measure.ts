@@ -1,18 +1,18 @@
-// R-631: start time and memory of the Electron and the Tauri version with the same sample library, and of an empty
-// WebView2 window. Every window stays invisible (as in UI tests) and the data is thrown away.
-//   pnpm measure [--runs 3] [--only electron|tauri|blank]
-// Needs `pnpm build` (Electron), `pnpm tauri:build` and
+// R-631: start time and memory of the app with a sample library, and of an empty WebView2 window. Every window stays
+// invisible (as in UI tests) and the data is thrown away.
+//   pnpm measure [--runs 3] [--only app|blank]
+// Needs `pnpm tauri:build` and
 // `cargo build --release --features tauri/custom-protocol --example blank --manifest-path rust/Cargo.toml`.
-// Memory is the sum over the program and everything it started: "private" is what it asked Windows for (the steadier
-// number), "in use" the private working set, which Task Manager shows by default.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import type { ElectronApplication, Page } from 'playwright-core'
+import type { Page } from 'playwright-core'
 import sharp from 'sharp'
 
 import { Library } from '../../src/backend/library'
 import { closeApp, detachApp, launchApp, processId, removeTestRoot } from './app'
+import { type Memory, memory } from './memory'
+import type { TauriApp } from './tauri'
 
 const args = process.argv.slice(2)
 const option = (name: string) => {
@@ -22,36 +22,6 @@ const option = (name: string) => {
 const runs = Number(option('runs') ?? 3)
 const only = option('only')
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
-
-type Memory = { private: number; inUse: number; parts: Record<string, number> }
-
-const script = `
-$all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, PrivatePageCount, CreationDate
-$use = @{}; Get-CimInstance Win32_PerfRawData_PerfProc_Process | ForEach-Object { $use[[int]$_.IDProcess] = [double]$_.WorkingSetPrivate }
-$ids = New-Object System.Collections.Generic.HashSet[int]; [void]$ids.Add([int]$env:ROOT_PID)
-do { $added = $false; foreach ($p in $all) { if ($ids.Contains([int]$p.ParentProcessId) -and $ids.Add([int]$p.ProcessId)) { $added = $true } } } while ($added)
-$all | Where-Object { $ids.Contains([int]$_.ProcessId) } | ForEach-Object { "{0} {1} {2}" -f $_.Name, [double]$_.PrivatePageCount, $use[[int]$_.ProcessId] }`
-
-function memory(root: number): Memory {
-  const lines = execFileSync('powershell', ['-NoProfile', '-Command', script], {
-    encoding: 'utf8',
-    env: { ...process.env, ROOT_PID: String(root) },
-  })
-  const result: Memory = { private: 0, inUse: 0, parts: {} }
-  for (const line of lines.trim().split(/\r?\n/)) {
-    const [name, bytes, used] = line.split(' ')
-    const mb = Number(bytes) / 2 ** 20
-    const part = name.replace(/\.exe$/i, '').toLowerCase()
-    result.private += mb
-    result.inUse += Number(used) / 2 ** 20
-    result.parts[part] = Math.round((result.parts[part] ?? 0) + mb)
-  }
-  return {
-    private: Math.round(result.private),
-    inUse: Math.round(result.inUse),
-    parts: result.parts,
-  }
-}
 
 const base = path.resolve('.test-output')
 await fs.mkdir(base, { recursive: true })
@@ -109,11 +79,7 @@ async function enter(page: Page, name: string) {
   await page.locator('.media-thumbnail').first().waitFor()
 }
 
-async function scenarios(
-  page: Page,
-  app: ElectronApplication,
-  note: (name: string, value: Memory) => void
-) {
+async function scenarios(page: Page, app: TauriApp, note: (name: string, value: Memory) => void) {
   const pid = processId(app)
   await sleep(10_000)
   note('home, 10 s after start', memory(pid))
@@ -191,9 +157,8 @@ function backendStart(data: string) {
 const media = only === 'blank' ? '' : await sampleLibrary()
 const report: Record<string, unknown> = {}
 
-for (const host of ['electron', 'tauri'] as const) {
-  if (only && only !== host) continue
-  const local = path.join(root, host)
+if (!only || only === 'app') {
+  const local = path.join(root, 'app')
   const library = new Library(local, undefined, false)
   await library.init()
   await library.create(media, {
@@ -203,11 +168,11 @@ for (const host of ['electron', 'tauri'] as const) {
   })
   const starts: { pageAt: number; readyAt: number }[] = []
   const measured: Record<string, Memory> = {}
-  let app: ElectronApplication | undefined
+  let app: TauriApp | undefined
   for (let run = 0; run < runs; run++) {
     const errors: string[] = []
     const started = Date.now()
-    const opened = await launchApp(local, errors, { width: 1500, height: 900 }, host)
+    const opened = await launchApp(local, errors, { width: 1500, height: 900 })
     app = opened.app
     const { page } = opened
     await firstScreen(page)
@@ -218,7 +183,7 @@ for (const host of ['electron', 'tauri'] as const) {
     if (run === runs - 1) {
       await scenarios(page, app, (name, value) => {
         measured[name] = value
-        console.log(host, '|', name, '|', JSON.stringify(value))
+        console.log(name, '|', JSON.stringify(value))
       }).catch(async (error) => {
         await page.screenshot({ path: path.join(base, 'measure-failure.png') })
         await closeApp(app!)
@@ -228,13 +193,11 @@ for (const host of ['electron', 'tauri'] as const) {
     await closeApp(app)
     await sleep(1500)
   }
-  if (host === 'tauri') {
-    const alone = []
-    for (let run = 0; run < runs; run++) alone.push(await backendStart(local))
-    console.log('tauri | backend alone (ms): ready', JSON.stringify(alone))
-  }
-  console.log(host, '| start (ms): page begins to load, home screen usable', JSON.stringify(starts))
-  report[host] = { starts, measured }
+  const alone = []
+  for (let run = 0; run < runs; run++) alone.push(await backendStart(local))
+  console.log('backend alone (ms): ready', JSON.stringify(alone))
+  console.log('start (ms): page begins to load, home screen usable', JSON.stringify(starts))
+  report.app = { starts, measured }
 }
 
 if (!only || only === 'blank') {

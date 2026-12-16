@@ -8,10 +8,9 @@ import { type Locator } from 'playwright-core'
 
 import { DATA_DIR } from '../src/shared/model'
 
-import packageInfo from '../package.json'
 import { folderFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { chooseNext, closeApp, launchApp, onTauri, openLayoutEditor } from './support/app'
+import { chooseNext, closeApp, launchApp, openLayoutEditor } from './support/app'
 
 const base = path.resolve('.test-output')
 await fs.mkdir(base, { recursive: true })
@@ -130,9 +129,6 @@ try {
   await page.evaluate(() => {
     window.confirm = () => true
   })
-  if (!onTauri) {
-    assert.equal(await app.evaluate(({ app }) => app.getVersion()), packageInfo.version)
-  }
   await open('相簿收藏')
   // R-533: a fresh project starts with the detail panel closed; clicking the toggle opens it on root.
   assert.equal(await page.locator('.folder-panel').count(), 0)

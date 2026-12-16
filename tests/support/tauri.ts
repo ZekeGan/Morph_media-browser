@@ -1,5 +1,4 @@
-// R-629: drives the Tauri version in UI tests, over WebView2's DevTools protocol. Tests do not use this directly:
-// tests/support/app.ts picks it when MORPH_UI_HOST=tauri (`node scripts/run-ui-tests.mjs --tauri …`).
+// R-629: drives the app in UI tests, over WebView2's DevTools protocol. Tests use it through tests/support/app.ts.
 import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import net from 'node:net'
@@ -65,7 +64,7 @@ export async function launchTauri(
     const app = await openTauri(env, program)
     if (typeof app !== 'string') return app
     // The runner does not repeat a test that says this.
-    if (attempt === 3) throw new Error('The Tauri version did not open its window: ' + app)
+    if (attempt === 3) throw new Error('M:orph did not open its window: ' + app)
     console.error(`Opening the window again (${app})`)
   }
 }

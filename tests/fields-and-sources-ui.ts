@@ -1,5 +1,5 @@
 // R-234 / R-240 / R-339 / R-381 / R-443 / R-480 / R-531 / R-538 / R-561:
-// Consolidated field types, choices, yes/no wording, website-imported fields, source language order, and search sources in one Electron session.
+// Consolidated field types, choices, yes/no wording, website-imported fields, source language order, and search sources in one session.
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'

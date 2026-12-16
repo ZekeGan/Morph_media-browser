@@ -1,5 +1,5 @@
 // R-333 / R-360 / R-483 / R-531 / R-534 / R-545:
-// Consolidated shell, panel preview, layout breadcrumb, problems dialog, and uncaught error recovery checks in one Electron session.
+// Consolidated shell, panel preview, layout breadcrumb, problems dialog, and uncaught error recovery checks in one session.
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'

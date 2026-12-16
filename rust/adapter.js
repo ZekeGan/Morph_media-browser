@@ -1,5 +1,5 @@
-// R-628: runs in the page before the app (Tauri initialization script) and provides what src/electron/preload.ts
-// provides - window.media, window.desktop, window.explorer - by talking to the Node sidecar (src/backend/sidecar) over
+// R-628: runs in the page before the app (Tauri initialization script) and provides
+// window.media, window.desktop, window.explorer - by talking to the Node sidecar (src/backend/sidecar) over
 // HTTP. The host sets window.__MORPH_SIDECAR__ = { token, mediaToken } just above this script; the window opens while
 // the sidecar still starts (R-633), so its ports come later and every call waits for them.
 ;(() => {
@@ -53,7 +53,7 @@
   }
   const fire = (event, data) => listeners.get(event)?.forEach((callback) => callback(data))
 
-  // The window decoder (as src/electron/main.ts decodeImageScript): the picture at url as JPEG, at most edge on its
+  // The window decoder : the picture at url as JPEG, at most edge on its
   // longer side, never enlarged.
   async function decodeImage({ url, edge }) {
     if (typeof url !== 'string' || !url.startsWith(window.__MORPH_MEDIA_BASE__)) throw new Error('invalid')
@@ -170,7 +170,7 @@
     dropSubtitle: async (rowId, file) => call('explorer:subtitleDrop', rowId, handOver(file)),
   }
   window.desktop = {
-    // The mouse's back and forward buttons reach the page as buttons 3 and 4 (Electron also gets them natively).
+    // The mouse's back and forward buttons reach the page as buttons 3 and 4.
     onFolderNavigation(callback) {
       const mouse = (event) => {
         if (event.button !== 3 && event.button !== 4) return
@@ -209,10 +209,10 @@
     onCloseWhenIdle: (callback) => on('window:closeWhenIdle', callback),
   }
 
-  // The Electron version has no browser menu on right click.
+  // No browser menu on right click.
   window.addEventListener('contextmenu', (event) => event.preventDefault())
 
-  // Electron drags the frameless window by CSS -webkit-app-region; WebView2 needs startDragging().
+  // The frameless window is dragged where the CSS says -webkit-app-region: drag; WebView2 needs startDragging().
   window.addEventListener('mousedown', (event) => {
     if (event.button !== 0) return
     for (let node = event.target; node instanceof Element; node = node.parentElement) {

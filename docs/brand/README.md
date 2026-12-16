@@ -23,10 +23,10 @@ In the app the mark is drawn by `src/ui/common/BrandMark.tsx` with the surroundi
 
 ## Regenerating the icons
 
-`build/icon.ico` (16, 24, 32, 48, 64, 128, 256 px), `build/icon.png` (512 px) and `build/icons/*.png` are rendered from the two icon SVGs:
+`rust/icons/icon.ico` (16, 24, 32, 48, 64, 128, 256 px), `icon.png` (512 px) and the `<size>x<size>.png` files next to them are rendered from the two icon SVGs:
 
 ```bash
-pnpm exec electron scripts/render-icons.cjs
+node scripts/render-icons.mjs
 ```
 
-`src/electron/main.ts` uses `build/icon.ico` for the taskbar and Alt+Tab icon when the file exists; packaging will use the same folder.
+Microsoft Edge draws the SVGs. `rust/tauri.conf.json` names the icon for the program and the installer.

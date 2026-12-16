@@ -25,10 +25,9 @@ test('messages joined with other text and nested in values still come apart', ()
   )
 })
 
-test('the window translates the sentence, then the values, after IPC prefixes are removed', () => {
+test('the window translates the sentence, then the values, after the error prefix is removed', () => {
   const sent = errorMessage(
-    "Error: Error invoking remote method 'explorer:request': Error: " +
-      fmt('匯入失敗：{0}{1}{2}', 'x', fmt('；已還原變更'), fmt('（備份：{0}）', 'C:\\b'))
+    'Error: ' + fmt('匯入失敗：{0}{1}{2}', 'x', fmt('；已還原變更'), fmt('（備份：{0}）', 'C:\\b'))
   )
   setLocale('en')
   try {

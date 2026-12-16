@@ -9551,35 +9551,17 @@
     "ja": "コピー自体がプロジェクトのルートです。先にそのプロジェクトのリンクを解除し、親プロジェクトでコピーを処理してください",
     "es": "La copia es en sí una raíz de proyecto; desvincula ese proyecto y luego resuelve la copia en el proyecto superior"
   },
-  "拒絕未授權的操作": {
-    "zh-CN": "拒绝未授权的操作",
-    "en": "Unauthorized operation refused",
-    "ja": "許可されていない操作を拒否しました",
-    "es": "Operación no autorizada rechazada"
-  },
   "程式": {
     "zh-CN": "程序",
     "en": "Program",
     "ja": "プログラム",
     "es": "Programa"
   },
-  "無影片縮圖": {
-    "zh-CN": "无视频缩略图",
-    "en": "No video thumbnail",
-    "ja": "動画のサムネイルがありません",
-    "es": "Sin miniatura de vídeo"
-  },
   "圖片解碼器尚未就緒": {
     "zh-CN": "图片解码器尚未就绪",
     "en": "The image decoder isn't ready yet",
     "ja": "画像デコーダーの準備ができていません",
     "es": "El decodificador de imágenes aún no está listo"
-  },
-  "不支援的視窗操作": {
-    "zh-CN": "不支持的窗口操作",
-    "en": "Unsupported window operation",
-    "ja": "対応していないウィンドウ操作です",
-    "es": "Operación de ventana no admitida"
   },
   "操作仍在進行": {
     "zh-CN": "操作仍在进行",
@@ -9616,12 +9598,6 @@
     "en": "Back to editing",
     "ja": "編集に戻る",
     "es": "Volver a editar"
-  },
-  "啟動失敗": {
-    "zh-CN": "启动失败",
-    "en": "Startup failed",
-    "ja": "起動に失敗しました",
-    "es": "Error al iniciar"
   },
   "{0}: 含較新版本的資料，整個保留": {
     "zh-CN": "{0}: 含较新版本的数据，整个保留",
@@ -10396,18 +10372,6 @@
     "en": "No upgrade step for {0} format v{1} → v{2}",
     "ja": "{0}の形式 v{1} → v{2} のアップグレード手順がありません",
     "es": "Falta el paso de actualización de {0} del formato v{1} → v{2}"
-  },
-  "找不到圖片來源": {
-    "zh-CN": "找不到图片来源",
-    "en": "The image source is no longer available",
-    "ja": "画像の取得元が無効になりました",
-    "es": "La fuente de la imagen ya no está disponible"
-  },
-  "圖片尺寸過大": {
-    "zh-CN": "图片尺寸过大",
-    "en": "The image dimensions are too large",
-    "ja": "画像のサイズが大きすぎます",
-    "es": "Las dimensiones de la imagen son demasiado grandes"
   },
   "在 {0} 開啟": {
     "zh-CN": "在 {0} 打开",

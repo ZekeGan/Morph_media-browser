@@ -60,12 +60,6 @@ const messages = {
   圖片: { ja: '画像', 'zh-CN': '图片', en: 'Images', es: 'Imágenes' },
   程式: { ja: '実行ファイル', 'zh-CN': '程序', en: 'Applications', es: 'Aplicaciones' },
   字幕: { ja: '字幕', 'zh-CN': '字幕', en: 'Subtitles', es: 'Subtítulos' },
-  啟動失敗: {
-    ja: '起動できませんでした',
-    'zh-CN': '启动失败',
-    en: 'Startup failed',
-    es: 'Error al iniciar',
-  },
 } as const
 
 export function nativeText(source: keyof typeof messages, locale: LocaleId) {

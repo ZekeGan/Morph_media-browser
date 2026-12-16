@@ -1,4 +1,4 @@
-// R-447 / R-531: consolidated video failure diagnosis + video player mouse/keyboard focus checks in one Electron session.
+// R-447 / R-531: consolidated video failure diagnosis + video player mouse/keyboard focus checks in one session.
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'

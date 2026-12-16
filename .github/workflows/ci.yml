@@ -64,10 +64,6 @@ jobs:
     needs: check
     runs-on: windows-latest
     continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        host: [electron, tauri]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -78,15 +74,12 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-        if: matrix.host == 'electron'
       - run: pnpm tauri:build
-        if: matrix.host == 'tauri'
-      - run: node scripts/run-ui-tests.mjs --smoke ${{ matrix.host == 'tauri' && '--tauri' || '' }}
+      - run: node scripts/run-ui-tests.mjs --smoke
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: ui-smoke-output-${{ matrix.host }}
+          name: ui-smoke-output
           path: .test-output
           include-hidden-files: true
           retention-days: 7

@@ -23,6 +23,7 @@ import { Library } from '../../src/backend/library'
 import { withoutFlush } from './app'
 import { zipFixture } from './archive-fixture'
 import { cover } from './demo-data'
+import { TAURI_EXE } from './tauri'
 
 const STRESS_VERSION = 2
 const ROOT = path.resolve('.test-output', `stress-env-v${STRESS_VERSION}`)
@@ -913,19 +914,13 @@ async function buildEnvironment() {
 }
 
 async function ensureBuilt() {
-  try {
-    await fs.access(path.resolve('.output/app/main/main.js'))
-  } catch {
-    throw new Error('Built app not found (.output/app/main/main.js). Run `pnpm build` first.')
-  }
+  await fs.access(TAURI_EXE).catch(() => {
+    throw new Error(`Built app not found (${TAURI_EXE}). Run \`pnpm tauri:build\` first.`)
+  })
 }
 
 async function launch() {
   await ensureBuilt()
-  const electronPath = path.resolve(
-    'node_modules/.bin',
-    process.platform === 'win32' ? 'electron.cmd' : 'electron'
-  )
   const env: Record<string, string> = Object.fromEntries(
     Object.entries({
       ...process.env,
@@ -933,13 +928,8 @@ async function launch() {
       MEDIA_VIEWER_TEST_INTERACTIVE: '1',
     }).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
   )
-  delete env.ELECTRON_RUN_AS_NODE
   console.log(`Launching M:orph with isolated userData: ${LOCAL}`)
-  const child = spawn(electronPath, ['.'], {
-    env,
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
-  })
+  const child = spawn(TAURI_EXE, [], { env, stdio: 'inherit' })
   await new Promise<void>((resolve, reject) => {
     child.on('error', reject)
     child.on('exit', () => resolve())

@@ -1,6 +1,6 @@
 # 現況架構與定位
 
-> 最後確認：2026-12-15（R-632,R-633）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
+> 最後確認：2026-12-16（R-632,R-633）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
 
 依目前程式整理；版本與依賴查 package.json。此頁只持有模組責任，功能規格由 [任務索引](../README.md) 導向。舊 Next.js／View／Cell／DataType／JsonStorage 原型不是目標資料模型。
 
@@ -25,14 +25,14 @@ flowchart LR
   class FR,PS source
 ```
 
-資料夾（C-154）：所有 TypeScript 在 `src/`——`src/ui/` 畫面、`src/backend/` 後端（Electron 與 Tauri 兩版共用，不引用 Electron）、`src/shared/` 共用型別與純邏輯、`src/electron/` Electron 外殼；`rust/` 是 Tauri 外殼。建置結果與安裝檔在 `.output/`。
+資料夾（C-154）：所有 TypeScript 在 `src/`——`src/ui/` 畫面、`src/backend/` 後端（跑在 Node 側車）、`src/shared/` 共用型別與純邏輯；`rust/` 是 Tauri 外殼。畫面建置到 `rust/dist`，安裝檔在 `.output/`。
 
-行程邊界與模組：只有 main 碰檔案系統，每個模組的責任見下方「按問題找入口」。`src/shared/`（型別與純邏輯）由 renderer 與 main 共同引用。三層之間的引用方向由 `scripts/check-layers.mjs` 在提交前檢查（renderer 與 shared 不引用 main，shared 也不引用 renderer、Node、React）。renderer 的 `src/ui/` 依功能分資料夾，名稱對應 [領域登錄表](../areas.json)（`browse/`、`panel/`、`editor/`、`media/`、`video/` 等；共用元件在 `common/`，全域樣式在 `styles/`，主題與語系在 `themes/`、`i18n/`）；功能專屬的 css 與元件放在同一資料夾，`App.tsx`、`main.tsx` 留在 `src/ui/` 根目錄。
+行程邊界與模組：只有後端（以下也稱 main）碰檔案系統，每個模組的責任見下方「按問題找入口」。`src/shared/`（型別與純邏輯）由 renderer 與 main 共同引用。三層之間的引用方向由 `scripts/check-layers.mjs` 在提交前檢查（renderer 與 shared 不引用 main，shared 也不引用 renderer、Node、React）。renderer 的 `src/ui/` 依功能分資料夾，名稱對應 [領域登錄表](../areas.json)（`browse/`、`panel/`、`editor/`、`media/`、`video/` 等；共用元件在 `common/`，全域樣式在 `styles/`，主題與語系在 `themes/`、`i18n/`）；功能專屬的 css 與元件放在同一資料夾，`App.tsx`、`main.tsx` 留在 `src/ui/` 根目錄。
 
 ```mermaid
 flowchart TB
   R["renderer · src/ui/<br/>App · DesktopShell · BrowseWorkspace<br/>Editor · FolderPanel · Viewers"]
-  P["preload<br/>window.media · explorer · desktop"]
+  P["adapter.js<br/>window.media · explorer · desktop"]
   M["main · src/backend/<br/>Library · Explorer · game-detection · game-extras<br/>SearchIndex · WorkspaceStore · metadata"]
   subgraph S["Storage and outside"]
     direction LR
@@ -44,7 +44,7 @@ flowchart TB
     Games(["Games and Steam<br/>started by the user"])
   end
   R <-->|"requests / results"| P
-  P <-->|IPC| M
+  P <-->|"HTTP 127.0.0.1"| M
   M --> Rec
   M --> Orig
   M --> SQ
@@ -55,11 +55,11 @@ flowchart TB
   classDef source fill:#FAEEDA,stroke:#854F0B,color:#633806
   class Rec source
 ```
-`src/ui/main.tsx → PlaybackProvider → App → DesktopShell / BrowseWorkspace → window.media / explorer / desktop → preload → main → Library / Explorer / WorkspaceStore`
+`src/ui/main.tsx → PlaybackProvider → App → DesktopShell / BrowseWorkspace → window.media / explorer / desktop → adapter.js → main → Library / Explorer / WorkspaceStore`
 
-Renderer 負責畫面、草稿與互動；preload 只暴露受控 API；main 驗證請求與呼叫來源、執行檔案及系統操作。保留 contextIsolation、sandbox、停用 nodeIntegration（Beta 例外：`-beta` 版本以 `--no-sandbox` 關閉 Chromium 的程序沙箱，避免防毒注入 DLL 讓頁面程序中止；contextIsolation、nodeIntegration 停用與沙箱模式的 preload 不變，1.0.0 起自動恢復，見 C-149）；不能讓 renderer 任意讀路徑、執行命令或繞過 main 的身分／邊界檢查。renderer 沒有直接的 IPC，只能呼叫 preload 暴露的固定函式；唯一由畫面帶入的檔案路徑是拖入字幕：preload 用 `webUtils.getPathForFile` 從使用者實際拖入的檔案取得路徑，renderer 只能交出 File，無法指定路徑字串。
+Renderer 負責畫面、草稿與互動；`rust/adapter.js` 只暴露受控 API；main 驗證請求與呼叫來源、執行檔案及系統操作。頁面在 WebView2 的程序沙箱裡，沒有 Node；Tauri 只給它操作自己視窗的權限（`rust/capabilities/default.json`）。不能讓 renderer 任意讀路徑、執行命令或繞過 main 的身分／邊界檢查。唯一由畫面帶入的檔案是拖入字幕：路徑由 WebView2 交給 Rust 外殼再給側車，renderer 只能交出 File，看不到也無法指定路徑字串。
 
-主程序與視窗無關的部分在 `src/backend/backend.ts` 的 `startBackend`；視窗外殼只提供 `NativeHost`（對話框、剪貼簿、開啟檔案、金鑰加密、影片縮圖、視窗事件）。Electron 版的外殼是 `src/electron/main.ts`。Tauri 版（`tauri-spike` 分支）把同一份 backend 跑在 Node 側車裡：
+後端由 `src/backend/backend.ts` 的 `startBackend` 啟動，跑在 Node 側車裡；外殼經 `NativeHost` 提供只有它能做的事（對話框、剪貼簿、開啟檔案、金鑰加密、影片縮圖、視窗事件）：
 
 ```mermaid
 flowchart LR
@@ -74,17 +74,17 @@ flowchart LR
   S <-->|"stdin / stdout"| H
 ```
 
-側車只聽 127.0.0.1，每個請求都檢查 Host；IPC 與事件需要每次啟動產生的 token 加上 Tauri 頁面的 Origin，媒體網址用另一個 token，嵌入檢視的檔案讀得到自己的網址也不能呼叫 IPC。對話框、開檔、加密與隱藏屬性只由側車經 stdin/stdout 向 Rust 提出，頁面沒有這些權限；設定隱藏只接受 `.morph`／`.media-viewer` 資料夾，Electron 版由一個 PowerShell 輔助程序代勞（`src/backend/hidden.ts`）。
+側車只聽 127.0.0.1，每個請求都檢查 Host；IPC 與事件需要每次啟動產生的 token 加上 Tauri 頁面的 Origin，媒體網址用另一個 token，嵌入檢視的檔案讀得到自己的網址也不能呼叫 IPC。對話框、開檔、加密與隱藏屬性只由側車經 stdin/stdout 向 Rust 提出，頁面沒有這些權限；設定隱藏只接受 `.morph`／`.media-viewer` 資料夾。沒有外殼時（單元測試與 `pnpm detect`）由一個 PowerShell 輔助程序代勞（`src/backend/hidden.ts`）。
 
-Tauri 的視窗先開，側車同時啟動：兩個 token 在啟動腳本裡（只給最上層頁面），連接埠等側車開始接聽後由頁面用 `sidecar_ports` 取得，在那之前所有呼叫都等待、內嵌頁框一律不能連網，畫面是 `StartScreen`。縮小約 30 秒後 WebView2 休眠（`rust/src/sleep.rs`），播放中不休眠；側車照常運作。兩版共用 `%APPDATA%\morph`，以 Electron 的 `lockfile` 互斥，不能同時開。
+視窗先開，側車同時啟動：兩個 token 在啟動腳本裡（只給最上層頁面），連接埠等側車開始接聽後由頁面用 `sidecar_ports` 取得，在那之前所有呼叫都等待、內嵌頁框一律不能連網，畫面是 `StartScreen`。縮小約 30 秒後 WebView2 休眠（`rust/src/sleep.rs`），播放中不休眠；側車照常運作。資料在 `%APPDATA%\morph`，與舊的 Electron 版（0.44 以前）共用，以同一個 `lockfile` 互斥，不能同時開。
 
-側鍵導覽由 main 的 `app-command` 經 `folder:navigate`／`desktop.onFolderNavigation` 傳入工作區；preload 同時接收原生命令與一般 mouseup，取消側鍵 DOM 預設動作，以短時間配對去重，兼容僅送一般事件的驅動。main 換算內容座標及縮放，BrowseWorkspace 再檢查命中區域、可見浮層與忙碌狀態，最後仍經 `visit` 驗證目的地；此通知不授予讀寫路徑權限。訂閱隨工作區卸載清除。
+滑鼠側鍵由 `adapter.js` 從頁面的 mouseup 經 `desktop.onFolderNavigation` 傳入工作區，並取消側鍵的 DOM 預設動作。BrowseWorkspace 再檢查命中區域、可見浮層與忙碌狀態，最後仍經 `visit` 驗證目的地；此通知不授予讀寫路徑權限。訂閱隨工作區卸載清除。
 
 ## 按問題找入口
 
 | 範圍 | 主要檔案／符號 | 責任 |
 | --- | --- | --- |
-| 啟動／IPC／協定／系統操作 | [main](../../src/electron/main.ts)、[userdata](../../src/backend/userdata.ts)、[preload](../../src/electron/preload.ts)；與外殼無關的啟動與分派在 [backend](../../src/backend/backend.ts)；Tauri 外殼在 [tauri/](../../rust/README.md) | BrowserWindow、userData 啟動遷移、來源驗證、原生對話框、受控媒體串流 |
+| 啟動／IPC／協定／系統操作 | [backend](../../src/backend/backend.ts)、[sidecar](../../src/backend/sidecar/sidecar.ts)、[userdata](../../src/backend/userdata.ts)；外殼與 `adapter.js` 在 [rust/](../../rust/README.md) | 視窗、userData 啟動遷移、來源驗證、原生對話框、受控媒體串流 |
 | IPC 請求檢查與 library 分派 | [ipc-requests](../../src/backend/ipc-requests.ts)、[library-dispatch](../../src/backend/library-dispatch.ts) | 每個 IPC 入口先驗證呼叫來源，再檢查請求形狀（動作在允許清單、各欄位型別）；巢狀內容由寫入端驗證。library 請求在 library-dispatch 轉成 Library、備份與原生對話框呼叫，資料夾選擇以短期代號交給 renderer |
 | 專案與可攜記錄 | [library](../../src/backend/library.ts) `Library` | create/link/saveValues、身分、副本與復原；類別只保留協調與狀態，其餘函式在同層模組並由 `Library` 轉呼叫：[掃描與造訪](../../src/backend/library-scan.ts)、[欄位刪除](../../src/backend/library-field-removal.ts)、[專案移除](../../src/backend/library-removal.ts)、[清理與復原](../../src/backend/library-cleanup.ts)、[匯出](../../src/backend/library-export.ts)；移除與欄位刪除共用 [maintenance](../../src/backend/maintenance.ts) 的備份與回滾流程；[backup](../../src/backend/backup.ts) 管理備份資料夾 |
 | 原子檔案／路徑 | [files](../../src/backend/files.ts)、[hidden](../../src/backend/hidden.ts) | safePath/within、atomicJson、記錄備份／指紋、Windows 隱藏目錄 |
@@ -112,14 +112,14 @@ Tauri 的視窗先開，側車同時啟動：兩個 token 在啟動腳本裡（�
 
 ## 儲存位置
 
-主程序的權限請求與檢查只允許目前受信任主頁的 `fullscreen`；須同時符合目前 webContents、主框架及來源 URL，其他權限拒絕。Reader 以 Fullscreen API 進入系統全螢幕，關閉時只釋放自己取得的全螢幕；狀態不寫入可攜資料。
+外殼拒絕頁面的所有權限請求（全螢幕不經權限請求）、新視窗與離開主頁的導覽；內嵌頁框只能開自己的媒體網址。Reader 以 Fullscreen API 進入系統全螢幕，關閉時只釋放自己取得的全螢幕；狀態不寫入可攜資料。
 
 | 位置 | 用途／權威 |
 | --- | --- |
 | 各受管資料夾 `.morph/folder.json`（舊版 `.media-viewer/` 雙相容） | 具版本／穩定 ID 的可攜記錄、屬性、覆寫及資產參照 |
 | ROOT 的 `.morph/projects/<projectId>.json` | 可攜專案定義、欄位／版面與掃描邊界 |
 | `.morph/` 內受管資產／字幕 | 以相對參照復原；不依賴舊絕對路徑 |
-| Electron userData 的 `poc-projects.json`、`workspace-ui.json` | 本機連結登錄與 UI 偏好 |
+| userData（`%APPDATA%\morph`）的 `poc-projects.json`、`workspace-ui.json` | 本機連結登錄與 UI 偏好 |
 | userData 的 `site-keys.json` | 網站金鑰（R-285），以作業系統保護加密，只有 main 解密；不進設定包與備份 |
 | userData 的 `workspace-backups/` | 套用或還原設定前的本機設定備份，供「回到還原之前」 |
 | userData 的 `search.sqlite`、`thumbnails/` | 可重建索引／快取；不得當可攜原值 |

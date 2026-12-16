@@ -18,7 +18,6 @@ export default [
       '.next/**',
       '.codex-remote-attachments/**',
       'graphify-out/**',
-      'build/**',
       'docs/**',
     ],
   },

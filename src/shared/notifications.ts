@@ -18,11 +18,9 @@ export function completionNotice(completed: number, issues: number, message: str
   }
 }
 
-// Electron prefixes rejected IPC calls with "Error invoking remote method '<channel>': "; users should only see the cause.
+// Errors turned into text start with "Error: "; users should only see the cause.
 export function errorMessage(text: string): string {
-  return text
-    .replace(/^(?:Error: )*Error invoking remote method '[^']*': /, '')
-    .replace(/^(?:Error: )+/, '')
+  return text.replace(/^(?:Error: )+/, '')
 }
 
 export type ErrorKind =

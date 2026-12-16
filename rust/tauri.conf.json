@@ -4,7 +4,9 @@
   "version": "../package.json",
   "identifier": "io.github.zekegan.morph",
   "build": {
-    "frontendDist": "dist"
+    "frontendDist": "dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "pnpm exec vite"
   },
   "app": {
     "withGlobalTauri": true,
@@ -19,7 +21,7 @@
       "nsis"
     ],
     "icon": [
-      "../build/icon.ico"
+      "icons/icon.ico"
     ],
     "externalBin": [
       "binaries/node"
@@ -35,7 +37,7 @@
       },
       "nsis": {
         "installMode": "currentUser",
-        "installerIcon": "../build/icon.ico",
+        "installerIcon": "icons/icon.ico",
         "installerHooks": "installer.nsh",
         "languages": [
           "English",

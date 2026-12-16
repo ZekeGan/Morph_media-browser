@@ -107,7 +107,7 @@
 - <a id="c-146漫畫點哪頁開哪頁只有繼續閱讀續讀2026-11-25"></a>[C-146](decisions/2026-11.md#c-146漫畫點哪頁開哪頁只有繼續閱讀續讀2026-11-25) 漫畫點哪頁開哪頁，只有「繼續閱讀」續讀
 - <a id="c-147圖片縮圖改用-sharp-在主程序解碼2026-11-25"></a>[C-147](decisions/2026-11.md#c-147圖片縮圖改用-sharp-在主程序解碼2026-11-25) 圖片縮圖改用 sharp 在主程序解碼
 - <a id="c-1480410-beta1-進入-beta2026-11-25"></a>[C-148](decisions/2026-11.md#c-1480410-beta1-進入-beta2026-11-25) 0.41.0-beta.1 進入 Beta
-- <a id="c-149beta-版暫時關閉程序沙箱2026-11-26"></a>[C-149](decisions/2026-11.md#c-149beta-版暫時關閉程序沙箱2026-11-26) Beta 版暫時關閉程序沙箱
+- <a id="c-149beta-版暫時關閉程序沙箱2026-11-26"></a>[C-149](decisions/2026-11.md#c-149beta-版暫時關閉程序沙箱2026-11-26) Beta 版暫時關閉程序沙箱（Electron 移除後不再適用，R-638）
 - <a id="c-150授權改回-gpl-30-or-later名稱與標誌另以商標政策保留2026-12-10"></a>[C-150](decisions/2026-12.md#c-150授權改回-gpl-30-or-later名稱與標誌另以商標政策保留2026-12-10) 授權改回 GPL-3.0-or-later，名稱與標誌另以商標政策保留（後由 C-151 修訂）
 - <a id="c-151cbrcb7-改用自行編譯的-libarchive-webassembly2026-12-10"></a>[C-151](decisions/2026-12.md#c-151cbrcb7-改用自行編譯的-libarchive-webassembly2026-12-10) CBR／CB7 改用自行編譯的 libarchive WebAssembly
 - <a id="c-152markdown-依用途分成文件與章節書2026-12-10"></a>[C-152](decisions/2026-12.md#c-152markdown-依用途分成文件與章節書2026-12-10) Markdown 依用途分成文件與章節書

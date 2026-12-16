@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { type Locator } from 'playwright-core'
 
 import { Library } from '../src/backend/library'
-import { closeApp, launchApp, maximizeApp, onTauri, resizeApp, windowBox } from './support/app'
+import { closeApp, launchApp, maximizeApp, resizeApp, windowBox } from './support/app'
 
 const base = path.resolve('.test-output')
 await fs.mkdir(base, { recursive: true })
@@ -95,10 +95,8 @@ const fit = async () =>
 const native = () => windowBox(app)
 const fullscreen = async (value: boolean) => {
   await page.waitForFunction((expected) => !!document.fullscreenElement === expected, value)
-  // The Tauri version's page size is emulated and does not follow its window to the full screen.
-  if (onTauri) {
-    await resizeApp(app, value ? { width: 1920, height: 1080 } : { width: 1000, height: 760 })
-  }
+  // The page size is emulated and does not follow its window to the full screen.
+  await resizeApp(app, value ? { width: 1920, height: 1080 } : { width: 1000, height: 760 })
   await page.waitForTimeout(100)
 }
 const sameBounds = (

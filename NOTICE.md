@@ -10,7 +10,7 @@ This program is free software: you can redistribute it and/or modify it under th
 As permitted by section 7 of the GNU GPL version 3, the following additional terms apply to this program:
 
 1. **Marking modified versions (section 7(c)).** A modified version must be marked in a reasonable way as different from the original version, and must not be presented as the original M:orph.
-2. **Name and logo (section 7(e)).** No rights are granted under trademark law for the name "M:orph", the subtitle "Media Browser" when used with it, or the M:orph mark and icons (`docs/brand/`, `build/icon.*`, `build/icons/`, and the drawing in `src/ui/common/BrandMark.tsx`). See [TRADEMARK.md](TRADEMARK.md).
+2. **Name and logo (section 7(e)).** No rights are granted under trademark law for the name "M:orph", the subtitle "Media Browser" when used with it, or the M:orph mark and icons (`docs/brand/`, `rust/icons/`, and the drawing in `src/ui/common/BrandMark.tsx`). See [TRADEMARK.md](TRADEMARK.md).
 3. **Notices.** Copyright notices, this file and the license text must be kept in copies and modified versions, as the GPL already requires.
 
 ## Third-party software

@@ -1,11 +1,10 @@
 // R-255 / R-275 / R-415 / R-426 / R-430 / R-436 / R-531:
-// Consolidated reader next-book, carry-over settings, CBZ next-volume, and CBZ immersive tests in one Electron session.
+// Consolidated reader next-book, carry-over settings, CBZ next-volume, and CBZ immersive tests in one session.
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { createServer } from 'vite'
 
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
@@ -68,25 +67,6 @@ for (const [dir, name] of [
   [cbzImmersiveMedia, 'Cbz immersive test'],
 ]) {
   await library.create(dir, { name, depth: { mode: 'through', level: 1 }, scanAll: true })
-}
-
-// READER_DEV_RENDERER=1 runs the window from the Vite dev server (React StrictMode).
-const server = process.env.READER_DEV_RENDERER
-  ? await createServer({
-      configFile: false,
-      root: path.resolve('src'),
-      esbuild: { jsx: 'automatic' },
-      define: {
-        __APP_VERSION__: JSON.stringify(
-          JSON.parse(await fs.readFile('package.json', 'utf8')).version
-        ),
-      },
-      server: { host: '127.0.0.1', port: 0 },
-    })
-  : undefined
-if (server) {
-  await server.listen()
-  process.env.ELECTRON_RENDERER_URL = server.resolvedUrls!.local[0]
 }
 
 const errors: string[] = []
@@ -273,6 +253,5 @@ try {
   throw error
 } finally {
   await closeApp(app)
-  await server?.close()
   if (passed) await removeTestRoot(root)
 }

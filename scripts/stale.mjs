@@ -114,9 +114,7 @@ function main() {
     ...specs,
   ].filter((f) => fs.existsSync(path.join(root, f)))
   for (const file of docs.filter((f) => f !== 'docs/DECISIONS.md')) {
-    for (const match of read(file).matchAll(
-      /`((?:src|electron|shared|tests|scripts)\/[\w./-]+\.\w+)`/g
-    )) {
+    for (const match of read(file).matchAll(/`((?:src|rust|tests|scripts)\/[\w./-]+\.\w+)`/g)) {
       if (!fs.existsSync(path.join(root, match[1])) && !match[1].includes('*')) {
         note('文件提到不存在的檔案', `${file}：${match[1]}`)
       }
@@ -126,7 +124,6 @@ function main() {
   // 3b. Docs naming functions or components (`sortRows`, `MediaQueue`) the code no longer has (R-279).
   // Names that are rightly absent from the code: platform APIs and retired settings the docs say are ignored.
   const knownOutside = new Set([
-    'utilityProcess', // Electron API, discussed as an option
     'autoOpenContent', // old workspace setting, documented as ignored
   ])
   const codeText = git('ls-files', 'src', 'scripts', 'tests')
@@ -148,7 +145,7 @@ function main() {
 
   // 3c. Measured numbers written in the docs, compared with a fresh measurement (R-279). The first bundle is the
   // window's main script in the last build; run pnpm build first for a current figure.
-  const assets = path.join(root, '.output', 'app', 'renderer', 'assets')
+  const assets = path.join(root, 'rust', 'dist', 'assets')
   if (fs.existsSync(assets)) {
     const bytes = fs
       .readdirSync(assets)

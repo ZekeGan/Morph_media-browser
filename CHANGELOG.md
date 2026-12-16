@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- The Electron version is gone; M:orph is the Tauri program only, and the page always runs in the browser sandbox again (R-638).
 - Packages are now built from the Tauri version: the installer is 32 MB (121 MB before), the portable version is a 46 MB zip instead of a single exe. The installer offers to remove the Electron version and keeps all data (R-630).
 - Tauri version: reading the bytes of a picture that was already on screen no longer fails (R-636).
 - All 51 UI tests run on the Tauri version too (`--tauri`), in about 13 minutes; `--failed` repeats only what failed last (R-636).

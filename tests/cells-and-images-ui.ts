@@ -1,5 +1,5 @@
 // R-239 / R-409 / R-509 / R-531:
-// Consolidated image delete, n-th image & folder cover, condition rules, and scrolling tag cell checks in one Electron session.
+// Consolidated image delete, n-th image & folder cover, condition rules, and scrolling tag cell checks in one session.
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'

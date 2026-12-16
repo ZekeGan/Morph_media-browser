@@ -5,7 +5,7 @@ import path from 'node:path'
 import { folderFile, projectFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
-import { closeApp, launchApp, onTauri, resizeApp, zoomApp } from './support/app'
+import { closeApp, launchApp, resizeApp, zoomApp } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
 
 const base = path.resolve('.test-output')
@@ -143,80 +143,36 @@ const go = async (name: string) => {
     .click()
   await current(name)
 }
-const side = async (
-  delta: -1 | 1,
-  area = '.folder-panel-body',
-  duplicate = true,
-  route: 'native' | 'dom' | 'dom-first' = 'native'
-) => {
+const side = async (delta: -1 | 1, area = '.folder-panel-body') => {
   const bounds = await page.locator(area).first().boundingBox()
   assert.ok(bounds)
   const point = {
     x: bounds.x + Math.min(40, bounds.width / 2),
     y: bounds.y + Math.min(45, bounds.height / 2),
   }
-  const dom = () =>
-    page.evaluate(
-      ({ point, delta }) => {
-        const target = document.elementFromPoint(point.x, point.y)!
-        return ['mousedown', 'mouseup', 'auxclick'].map(
-          (type) =>
-            !target.dispatchEvent(
-              new MouseEvent(type, {
-                bubbles: true,
-                cancelable: true,
-                button: delta === -1 ? 3 : 4,
-                clientX: point.x,
-                clientY: point.y,
-              })
-            )
-        )
-      },
-      { point, delta }
-    )
-  // Only Electron also gets the side buttons as window commands; WebView2 sends the page's events alone.
-  if (route !== 'native' || onTauri) {
-    assert.deepEqual(await dom(), [true, true, true])
-    if (route === 'dom' || onTauri) {
-      await page.evaluate(() => window.desktop.workspace())
-      return
-    }
-  }
-  const prevented = await app.evaluate(
-    ({ BrowserWindow, screen }, { delta, point }) => {
-      const win = BrowserWindow.getAllWindows()[0]
-      const bounds = win.getContentBounds()
-      const zoom = win.webContents.getZoomFactor()
-      const read = screen.getCursorScreenPoint
-      let prevented = false
-      screen.getCursorScreenPoint = () => ({
-        x: Math.round(bounds.x + point.x * zoom),
-        y: Math.round(bounds.y + point.y * zoom),
-      })
-      try {
-        win.emit(
-          'app-command',
-          {
-            preventDefault() {
-              prevented = true
-            },
-          },
-          delta === -1 ? 'browser-backward' : 'browser-forward'
-        )
-      } finally {
-        screen.getCursorScreenPoint = read
-      }
-      return prevented
+  const prevented = await page.evaluate(
+    ({ point, delta }) => {
+      const target = document.elementFromPoint(point.x, point.y)!
+      return ['mousedown', 'mouseup', 'auxclick'].map(
+        (type) =>
+          !target.dispatchEvent(
+            new MouseEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              button: delta === -1 ? 3 : 4,
+              clientX: point.x,
+              clientY: point.y,
+            })
+          )
+      )
     },
-    { delta, point }
+    { point, delta }
   )
-  assert.equal(prevented, true)
-  if (duplicate && route === 'native') assert.deepEqual(await dom(), [true, true, true])
+  assert.deepEqual(prevented, [true, true, true])
   await page.evaluate(() => window.desktop.workspace())
 }
 try {
   await resizeApp(app, { width: 1500, height: 950 })
-  if (!onTauri) await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].focus())
   await fs.mkdir(path.join(media, 'Untracked'))
   await button('開啟專案 Navigation').first().click()
   await button('切換詳情內容').click()
@@ -249,18 +205,10 @@ try {
   await buttons(true, false)
   await current('B')
   await buttons(true, false)
-  await side(-1, '.folder-panel-body', true, 'dom')
+  await side(-1)
   await current('A')
   await buttons(true, true)
-  await side(1, '.folder-panel-body', true, 'dom')
-  await current('B')
-  await buttons(true, false)
-  // Let unmatched DOM-only commands expire before testing another route.
-  await page.waitForTimeout(550)
-  await side(-1, '.folder-panel-body', true, 'dom-first')
-  await current('A')
-  await buttons(true, true)
-  await side(1, '.folder-panel-body', true, 'dom-first')
+  await side(1)
   await current('B')
   await buttons(true, false)
   await viaPanel('返回')
@@ -284,8 +232,8 @@ try {
   await side(1)
   await current('B')
   await buttons(true, false)
-  // Outside the folder workspace, native commands do not navigate it.
-  await side(-1, '.sidebar-section', false)
+  // Outside the folder workspace, the side buttons do not navigate it.
+  await side(-1, '.sidebar-section')
   await current('B')
   await page.getByRole('button', { name: /^排序：/ }).click()
   await page.getByRole('menu').waitFor()

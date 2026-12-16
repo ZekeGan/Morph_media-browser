@@ -11,14 +11,11 @@
   },
   "private": true,
   "type": "module",
-  "main": ".output/app/main/main.js",
   "scripts": {
-    "dev": "electron-vite dev",
-    "start": "electron-vite preview",
-    "build": "tsc --noEmit && electron-vite build",
+    "dev": "node scripts/prepare-tauri.mjs && tauri dev",
+    "build": "tsc --noEmit && vite build",
     "tauri:build": "pnpm build && node scripts/prepare-tauri.mjs && cargo build --release --features tauri/custom-protocol --manifest-path rust/Cargo.toml",
     "dist": "node scripts/dist.mjs",
-    "dist:electron": "pnpm build && electron-builder --win",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests scripts",
     "lint:fix": "eslint --fix src tests scripts",
@@ -47,8 +44,7 @@
     "stale": "node scripts/stale.mjs",
     "item": "node scripts/item.mjs",
     "i18n": "node scripts/i18n.mjs",
-    "prepare": "node scripts/setup-hooks.mjs",
-    "postinstall": "install-electron"
+    "prepare": "node scripts/setup-hooks.mjs"
   },
   "dependencies": {
     "music-metadata": "^13.0.2",
@@ -66,9 +62,6 @@
     "@videojs/react": "10.7.1",
     "@vitejs/plugin-react": "^6.3.0",
     "@xyflow/react": "^13.0.3",
-    "electron": "^45.1.0",
-    "electron-builder": "^26.18.0",
-    "electron-vite": "^6.0.0",
     "eslint": "^10.15.0",
     "eslint-plugin-simple-import-sort": "^14.0.0",
     "markdown-it": "15.0.3",
@@ -84,76 +77,7 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "electron",
       "esbuild"
-    ]
-  },
-  "build": {
-    "appId": "io.github.zekegan.morph",
-    "productName": "Morph",
-    "copyright": "Copyright (C) 2024-2026 Zeke Gan",
-    "directories": {
-      "output": ".output/release/morph ${version}",
-      "buildResources": "build"
-    },
-    "files": [
-      ".output/app/**/*",
-      "package.json"
-    ],
-    "asar": true,
-    "asarUnpack": [
-      "**/node_modules/sharp/**/*",
-      "**/node_modules/@img/**/*"
-    ],
-    "electronLanguages": [
-      "zh-TW",
-      "zh-CN",
-      "en-US",
-      "ja",
-      "es"
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "build/icon.ico"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "shortcutName": "M:orph",
-      "installerIcon": "build/icon.ico",
-      "uninstallerIcon": "build/icon.ico",
-      "artifactName": "Morph-Setup-${version}.${ext}"
-    },
-    "portable": {
-      "artifactName": "Morph-Portable-${version}.${ext}"
-    },
-    "extraFiles": [
-      {
-        "from": "LICENSE",
-        "to": "LICENSE.txt"
-      },
-      {
-        "from": "NOTICE.md",
-        "to": "NOTICE.txt"
-      },
-      {
-        "from": "src/backend/vendor/libarchive-LICENSES.txt",
-        "to": "LICENSES-libarchive.txt"
-      }
     ]
   }
 }

@@ -88,10 +88,10 @@ C-80 採特徵候選＋人工修正與集中處理；純手動仍作無法辨識
 - 開啟外部存檔資料夾只表示開啟目標，不連帶將它加入掃描、寫入記錄或清理範圍。
 - renderer 傳任務 ID 與資料夾身分，由 main 解析並驗證目前目標、型別及存在狀態。EXE 與參數分開處理，避免 shell 字串組合；工作目錄與遊戲啟動後的生命週期需驗證。
 - 參數設計基線：保存有順序的 `args[]`，保留每個參數內的空白／引號；不用空白直接拆字串，也不把 EXE、參數串接成 shell 命令。參數 UI 與可攜路徑標記待細化，不假設參數中的任意舊設備路徑可自動修復。此為實作建議，不代表額外開放腳本或通用命令。
-- 開啟資料夾可沿用 Electron 桌面開啟能力；需要工作目錄／參數的 EXE 可評估 Node 的直接程序啟動 API，不因文件提供能力就當成目前 POC 已支援。
+- 開啟資料夾可沿用外殼的桌面開啟能力；需要工作目錄／參數的 EXE 可評估 Node 的直接程序啟動 API，不因文件提供能力就當成目前 POC 已支援。
 - 設計基線：按鈕版型隨專案設定保存；各遊戲的實際目標與參數隨該資料夾可攜記錄保存，外部絕對路徑失效則重綁。穩定動作 ID、跨專案同名按鈕映射及覆寫的確切 schema 尚待設計，不以顯示文字自動配對。資料夾共用值及顯式私有覆寫的既定原則維持不變。
 
-官方參考：[Electron shell](https://www.electronjs.org/docs/latest/api/shell)、[Node child_process](https://nodejs.org/api/child_process.html#child_processspawncommand-args-options)。實作時核對當時 Electron 內含 Node 版本；本輪未執行任何遊戲或程式。
+官方參考：[Node child_process](https://nodejs.org/api/child_process.html#child_processspawncommand-args-options)。本輪未執行任何遊戲或程式。
 
 <a id="mac-遊戲執行條件待實作"></a>
 
