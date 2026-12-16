@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- ZIP / CBZ, EPUB, RAR / CBR, 7z / CB7 and the subtitles inside MKV / WebM videos are read by Rust code. Pages of a ZIP and subtitles arrive faster; RAR and 7z are read in a separate process with the lowest rights, so a damaged archive cannot take the window down (R-640).
 - Picture thumbnails are made by Rust code instead of sharp (libvips): the same size, direction and colours, and a smaller app. AVIF pictures are decoded by the window (R-639).
 - The Electron version is gone; M:orph is the Tauri program only, and the page always runs in the browser sandbox again (R-638).
 - Packages are now built from the Tauri version: the installer is 32 MB (121 MB before), the portable version is a 46 MB zip instead of a single exe. The installer offers to remove the Electron version and keeps all data (R-630).

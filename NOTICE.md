@@ -18,7 +18,7 @@ As permitted by section 7 of the GNU GPL version 3, the following additional ter
 The dependencies used by the application are licensed under MIT, Apache-2.0, BSD-3-Clause, ISC and similar licenses, which are compatible with the GPL. Two need a note:
 
 - **jpeg-encoder** writes the thumbnails. This software is based in part on the work of the Independent JPEG Group.
-- **libarchive** reads RAR and 7z comic archives. M:orph builds it to WebAssembly itself (`scripts/libarchive-wasm/`, output `src/backend/vendor/libarchive.mjs`) from libarchive (BSD-2-Clause; its RAR readers are its own implementation, not unRAR code), xz's liblzma (0BSD), zlib (zlib license) and bzip2 (bzip2 license). Their copyright notices and license texts ship with the application as `LICENSES-libarchive.txt` (source: `src/backend/vendor/libarchive-LICENSES.txt`).
+- **libarchive** reads RAR and 7z comic archives. Its reading files are built into M:orph from source (`rust/core/libarchive/`): libarchive (BSD-2-Clause; its RAR readers are its own implementation, not unRAR code), xz's liblzma (0BSD), zlib (zlib license) and bzip2 (bzip2 license). Their copyright notices and license texts ship with the application as `LICENSES-libarchive.txt` (source: `rust/core/libarchive/LICENSES.txt`).
 
 Their license texts are available in the installed packages (`pnpm licenses list`). The application runs on Node.js and on Tauri and other Rust libraries; their license texts ship with it as `LICENSE-node.txt` and `LICENSES-rust.txt`. The window is drawn by Microsoft Edge WebView2, which is part of Windows and is not included.
 

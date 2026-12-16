@@ -1,17 +1,17 @@
 # ZIP／CBZ 與 PDF 唯讀觀看
 
-> 最後確認：2026-12-16（R-622）。ZIP／CBZ、RAR／7z、PDF 與 Markdown 檢視的現行規則；TXT／EPUB 文字書由同一個入口轉給 [小說閱讀器](NOVEL_READER.md)。程式：`src/ui/documents/DocumentViewer.tsx`、`src/ui/documents/MarkdownDocument.tsx`、`src/backend/archive.ts`、`src/backend/archive-foreign.ts`。
+> 最後確認：2026-12-16（R-640）。ZIP／CBZ、RAR／7z、PDF 與 Markdown 檢視的現行規則；TXT／EPUB 文字書由同一個入口轉給 [小說閱讀器](NOVEL_READER.md)。程式：`src/ui/documents/DocumentViewer.tsx`、`src/ui/documents/MarkdownDocument.tsx`、`src/backend/archive.ts`、`rust/core/src/zip.rs`、`rust/core/src/foreign.rs`。
 
 入口為資料夾內容的書架（每本一列，附閱讀進度與「開始閱讀／繼續閱讀」，R-338），或中央「檔案」總覽選取後檔案頁的主要按鈕（R-337）。不修改原始文件、不解壓到媒體目錄、不為壓縮檔內部建立可攜記錄。
 
 ## ZIP／CBZ
 
-`src/backend/archive.ts` 以隨機存取讀 ZIP central directory，將支援的圖片自然排序後交給既有漫畫閱讀器。頁面透過受控的 `archive/` 媒體網址（由側車提供）讀取；每次核對原檔路徑、大小、修改時間、local header、檔名、解壓大小、CRC 與影像簽名。只解析資料，不執行壓縮檔或遠端程式碼。
+`rust/core/src/zip.rs`（R-640，由 `src/backend/archive.ts` 呼叫）以隨機存取讀 ZIP central directory，將支援的圖片自然排序後交給既有漫畫閱讀器。頁面透過受控的 `archive/` 媒體網址（由側車提供）讀取；每次核對原檔路徑、大小、修改時間、local header、檔名、解壓大小、CRC 與影像簽名。只解析資料，不執行壓縮檔或遠端程式碼。
 
 - 支援 store／deflate 及現有圖片解碼種類；內部資料夾作為頁面路徑，不向檔案系統解壓。
 - 拒絕加密、不支援壓縮法、分卷、ZIP64、損壞／截斷目錄、重複路徑、符號連結、不安全相對路徑及超限圖片。目錄最多 20,000 項／8 MiB，單張解壓上限 64 MiB，另限制壓縮比例與總宣告大小。具體值以程式碼為準。
 - 資料夾裡的 CBZ 讀到最後一頁，依檔名順序接到下一個 CBZ（與文字書相同的「下一本：…再按一次下一頁開啟」，R-415）；最後一本只提示已是最後一頁。
-- **RAR／CBR 與 7z／CB7**（R-407、R-620）：由 `src/backend/archive-foreign.ts` 以自行編譯的 libarchive WebAssembly 版（`src/backend/vendor/libarchive.mjs`，BSD；只編入 RAR、RAR5、7-Zip，只讀，只在主程序；編法見 C-151）讀取。格式以檔案開頭位元組判斷，不看副檔名（所以內容其實是 ZIP 的 .cbr 照 ZIP 讀）。檔案先整個複製進 WASM 記憶體（上限 512 MiB），列目錄後每次只在記憶體中解開一張圖給閱讀器，不寫到磁碟、不碰媒體資料夾；路徑規則、單張 64 MiB、總宣告大小 2 GiB、項目 20,000 與 ZIP 相同，另拒絕加密的圖片項目，符號連結、資料夾與加密的非圖片項目略過不列，名稱以 `-`、`@` 開頭或含 `:` 者視為不安全；中日文等非 ASCII 檔名以 UTF-8 讀出。目錄損壞或截斷時拒絕開啟。解壓與校驗（大小、libarchive 解碼時的 CRC、影像簽名）在主程序同步進行；RAR 未壓縮（stored）的項目 libarchive 不驗 CRC，只靠大小與影像簽名，實心（solid）大檔每張圖要解開前面的區塊，會較慢；暫不支援密碼與分卷。
+- **RAR／CBR 與 7z／CB7**（R-407、R-620）：由 `rust/core/src/foreign.rs` 以編進程式的 libarchive（`rust/core/libarchive/`，BSD；只編入 RAR、RAR5、7-Zip，只讀）讀取（R-640）。libarchive 是 C 程式、檔案不可信，所以在另一個 `morph.exe` 程序裡執行：讀完檔案後降到 Windows 最低完整性等級，不能寫檔、開其他程式或用超過 2 GiB 記憶體；當掉或關掉只影響那個壓縮檔，它回報的名稱、大小與圖片在外殼這側再檢查一次。格式以檔案開頭位元組判斷，不看副檔名（所以內容其實是 ZIP 的 .cbr 照 ZIP 讀）。檔案先整個複製進該程序的記憶體（上限 512 MiB，一次只留一個），列目錄後每次只在記憶體中解開一張圖給閱讀器，不寫到磁碟、不碰媒體資料夾；路徑規則、單張 64 MiB、總宣告大小 2 GiB、項目 20,000 與 ZIP 相同，另拒絕加密的圖片項目，符號連結、資料夾與加密的非圖片項目略過不列，名稱以 `-`、`@` 開頭或含 `:` 者視為不安全；中日文等非 ASCII 檔名以 UTF-8 讀出。目錄損壞或截斷時拒絕開啟。解壓與校驗（大小、libarchive 解碼時的 CRC、影像簽名）不佔用側車；RAR 未壓縮（stored）的項目 libarchive 不驗 CRC，只靠大小與影像簽名，實心（solid）大檔每張圖要解開前面的區塊，會較慢；暫不支援密碼與分卷。
 - 資料夾裡的漫畫壓縮檔（CBZ、CBR、CB7）沿用資料夾的閱讀設定，並各自記住讀到的頁（`volumes`），再開時從該頁繼續。
 - 壓縮檔變更需重新開啟，失敗顯示錯誤並保留原檔。更多檔名編碼另排。
 

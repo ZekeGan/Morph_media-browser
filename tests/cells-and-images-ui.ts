@@ -3,11 +3,10 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { deflateSync } from 'node:zlib'
+import { crc32, deflateSync } from 'node:zlib'
 
 import { type Cell, DATA_DIR, type Project } from '../src/shared/model'
 
-import { crc32 } from '../src/backend/archive'
 import {
   ensureFolder,
   folderFile,
@@ -32,7 +31,7 @@ function solidPng(width: number, height: number) {
     const head = Buffer.alloc(4)
     const tail = Buffer.alloc(4)
     head.writeUInt32BE(data.length)
-    tail.writeUInt32BE(crc32(body) >>> 0)
+    tail.writeUInt32BE(crc32(body))
     return Buffer.concat([head, body, tail])
   }
   const header = Buffer.alloc(13)

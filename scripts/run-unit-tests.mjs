@@ -33,6 +33,14 @@ if (!chosen.length) {
   process.exit(0)
 }
 
+// The file work done by Rust answers through this small program (src/backend/core.ts).
+const built = spawnSync(
+  'cargo',
+  ['build', '--quiet', '--locked', '--manifest-path', 'rust/Cargo.toml', '-p', 'morph-core'],
+  { stdio: 'inherit' }
+)
+if (built.status !== 0) process.exit(built.status ?? 1)
+
 const started = Date.now()
 const run = spawnSync(
   process.execPath,

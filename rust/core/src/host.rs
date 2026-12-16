@@ -1,0 +1,105 @@
+// One request of the Node backend: {"id","op","args"}. Its answer is one JSON line, {"id","ok","value"} or
+// {"id","ok":false,"error"}; an answer with "bytes" is followed by that many raw bytes. Long work may send
+// {"id","event"} lines before its answer.
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::PathBuf;
+
+use serde_json::{json, Value};
+
+use crate::{foreign, mkv, thumbnail, zip};
+
+pub enum Reply {
+    Json(Value),
+    Bytes(Vec<u8>),
+}
+
+/// What went wrong. `system`: the computer said it (a busy disk, a locked file), not the file's content, so the same
+/// request may work later.
+#[derive(Debug)]
+pub struct Failure {
+    pub message: String,
+    pub system: bool,
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Failure { message, system: false }
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(message: &str) -> Self {
+        message.to_string().into()
+    }
+}
+
+impl From<std::io::Error> for Failure {
+    fn from(error: std::io::Error) -> Self {
+        Failure { message: error.to_string(), system: true }
+    }
+}
+
+pub type Answer = Result<Reply, Failure>;
+
+pub fn path_arg(args: &Value, key: &str) -> Result<PathBuf, Failure> {
+    let path = PathBuf::from(args[key].as_str().unwrap_or(""));
+    if !path.is_absolute() {
+        return Err("invalid path".into());
+    }
+    Ok(path)
+}
+
+/// Runs a request and sends its answer. `own` answers the operations not known here.
+pub fn answer(request: &Value, own: impl Fn(&str, &Value) -> Answer, send: &dyn Fn(&Value, &[u8])) {
+    let (id, op, args) = (&request["id"], request["op"].as_str().unwrap_or(""), &request["args"]);
+    let event = |event: Value| send(&json!({ "id": id, "event": event }), &[]);
+    // A panic (a decoder's bug on a strange file) is an error for the backend too, or it would wait for ever.
+    let work = || match run(op, args, &event) {
+        Ok(None) => own(op, args),
+        Ok(Some(reply)) => Ok(reply),
+        Err(failure) => Err(failure),
+    };
+    let result = catch_unwind(AssertUnwindSafe(work))
+        .unwrap_or_else(|_| Err(format!("{op} failed").into()));
+    match result {
+        Ok(Reply::Json(value)) => {
+            let mut message = json!({ "id": id, "ok": true });
+            // Moved in: json! would copy it, and the subtitles of a film are large.
+            message["value"] = value;
+            send(&message, &[])
+        }
+        Ok(Reply::Bytes(bytes)) => send(&json!({ "id": id, "ok": true, "bytes": bytes.len() }), &bytes),
+        Err(failure) => {
+            send(&json!({ "id": id, "ok": false, "error": failure.message, "system": failure.system }), &[])
+        }
+    }
+}
+
+// The backend has checked every path and keeps the results; nothing here writes a file.
+fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, Failure> {
+    Ok(Some(match op {
+        "pictureThumbnail" => {
+            let edge = args["edge"].as_u64().filter(|edge| (16..=4096).contains(edge)).ok_or("invalid size")?;
+            Reply::Bytes(thumbnail::thumbnail(&path_arg(args, "path")?, edge as u32)?)
+        }
+        "zipIndex" => Reply::Json(zip::index(&path_arg(args, "path")?, args["texts"] == true)?),
+        "zipEntry" => {
+            Reply::Bytes(zip::entry(&path_arg(args, "path")?, &args["index"], &args["entry"])?)
+        }
+        "archiveOpen" => Reply::Json(foreign::open(&path_arg(args, "path")?)?),
+        "archiveEntry" => {
+            Reply::Bytes(foreign::entry(&path_arg(args, "path")?, &args["index"], &args["entry"])?)
+        }
+        "archiveClose" => {
+            foreign::close(args["memory"].as_str().unwrap_or(""));
+            Reply::Json(Value::Null)
+        }
+        "mkvSubtitles" => Reply::Json(mkv::read(&path_arg(args, "path")?, args, event)?),
+        "mkvControl" => {
+            mkv::control(args);
+            Reply::Json(Value::Null)
+        }
+        "mkvPictures" => Reply::Json(mkv::pictures(&path_arg(args, "path")?, args)?),
+        _ => return Ok(None),
+    }))
+}

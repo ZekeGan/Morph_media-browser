@@ -39,7 +39,7 @@ const walkCode = (dir, out = []) => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) walkCode(full, out)
-    else if (/\.(ts|tsx)$/.test(entry.name)) out.push(full)
+    else if (/\.(ts|tsx|rs)$/.test(entry.name)) out.push(full)
   }
   return out
 }
@@ -64,7 +64,7 @@ if (missingRefs.length) {
 }
 
 // 2. Translations in src/ui/i18n/messages.json must be referenced by source code.
-const codeFiles = [...walkCode(path.join(root, 'src'))]
+const codeFiles = ['src', 'rust/core/src'].flatMap((dir) => walkCode(path.join(root, dir)))
 const corpus = codeFiles
   .map((file) => fs.readFileSync(file, 'utf8').replace(/\s+/g, ' '))
   .join('\n')

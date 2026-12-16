@@ -1,6 +1,6 @@
 # 小說閱讀器
 
-> 最後確認：2026-12-15（R-624）。文字書（TXT、EPUB）的閱讀規則。程式：`src/ui/novel/NovelReader.tsx`、`src/ui/novel/NovelContent.tsx`、`src/backend/novel.ts`、`src/shared/novel.ts`；測試：`tests/novel.test.ts`、`tests/novel-ui.ts`。圖片漫畫的閱讀器見 [MANGA_VIEWER_DESIGN](MANGA_VIEWER_DESIGN.md)。
+> 最後確認：2026-12-16（R-640）。文字書（TXT、EPUB）的閱讀規則。程式：`src/ui/novel/NovelReader.tsx`、`src/ui/novel/NovelContent.tsx`、`src/backend/novel.ts`、`src/shared/novel.ts`；測試：`tests/novel.test.ts`、`tests/novel-ui.ts`。圖片漫畫的閱讀器見 [MANGA_VIEWER_DESIGN](MANGA_VIEWER_DESIGN.md)。
 
 ## 範圍與分類
 

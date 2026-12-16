@@ -59,7 +59,7 @@ flowchart TB
 
 Renderer 負責畫面、草稿與互動；`rust/adapter.js` 只暴露受控 API；main 驗證請求與呼叫來源、執行檔案及系統操作。頁面在 WebView2 的程序沙箱裡，沒有 Node；Tauri 只給它操作自己視窗的權限（`rust/capabilities/default.json`）。不能讓 renderer 任意讀路徑、執行命令或繞過 main 的身分／邊界檢查。唯一由畫面帶入的檔案是拖入字幕：路徑由 WebView2 交給 Rust 外殼再給側車，renderer 只能交出 File，看不到也無法指定路徑字串。
 
-後端由 `src/backend/backend.ts` 的 `startBackend` 啟動，跑在 Node 側車裡；外殼經 `NativeHost` 提供只有它能做的事（對話框、剪貼簿、開啟檔案、金鑰加密、圖片與影片縮圖、視窗事件）。從 Node 換到 Rust 的工作（C-155）放在 `rust/core`，不依賴 Tauri，用 `pnpm test:rust` 單獨測試；側車檢查路徑後以 `hostOperation` 只傳路徑與參數，取回結果：
+後端由 `src/backend/backend.ts` 的 `startBackend` 啟動，跑在 Node 側車裡；外殼經 `NativeHost` 提供只有它能做的事（對話框、剪貼簿、開啟檔案、金鑰加密、圖片與影片縮圖、視窗事件）。從 Node 換到 Rust 的工作（C-155）放在 `rust/core`，不依賴 Tauri，用 `pnpm test:rust` 單獨測試；側車檢查路徑後以 [core](../../src/backend/core.ts) 的 `coreOperation` 只傳路徑與參數，取回 JSON 或原始位元組，長工作邊讀邊回報；單元測試沒有視窗，改由 `rust/core/src/main.rs` 的小程式回答同樣的訊息：
 
 ```mermaid
 flowchart LR
@@ -67,13 +67,15 @@ flowchart LR
   A["adapter.js<br/>window.media · explorer · desktop"]
   S["Node sidecar · src/backend/sidecar<br/>startBackend"]
   H["Rust shell · rust<br/>window · dialogs · DPAPI · hidden attribute"]
-  C["rust/core<br/>picture thumbnails"]
+  C["rust/core<br/>picture thumbnails · ZIP · MKV subtitles"]
+  X["second morph.exe<br/>libarchive: RAR · 7z"]
   R <--> A
   A <-->|"HTTP 127.0.0.1<br/>IPC token + Origin"| S
   A -->|"media address<br/>media token"| S
   A <-->|"own window, sidecar ports"| H
   S <-->|"stdin / stdout"| H
   H --> C
+  C <-->|"pipes"| X
 ```
 
 側車只聽 127.0.0.1，每個請求都檢查 Host；IPC 與事件需要每次啟動產生的 token 加上 Tauri 頁面的 Origin，媒體網址用另一個 token，嵌入檢視的檔案讀得到自己的網址也不能呼叫 IPC。對話框、開檔、加密與隱藏屬性只由側車經 stdin/stdout 向 Rust 提出，頁面沒有這些權限；設定隱藏只接受 `.morph`／`.media-viewer` 資料夾。沒有外殼時（單元測試與 `pnpm detect`）由一個 PowerShell 輔助程序代勞（`src/backend/hidden.ts`）。
@@ -107,7 +109,7 @@ flowchart LR
 | 媒體／搜尋／通知 | [Gallery](../../src/ui/gallery/Gallery.tsx)、[Reader](../../src/ui/reader/Reader.tsx)、[VideoViewer](../../src/ui/video/VideoViewer.tsx)、[SearchDialog](../../src/ui/search/SearchDialog.tsx)、[Toasts](../../src/ui/notices/Toasts.tsx) | 相簿／閱讀器、Video.js、查詢 UI、右下通知；漫畫與小說閱讀器共用的按鍵／滾輪掛載在 [readerInput](../../src/ui/common/readerInput.ts) |
 | 影片控制與本機音量 | [VideoControls](../../src/ui/video/VideoControls.tsx)、[useVideoAudio](../../src/ui/media/useVideoAudio.ts) | native video 操作、控制列、可選接續；本機音量經 WorkspaceStore 保存。main 的 `window:state` 另發布可見／最小化狀態，供播放器暫停與取消倒數 |
 | 影片字幕設定畫面 | [VideoSubtitleSettings](../../src/ui/video/VideoSubtitleSettings.tsx) | 控制列內受控字幕群組、來源選擇、外觀／時間／編碼欄位；狀態、讀取／解析／保存由 VideoViewer 管理，選單留在播放器容器內 |
-| 檔案總覽／文件 | [FileOverview](../../src/ui/files/FileOverview.tsx)、[DocumentViewer](../../src/ui/documents/DocumentViewer.tsx)、[archive](../../src/backend/archive.ts)、[archive-foreign](../../src/backend/archive-foreign.ts) | 已納管來源分頁／虛擬列、來源身分與生命週期；ZIP 受限直接讀取、RAR／7z 以自行編譯的 libarchive WebAssembly（`src/backend/vendor/libarchive.mjs`）在記憶體內唯讀解出單張圖片、PDF 內建 viewer，原文件唯讀 |
+| 檔案總覽／文件 | [FileOverview](../../src/ui/files/FileOverview.tsx)、[DocumentViewer](../../src/ui/documents/DocumentViewer.tsx)、[archive](../../src/backend/archive.ts)、[zip](../../rust/core/src/zip.rs)、[foreign](../../rust/core/src/foreign.rs) | 已納管來源分頁／虛擬列、來源身分與生命週期；ZIP 受限直接讀取、RAR／7z 以編進程式的 libarchive（`rust/core/libarchive/`）在另一個低權限程序的記憶體內唯讀解出單張圖片、PDF 內建 viewer，原文件唯讀 |
 | 影片／字幕樣式 | [video-player.css](../../src/ui/video/video-player.css) | 播放區、字幕、檔案列、控制列、設定與響應式規則集中於此；main.tsx 在共用 style.css 後、themes.css 前固定載入，主題仍持有色票及共用圓角覆蓋。播放器 JS 維持延遲載入 |
 
 先 `rg -n "符號" 相關目錄`，再讀函式及呼叫端；不為定位一個問題全讀以上檔案。

@@ -5,13 +5,30 @@ description = "M:orph's own work on files, without the window"
 license = "GPL-3.0-or-later"
 edition = "2021"
 publish = false
+links = "morph_archive"
 
 [dependencies]
-image = { version = "0.25", default-features = false, features = ["gif", "png", "webp"] }
+base64 = "0.22"
+bzip2-sys = { version = "0.1", features = ["static"] }
+crc32fast = "1"
 fast_image_resize = "6"
-jpeg-encoder = { version = "0.7", features = ["simd"] }
-moxcms = "0.8"
-jpeg-decoder = { version = "0.3", default-features = false }
-
-[dev-dependencies]
 flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["gif", "png", "webp"] }
+jpeg-decoder = { version = "0.3", default-features = false }
+jpeg-encoder = { version = "0.7", features = ["simd"] }
+liblzma-sys = { version = "0.4", features = ["static"] }
+libz-sys = { version = "1", features = ["static"] }
+moxcms = "0.8"
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_System_JobObjects",
+  "Win32_System_SystemServices",
+  "Win32_System_Threading",
+] }
+
+[build-dependencies]
+cc = "1"

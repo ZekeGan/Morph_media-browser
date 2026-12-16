@@ -1,59 +1,42 @@
-// R-628: the sidecar's two ways out. Native work (dialogs, the shell, the clipboard, DPAPI, video thumbnails) goes
-// to the Tauri host: one `MORPH_HOST <json>` line on stdout, answered by one JSON line on stdin (rust/src/
-// native.rs). Work only the page can do (decoding a picture) and events for the page go over the page's event
-// stream (/events), answered at /page-reply.
+// R-628: the sidecar's two ways out. Native work (dialogs, the shell, the clipboard, DPAPI, thumbnails) and the file
+// work done by Rust go to the Tauri host over stdout and stdin (../core.ts, rust/src/native.rs). Work only the page
+// can do (decoding a picture) and events for the page go over the page's event stream (/events), answered at
+// /page-reply.
 import { randomUUID } from 'node:crypto'
 
-type Reply = { ok: boolean; value?: unknown; error?: string }
+import { HostLine } from '../core'
+
 type Send = (event: string, data: unknown) => void
 
-const waitingHost = new Map<string, (reply: Reply) => void>()
 const waitingPage = new Map<
   string,
   { resolve: (value: unknown) => void; reject: (error: Error) => void }
 >()
 let send: Send | undefined
-let hostGone = false
 
 // Files dropped on the page, by the id the page gave them. The host sends the path here, never to the page.
 const drops = new Map<string, string>()
 const waitingDrops = new Map<string, (file: string) => void>()
 
-function receive(line: string) {
-  try {
-    const { id, drop, path, ...reply } = JSON.parse(line) as Reply & {
-      id?: string
-      drop?: string
-      path?: string
-    }
-    if (drop) {
-      const waiting = waitingDrops.get(drop)
-      if (waiting) waiting(path ?? '')
-      else drops.set(drop, path ?? '')
-      setTimeout(() => drops.delete(drop), 10_000).unref()
-    } else if (id) {
-      waitingHost.get(id)?.(reply)
-      waitingHost.delete(id)
-    }
-  } catch {
-    // Not a message from the host.
-  }
+function dropped(id: string, file: string) {
+  const waiting = waitingDrops.get(id)
+  if (waiting) waiting(file)
+  else drops.set(id, file)
+  setTimeout(() => drops.delete(id), 10_000).unref()
 }
 
-// stdin carries the host's messages; when it closes, the host is gone. Split at \n only: readline also splits at
-// U+2028 and U+2029, which may be in a folder's name.
+const line = new HostLine(
+  (text) => process.stdout.write(text),
+  ({ drop, path }) => {
+    if (typeof drop === 'string') dropped(drop, typeof path === 'string' ? path : '')
+  }
+)
+
+// stdin carries the host's messages; when it closes, the host is gone.
 export function listenToHost(onClose: () => void) {
-  let rest = ''
-  process.stdin.setEncoding('utf8')
-  process.stdin.on('data', (chunk: string) => {
-    const lines = (rest + chunk).split('\n')
-    rest = lines.pop()!
-    lines.forEach(receive)
-  })
+  line.listen(process.stdin)
   process.stdin.on('close', () => {
-    hostGone = true
-    for (const answer of waitingHost.values()) answer({ ok: false, error: '視窗已關閉' })
-    waitingHost.clear()
+    line.close()
     onClose()
   })
 }
@@ -92,24 +75,20 @@ export function testHost(answers: Record<string, unknown> | null) {
   return testLog
 }
 
-export function hostOperation<T>(op: string, args: Record<string, unknown> = {}): Promise<T> {
+export function hostOperation<T>(
+  op: string,
+  args: object = {},
+  onEvent?: (event: never) => void
+): Promise<T> {
   if (process.env.MEDIA_VIEWER_TEST_DATA) {
-    testLog.push({ op, args })
+    testLog.push({ op, args: args as Record<string, unknown> })
     if (testAnswers.has(op)) {
       const answer = testAnswers.get(op)
       const error = (answer as { testError?: string } | null)?.testError
       return error ? Promise.reject(new Error(error)) : Promise.resolve(answer as T)
     }
   }
-  // Nobody answers any more; work that ends after the window must fail, not wait.
-  if (hostGone) return Promise.reject(new Error('視窗已關閉'))
-  const id = randomUUID()
-  return new Promise<T>((resolve, reject) => {
-    waitingHost.set(id, (reply) =>
-      reply.ok ? resolve(reply.value as T) : reject(new Error(reply.error ?? op))
-    )
-    process.stdout.write(`MORPH_HOST ${JSON.stringify({ id, op, args })}\n`)
-  })
+  return line.ask(op, args, onEvent)
 }
 
 export function connectPage(sender: Send): void {

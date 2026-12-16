@@ -12,7 +12,7 @@ import { decodeVobsub, parseVobsubHeader, vobsubTiming } from '../src/shared/vob
 import { type DesktopOperations, Explorer } from '../src/backend/explorer'
 import { isExplorerRequest } from '../src/backend/ipc-requests'
 import { Library } from '../src/backend/library'
-import { LIMITS, readMkvSubtitles, readPicturePackets } from '../src/backend/mkv-subtitles'
+import { readMkvSubtitles, readPicturePackets } from '../src/backend/mkv-subtitles'
 
 // R-412: subtitle tracks inside MKV files. The files here are built byte by byte (and, when ffmpeg is installed, by
 // ffmpeg), so the reader is checked against real structure and against damaged and hostile input.
@@ -172,11 +172,11 @@ test('a damaged or hostile file ends with an error or the cues so far, inside th
   broken.fill(0, 120, 140)
   await assert.rejects(readMkvSubtitles(await write('broken.mkv', broken)), /損毀|沒有軌道|逾時/)
   await assert.rejects(readMkvSubtitles(await write('late.mkv', whole), { ms: -1 }), /逾時/)
-  const saved = { ...LIMITS }
-  try {
+  {
     // R-425: a track past the limits stops at what was read and says so; the other tracks are still read whole.
-    LIMITS.cuesPerTrack = 1
-    const many = await readMkvSubtitles(await write('many.mkv', whole))
+    const many = await readMkvSubtitles(await write('many.mkv', whole), {
+      limits: { cuesPerTrack: 1 },
+    })
     assert.deepEqual(
       many.map((track) => [track.number, track.cues.length, !!track.truncated]),
       [
@@ -186,17 +186,19 @@ test('a damaged or hostile file ends with an error or the cues so far, inside th
         [5, 1, false],
       ]
     )
-    Object.assign(LIMITS, saved, { textTotal: 12 })
-    const wordy = await readMkvSubtitles(await write('wordy.mkv', whole))
+    const wordy = await readMkvSubtitles(await write('wordy.mkv', whole), {
+      limits: { textTotal: 12 },
+    })
     assert.ok(wordy.some((track) => track.truncated))
-    Object.assign(LIMITS, saved, { tracksElement: 10 })
-    await assert.rejects(readMkvSubtitles(await write('tracks.mkv', whole)), /過大/)
+    await assert.rejects(
+      readMkvSubtitles(await write('tracks.mkv', whole), { limits: { tracksElement: 10 } }),
+      /過大/
+    )
     // A block bigger than a subtitle can be is skipped, not read.
-    Object.assign(LIMITS, saved, { blockPayload: 3 })
-    const small = await readMkvSubtitles(await write('payload.mkv', whole))
+    const small = await readMkvSubtitles(await write('payload.mkv', whole), {
+      limits: { blockPayload: 3 },
+    })
     assert.equal(small[0].cues.length, 0)
-  } finally {
-    Object.assign(LIMITS, saved)
   }
   // Laced blocks are not subtitles; an element claiming more than the file holds ends at the file.
   const laced = matroska(

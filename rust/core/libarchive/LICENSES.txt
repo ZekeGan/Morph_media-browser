@@ -1,5 +1,5 @@
-Licenses of the libraries built into src/backend/vendor/libarchive.mjs (RAR and 7z reading).
-Built from source by scripts/libarchive-wasm/build.sh; see NOTICE for details.
+Licenses of the C libraries built into morph.exe for reading RAR and 7z archives. libarchive's files are in
+rust/core/libarchive; the others come with the Rust crates liblzma-sys, libz-sys and bzip2-sys.
 
 ========================================================================
 libarchive 3.8.11 (BSD-2-Clause; libarchive/COPYING)
@@ -88,12 +88,12 @@ NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ========================================================================
-zlib (Emscripten port; zlib license, LICENSE of zlib 1.3.1)
+zlib 1.4 (zlib license; LICENSE)
 ========================================================================
 
 Copyright notice:
 
- (C) 1995-2022 Jean-loup Gailly and Mark Adler
+ (C) 1995-2026 Jean-loup Gailly and Mark Adler
 
   This software is provided 'as-is', without any express or implied
   warranty.  In no event will the authors be held liable for any damages
@@ -115,7 +115,7 @@ Copyright notice:
   jloup@gzip.org          madler@alumni.caltech.edu
 
 ========================================================================
-bzip2 1.0.8 (Emscripten port; bzip2 license, LICENSE)
+bzip2 1.0.8 (bzip2 license, LICENSE)
 ========================================================================
 
 

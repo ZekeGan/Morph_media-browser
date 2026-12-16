@@ -290,7 +290,8 @@
         "src/shared/videoPlayer*",
         "src/shared/subtitleTrack*",
         "src/backend/embedded-subtitles*",
-        "src/backend/mkv-subtitles*"
+        "src/backend/mkv-subtitles*",
+        "rust/core/src/mkv*"
       ],
       "ui": [
         "video-player-ui",
@@ -313,8 +314,12 @@
       "code": [
         "src/ui/documents/DocumentViewer*",
         "src/backend/archive*",
-        "src/backend/vendor/libarchive*",
-        "src/ui/documents/MarkdownDocument*"
+        "src/ui/documents/MarkdownDocument*",
+        "rust/core/src/zip*",
+        "rust/core/src/foreign*",
+        "rust/core/src/foreign/*",
+        "rust/core/src/packed*",
+        "rust/core/src/picture_type*"
       ],
       "ui": [
         "reader-ui",
@@ -731,7 +736,10 @@
         "src/ui/shell/StartScreen*",
         "src/ui/index.html",
         "src/ui/env.d.ts",
-        "rust/core/src/lib.rs"
+        "rust/core/src/lib.rs",
+        "rust/core/src/host*",
+        "rust/core/src/main.rs",
+        "src/backend/core.ts"
       ],
       "ui": [
         "@smoke",

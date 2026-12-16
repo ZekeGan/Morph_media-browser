@@ -10,7 +10,7 @@ import type { AudioTags } from '../shared/album'
 import { identifyImage } from '../shared/images'
 import { mediaUrl } from '../shared/mediaUrl'
 
-import { readArchiveImage } from './archive-foreign'
+import { readArchiveEntry } from './archive'
 import type { Explorer } from './explorer'
 import { exists, safePath } from './files'
 import { THUMB_EDGE, thumbVersion } from './media-files'
@@ -245,7 +245,7 @@ export async function archiveStream(
     }
     const entry = index.images[Number(number)]
     if (!entry) throw new Error('壓縮頁面不存在')
-    const bytes = await readArchiveImage(file.file, index, entry)
+    const bytes = await readArchiveEntry(file.file, index, entry)
     return new globalThis.Response(new Uint8Array(bytes), {
       headers: {
         'Content-Type': entry.mime,

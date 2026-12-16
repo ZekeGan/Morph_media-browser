@@ -33,8 +33,7 @@ import { metadataSources } from '../shared/sources'
 import { parseSubtitles } from '../shared/subtitles'
 import { externalPlayerArgs } from '../shared/videoPlayer'
 
-import { archiveIndex } from './archive'
-import { openArchive } from './archive-foreign'
+import { epubIndex, openArchive } from './archive'
 import * as embeddedFns from './embedded-subtitles'
 import { type Explorer, SUBTITLE_EXTENSIONS } from './explorer'
 import * as streamFns from './explorer-stream'
@@ -808,7 +807,7 @@ export async function dispatchRequest(
         mediaUrl(`archive/${req.rowId}/${req.fileId}/${token}/${number}`)
       )
       if (novel.format === 'epub' && (!req.summary || novel.cover)) {
-        ex.remember(token, { file: file.file, index: await archiveIndex(file.file) })
+        ex.remember(token, { file: file.file, index: await epubIndex(file.file) })
       }
       // R-338: the file page only needs the title, author, cover and chapter names.
       if (req.summary) {

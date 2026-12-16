@@ -2,12 +2,12 @@
 // `MORPH_HOST {"id","op","args"}` to its stdout; the answer goes back as one JSON line on its stdin. The page
 // never reaches these operations: dialogs, the shell, the clipboard and encryption stay out of its permissions.
 use std::io::Write;
-use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::process::ChildStdin;
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
+use morph_core::host::{answer, Answer, Reply};
 use morph_core::thumbnail;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
@@ -19,9 +19,15 @@ pub type Replies = Arc<Mutex<Option<ChildStdin>>>;
 
 /// One JSON message to the sidecar's stdin.
 pub fn send(replies: &Replies, message: &Value) {
+    send_with(replies, message, &[]);
+}
+
+// The raw bytes a message names follow it.
+fn send_with(replies: &Replies, message: &Value, bytes: &[u8]) {
+    // Whole before the pipe is taken: written straight into it, a long message goes out in tiny pieces.
+    let line = format!("{message}\n");
     if let Some(stdin) = replies.lock().unwrap().as_mut() {
-        let _ = writeln!(stdin, "{message}");
-        let _ = stdin.flush();
+        let _ = stdin.write_all(line.as_bytes()).and_then(|()| stdin.write_all(bytes)).and_then(|()| stdin.flush());
     }
 }
 
@@ -33,19 +39,14 @@ pub fn handle_line(app: &AppHandle, replies: &Replies, line: &str) {
     let (id, unanswered) = (request["id"].clone(), replies.clone());
     // Dialogs block until answered; every operation gets its own thread so the others keep going.
     let started = std::thread::Builder::new().spawn(move || {
-        let id = request["id"].clone();
-        let op = request["op"].as_str().unwrap_or("");
-        // A panic (a decoder's bug on a strange file) is an error for the sidecar too, or it would wait for ever.
-        let result = catch_unwind(AssertUnwindSafe(|| run(&app, op, &request["args"])))
-            .unwrap_or_else(|_| Err(format!("{op} failed")));
-        let reply = match result {
-            Ok(value) => json!({ "id": id, "ok": true, "value": value }),
-            Err(error) => json!({ "id": id, "ok": false, "error": error }),
+        let own = |op: &str, args: &Value| match op {
+            "videoThumbnail" => video_thumbnail(args),
+            _ => run(&app, op, args).map(Reply::Json).map_err(Into::into),
         };
-        send(&replies, &reply);
+        answer(&request, own, &|message, bytes| send_with(&replies, message, bytes));
     });
     if let Err(error) = started {
-        send(&unanswered, &json!({ "id": id, "ok": false, "error": error.to_string() }));
+        send(&unanswered, &json!({ "id": id, "ok": false, "error": error.to_string(), "system": true }));
     }
 }
 
@@ -116,6 +117,11 @@ fn message(app: &AppHandle, args: &Value, buttons: MessageDialogButtons) -> bool
     dialog.blocking_show()
 }
 
+fn video_thumbnail(args: &Value) -> Answer {
+    let (width, height, bgra) = windows_native::shell_thumbnail(&path_arg(args, "path")?, 480)?;
+    Ok(Reply::Bytes(thumbnail::jpeg_from_bgra(&bgra, width as u32, height as u32)?))
+}
+
 fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
     let b64 = base64::engine::general_purpose::STANDARD;
     if crate::quiet_test() {
@@ -149,15 +155,6 @@ fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
         "protect" | "unprotect" => {
             let data = b64.decode(text(args, "data")).map_err(|e| e.to_string())?;
             Ok(json!(b64.encode(windows_native::dpapi(&data, op == "protect")?)))
-        }
-        "videoThumbnail" => {
-            let (width, height, bgra) = windows_native::shell_thumbnail(&path_arg(args, "path")?, 480)?;
-            Ok(json!(b64.encode(thumbnail::jpeg_from_bgra(&bgra, width as u32, height as u32)?)))
-        }
-        // R-639: the sidecar has checked the file and keeps the result.
-        "pictureThumbnail" => {
-            let edge = args["edge"].as_u64().filter(|edge| (16..=4096).contains(edge)).ok_or("無效的尺寸")?;
-            Ok(json!(b64.encode(thumbnail::thumbnail(&path_arg(args, "path")?, edge as u32)?)))
         }
         "hiddenNames" => Ok(json!(windows_native::hidden_names(&path_arg(args, "path")?)?)),
         // Only the app's own record folders; the sidecar has checked that they are inside a linked project.

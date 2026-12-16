@@ -9,12 +9,12 @@ import type { Explorer } from './explorer'
 import {
   CANCELLED,
   type EmbeddedTrack,
-  LIMITS,
   readMkvSubtitles,
   readPicturePackets,
+  TIMED_OUT,
 } from './mkv-subtitles'
 
-// R-412: the subtitle tracks inside a video, read by main (mkv-subtitles.ts) and kept in a local cache beside the
+// R-412: the subtitle tracks inside a video, read by mkv-subtitles.ts and kept in a local cache beside the
 // thumbnails: a rebuildable copy of what the file says, never part of the folder record. A cached result is used
 // only while the file's size and modified time are the ones it was read at.
 // R-421: a picture (VobSub) track is cached as its header and, per cue, the time and the place of the packet in
@@ -25,6 +25,8 @@ const CACHE_VERSION = 3
 const CACHE_FILES = 80
 const CACHE_BYTES = 32 * 1024 * 1024
 const KEPT = 6
+// What the reader allows for picture cues across all tracks.
+const PICTURES_TOTAL = 200_000
 // R-421: one answer holds the picture cues from a little before the asked time, up to this many and this much.
 const PICTURE_BACK = 10
 const PICTURE_CUES = 80
@@ -35,12 +37,11 @@ const whole = (value: unknown, least: number, most: number) =>
 const valid = (value: unknown): value is EmbeddedTrack[] =>
   Array.isArray(value) &&
   value.length <= 64 &&
-  // The same total the reader allows for picture cues.
   value.reduce(
     (sum: number, track: { pictures?: unknown[] }) =>
       sum + (Array.isArray(track?.pictures) ? track.pictures.length : 0),
     0
-  ) <= LIMITS.picturesTotal &&
+  ) <= PICTURES_TOTAL &&
   value.every(
     (track) =>
       track &&
@@ -109,7 +110,7 @@ const lasting = (error: unknown) =>
   error instanceof Error &&
   !(error as NodeJS.ErrnoException).code &&
   error.message !== CANCELLED &&
-  error.message !== '讀取內嵌字幕逾時'
+  error.message !== TIMED_OUT
 
 async function cached(
   cache: string,

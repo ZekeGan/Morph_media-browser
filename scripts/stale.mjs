@@ -198,8 +198,15 @@ function main() {
   }
 
   // 4. Translations no source text uses any more.
-  const source = git('ls-files', '--cached', '--others', '--exclude-standard', 'src')
-    .filter((file) => /\.(ts|tsx)$/.test(file))
+  const source = git(
+    'ls-files',
+    '--cached',
+    '--others',
+    '--exclude-standard',
+    'src',
+    'rust/core/src'
+  )
+    .filter((file) => /\.(ts|tsx|rs)$/.test(file))
     .map((file) => read(file).replace(/\s+/g, ' '))
     .join('\n')
   const messages = JSON.parse(read('src/ui/i18n/messages.json'))

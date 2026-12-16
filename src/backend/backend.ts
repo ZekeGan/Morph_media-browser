@@ -10,12 +10,14 @@ import type { Response } from '../shared/model'
 import { nativeText } from '../shared/native-messages'
 
 import { searchSources } from './sources/search'
+import { coreOperation } from './core'
 import { type DesktopOperations, Explorer } from './explorer'
 import { type HiddenAttributes, setHiddenAttributes, warmHiddenHelper } from './hidden'
 import { isExplorerRequest, isLibraryRequest, isWorkspaceCommand, ref } from './ipc-requests'
 import { type KeyCipher, KeyStore } from './keys'
 import { Library } from './library'
 import { libraryDispatcher } from './library-dispatch'
+import { THUMB_EDGE } from './media-files'
 import { WorkspaceStore } from './workspace'
 
 export interface FileFilter {
@@ -42,9 +44,7 @@ export interface NativeHost {
   cipher: KeyCipher
   // The shell's thumbnail of a video, as a JPEG.
   videoThumbnail(file: string): Promise<Buffer>
-  // A picture of THUMBNAIL_TYPES as a JPEG at most THUMB_EDGE on its longer side (R-639).
-  pictureThumbnail(file: string): Promise<Buffer>
-  // The same for a picture the page decodes (AVIF, BMP, ICO, an audio file's cover).
+  // A picture the window decodes (AVIF, BMP, ICO, an audio file's cover): a JPEG at most THUMB_EDGE on its longer side.
   decodeImage(url: string): Promise<Buffer>
   // The served bytes of a project asset (an image the user added).
   fileResponse(file: string, request: Request): Promise<globalThis.Response>
@@ -185,11 +185,11 @@ export async function startBackend(
       // A box, not a fixed size: the shell keeps the aspect ratio. 160x90 looked blurry in tiles.
       if (mime?.startsWith('video/')) return host.videoThumbnail(file)
       const picture = !!url?.startsWith(mediaUrl('file/'))
-      // R-639: the host decodes the checked file; an audio file's embedded cover, other formats and files the host
+      // R-639: Rust decodes the checked file; an audio file's embedded cover, other formats and files the host
       // cannot read go to the page.
       if (picture && mime && THUMBNAIL_TYPES.has(mime)) {
         try {
-          return await host.pictureThumbnail(file)
+          return await coreOperation<Buffer>('pictureThumbnail', { path: file, edge: THUMB_EDGE })
         } catch {
           // The page's decoder below tries the same file.
         }

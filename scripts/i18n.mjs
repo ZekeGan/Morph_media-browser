@@ -53,14 +53,14 @@ function usedAt(root, key) {
   const needle = key.replace(/\s+/g, ' ')
   const files = execFileSync(
     'git',
-    ['ls-files', '--cached', '--others', '--exclude-standard', 'src'],
+    ['ls-files', '--cached', '--others', '--exclude-standard', 'src', 'rust/core/src'],
     {
       cwd: root,
       encoding: 'utf8',
     }
   )
     .split('\n')
-    .filter((file) => /\.(ts|tsx)$/.test(file))
+    .filter((file) => /\.(ts|tsx|rs)$/.test(file))
   for (const file of files) {
     const lines = fs.readFileSync(path.join(root, file), 'utf8').split('\n')
     const index = lines.findIndex((line) => line.includes(needle))

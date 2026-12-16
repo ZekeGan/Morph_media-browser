@@ -20,8 +20,7 @@ import { type Attribute, type FolderRecord, validateDetails } from '../shared/mo
 import { sameData } from '../shared/sameData'
 import type { MetadataSourceId } from '../shared/sources'
 
-import type { ArchiveIndex } from './archive'
-import { foreignDispose } from './archive-foreign'
+import { type ArchiveIndex, disposeArchive } from './archive'
 import type * as embeddedFns from './embedded-subtitles'
 import * as contentFns from './explorer-content'
 import { dispatchRequest } from './explorer-dispatch'
@@ -195,19 +194,19 @@ export class Explorer {
   }
 
   // At most four opened archives are kept; the oldest goes first, and a RAR/7z one gives its in-memory copy back.
-  // Only one RAR/7z copy (up to 512 MiB) stays in the WebAssembly memory at a time, so several never add up.
+  // Only one RAR/7z copy (up to 512 MiB) is kept at a time, so several never add up.
   remember(token: string, value: CachedArchive) {
     if (value.index.memory) {
       for (const [key, kept] of [...this.archives]) {
         if (kept.index.memory) {
-          void foreignDispose(kept.index)
+          void disposeArchive(kept.index)
           this.archives.delete(key)
         }
       }
     }
     while (this.archives.size >= 4) {
       const oldest = this.archives.keys().next().value!
-      void foreignDispose(this.archives.get(oldest)!.index)
+      void disposeArchive(this.archives.get(oldest)!.index)
       this.archives.delete(oldest)
     }
     this.archives.set(token, value)

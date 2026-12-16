@@ -3,11 +3,11 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { foreignDispose, openArchive, readArchiveImage } from '../src/backend/archive-foreign'
+import { disposeArchive, openArchive, readArchiveEntry } from '../src/backend/archive'
 import { rarFixture, sevenZipPages, tinyPng, zipFixture } from './support/archive-fixture'
 
-// R-407, R-620: CBR (RAR) and CB7 (7z) archives are read from memory by M:orph's own libarchive build (WebAssembly);
-// the real content picks the format.
+// R-407, R-620, R-640: CBR (RAR) and CB7 (7z) archives are read by libarchive in a process of its own; the real
+// content picks the format.
 async function folder(t: { after: (fn: () => Promise<void>) => void }) {
   const base = path.resolve('.test-output')
   await fs.mkdir(base, { recursive: true })
@@ -32,9 +32,9 @@ test('a RAR archive lists its pictures in natural order and gives each one back 
     ['2.png', '10.png', 'sub/漫畫 01.png']
   )
   for (const entry of index.images) {
-    assert.deepEqual(await readArchiveImage(file, index, entry), tinyPng)
+    assert.deepEqual(await readArchiveEntry(file, index, entry), tinyPng)
   }
-  await foreignDispose(index)
+  await disposeArchive(index)
 })
 test('a compressed 7z archive lists and reads pictures, including names outside ASCII', async (t) => {
   const file = path.join(await folder(t), 'book.cb7')
@@ -46,9 +46,9 @@ test('a compressed 7z archive lists and reads pictures, including names outside 
     ['2.png', '10.png', 'sub/漫畫 01.png']
   )
   for (const entry of index.images) {
-    assert.deepEqual(await readArchiveImage(file, index, entry), tinyPng)
+    assert.deepEqual(await readArchiveEntry(file, index, entry), tinyPng)
   }
-  await foreignDispose(index)
+  await disposeArchive(index)
 })
 test('the content, not the extension, decides: a ZIP named .cbr opens as ZIP', async (t) => {
   const file = path.join(await folder(t), 'zip.cbr')
@@ -66,17 +66,17 @@ test('damaged, changed and unsupported archives are refused without writing anyt
   bytes[40] ^= 0xff
   await fs.writeFile(damaged, bytes)
   const broken = await openArchive(damaged)
-  await assert.rejects(readArchiveImage(damaged, broken, broken.images[0]), /校驗|無法解壓/)
-  await foreignDispose(broken)
+  await assert.rejects(readArchiveEntry(damaged, broken, broken.images[0]), /校驗|無法解壓/)
+  await disposeArchive(broken)
   const bad = path.join(root, 'bad.cbr')
   await fs.writeFile(bad, rarFixture([{ name: '1.png', bytes: tinyPng }]))
   const index = await openArchive(bad)
   // A changed file must be reopened.
   await fs.appendFile(bad, 'x')
-  await assert.rejects(readArchiveImage(bad, index, index.images[0]), /已變更/)
-  await foreignDispose(index)
+  await assert.rejects(readArchiveEntry(bad, index, index.images[0]), /已變更/)
+  await disposeArchive(index)
   // A disposed archive is not read from freed memory.
-  await assert.rejects(readArchiveImage(bad, index, index.images[0]), /已變更/)
+  await assert.rejects(readArchiveEntry(bad, index, index.images[0]), /已變更/)
   const text = path.join(root, 'text.cb7')
   await fs.writeFile(text, 'just text, not an archive')
   await assert.rejects(openArchive(text), /不是支援/)

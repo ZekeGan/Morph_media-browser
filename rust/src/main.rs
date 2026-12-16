@@ -334,6 +334,10 @@ fn require_webview2() {
 }
 
 fn main() {
+    // R-640: this copy was started only to read an archive, apart from the window.
+    if morph_core::run_as_reader() {
+        return;
+    }
     #[cfg(windows)]
     require_webview2();
     let test_data = std::env::var("MEDIA_VIEWER_TEST_DATA").ok().filter(|dir| !dir.is_empty());
@@ -474,9 +478,12 @@ fn main() {
                 if let Some(mut child) = child {
                     // Closing stdin ends the sidecar once its writes are done. One that needs longer is left to finish
                     // on its own (it gives up after a minute) and keeps the data locked until then.
-                    sidecar.stdin.lock().unwrap().take();
+                    // A thread still writing to a sidecar that hangs holds the lock, and must not hold up the end.
                     let deadline = Instant::now() + Duration::from_secs(3);
                     while Instant::now() < deadline {
+                        if let Ok(mut stdin) = sidecar.stdin.try_lock() {
+                            stdin.take();
+                        }
                         if let Ok(Some(_)) = child.try_wait() {
                             return;
                         }

@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { parseQuery, queryText, restoreQuery, stabilizeQuery } from '../src/shared/query'
 import { defaultWorkspace } from '../src/shared/workspace'
 
-import { archiveImage, archiveIndex } from '../src/backend/archive'
+import { openArchive, readArchiveEntry } from '../src/backend/archive'
 import { Explorer } from '../src/backend/explorer'
 import { folderFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
@@ -371,15 +371,15 @@ test('archive viewing supports stored and deflated images with readonly ranges a
   ].entries()) {
     const invalid = path.join(root, 'invalid' + index + '.zip')
     await fs.writeFile(invalid, zipFixture(entries))
-    await assert.rejects(archiveIndex(invalid))
+    await assert.rejects(openArchive(invalid))
   }
   const corrupt = path.join(root, 'crc.zip')
   await fs.writeFile(corrupt, zipFixture([{ name: 'a.png', bytes: tinyPng, crc: 0 }]))
-  const parsed = await archiveIndex(corrupt)
-  await assert.rejects(archiveImage(corrupt, parsed, parsed.images[0]), /校驗/)
+  const parsed = await openArchive(corrupt)
+  await assert.rejects(readArchiveEntry(corrupt, parsed, parsed.images[0]), /校驗/)
   const truncated = path.join(root, 'truncated.zip')
   await fs.writeFile(truncated, bytes.subarray(0, bytes.length - 5))
-  await assert.rejects(archiveIndex(truncated))
+  await assert.rejects(openArchive(truncated))
 })
 test('file overview preserves source identity, pagination, boundaries and portable records', async (t) => {
   const { media, lib, explorer } = await fixture(t)

@@ -82,6 +82,17 @@ for (const dir of ['src/ui', 'src/backend', 'src/shared']) {
   }
 }
 
+// File work done by Rust (C-155): its errors reach the window the same way.
+for (const entry of fs.readdirSync(path.join(root, 'rust/core/src'), { recursive: true })) {
+  if (!entry.endsWith('.rs')) continue
+  const file = path.join(root, 'rust/core/src', entry)
+  for (const [, text] of fs.readFileSync(file, 'utf8').matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) {
+    if (han.test(text) && !keys.has(squash(text))) {
+      mainMessages.push({ file: slash(file), text: squash(text) })
+    }
+  }
+}
+
 const id = (entry) => `${entry.file} | ${entry.text}`
 const current = [...new Set(mainMessages.map(id))].sort()
 if (process.argv.includes('--update-baseline')) {

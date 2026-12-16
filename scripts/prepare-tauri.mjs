@@ -42,7 +42,7 @@ mkdirSync(licenses)
 cpSync(path.join(root, 'LICENSE'), path.join(licenses, 'LICENSE.txt'))
 cpSync(path.join(root, 'NOTICE.md'), path.join(licenses, 'NOTICE.txt'))
 cpSync(
-  path.join(root, 'src/backend/vendor/libarchive-LICENSES.txt'),
+  path.join(root, 'rust/core/libarchive/LICENSES.txt'),
   path.join(licenses, 'LICENSES-libarchive.txt')
 )
 writeFileSync(path.join(licenses, 'LICENSE-node.txt'), nodeLicense())

@@ -19,6 +19,7 @@ import { imageTypes } from '../../shared/images'
 import { setMediaUrlBase } from '../../shared/mediaUrl'
 
 import { type Backend, type Channel, type NativeHost, startBackend } from '../backend'
+import { setCoreOperation } from '../core'
 import { THUMB_EDGE } from '../media-files'
 import { resolveUserDataDir } from '../userdata'
 import {
@@ -50,6 +51,8 @@ if (process.env.MORPH_DEV_URL) origins.add(new URL(process.env.MORPH_DEV_URL).or
 process.on('unhandledRejection', (error) => console.error(error))
 // The host may be gone while work is still being finished below.
 for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {})
+
+setCoreOperation(hostOperation)
 
 // The host is gone (closed, or ended by force): take no more requests, stop a scan, let writes under way finish.
 let running: Backend | undefined
@@ -147,13 +150,7 @@ const host: NativeHost = {
     )
   ),
   async videoThumbnail(file) {
-    return Buffer.from(await hostOperation<string>('videoThumbnail', { path: file }), 'base64')
-  },
-  async pictureThumbnail(file) {
-    return Buffer.from(
-      await hostOperation<string>('pictureThumbnail', { path: file, edge: THUMB_EDGE }),
-      'base64'
-    )
+    return hostOperation<Buffer>('videoThumbnail', { path: file })
   },
   async decodeImage(url) {
     return Buffer.from(

@@ -43,29 +43,39 @@ lto = true
 opt-level = "s"
 strip = true
 
-# Decoding pictures is worth the space; everything else stays small.
+# Decoding pictures and unpacking are worth the space; everything else stays small.
 [profile.release.package]
+bzip2-sys.opt-level = 3
+crc32fast.opt-level = 3
 fast_image_resize.opt-level = 3
 fdeflate.opt-level = 3
+flate2.opt-level = 3
 gif.opt-level = 3
 image.opt-level = 3
 image-webp.opt-level = 3
 jpeg-decoder.opt-level = 3
 jpeg-encoder.opt-level = 3
+liblzma-sys.opt-level = 3
+libz-sys.opt-level = 3
 miniz_oxide.opt-level = 3
 morph-core.opt-level = 3
 png.opt-level = 3
 weezl.opt-level = 3
 
-# Without this `pnpm dev` takes a second for each thumbnail.
+# Without this `pnpm dev` takes a second for each thumbnail or page.
 [profile.dev.package]
+bzip2-sys.opt-level = 3
+crc32fast.opt-level = 3
 fast_image_resize.opt-level = 3
 fdeflate.opt-level = 3
+flate2.opt-level = 3
 gif.opt-level = 3
 image.opt-level = 3
 image-webp.opt-level = 3
 jpeg-decoder.opt-level = 3
 jpeg-encoder.opt-level = 3
+liblzma-sys.opt-level = 3
+libz-sys.opt-level = 3
 miniz_oxide.opt-level = 3
 morph-core.opt-level = 3
 png.opt-level = 3

@@ -4,7 +4,7 @@ import path from 'node:path'
 import type { NovelBook } from '../shared/explorer'
 import { packagePath } from '../shared/novel'
 
-import { type ArchiveImage, archiveImage, type ArchiveIndex, archiveIndex } from './archive'
+import { type ArchiveIndex, epubIndex, readArchiveEntry } from './archive'
 
 // R-282: text books for the novel reader. Everything is read only; EPUB content is returned as text for the window
 // to rebuild from a short list of allowed elements, and nothing in it is ever run.
@@ -147,16 +147,16 @@ export function isbnOf(value: string): string | undefined {
 }
 
 async function readEntry(file: string, index: ArchiveIndex, name: string, limit = MAX_TEXT) {
-  const entry = index.texts?.find((item: ArchiveImage) => item.name === name)
+  const entry = index.texts?.find((item) => item.name === name)
   if (!entry || entry.size > limit) return undefined
-  return (await archiveImage(file, index, entry)).toString('utf8')
+  return (await readArchiveEntry(file, index, entry)).toString('utf8')
 }
 
 export async function readEpub(
   file: string,
   imageUrl: (index: number) => string
 ): Promise<Omit<NovelBook, 'encoding'>> {
-  const index = await archiveIndex(file, { texts: /\.(x?html?|opf|ncx|xml)$/i })
+  const index = await epubIndex(file)
   const container = await readEntry(file, index, 'META-INF/container.xml', PACKAGE_LIMIT)
   const rootfile = container ? tags(container, 'rootfile')[0] : undefined
   const opfPath = rootfile && attr(rootfile, 'full-path')

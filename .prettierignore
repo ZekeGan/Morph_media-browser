@@ -10,4 +10,3 @@ src/ui/i18n/messages.json
 *.json
 src/ui/index.html
 build
-src/backend/vendor/libarchive.mjs

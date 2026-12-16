@@ -12,7 +12,6 @@ export default [
       '.output/**',
       '.test-output/**',
       'rust/**',
-      'src/backend/vendor/libarchive.mjs',
       '.claude/**',
       '.local-backups/**',
       '.next/**',
