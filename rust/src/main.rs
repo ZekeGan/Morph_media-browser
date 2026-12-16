@@ -58,14 +58,9 @@ fn plain_path(path: PathBuf) -> PathBuf {
     }
 }
 
-/// node.exe and sidecar.mjs: bundled next to the app, or from the repository (scripts/prepare-tauri.mjs)
-/// during development (`pnpm dev`).
+/// node.exe and sidecar.mjs next to the program. For `pnpm dev` the build copies them to rust/target/debug, so an open
+/// development window does not keep scripts/prepare-tauri.mjs from writing new ones.
 fn sidecar_command(app: &tauri::App) -> (PathBuf, PathBuf) {
-    // Only a debug build: on another computer the repository's path could hold anyone's node.exe.
-    if cfg!(debug_assertions) {
-        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        return (dir.join("binaries/node-x86_64-pc-windows-msvc.exe"), dir.join("sidecar-dist/sidecar.mjs"));
-    }
     let node = std::env::current_exe().unwrap().parent().unwrap().join("node.exe");
     let script = app.path().resource_dir().unwrap().join("sidecar").join("sidecar.mjs");
     (plain_path(node), plain_path(script))
