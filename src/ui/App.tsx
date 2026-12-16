@@ -270,8 +270,15 @@ export function App() {
     hasShellOverlay ||
     hasBrowseOverlay
 
+  // Coming back to the window rescans. After one of the app's own questions (window.confirm) WebView2 reports the focus
+  // lost and back within a millisecond; nobody leaves the window that briefly, so that is not coming back.
+  const leftWindowAt = useRef(-Infinity)
   useEffect(() => {
+    const onWindowBlur = () => {
+      leftWindowAt.current = performance.now()
+    }
     const onWindowFocus = () => {
+      if (performance.now() - leftWindowAt.current < 100) return
       if (
         selectedProjectId &&
         !hasBlockingModal &&
@@ -283,8 +290,12 @@ export function App() {
         requestLibrary({ action: 'scan' })
       }
     }
+    window.addEventListener('blur', onWindowBlur)
     window.addEventListener('focus', onWindowFocus)
-    return () => window.removeEventListener('focus', onWindowFocus)
+    return () => {
+      window.removeEventListener('blur', onWindowBlur)
+      window.removeEventListener('focus', onWindowFocus)
+    }
   }, [hasBlockingModal, selectedProjectId, requestLibrary])
 
   const closeActiveEditors = (keepSelection = false) => {

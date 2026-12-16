@@ -28,6 +28,27 @@ try {
   assert.equal(await button('重新整理').count(), 1)
   assert.equal(await page.locator('.titlebar').getByRole('button', { name: '重新整理' }).count(), 1)
   assert.equal(await button('重新掃描').count(), 0)
+  // Coming back to the window rescans. Closing one of the app's own questions ("start this game?") does not, although
+  // WebView2 then reports the focus lost and back within a millisecond (R-638).
+  const scansAfter = (away: number) =>
+    page.evaluate(async (away) => {
+      const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
+      const request = window.media.request
+      let scans = 0
+      window.media.request = (sent) => {
+        if (sent.action === 'scan') scans++
+        return request(sent)
+      }
+      window.dispatchEvent(new Event('blur'))
+      if (away) await pause(away)
+      window.dispatchEvent(new Event('focus'))
+      await pause(300)
+      window.media.request = request
+      return scans
+    }, away)
+  await page.locator('.folder-card').first().waitFor()
+  assert.equal(await scansAfter(0), 0)
+  assert.equal(await scansAfter(500), 1)
   // R-547: at root on a wide window, navigation merges into the main toolbar (no separate breadcrumb bar).
   assert.equal(await page.locator('.toolbar-nav').count(), 1)
   // R-578: deeper down the path stays in the toolbar. Where it fits, every folder is a button of its own, side by

@@ -173,6 +173,8 @@ const side = async (delta: -1 | 1, area = '.folder-panel-body') => {
 }
 try {
   await resizeApp(app, { width: 1500, height: 950 })
+  // The window opens before the backend's first scan, which would record this folder too.
+  await button('開啟專案 Navigation').first().waitFor()
   await fs.mkdir(path.join(media, 'Untracked'))
   await button('開啟專案 Navigation').first().click()
   await button('切換詳情內容').click()
