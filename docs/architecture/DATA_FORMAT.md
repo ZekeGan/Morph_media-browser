@@ -118,7 +118,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 
 ## 專案匯出資料夾
 
-備份裡的每個專案用這個格式。資料夾名稱 `M-orph-export-<專案名>-<時間>/`，不改動專案本身，也不含媒體檔：
+備份裡的每個專案用這個格式。資料夾名稱 `M-orph-export-<專案名>-<時間>/`（同名時加 `-2`、`-3`…），不改動專案本身，也不含媒體檔：
 
 - `manifest.json`：`kind: "media-viewer.project-export"`、`schemaVersion`（目前 `1`）、`exportedAt`、`appVersion`、`projectId`、`projectName`，以及 `files`（相對路徑、`sha256`、大小）。
 - `files/<相對根資料夾的路徑>`：專案定義、各資料夾的 `folder.json`、圖片資產與字幕。`.bak` 與已移除專案的封存不匯出，只匯出根層的這個專案定義。

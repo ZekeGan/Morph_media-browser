@@ -94,8 +94,18 @@ export async function exportProject(
   const projectName = typeof project.name === 'string' ? project.name : projectId
   const safeName = projectName.replace(/[^\w.-]+/g, '_').slice(0, 40) || 'project'
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 13)
-  const out = path.join(dest, `M-orph-export-${safeName}-${stamp}`)
-  await fs.mkdir(out)
+  // Names in other scripts all become "_": projects exported in the same minute get a counter.
+  const name = path.join(dest, `M-orph-export-${safeName}-${stamp}`)
+  let out = name
+  for (let n = 2; ; n++) {
+    try {
+      await fs.mkdir(out)
+      break
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || n > 999) throw error
+      out = `${name}-${n}`
+    }
+  }
   try {
     const files: ExportManifest['files'] = []
     for (const file of selected) {

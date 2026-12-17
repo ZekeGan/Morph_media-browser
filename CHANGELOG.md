@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- A backup holds every linked project again: of several projects with Chinese or Japanese names, some were left out with "file already exists" (R-644).
 - The app settings, website keys and backups are kept, checked and written by Rust code. The files stay as they were and saved keys stay readable; a damaged settings or key file no longer shows parts of itself in an error (R-644).
 - Information from websites, the name search and pictures from an address are fetched and read by Rust code, with the same fixed hosts and limits. Pictures of Wikimedia and other sites that refuse unnamed programs can be fetched now, and more kinds of local network addresses are refused (R-643).
 - Opening music folders for the first time is faster: noting what was read no longer waits for the disk, about 0.15 s per folder on a hard disk (R-653).

@@ -270,3 +270,19 @@ test('R-644: a backup that the window did not finish leaves no folder behind', a
   await assert.rejects(createBackup(library, workspace, ids(), out, '0.0.0-test'), /已關閉/)
   assert.deepEqual(await fs.readdir(out), [])
 })
+
+test('projects whose names give the same folder name are all in the backup', async (t) => {
+  const { root, out, library, workspace, ids } = await setup(t)
+  for (const name of ['同人誌', '電影', '桌布']) {
+    await fs.mkdir(path.join(root, name))
+    await library.create(path.join(root, name), { name, depth: { mode: 'through', level: 1 } })
+  }
+  const created = await createBackup(library, workspace, ids(), out, '0.0.0-test')
+  assert.deepEqual(created.skipped, [])
+  assert.equal(created.projects, 4)
+  const preview = await previewBackup(library, workspace, ids(), created.dir)
+  assert.deepEqual(
+    preview.projects.map((project) => [project.name, project.state]),
+    ['Shelf', '同人誌', '電影', '桌布'].map((name) => [name, 'ready'])
+  )
+})
