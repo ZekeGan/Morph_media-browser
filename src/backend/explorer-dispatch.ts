@@ -48,9 +48,8 @@ import {
   storeUrl,
 } from './game-extras'
 import { probeFile } from './media-files'
-import { metadata } from './metadata'
-import { SourceError } from './metadata-common'
 import { readNovel } from './novel'
+import { metadata, SourceError } from './sources'
 
 export async function dispatchRequest(
   ex: Explorer,
@@ -778,7 +777,7 @@ export async function dispatchRequest(
       if (!definition || !store) throw new Error('沒有這個網站')
       let result: 'ok' | 'failed' = 'ok'
       try {
-        await metadata(definition.sample, fetch, undefined, { keyFor: (site) => store.get(site) })
+        await metadata(definition.sample, undefined, { keyFor: (site) => store.get(site) })
       } catch (error) {
         if (
           (error instanceof SourceError && error.kind === 'restricted') ||

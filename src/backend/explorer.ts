@@ -29,14 +29,13 @@ import * as sourceFns from './explorer-source'
 import type { ThumbnailJob } from './explorer-stream'
 import * as streamFns from './explorer-stream'
 import { readFolder, relPath, safePath, saveFolder, within } from './files'
-import type { ImageUrlOptions, RemoteImage } from './image-url'
 import type { KeyStore } from './keys'
 import type { Library } from './library'
 import { MediaFacts } from './media-facts'
 import { key, probeFile } from './media-files'
 import type { EmbeddedTrack } from './mkv-subtitles'
 import { SearchIndex } from './search-index'
-import type { SourceImage } from './source-images'
+import type { RemoteImage, SourceImage } from './sources'
 import { warmThumbnails } from './thumbnail-warm'
 
 export { probeFile }
@@ -153,7 +152,6 @@ export class Explorer {
   embeddedSubtitles = new Map<string, EmbeddedTrack[]>()
   embeddedJobs = new Map<string, embeddedFns.EmbeddedJob>()
   imagePreviews = new Map<string, RemoteImage & { expires: number }>()
-  imageUrlOptions: ImageUrlOptions = {}
   previews = new Map<string, MetadataPreviewCache>()
 
   // Thumbnail queue, warm-up & audio-cover serialization

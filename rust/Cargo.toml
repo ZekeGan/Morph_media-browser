@@ -64,6 +64,7 @@ weezl.opt-level = 3
 
 # Without this `pnpm dev` takes a second for each thumbnail or page.
 [profile.dev.package]
+aho-corasick.opt-level = 3
 bzip2-sys.opt-level = 3
 crc32fast.opt-level = 3
 fast_image_resize.opt-level = 3
@@ -76,7 +77,9 @@ jpeg-decoder.opt-level = 3
 jpeg-encoder.opt-level = 3
 liblzma-sys.opt-level = 3
 libz-sys.opt-level = 3
+memchr.opt-level = 3
 miniz_oxide.opt-level = 3
 morph-core.opt-level = 3
 png.opt-level = 3
+regex-automata.opt-level = 3
 weezl.opt-level = 3

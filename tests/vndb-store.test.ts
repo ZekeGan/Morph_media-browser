@@ -3,9 +3,9 @@ import { test } from 'node:test'
 
 import { sourceForUrl } from '../src/shared/sources'
 
-import { metadata } from '../src/backend/metadata'
-import { storeLink, VNDB_STORE_MISSING } from '../src/backend/sources/vndb'
+import { metadata } from './support/network'
 
+const missing = 'VNDB 沒有這個商店網址的作品'
 const asked: unknown[] = []
 const releases: unknown[] = []
 const fakeVndb = (found: boolean) =>
@@ -35,35 +35,7 @@ const fakeVndb = (found: boolean) =>
     )
   }) as typeof fetch
 
-test('R-293: store addresses become the release links VNDB keeps', () => {
-  const link = (url: string) => storeLink(new URL(url))
-  assert.deepEqual(link('https://www.getchu.com/soft.phtml?id=36221'), ['getchu', 36221])
-  assert.deepEqual(link('https://dl.getchu.com/i/item4012345'), ['getchudl', 4012345])
-  assert.deepEqual(
-    link('https://erogamescape.dyndns.org/~ap2/ero/toukei_kaiseki/game.php?game=3193'),
-    ['egs', 3193]
-  )
-  assert.deepEqual(link('https://www.melonbooks.co.jp/detail/detail.php?product_id=50460'), [
-    'melonjp',
-    50460,
-  ])
-  assert.deepEqual(link('https://ec.toranoana.shop/tora/ec/item/040030123456/'), [
-    'toranoana',
-    40030123456,
-  ])
-  assert.deepEqual(link('https://dlsoft.dmm.co.jp/detail/sai_0071'), [
-    'dmm',
-    'dlsoft.dmm.co.jp/detail/sai_0071/',
-  ])
-  // Pages that are not a work page, or IDs that are not numbers, give no link.
-  for (const url of [
-    'https://www.getchu.com/top.html',
-    'https://www.getchu.com/soft.phtml?id=abc',
-    'https://erogamescape.dyndns.org/~ap2/ero/toukei_kaiseki/game.php?game=0',
-    'https://www.melonbooks.co.jp/detail/detail.php?product_id=1;drop',
-  ]) {
-    assert.equal(link(url), undefined, url)
-  }
+test('R-293: the store pages of games are looked up at VNDB', () => {
   for (const url of [
     'https://www.getchu.com/soft.phtml?id=36221',
     'https://erogamescape.dyndns.org/~ap2/ero/toukei_kaiseki/game.php?game=3193',
@@ -96,11 +68,11 @@ test('R-293: a store address is previewed from VNDB, and FANZA without a key goe
   ])
   await assert.rejects(
     metadata('https://www.melonbooks.co.jp/detail/detail.php?product_id=1', fakeVndb(false)),
-    (error) => String(error).includes(VNDB_STORE_MISSING)
+    (error) => String(error).includes(missing)
   )
   // A store host with a VNDB-like path is not read as a VNDB ID.
   await assert.rejects(metadata('https://www.getchu.com/v97', fakeVndb(true)), (error) =>
-    String(error).includes(VNDB_STORE_MISSING)
+    String(error).includes(missing)
   )
   // A plain VNDB address still asks by ID.
   await metadata('https://vndb.org/v97', fakeVndb(true))

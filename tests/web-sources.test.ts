@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { metadata } from '../src/backend/metadata'
-import { decodePage, pageMeta } from '../src/backend/sources/web'
 import { tinyPng } from './support/archive-fixture'
+import { metadata } from './support/network'
 
 // Public addresses for every host, except the ones a test makes private.
 const lookup = async (host: string) =>
@@ -103,29 +102,6 @@ test('pages on local or private addresses, plain HTTP and redirects into the int
   )
   assert.equal(result.cover, undefined)
   assert.ok(result.preview.values.some((v) => v.key === 'COVER_STATUS'))
-})
-
-test('pages are decoded with their own charset (EUC-JP, Shift_JIS) and scanning survives broken markup', () => {
-  // 「テスト」 in EUC-JP and Shift_JIS.
-  const euc = Buffer.concat([
-    Buffer.from('<title>'),
-    Buffer.from([0xa5, 0xc6, 0xa5, 0xb9, 0xa5, 0xc8]),
-    Buffer.from('</title>'),
-  ])
-  assert.equal(decodePage(euc, 'text/html; charset=EUC-JP'), '<title>テスト</title>')
-  const sjis = Buffer.concat([
-    Buffer.from('<meta charset="Shift_JIS"><title>'),
-    Buffer.from([0x83, 0x65, 0x83, 0x58, 0x83, 0x67]),
-    Buffer.from('</title>'),
-  ])
-  assert.match(decodePage(sjis, 'text/html'), /テスト/)
-  const started = performance.now()
-  const meta = pageMeta(
-    '<meta property="og:title" content="X">' + '<script type="application/ld+json">'.repeat(50000),
-    new URL('https://a.example/')
-  )
-  assert.equal(meta.title, 'X')
-  assert.ok(performance.now() - started < 2000)
 })
 
 test('R-284 / R-292 adapters ask only their own API and read the work (fixed replies)', async () => {
@@ -269,33 +245,7 @@ test('R-284 / R-292 adapters ask only their own API and read the work (fixed rep
   }
 })
 
-test('every IPv6 spelling of a private IPv4 address counts as private', async () => {
-  const { privateAddress } = await import('../src/backend/image-url')
-  for (const ip of [
-    '::ffff:7f00:1',
-    '::ffff:127.0.0.1',
-    '::ffff:a00:1',
-    '64:ff9b::a00:1',
-    '2002:7f00:1::',
-    '::1',
-    '::',
-    'fe80::1',
-    'fd00::1',
-    'ff02::1',
-    '198.18.0.1',
-    '192.0.0.8',
-    '203.0.113.5',
-  ]) {
-    assert.equal(privateAddress(ip), true, ip)
-  }
-  for (const ip of [
-    '93.184.216.34',
-    '::ffff:5db8:d822',
-    '2606:4700::6810:84e5',
-    '64:ff9b::5db8:d822',
-  ]) {
-    assert.equal(privateAddress(ip), false, ip)
-  }
+test('an IPv6 spelling of a private IPv4 address counts as private', async () => {
   // The URL parser rewrites the dotted form into hex; such a page address is refused before any request.
   await assert.rejects(
     metadata('https://[::ffff:127.0.0.1]/x', (async () => {

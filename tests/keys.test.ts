@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { KEY_MAYBE_NSFW, KEY_MISSING, KEY_REJECTED, keySites } from '../src/shared/keys'
 
 import { type KeyCipher, KeyStore } from '../src/backend/keys'
-import { metadata } from '../src/backend/metadata'
+import { metadata, setNetwork } from './support/network'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 // A stand-in for the operating system's encryption: reversible, but never the plain text.
@@ -161,15 +161,11 @@ test('the key test passes when the site accepts the key and fails when it refuse
   const explorer = openExplorer(root, library, {
     keyStore,
   })
-  const original = globalThis.fetch
-  t.after(() => {
-    globalThis.fetch = original
-  })
   await explorer.request({ action: 'setKey', site: 'tmdb', values: { token: 'good' } })
-  globalThis.fetch = (async (input: RequestInfo | URL) =>
+  await setNetwork((async (input: RequestInfo | URL) =>
     String(input).includes('key=good')
       ? new Response('{"detail":"Not found."}', { status: 404 })
-      : new Response('{}', { status: 401 })) as typeof fetch
+      : new Response('{}', { status: 401 })) as typeof fetch)
   assert.deepEqual((await explorer.request({ action: 'testKey', site: 'tmdb' })).keys?.tmdb, {
     set: true,
     test: 'ok',

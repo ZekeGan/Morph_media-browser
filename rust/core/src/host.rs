@@ -1,21 +1,23 @@
 // One request of the Node backend: {"id","op","args"}. Its answer is one JSON line, {"id","ok","value"} or
-// {"id","ok":false,"error"}; an answer with "bytes" is followed by that many raw bytes. Long work may send
+// {"id","ok":false,"error"}; an answer with "bytes" (it may have a value too) is followed by that many raw bytes. Long work may send
 // {"id","event"} lines before its answer.
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
 
-use crate::{facts, foreign, game, game_extras, hidden, mkv, scan, search, thumbnail, zip};
+use crate::{facts, foreign, game, game_extras, hidden, mkv, scan, search, sources, thumbnail, zip};
 
 pub enum Reply {
     Json(Value),
     Bytes(Vec<u8>),
+    /// A value, and the bytes it speaks of.
+    Both(Value, Vec<u8>),
 }
 
 /// What went wrong. `system`: the computer said it (a busy disk, a locked file), not the file's content, so the same
 /// request may work later.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Failure {
     pub message: String,
     pub system: bool,
@@ -37,6 +39,11 @@ impl From<std::io::Error> for Failure {
     fn from(error: std::io::Error) -> Self {
         Failure { message: error.to_string(), system: true }
     }
+}
+
+/// A sentence with a value in it, marked as src/shared/message.ts does; the window translates it and fills it in.
+pub fn sentence(sentence: &str, value: &str) -> Failure {
+    format!("\u{1e}{sentence}\u{1f}{}\u{1d}", json!([value])).into()
 }
 
 pub type Answer = Result<Reply, Failure>;
@@ -67,6 +74,11 @@ pub fn answer(request: &Value, own: impl Fn(&str, &Value) -> Answer, send: &dyn 
             // Moved in: json! would copy it, and the subtitles of a film are large.
             message["value"] = value;
             send(&message, &[])
+        }
+        Ok(Reply::Both(value, bytes)) => {
+            let mut message = json!({ "id": id, "ok": true, "bytes": bytes.len() });
+            message["value"] = value;
+            send(&message, &bytes)
         }
         Ok(Reply::Bytes(bytes)) => send(&json!({ "id": id, "ok": true, "bytes": bytes.len() }), &bytes),
         Err(failure) => {
@@ -126,6 +138,9 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "factsOpen" => Reply::Json(json!(facts::open(&index_arg(args)?, args)?)),
         "facts" => Reply::Json(facts::read(&index_arg(args)?, &path_arg(args, "path")?)?),
         "factsClose" => Reply::Json(json!(facts::close(&index_arg(args)?))),
+        "sourcePreview" => sources::preview(args)?,
+        "sourceSearch" => sources::search(args)?,
+        "webPicture" => sources::picture(args)?,
         _ => return Ok(None),
     }))
 }

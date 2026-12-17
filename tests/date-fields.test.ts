@@ -13,6 +13,7 @@ import { folderFile, readFolder } from '../src/backend/files'
 import { dateConditionCount, switchDateToText, switchTextToDate } from '../src/ui/editor/fieldTypes'
 import { tinyPng } from './support/archive-fixture'
 import { modelProject } from './support/model-fixtures'
+import { setNetwork } from './support/network'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 test('dates written as text are read when they name a full day, and nothing else is', () => {
@@ -203,13 +204,10 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
 
 test('importing replaces an old text date with a date, and keeps text for a text field', async (t) => {
   const { media, lib, explorer } = await fixture(t)
-  const originalFetch = globalThis.fetch
   let date = '2020-11-12'
-  globalThis.fetch = (async () =>
-    new Response(JSON.stringify({ id: 12, name: 'Work', date }))) as typeof fetch
-  t.after(() => {
-    globalThis.fetch = originalFetch
-  })
+  await setNetwork(
+    (async () => new Response(JSON.stringify({ id: 12, name: 'Work', date }))) as typeof fetch
+  )
   const state = await lib.create(media, { name: 'Dates', depth: { mode: 'through', level: 1 } })
   const project = state.projects[0].project!
   const apply = async (mode: 'fill' | 'replace' = 'replace') => {

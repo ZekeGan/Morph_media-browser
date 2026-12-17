@@ -6,8 +6,7 @@ import { test } from 'node:test'
 import { DATA_DIR, validateFolder } from '../src/shared/model'
 
 import { readFolder } from '../src/backend/files'
-import { metadata } from '../src/backend/metadata'
-import { downloadSourceImages, MAX_TOTAL_BYTES } from '../src/backend/source-images'
+import { metadata, setNetwork } from './support/network'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 // R-422: the picture lists of VNDB, Steam and SteamGridDB are downloaded for the preview and imported by position.
@@ -36,6 +35,27 @@ const vndbReply = {
   })),
 }
 
+// The pictures of a VNDB work or Steam app whose reply names these addresses; `fetched` gets what was asked for.
+async function pictures(address: string, shots: string[], picture: (url: string) => Response) {
+  const fetched: string[] = []
+  const steam = address.includes('steam')
+  const result = await metadata(address, (async (input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url.startsWith('https://api.vndb.org/')) {
+      const screenshots = shots.map((url) => ({ url, sexual: 0, violence: 0 }))
+      return json({ results: [{ ...vndbReply, screenshots }] })
+    }
+    if (url.includes('/api/appdetails')) {
+      const screenshots = shots.map((path_full) => ({ path_full }))
+      return json({ 9: { success: true, data: { steam_appid: 9, name: 'Game', screenshots } } })
+    }
+    fetched.push(url)
+    return picture(url)
+  }) as typeof fetch)
+  assert.equal(result.preview.provider, steam ? 'steam' : 'vndb')
+  return { images: result.images ?? [], fetched }
+}
+
 function vndbFetcher(asked: { url: string; init?: RequestInit }[]) {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -59,173 +79,118 @@ test('R-422: VNDB screenshots are downloaded from the picture host, without redi
 })
 
 test('R-422: only the source picture hosts, https, a picture type and the size cap are accepted', async () => {
-  const fetched: string[] = []
-  const fetcher = (async (input: RequestInfo | URL) => {
-    const url = String(input)
-    fetched.push(url)
-    if (url.endsWith('/big.jpg')) {
-      return new Response(jpg(16), { headers: { 'content-length': String(11 * 1024 * 1024) } })
-    }
-    if (url.endsWith('/text.jpg')) return new Response('not a picture')
-    return new Response(jpg(16))
-  }) as typeof fetch
   const shots = [
     'https://t.vndb.org/sf/1/1.jpg',
     'https://evil.test/sf/2/2.jpg',
     'http://t.vndb.org/sf/3/3.jpg',
-    'https://t.vndb.org:8443/sf/4/4.jpg',
     'https://t.vndb.org/sf/5/big.jpg',
     'https://t.vndb.org/sf/6/text.jpg',
     'https://t.vndb.org/sf/7/7.jpg',
   ]
-  const images = await downloadSourceImages(
-    'vndb',
-    [{ key: 'SCREENSHOTS', type: 'tags', value: shots }],
-    fetcher,
-    []
+  const { images, fetched } = await pictures('https://vndb.org/v17', shots, (url) =>
+    url.endsWith('/big.jpg')
+      ? new Response(jpg(16), { headers: { 'content-length': String(11 * 1024 * 1024) } })
+      : new Response(url.endsWith('/text.jpg') ? 'not a picture' : jpg(16))
   )
   assert.deepEqual(
     images.map((i) => i.n),
     [1, 2],
-    'the refused host, scheme, port, oversized and non-picture ones are left out'
+    'the refused host and scheme, the oversized and the non-picture are left out'
   )
-  assert.ok(!fetched.some((u) => u.includes('evil.test') || u.startsWith('http:')))
-  assert.ok(!fetched.some((u) => u.includes(':8443')))
+  assert.ok(fetched.every((url) => url.startsWith('https://t.vndb.org/')))
 })
 
-test('R-422: at most 12 screenshots; R-511: no hero, logo or icon from SteamGridDB', async () => {
-  const fetched: string[] = []
-  const fetcher = (async (input: RequestInfo | URL) => {
-    fetched.push(String(input))
-    return new Response(jpg(16))
-  }) as typeof fetch
-  const grid = await downloadSourceImages(
-    'steamgriddb',
-    [
-      { key: 'HERO_URL', type: 'string', value: 'https://cdn2.steamgriddb.com/hero/a.jpg' },
-      { key: 'LOGO_URL', type: 'string', value: 'https://cdn2.steamgriddb.com/logo/b.jpg' },
-      { key: 'ICON_URL', type: 'string', value: 'https://cdn2.steamgriddb.com/icon/c.jpg' },
-      { key: 'SCREENSHOTS', type: 'tags', value: ['https://cdn2.steamgriddb.com/x.jpg'] },
-    ],
-    fetcher,
-    []
+test('R-422: at most 12 screenshots, and only those in the folder of the app', async () => {
+  const host = 'https://shared.fastly.steamstatic.com/steam/apps/'
+  const many = Array.from({ length: 20 }, (_, n) => `${host}9/s${n}.jpg`)
+  const { images, fetched } = await pictures(
+    'https://store.steampowered.com/app/9/',
+    [host + '10/other.jpg', ...many],
+    () => new Response(jpg(16))
   )
-  assert.deepEqual(grid, [])
-  assert.deepEqual(fetched, [])
-  fetched.length = 0
-  const steamHost = 'shared.fastly.steamstatic.com'
-  const many = Array.from({ length: 20 }, (_, n) => `https://${steamHost}/steam/apps/9/s${n}.jpg`)
-  const steam = await downloadSourceImages(
-    'steam',
-    [{ key: 'SCREENSHOTS', type: 'tags', value: many }],
-    fetcher,
-    [steamHost]
-  )
-  assert.equal(steam.length, 12)
-  assert.equal(fetched.length, 12)
-  // A source without a picture host list is never downloaded from.
-  assert.deepEqual(
-    await downloadSourceImages(
-      'eh',
-      [{ key: 'SCREENSHOTS', type: 'tags', value: [`https://${steamHost}/a.jpg`] }],
-      fetcher,
-      [steamHost]
-    ),
-    []
-  )
+  assert.equal(images.length, 12)
+  assert.deepEqual(fetched, many.slice(0, 12))
 })
 
 test('R-422: the pictures of one preview are capped in total', async () => {
   const size = 9 * 1024 * 1024
-  const fetcher = (async () => new Response(jpg(size))) as typeof fetch
   const urls = Array.from({ length: 10 }, (_, n) => `https://t.vndb.org/sf/${n}/${n}.jpg`)
-  const images = await downloadSourceImages(
-    'vndb',
-    [{ key: 'SCREENSHOTS', type: 'tags', value: urls }],
-    fetcher,
-    []
-  )
-  assert.equal(images.length, Math.floor(MAX_TOTAL_BYTES / size))
-  assert.ok(images.reduce((sum, i) => sum + i.bytes.length, 0) <= MAX_TOTAL_BYTES)
+  const { images } = await pictures('https://vndb.org/v17', urls, () => new Response(jpg(size)))
+  assert.equal(images.length, 3, 'three of 9 MiB fit in 30 MiB')
 })
 
 test('R-422: importing stores only the checked pictures with their roles; forged positions are refused', async (t) => {
   const { media, lib, explorer } = await fixture(t)
   await lib.create(media, { name: 'P', depth: { mode: 'through', level: 1 } })
-  const original = globalThis.fetch
-  globalThis.fetch = vndbFetcher([])
-  try {
-    const candidate = await explorer.request({
-      action: 'metadataPreview',
-      source: 'https://vndb.org/v17',
-    })
-    const preview = candidate.preview!
-    assert.equal(preview.images?.length, 3)
-    assert.ok(preview.images!.every((i) => i.image.startsWith('data:image/jpeg;base64,')))
-    assert.deepEqual(
-      preview.images!.map((i) => i.n),
-      [1, 2, 3]
+  await setNetwork(vndbFetcher([]))
+  const candidate = await explorer.request({
+    action: 'metadataPreview',
+    source: 'https://vndb.org/v17',
+  })
+  const preview = candidate.preview!
+  assert.equal(preview.images?.length, 3)
+  assert.ok(preview.images!.every((i) => i.image.startsWith('data:image/jpeg;base64,')))
+  assert.deepEqual(
+    preview.images!.map((i) => i.n),
+    [1, 2, 3]
+  )
+  const row = lib.snapshot().rows[0]
+  const base = { action: 'metadataApply' as const, rowId: row.rowId, token: preview.token }
+  const before = await readFolder(media)
+  for (const images of [[3], [-1], [1.5], [0, 0], [99]]) {
+    await assert.rejects(
+      explorer.request({
+        ...base,
+        revision: row.record!.revision,
+        keys: [],
+        image: false,
+        images,
+      }),
+      /匯入圖片不合法/
     )
-    const row = lib.snapshot().rows[0]
-    const base = { action: 'metadataApply' as const, rowId: row.rowId, token: preview.token }
-    const before = await readFolder(media)
-    for (const images of [[3], [-1], [1.5], [0, 0], [99]]) {
-      await assert.rejects(
-        explorer.request({
-          ...base,
-          revision: row.record!.revision,
-          keys: [],
-          image: false,
-          images,
-        }),
-        /匯入圖片不合法/
-      )
-    }
-    assert.deepEqual((await readFolder(media)).assets, before.assets, 'nothing was written')
-    await explorer.request({
-      ...base,
-      revision: row.record!.revision,
-      keys: [],
-      image: false,
-      images: [2, 0],
-    })
-    const record = await readFolder(media)
-    assert.deepEqual(
-      record.assets.map((a) => [a.originalName, a.role]).sort(),
-      [
-        ['vndb-screenshot-1.jpg', 'screenshot'],
-        ['vndb-screenshot-3.jpg', 'screenshot'],
-      ],
-      'only the checked ones, with their roles'
-    )
-    validateFolder(record)
-    for (const asset of record.assets) {
-      assert.ok(await fs.stat(path.join(media, DATA_DIR, asset.relativePath)))
-    }
-    assert.equal(
-      (await fs.readdir(path.join(media, DATA_DIR, 'assets'))).length,
-      2,
-      'no other file was written'
-    )
-    // A second import of the same picture does not add it again.
-    const next = lib.snapshot().rows[0]
-    const again = await explorer.request({
-      action: 'metadataPreview',
-      source: 'https://vndb.org/v17',
-    })
-    await explorer.request({
-      action: 'metadataApply',
-      rowId: next.rowId,
-      revision: next.record!.revision,
-      token: again.preview!.token,
-      keys: [],
-      image: false,
-      images: [0, 1],
-    })
-    assert.equal((await readFolder(media)).assets.length, 3)
-  } finally {
-    globalThis.fetch = original
   }
+  assert.deepEqual((await readFolder(media)).assets, before.assets, 'nothing was written')
+  await explorer.request({
+    ...base,
+    revision: row.record!.revision,
+    keys: [],
+    image: false,
+    images: [2, 0],
+  })
+  const record = await readFolder(media)
+  assert.deepEqual(
+    record.assets.map((a) => [a.originalName, a.role]).sort(),
+    [
+      ['vndb-screenshot-1.jpg', 'screenshot'],
+      ['vndb-screenshot-3.jpg', 'screenshot'],
+    ],
+    'only the checked ones, with their roles'
+  )
+  validateFolder(record)
+  for (const asset of record.assets) {
+    assert.ok(await fs.stat(path.join(media, DATA_DIR, asset.relativePath)))
+  }
+  assert.equal(
+    (await fs.readdir(path.join(media, DATA_DIR, 'assets'))).length,
+    2,
+    'no other file was written'
+  )
+  // A second import of the same picture does not add it again.
+  const next = lib.snapshot().rows[0]
+  const again = await explorer.request({
+    action: 'metadataPreview',
+    source: 'https://vndb.org/v17',
+  })
+  await explorer.request({
+    action: 'metadataApply',
+    rowId: next.rowId,
+    revision: next.record!.revision,
+    token: again.preview!.token,
+    keys: [],
+    image: false,
+    images: [0, 1],
+  })
+  assert.equal((await readFolder(media)).assets.length, 3)
 })
 
 test('R-422: a bad role in a stored asset is refused', () => {

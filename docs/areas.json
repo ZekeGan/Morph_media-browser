@@ -207,8 +207,6 @@
         "src/ui/gallery/Gallery*",
         "src/shared/gallery*",
         "src/shared/images*",
-        "src/backend/image-url*",
-        "src/backend/pinned-fetch*",
         "rust/core/src/thumbnail*"
       ],
       "ui": [
@@ -220,8 +218,7 @@
       "tests": [
         "gallery.test.ts",
         "thumbnail-queue.test.ts",
-        "image-url.test.ts",
-        "pinned-fetch.test.ts"
+        "image-url.test.ts"
       ]
     },
     {
@@ -533,9 +530,8 @@
         "specs/METADATA_DECLINED.md"
       ],
       "code": [
-        "src/backend/metadata*",
-        "src/backend/source-images*",
-        "src/backend/sources/*",
+        "src/backend/sources*",
+        "rust/core/src/sources/*",
         "src/backend/keys*",
         "src/shared/keys*",
         "src/ui/settings/SiteKeys*",

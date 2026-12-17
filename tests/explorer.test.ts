@@ -12,8 +12,8 @@ import type { DesktopOperations } from '../src/backend/explorer'
 import { THUMBNAIL_WORKERS } from '../src/backend/explorer-stream'
 import { exists, folderFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { ehMetadata } from '../src/backend/metadata'
 import { SearchIndex } from '../src/backend/search-index'
+import { metadata, setNetwork } from './support/network'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
@@ -600,11 +600,12 @@ test('E-Hentai public API validates host/identity, namespaces and portable previ
     return new Response(Buffer.from([255, 216, 255, 0]))
   }) as typeof fetch
   await assert.rejects(
-    ehMetadata('https://e-hentai.org.evil.test/g/123/abcdef0123/', mock),
-    /只接受/
+    metadata('https://e-hentai.org.evil.test/g/123/abcdef0123/', mock, 'eh'),
+    /不符/
   )
+  await assert.rejects(metadata('https://e-hentai.org/s/abcdef0123/123-1', mock), /只接受/)
   assert.equal(requests.length, 0)
-  const preview = await ehMetadata('https://e-hentai.org/g/123/abcdef0123/', mock)
+  const preview = await metadata('https://e-hentai.org/g/123/abcdef0123/', mock)
   assert.equal(preview.preview.title, 'Example & sample')
   assert.deepEqual(preview.preview.values.find((v) => v.key === 'TAGS')!.value, [
     'language:chinese',
@@ -618,66 +619,61 @@ test('E-Hentai public API validates host/identity, namespaces and portable previ
     Buffer.from('WEBPVP8 '),
     Buffer.alloc(8),
   ])
-  const webpPreview = await ehMetadata('https://e-hentai.org/g/123/abcdef0123/', (async (
+  const webpPreview = await metadata('https://e-hentai.org/g/123/abcdef0123/', (async (
     input: RequestInfo | URL
   ) =>
     String(input).includes('api.php')
       ? new Response(JSON.stringify(payload))
       : new Response(webp)) as typeof fetch)
   assert.equal(webpPreview.cover?.mime, 'image/webp')
-  const original = globalThis.fetch
-  globalThis.fetch = mock
-  try {
-    const candidate = await explorer.request({
-      action: 'metadataPreview',
-      source: 'https://e-hentai.org/g/123/abcdef0123/',
-    })
-    const row = lib.snapshot().rows[0]
-    await explorer.request({
-      action: 'metadataApply',
-      rowId: row.rowId,
-      revision: row.record!.revision,
-      token: candidate.preview!.token,
-      keys: ['TITLE', 'TAGS'],
-      image: true,
-    })
-    const record = await readFolder(media)
-    assert.equal(
-      record.attributes.find((a) => a.attributeId === 'eh-title')!.value,
-      'Example & sample'
-    )
-    assert.equal(record.assets.length, 1)
-    assert.equal(
-      record.attributes.some((a) => a.key === 'GALLERY_CATEGORY'),
-      false
-    )
-    // The sister site shares the same fields: ExHentai adds the namespace field and may replace E-Hentai's tags.
-    const exh = await explorer.request({
-      action: 'metadataPreview',
-      source: 'https://exhentai.org/g/123/abcdef0123/',
-    })
-    const next = lib.snapshot().rows[0]
-    await explorer.request({
-      action: 'metadataApply',
-      rowId: next.rowId,
-      revision: next.record!.revision,
-      token: exh.preview!.token,
-      keys: ['TAGS', 'LANGUAGE'],
-      image: false,
-      mode: 'replace',
-    })
-    const shared = await readFolder(media)
-    assert.deepEqual(shared.attributes.find((a) => a.attributeId === 'eh-language')!.value, [
-      'chinese',
-    ])
-    assert.equal(shared.attributes.filter((a) => a.attributeId === 'eh-tags').length, 1)
-    assert.equal(
-      shared.attributes.some((a) => a.attributeId.startsWith('exh-')),
-      false
-    )
-  } finally {
-    globalThis.fetch = original
-  }
+  await setNetwork(mock)
+  const candidate = await explorer.request({
+    action: 'metadataPreview',
+    source: 'https://e-hentai.org/g/123/abcdef0123/',
+  })
+  const row = lib.snapshot().rows[0]
+  await explorer.request({
+    action: 'metadataApply',
+    rowId: row.rowId,
+    revision: row.record!.revision,
+    token: candidate.preview!.token,
+    keys: ['TITLE', 'TAGS'],
+    image: true,
+  })
+  const record = await readFolder(media)
+  assert.equal(
+    record.attributes.find((a) => a.attributeId === 'eh-title')!.value,
+    'Example & sample'
+  )
+  assert.equal(record.assets.length, 1)
+  assert.equal(
+    record.attributes.some((a) => a.key === 'GALLERY_CATEGORY'),
+    false
+  )
+  // The sister site shares the same fields: ExHentai adds the namespace field and may replace E-Hentai's tags.
+  const exh = await explorer.request({
+    action: 'metadataPreview',
+    source: 'https://exhentai.org/g/123/abcdef0123/',
+  })
+  const next = lib.snapshot().rows[0]
+  await explorer.request({
+    action: 'metadataApply',
+    rowId: next.rowId,
+    revision: next.record!.revision,
+    token: exh.preview!.token,
+    keys: ['TAGS', 'LANGUAGE'],
+    image: false,
+    mode: 'replace',
+  })
+  const shared = await readFolder(media)
+  assert.deepEqual(shared.attributes.find((a) => a.attributeId === 'eh-language')!.value, [
+    'chinese',
+  ])
+  assert.equal(shared.attributes.filter((a) => a.attributeId === 'eh-tags').length, 1)
+  assert.equal(
+    shared.attributes.some((a) => a.attributeId.startsWith('exh-')),
+    false
+  )
 })
 test('subtitle parser is time based and malformed sources fail without inventing cues', () => {
   assert.deepEqual(parseSubtitles('\uFEFFWEBVTT\n\n00:00.000 --> 00:01.200\n<b>safe</b>\n'), [
@@ -851,82 +847,72 @@ test('Steam import is namespaced, preserves manual values and rejects a source c
       },
     },
   }
-  const original = globalThis.fetch
-  globalThis.fetch = (async () => new Response(JSON.stringify(payload))) as typeof fetch
-  try {
-    let row = lib.snapshot().rows[0]
-    const result = await explorer.request({ action: 'metadataPreview', source: '620' })
-    const preview = result.preview!
-    await explorer.request({
-      action: 'metadataApply',
-      rowId: row.rowId,
-      revision: row.record!.revision,
-      token: preview.token,
-      keys: ['TITLE', 'STORE_RELEASE_DATE'],
-      image: false,
-    })
-    row = lib.snapshot().rows[0]
-    assert.equal(
-      row.record!.attributes.find((a) => a.attributeId === 'steam-title')!.value,
-      'Portal 2'
-    )
-    // Steam's "18 Apr, 2011" is saved as the date it names (R-240).
-    const released = row.record!.attributes.find(
-      (a) => a.attributeId === 'steam-store_release_date'
-    )!
-    assert.deepEqual(
-      { type: released.type, value: released.value },
-      { type: 'date', value: '2011-04-18' }
-    )
-    await explorer.request({
-      action: 'attributes',
-      rowId: row.rowId,
-      revision: row.record!.revision,
-      values: [
-        {
-          attributeId: 'steam-title',
-          key: 'TITLE',
-          type: 'string',
-          value: 'Manual',
-          source: 'manual',
-        },
-      ],
-      private: false,
-    })
-    // Filling empty fields leaves the hand-edited title alone (R-246).
-    row = lib.snapshot().rows[0]
-    await explorer.request({
+  await setNetwork((async () => new Response(JSON.stringify(payload))) as typeof fetch)
+  let row = lib.snapshot().rows[0]
+  const result = await explorer.request({ action: 'metadataPreview', source: '620' })
+  const preview = result.preview!
+  await explorer.request({
+    action: 'metadataApply',
+    rowId: row.rowId,
+    revision: row.record!.revision,
+    token: preview.token,
+    keys: ['TITLE', 'STORE_RELEASE_DATE'],
+    image: false,
+  })
+  row = lib.snapshot().rows[0]
+  assert.equal(
+    row.record!.attributes.find((a) => a.attributeId === 'steam-title')!.value,
+    'Portal 2'
+  )
+  // Steam's "18 Apr, 2011" is saved as the date it names (R-240).
+  const released = row.record!.attributes.find((a) => a.attributeId === 'steam-store_release_date')!
+  assert.deepEqual(
+    { type: released.type, value: released.value },
+    { type: 'date', value: '2011-04-18' }
+  )
+  await explorer.request({
+    action: 'attributes',
+    rowId: row.rowId,
+    revision: row.record!.revision,
+    values: [
+      {
+        attributeId: 'steam-title',
+        key: 'TITLE',
+        type: 'string',
+        value: 'Manual',
+        source: 'manual',
+      },
+    ],
+    private: false,
+  })
+  // Filling empty fields leaves the hand-edited title alone (R-246).
+  row = lib.snapshot().rows[0]
+  await explorer.request({
+    action: 'metadataApply',
+    rowId: row.rowId,
+    revision: row.record!.revision,
+    token: preview.token,
+    keys: ['TITLE'],
+    image: false,
+  })
+  row = lib.snapshot().rows[0]
+  assert.equal(row.record!.attributes.find((a) => a.attributeId === 'steam-title')!.value, 'Manual')
+  // Replacing would overwrite it, so it is refused without writing anything.
+  const { folderFile } = await import('../src/backend/files')
+  const before = await fs.readFile(folderFile(media), 'utf8')
+  await assert.rejects(
+    explorer.request({
       action: 'metadataApply',
       rowId: row.rowId,
       revision: row.record!.revision,
       token: preview.token,
       keys: ['TITLE'],
       image: false,
-    })
-    row = lib.snapshot().rows[0]
-    assert.equal(
-      row.record!.attributes.find((a) => a.attributeId === 'steam-title')!.value,
-      'Manual'
-    )
-    // Replacing would overwrite it, so it is refused without writing anything.
-    const { folderFile } = await import('../src/backend/files')
-    const before = await fs.readFile(folderFile(media), 'utf8')
-    await assert.rejects(
-      explorer.request({
-        action: 'metadataApply',
-        rowId: row.rowId,
-        revision: row.record!.revision,
-        token: preview.token,
-        keys: ['TITLE'],
-        image: false,
-        mode: 'replace',
-      }),
-      /來源衝突/
-    )
-    assert.equal(await fs.readFile(folderFile(media), 'utf8'), before)
-  } finally {
-    globalThis.fetch = original
-  }
+      mode: 'replace',
+    }),
+    /來源衝突/
+  )
+  assert.equal(await fs.readFile(folderFile(media), 'utf8'), before)
 })
 
 test('paged contents show an ordered first batch, remain row-bound and recheck changed paths', async (t) => {

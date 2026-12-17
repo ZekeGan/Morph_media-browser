@@ -6,8 +6,7 @@
 //   pnpm check:sources hitomi=<url>     another work for a source (for example when the sample was taken down)
 import { type MetadataSourceId, metadataSources } from '../src/shared/sources'
 
-import { metadata } from '../src/backend/metadata'
-import { SourceError } from '../src/backend/metadata-common'
+import { metadata, SourceError } from '../src/backend/sources'
 
 // One public, long-lived work per source (ExHentai galleries are read through the same public API as E-Hentai).
 // Sources that need the user's own key (R-285–R-290) are listed as skipped: this check runs without keys.
@@ -62,7 +61,7 @@ for (const id of ids) {
   const started = Date.now()
   let line: string
   try {
-    const result = await metadata(url, fetch, id)
+    const result = await metadata(url, id)
     const cover = result.cover ? 'cover' : 'no cover'
     line = `OK      ${result.preview.values.length} fields, ${cover} — ${result.preview.title.slice(0, 50)}`
   } catch (error) {

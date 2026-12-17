@@ -1,8 +1,8 @@
 # 外部資料預覽與匯入
 
-> 最後確認：2026-12-17（R-599）。從網站補充資料夾資訊的現行規則。程式：`src/shared/sources.ts`、`src/backend/metadata.ts`、`src/backend/metadata-public.ts`、`src/backend/sources/`、`src/ui/metadata/FolderSourceImport.tsx`、`src/backend/explorer-source.ts`；測試：`tests/metadata.test.ts`、`tests/date-fields.test.ts`。
+> 最後確認：2026-12-17（R-643）。從網站補充資料夾資訊的現行規則。程式：`src/shared/sources.ts`、`rust/core/src/sources/`（連線、各網站與網頁讀取）、`src/backend/sources.ts`（對應網址、取金鑰、錯誤文字）、`src/ui/metadata/FolderSourceImport.tsx`、`src/backend/explorer-source.ts`；測試：`tests/metadata.test.ts`、`tests/date-fields.test.ts`。
 
-已接入的來源以 `src/shared/sources.ts` 為準（目前：E-Hentai、ExHentai、Hitomi.la、nhentai、Bangumi、AniList、DLsite、Steam、VNDB、itch.io、MusicBrainz、Open Library、Pixiv、Wikimedia Commons、Wikidata、MangaDex、Kitsu、MangaUpdates、小説家になろう、Apple Music、Deezer、Danbooru、Google Books、BOOTH、カクヨム；需要使用者金鑰的 TMDB、SteamGridDB、FANZA／DMM；以及任何 HTTPS 網頁（Web））。此頁持有來源流程與人工值保護；程式入口：[metadata](../../src/backend/metadata.ts)、[Explorer](../../src/backend/explorer.ts) 的 metadataPreview／applyMetadata。
+已接入的來源以 `src/shared/sources.ts` 為準（目前：E-Hentai、ExHentai、Hitomi.la、nhentai、Bangumi、AniList、DLsite、Steam、VNDB、itch.io、MusicBrainz、Open Library、Pixiv、Wikimedia Commons、Wikidata、MangaDex、Kitsu、MangaUpdates、小説家になろう、Apple Music、Deezer、Danbooru、Google Books、BOOTH、カクヨム；需要使用者金鑰的 TMDB、SteamGridDB、FANZA／DMM；以及任何 HTTPS 網頁（Web））。此頁持有來源流程與人工值保護；程式入口：[sources](../../rust/core/src/sources/mod.rs)、[Explorer](../../src/backend/explorer.ts) 的 metadataPreview／applyMetadata。
 
 ## 目前能力
 
@@ -57,7 +57,7 @@ itch.io 的官方 API 只能查自己的作品，改讀每個作品頁旁公開�
 
 同一作品若在 VNDB 有 itch.io 連結（`itch:作者/作品`），預覽上方提示「VNDB 也有這部作品」，按「改看 VNDB 的資料」另開 VNDB 預覽；兩邊各自套用、各存在自己的來源命名空間，不自動合併。VNDB 查不到或失敗時不提示。
 
-限制：除了上面的 `data.json` 與設定了 `coverRedirectHosts` 的封面請求，來源請求一律不跟隨轉址；封面只收 JPG／PNG／WebP，itch.io 常見的 GIF 封面顯示「封面無法取得」。作品頁由任何 itch.io 使用者撰寫，表格與內嵌資料用有上限的方式讀取（最多 60 列、5 段）；正式網址只採用同一作者子網域的連結。
+限制：除了上面的 `data.json` 與MusicBrainz 的封面請求（`covers_from_archive`），來源請求一律不跟隨轉址；封面只收 JPG／PNG／WebP，itch.io 常見的 GIF 封面顯示「封面無法取得」。作品頁由任何 itch.io 使用者撰寫，表格與內嵌資料用有上限的方式讀取（最多 60 列、5 段）；正式網址只採用同一作者子網域的連結。
 
 ### 需要使用者金鑰的來源（R-285～R-290、R-321）
 
@@ -80,14 +80,14 @@ itch.io 的官方 API 只能查自己的作品，改讀每個作品頁旁公開�
 
 VNDB、Steam 的截圖（`SCREENSHOTS`，各最多 12 張）可選匯入為資料夾的圖片；封面匯入照舊。
 
-- **下載**：取得預覽時 main 依序下載（`src/backend/source-images.ts`），只取預覽本身已檢查過的網址：HTTPS、無埠號與帳密，主機須在該來源的圖片主機（`sources/config.ts` 的 `coverHosts`；Steam 用 `metadata.ts` 的 Steam 圖片主機）；不跟轉址（只有該來源設定 `coverRedirectHosts` 的封面路徑除外）、15 秒逾時、單張 ≤ 10 MiB、以 `imageType` 檢查是 JPEG／PNG／WebP；失敗或被拒的略過。整個預覽最多 30 MiB（再放不下一張 10 MiB 就停）。其他來源不下載。
+- **下載**：取得預覽時 main 依序下載（`screenshots`，`rust/core/src/sources/mod.rs`），只取預覽本身已檢查過的網址：HTTPS、無埠號與帳密，主機須在該來源的圖片主機（同檔 `website` 表的 `covers`）；不跟轉址、15 秒逾時、單張 ≤ 10 MiB、以內容檢查是 JPEG／PNG／WebP；失敗或被拒的略過。整個預覽最多 30 MiB（再放不下一張 10 MiB 就停）。其他來源不下載。
 - **預覽**：視窗收到 `preview.images`（角色、截圖序號 `n`、data URI），縮圖清單預設都不勾，標示「截圖 n」「橫幅」「標誌」「圖示」。視窗不能指定任何網址，下載的圖片只存在 main 的預覽（以 token 對應，最近三個預覽保留圖片，15 分鐘到期即丟棄；匯入後釋放）。
 - **匯入**：`metadataApply` 的 `images` 只帶預覽圖片的位置（整數、不重複、須在範圍內，否則整個請求拒絕、不寫任何檔案）。選中的圖片和封面一樣存進可攜記錄的 `assets/`，`originalName` 為 `<來源>-<角色>[-<n>].<副檔名>`，並帶 `role`（`screenshot`、`hero`、`logo`、`icon`，暫定，見 [DATA_FORMAT](../architecture/DATA_FORMAT.md)）；已有同名圖片就不重複加入；寫入失敗時清掉本次寫的檔案。橫幅、標誌、圖示可由圖片組件選用（R-435，見 [CELL 目錄](CELL_CATALOG.md#新增組件與型別)）。
 
 ## 預覽、套用與追溯
 
 - main 驗證精確主機及作品 ID，請求固定 API 端點，限制回應大小、逾時與重新導向；封面限白名單 HTTPS 主機及支援的影像簽名，取得失敗仍可預覽欄位。
-- 任意主機的請求（通用網頁、圖片網址）在建立連線時才解析 DNS 並檢查位址，socket 直接連到檢查通過的位址，不再解析第二次，避免 DNS rebinding 把請求轉到本機或內網（R-334，`src/backend/pinned-fetch.ts`）。只用 GET、不跟隨重新導向（由呼叫端逐跳重新檢查）。
+- 任意主機的請求（通用網頁、圖片網址）只解析一次 DNS，每個位址都要是公開位址，連線直接連到檢查過的位址，不再解析第二次，避免 DNS rebinding 把請求轉到本機或內網（R-334，`checked`，`rust/core/src/sources/net.rs`）。只用 GET、不用代理伺服器、不跟隨重新導向（由呼叫端逐跳重新檢查）。
 - **資料分頁的欄位**（R-339、R-538、R-561）：頂部移除冗餘「資料夾資料」標題與分隔線，單列呈現「從網站匯入…」與跨專案共用時的精簡 `[共用｜僅此專案]` 切換；下方收斂為兩大區——上區「自建欄位」顯示已填自建欄位（含欄位群組），未填的自建欄位收進標題右側「＋ 填入其他 (N)」下拉選單（不混入網站空欄位）；下區每個網站為一張精簡折疊卡，標題列右側提供圖示按鈕「重新取得」與「移除這個來源的資料」，展開後以緊湊「欄位名｜值」兩欄清單呈現並支援**點即編輯**（點哪一列就原地展開輸入框，改動後自動標為手動並保留 `sourceRecord.originalValue` 供「恢復來源值」一鍵還原；移除來源時留存手動欄位並清除其 `sourceRecord`）。
 - **從網站匯入介面**（R-549、R-562）：預設收合為「從網站匯入…」精簡列（旁附啟用來源摘要）；展開後以單一智慧輸入框同時處理名稱搜尋與網址／Steam App ID 貼上（貼上可辨識網址時顯示來源徽章並自動切換主按鈕為「取得預覽」），來源選擇與支援的網站清單合一收於右側 Popover。預覽卡採緊湊垂直核取清單（附全選切換、有既有不同值時顯示「原：…」、相同值標「相同」），封面維持於頂部精簡勾選、多張截圖預設收合為「更多圖片 (N)」縮圖點選格，「更新已從網站匯入的欄位」收進預覽底部操作列旁。
 - 預覽顯示候選值與已存在的來源值；預設只填空值，0／false 視為有值。明確勾選「覆寫已填來源欄位」才取代既有來源值，人工欄位分開保留。曾手動修改的來源欄位不會被來源再次覆寫：只填空值時跳過該欄位、其他欄位照填；勾選覆寫時整批拒絕並說明衝突。

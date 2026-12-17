@@ -4,9 +4,8 @@ import { test } from 'node:test'
 import { defaultSearchSources, searchableSources, sourceForUrl } from '../src/shared/sources'
 
 import { isExplorerRequest } from '../src/backend/ipc-requests'
-import { metadata } from '../src/backend/metadata'
-import { SEARCH_QUERY_MAX, SEARCH_RESULTS_MAX, searchSources } from '../src/backend/sources/search'
 import { tinyPng } from './support/archive-fixture'
+import { metadata, searchSources } from './support/network'
 
 // R-418: search by folder name across five sources, and Wikidata items. Every request is answered by a fixed reply.
 const json = (body: unknown, status = 200) =>
@@ -179,13 +178,14 @@ test('R-418: one failing source is reported and the rest still answer; the query
     result.candidates.map((c) => c.provider),
     ['vndb', 'anilist', 'anilist', 'bangumi', 'steam', 'dlsite', 'dlsite', 'nhentai']
   )
-  assert.equal(seen[0].body.filters[2].length, SEARCH_QUERY_MAX)
+  const vndb = seen.find((one) => one.url.startsWith('https://api.vndb.org/'))!
+  assert.equal(vndb.body.filters[2].length, 200)
   const many = (async (input: RequestInfo | URL) =>
     new URL(String(input)).hostname === 'store.steampowered.com'
       ? json({ items: Array.from({ length: 30 }, (_, i) => ({ id: i + 1, name: 'Game ' + i })) })
       : json({}, 500)) as typeof fetch
   const capped = await searchSources('game', many)
-  assert.equal(capped.candidates.length, SEARCH_RESULTS_MAX)
+  assert.equal(capped.candidates.length, 10)
   assert.equal(capped.failedSources.length, 6)
   await assert.rejects(searchSources('   ', many))
 })

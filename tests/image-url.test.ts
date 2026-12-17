@@ -7,7 +7,7 @@ import { plainMessage } from '../src/shared/message'
 import { DATA_DIR } from '../src/shared/model'
 
 import { exists, readFolder } from '../src/backend/files'
-import { fetchImageUrl, privateAddress } from '../src/backend/image-url'
+import { fetchImageUrl, setNetwork } from './support/network'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(64, 1)])
@@ -97,22 +97,6 @@ test('image URL download rejects unsafe targets, non-images, oversize content an
     fetchImageUrl('https://example.test/r', { fetcher: toPrivate, lookup: pub }),
     /內網/
   )
-  for (const ip of [
-    '10.1.2.3',
-    '127.0.0.1',
-    '169.254.1.1',
-    '172.16.0.1',
-    '192.168.0.1',
-    '::1',
-    'fd00::1',
-    'fe80::1',
-    '::ffff:10.0.0.1',
-  ]) {
-    assert.equal(privateAddress(ip), true, ip)
-  }
-  for (const ip of ['93.184.216.34', '8.8.8.8', '2606:4700:4700::1111']) {
-    assert.equal(privateAddress(ip), false, ip)
-  }
 })
 
 test('cover from image URL is saved as a portable asset, and failures keep the original cover', async (t) => {
@@ -122,7 +106,7 @@ test('cover from image URL is saved as a portable asset, and failures keep the o
   await fs.writeFile(path.join(media, 'Game A', 'game.txt'), 'ORIGINAL')
   const lib = await openLibrary(root)
   const explorer = openExplorer(root, lib)
-  explorer.imageUrlOptions = { fetcher: (async () => respond(png)) as typeof fetch, lookup: pub }
+  await setNetwork((async () => respond(png)) as typeof fetch)
   await lib.create(media, {
     name: 'Games',
     depth: { mode: 'through', level: 2 },
@@ -187,10 +171,7 @@ test('cover from image URL is saved as a portable asset, and failures keep the o
     }),
     /過期/
   )
-  explorer.imageUrlOptions = {
-    fetcher: (async () => respond('<html>')) as typeof fetch,
-    lookup: pub,
-  }
+  await setNetwork((async () => respond('<html>')) as typeof fetch)
   await assert.rejects(
     explorer.request({ action: 'imageUrlPreview', url: 'https://img.example.test/x' }),
     /不是支援的圖片/

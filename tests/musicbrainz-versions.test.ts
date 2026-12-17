@@ -3,18 +3,15 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import type { MetadataVersion } from '../src/shared/explorer'
 import { validateFolder } from '../src/shared/model'
 
 import { readFolder } from '../src/backend/files'
-import { metadata } from '../src/backend/metadata'
-import { pace, pickVersion } from '../src/backend/sources/musicbrainz'
 import { tinyPng } from './support/archive-fixture'
+import { metadata, setNetwork } from './support/network'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 // R-449: a MusicBrainz album (release-group) lists its versions (releases), picks the one whose track count matches
 // the folder's music files, and merges it in: work data from the album, version data from the release.
-pace.ms = 0
 const group = '11111111-2222-3333-4444-000000000001'
 const cd = '11111111-2222-3333-4444-00000000000a'
 const digital = '11111111-2222-3333-4444-00000000000b'
@@ -78,27 +75,6 @@ function sourceFetch(seen: string[]) {
 
 const value = (item: { preview: { values: { key: string; value: unknown }[] } }, key: string) =>
   item.preview.values.find((v) => v.key === key)?.value
-
-test('the version whose track count matches is picked: official, earliest, then CD or digital', () => {
-  const v = (id: string, patch: Partial<MetadataVersion>): MetadataVersion => ({
-    id,
-    official: true,
-    ...patch,
-  })
-  const list = [
-    v('late', { date: '2010', tracks: 10, formats: 'CD' }),
-    v('vinyl', { date: '2001', tracks: 10, formats: '12" Vinyl' }),
-    v('same-day-cd', { date: '2001', tracks: 10, formats: '2×CD' }),
-    v('bootleg', { date: '1999', tracks: 10, official: false }),
-    v('other', { date: '1998', tracks: 12 }),
-  ]
-  assert.deepEqual(pickVersion(list, 10), { id: 'same-day-cd', pick: 'match' })
-  assert.deepEqual(pickVersion(list, 12), { id: 'other', pick: 'match' })
-  // None matches (or no count): the earliest official version, and the window says no count matched.
-  assert.deepEqual(pickVersion(list, 7), { id: 'other', pick: 'fallback' })
-  assert.deepEqual(pickVersion(list), { id: 'other', pick: 'fallback' })
-  assert.equal(pickVersion([], 10), undefined)
-})
 
 test('an album preview merges the matching version and lists every version', async () => {
   const seen: string[] = []
@@ -219,12 +195,8 @@ test('importing keeps the version cover, the album cover or both, as ticked', as
   await fs.mkdir(media)
   const lib = await openLibrary(root)
   const explorer = openExplorer(root, lib)
-  const original = globalThis.fetch
-  t.after(() => {
-    globalThis.fetch = original
-  })
   await lib.create(media, { name: 'M', depth: { mode: 'through', level: 1 } })
-  globalThis.fetch = sourceFetch([])
+  await setNetwork(sourceFetch([]))
   const apply = async (image: boolean, albumImage: boolean) => {
     const preview = (
       await explorer.request({

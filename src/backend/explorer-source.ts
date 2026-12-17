@@ -9,9 +9,7 @@ import { type MetadataSourceId, sourceFamily, sourceForUrl } from '../shared/sou
 
 import type { Explorer } from './explorer'
 import { migrateMetaDir, safePath, saveFolder } from './files'
-import { fetchImageUrl } from './image-url'
-import { metadata } from './metadata'
-import { sourceImageName } from './source-images'
+import { fetchImageUrl, metadata, sourceImageName } from './sources'
 
 // Imported dates are stored as dates (R-240): the gallery's posting time with its time, release dates as the day
 // the source wrote. A value that is not a full date (a year, a year and month, "TBA") stays text, and so does every
@@ -48,7 +46,7 @@ export async function metadataPreview(
   provider?: MetadataSourceId,
   version: { release?: string | null; trackCount?: number } = {}
 ): Promise<MetadataPreview> {
-  const item = await metadata(source, fetch, provider, {
+  const item = await metadata(source, provider, {
     keyFor: (site) => ex.desktop.keyStore?.get(site) ?? Promise.resolve(undefined),
     languages: ex.desktop.sourceLanguages?.(),
     ...version,
@@ -78,7 +76,7 @@ export async function metadataPreview(
 }
 
 export async function imageUrlPreview(ex: Explorer, url: string) {
-  const item = await fetchImageUrl(url, ex.imageUrlOptions)
+  const item = await fetchImageUrl(url)
   const token = randomUUID()
   for (const [id, p] of ex.imagePreviews) if (p.expires < Date.now()) ex.imagePreviews.delete(id)
   while (ex.imagePreviews.size >= 5) ex.imagePreviews.delete(ex.imagePreviews.keys().next().value!)

@@ -254,13 +254,18 @@ fn keep_frames_local(window: &tauri::WebviewWindow, ports: watch::Receiver<Optio
     });
 }
 
+/// Where a UI test keeps the data of the window it opened.
+pub fn test_data() -> Option<String> {
+    std::env::var("MEDIA_VIEWER_TEST_DATA").ok().filter(|dir| !dir.is_empty())
+}
+
 /// UI tests run the real app next to whatever the person is doing : the window is
 /// fully transparent, click-through, never activated, silent and not in the taskbar, and native.rs opens no dialog
 /// or program. It is still a visible window to WebView2, so the page renders at its normal speed.
 /// MEDIA_VIEWER_TEST_VISIBLE=1 or MEDIA_VIEWER_TEST_INTERACTIVE=1 shows a normal window.
 pub fn quiet_test() -> bool {
     let set = |name: &str| std::env::var(name).is_ok_and(|value| value == "1");
-    std::env::var("MEDIA_VIEWER_TEST_DATA").is_ok_and(|dir| !dir.is_empty())
+    test_data().is_some()
         && !set("MEDIA_VIEWER_TEST_VISIBLE")
         && !set("MEDIA_VIEWER_TEST_INTERACTIVE")
 }
@@ -340,7 +345,7 @@ fn main() {
     }
     #[cfg(windows)]
     require_webview2();
-    let test_data = std::env::var("MEDIA_VIEWER_TEST_DATA").ok().filter(|dir| !dir.is_empty());
+    let test_data = test_data();
     let mut builder = tauri::Builder::default();
     // One copy for the person; UI tests run several copies, each with its own data.
     if test_data.is_none() {

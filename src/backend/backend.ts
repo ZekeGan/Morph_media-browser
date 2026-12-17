@@ -9,7 +9,6 @@ import { mediaUrl } from '../shared/mediaUrl'
 import type { Response } from '../shared/model'
 import { nativeText } from '../shared/native-messages'
 
-import { searchSources } from './sources/search'
 import { coreOperation } from './core'
 import { type DesktopOperations, Explorer } from './explorer'
 import { isExplorerRequest, isLibraryRequest, isWorkspaceCommand, ref } from './ipc-requests'
@@ -17,6 +16,7 @@ import { type KeyCipher, KeyStore } from './keys'
 import { Library } from './library'
 import { libraryDispatcher } from './library-dispatch'
 import { THUMB_EDGE } from './media-files'
+import { searchSources } from './sources'
 import { WorkspaceStore } from './workspace'
 
 export interface FileFilter {
@@ -217,7 +217,7 @@ export async function startBackend(
       return counted(() =>
         // R-418: a name search only asks websites; it needs neither the library nor the explorer.
         request.action === 'metadataSearch'
-          ? searchSources(request.query, fetch, workspace.sourceLanguages(), {
+          ? searchSources(request.query, workspace.sourceLanguages(), {
               sources: request.sources,
               keyFor: (site) => explorer.desktop.keyStore?.get(site) ?? Promise.resolve(undefined),
             })

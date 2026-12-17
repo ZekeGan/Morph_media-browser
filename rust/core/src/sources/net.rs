@@ -1,0 +1,546 @@
+// The only place here that reaches the network. Redirects are never followed here: the caller checks the next address
+// first. An address anyone could have typed (a web page, a picture's address) goes through `checked`: its host is
+// resolved once, every answer must be a public address, and the connection goes to exactly those, so a second answer
+// of the name server cannot point it at this computer or the local network (R-334).
+use std::collections::HashMap;
+use std::io::Read;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{channel, Sender};
+use std::sync::{LazyLock, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use base64::prelude::{Engine, BASE64_STANDARD};
+use serde_json::{json, Value};
+use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
+use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
+use url::{Host, Url};
+
+use super::{source, Failure};
+use crate::host::{Answer, Reply};
+
+pub const TIME: Duration = Duration::from_secs(15);
+const TOO_LARGE: &str = "來源回應過大";
+const PRIVATE: &str = "不允許本機或內網位址";
+
+// Waits in milliseconds; unit tests make them short. A busy site is asked again after the time it gives (Retry-After),
+// kept between 1 and 10 seconds (R-461); a dropped connection or 502/504 after a short pause (R-570).
+static BUSY: AtomicU64 = AtomicU64::new(2000);
+static BUSY_MOST: AtomicU64 = AtomicU64::new(10_000);
+static DROPPED: AtomicU64 = AtomicU64::new(400);
+// MusicBrainz asks for at most one request a second.
+static PACE: AtomicU64 = AtomicU64::new(1000);
+
+#[derive(Clone)]
+pub struct Request {
+    pub url: Url,
+    pub headers: Vec<(&'static str, String)>,
+    /// A body makes it a POST, else it is a GET.
+    pub body: Option<String>,
+    /// A redirect is an answer to look at; else it is a failure.
+    pub redirects: bool,
+    /// The only addresses to connect to.
+    pub addresses: Option<Vec<IpAddr>>,
+    pub until: Instant,
+}
+
+impl Request {
+    pub fn new(url: Url, headers: Vec<(&'static str, String)>) -> Self {
+        let until = Instant::now() + TIME;
+        Request { url, headers, body: None, redirects: false, addresses: None, until }
+    }
+
+    fn late(&self) -> bool {
+        Instant::now() >= self.until
+    }
+
+    fn wait(&self, ms: u64) {
+        std::thread::sleep(Duration::from_millis(ms).min(self.until.saturating_duration_since(Instant::now())));
+    }
+}
+
+pub struct Response {
+    pub status: u16,
+    headers: HashMap<String, String>,
+    body: Box<dyn Read>,
+    until: Instant,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Broken {
+    Offline,
+    Slow,
+}
+
+impl From<Broken> for Failure {
+    fn from(broken: Broken) -> Self {
+        source(if broken == Broken::Slow { "slow" } else { "offline" })
+    }
+}
+
+impl Response {
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name).map(String::as_str)
+    }
+
+    pub fn ok(&self) -> bool {
+        (200..300).contains(&self.status)
+    }
+
+    pub fn redirects(&self) -> bool {
+        matches!(self.status, 301 | 302 | 303 | 307 | 308)
+    }
+
+    /// The body, when it is not larger than `limit` (also once unpacked).
+    pub fn bytes(self, limit: usize) -> Result<Vec<u8>, Failure> {
+        if self.header("content-length").and_then(|size| size.parse::<u64>().ok()).is_some_and(|n| n > limit as u64) {
+            return Err(TOO_LARGE.into());
+        }
+        let mut bytes = Vec::new();
+        let read = self.body.take(limit as u64 + 1).read_to_end(&mut bytes);
+        if bytes.len() > limit {
+            return Err(TOO_LARGE.into());
+        }
+        match read {
+            Ok(_) => Ok(bytes),
+            Err(_) if Instant::now() >= self.until => Err(source("slow")),
+            Err(_) => Err(source("offline")),
+        }
+    }
+}
+
+// No proxy from the environment: it would look up the host again, past the check of `checked`.
+static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| agent(Anywhere(DefaultResolver::default())));
+
+fn agent(resolver: impl Resolver) -> ureq::Agent {
+    // Not the TLS of Windows: to complete a certificate it may fetch an address the certificate names, also one in the
+    // local network, past every check here.
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::Rustls)
+        .root_certs(ureq::tls::RootCerts::WebPki)
+        .build();
+    let config = ureq::Agent::config_builder()
+        .tls_config(tls)
+        .proxy(None)
+        .max_redirects(0)
+        .max_redirects_will_error(false)
+        .http_status_as_error(false)
+        .build();
+    ureq::Agent::with_parts(config, DefaultConnector::default(), resolver)
+}
+
+// One address is tried after the other, so IPv4 goes first: where IPv6 is dropped without a word, every request would
+// wait for it.
+#[derive(Debug)]
+struct Anywhere(DefaultResolver);
+
+impl Resolver for Anywhere {
+    fn resolve(
+        &self,
+        uri: &ureq::http::Uri,
+        config: &ureq::config::Config,
+        timeout: NextTimeout,
+    ) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        let mut found = self.0.resolve(uri, config, timeout)?;
+        found.sort_by_key(SocketAddr::is_ipv6);
+        Ok(found)
+    }
+}
+
+#[derive(Debug)]
+struct Only(Vec<IpAddr>);
+
+impl Resolver for Only {
+    fn resolve(
+        &self,
+        uri: &ureq::http::Uri,
+        _: &ureq::config::Config,
+        _: NextTimeout,
+    ) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        let port = uri.port_u16().unwrap_or(if uri.scheme_str() == Some("http") { 80 } else { 443 });
+        let mut found = self.empty();
+        let mut addresses = self.0.clone();
+        addresses.sort_by_key(IpAddr::is_ipv6);
+        // As many as fit.
+        for address in addresses.into_iter().take(16) {
+            found.push(SocketAddr::new(address, port));
+        }
+        Ok(found)
+    }
+}
+
+pub fn send(request: &Request) -> Result<Response, Broken> {
+    if request.late() {
+        return Err(Broken::Slow);
+    }
+    if let Some(ask) = ASKED.get() {
+        return asked(ask, request);
+    }
+    let sent = match &request.addresses {
+        Some(addresses) => run(&agent(Only(addresses.clone())), request),
+        None => run(&AGENT, request),
+    };
+    match sent {
+        Ok(response) if response.redirects() && !request.redirects => Err(Broken::Offline),
+        Ok(response) => Ok(response),
+        Err(ureq::Error::Timeout(_)) => Err(Broken::Slow),
+        Err(_) if request.late() => Err(Broken::Slow),
+        Err(_) => Err(Broken::Offline),
+    }
+}
+
+fn run(agent: &ureq::Agent, request: &Request) -> Result<Response, ureq::Error> {
+    let method = if request.body.is_some() { "POST" } else { "GET" };
+    let mut builder = ureq::http::Request::builder().method(method).uri(request.url.as_str());
+    for (name, value) in &request.headers {
+        builder = builder.header(*name, value);
+    }
+    let left = request.until.saturating_duration_since(Instant::now());
+    let answer = match &request.body {
+        Some(body) => {
+            let sent = builder.body(body.as_str())?;
+            agent.run(agent.configure_request(sent).timeout_global(Some(left)).build())?
+        }
+        None => {
+            let sent = builder.body(())?;
+            agent.run(agent.configure_request(sent).timeout_global(Some(left)).build())?
+        }
+    };
+    let (parts, body) = answer.into_parts();
+    let headers = parts
+        .headers
+        .iter()
+        .filter_map(|(name, value)| Some((name.as_str().to_string(), value.to_str().ok()?.to_string())))
+        .collect();
+    Ok(Response { status: parts.status.as_u16(), headers, body: Box::new(body.into_reader()), until: request.until })
+}
+
+// --- Addresses ---
+
+fn private_v4(ip: Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    matches!(a, 0 | 10 | 127 | 224..)
+        || (a == 100 && (64..=127).contains(&b))
+        || (a == 169 && b == 254)
+        || (a == 172 && (16..=31).contains(&b))
+        || (a == 192 && b == 168)
+        // Protocol assignments, documentation and benchmarking ranges.
+        || (a == 192 && b == 0)
+        || (a == 198 && matches!(b, 18 | 19 | 51))
+        || (a == 203 && b == 0)
+}
+
+/// Any IPv6 form that carries an IPv4 address (mapped, NAT64, 6to4) is judged by that one.
+pub fn private(ip: IpAddr) -> bool {
+    let ip = match ip {
+        IpAddr::V4(ip) => return private_v4(ip),
+        IpAddr::V6(ip) => ip,
+    };
+    let g = ip.segments();
+    let v4 = |high: u16, low: u16| Ipv4Addr::from(u32::from(high) << 16 | u32::from(low));
+    if g[..5] == [0; 5] && (g[5] == 0xffff || g[5] == 0) {
+        return (g[5] == 0 && g[6] == 0) || private_v4(v4(g[6], g[7]));
+    }
+    if g[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
+        return private_v4(v4(g[6], g[7]));
+    }
+    if g[0] == 0x2002 {
+        return private_v4(v4(g[1], g[2]));
+    }
+    ip == Ipv6Addr::UNSPECIFIED
+        || (g[0] & 0xfe00) == 0xfc00
+        // Link-local and the old site-local.
+        || (g[0] & 0xff80) == 0xfe80
+        || (g[0] & 0xff00) == 0xff00
+        // Teredo and documentation.
+        || (g[0] == 0x2001 && matches!(g[1], 0 | 0x0db8))
+        // NAT64 of a local network.
+        || g[..3] == [0x64, 0xff9b, 1]
+}
+
+fn resolve(host: &str) -> Vec<IpAddr> {
+    if let Some(ask) = ASKED.get() {
+        let answer = question(ask, json!({ "lookup": host }), TIME).unwrap_or_default();
+        return super::values::list(&answer["addresses"]).iter().filter_map(|ip| ip.as_str()?.parse().ok()).collect();
+    }
+    let (found, wait) = channel();
+    let name = host.to_string();
+    // The name server may take longer than anyone waits; the thread ends when it answers.
+    std::thread::spawn(move || {
+        let _ = found.send((name.as_str(), 0).to_socket_addrs().map(|list| list.map(|one| one.ip()).collect()));
+    });
+    wait.recv_timeout(TIME).ok().and_then(Result::ok).unwrap_or_default()
+}
+
+/// Where an address anyone could have typed may be connected to. `unknown`: what to say when its host has no address.
+pub fn checked(url: &Url, unknown: Failure) -> Result<Vec<IpAddr>, Failure> {
+    let addresses = match url.host() {
+        Some(Host::Ipv4(ip)) => vec![IpAddr::V4(ip)],
+        Some(Host::Ipv6(ip)) => vec![IpAddr::V6(ip)],
+        Some(Host::Domain(name)) => {
+            let name = name.trim_end_matches('.').to_ascii_lowercase();
+            if name == "localhost" || name.ends_with(".localhost") {
+                return Err(PRIVATE.into());
+            }
+            resolve(&name)
+        }
+        None => Vec::new(),
+    };
+    if addresses.is_empty() {
+        return Err(unknown);
+    }
+    if addresses.iter().any(|ip| private(*ip)) {
+        return Err(PRIVATE.into());
+    }
+    Ok(addresses)
+}
+
+// --- Asking a source ---
+
+pub fn kind_of(status: u16) -> &'static str {
+    match status {
+        404 | 410 => "notFound",
+        // 400 is how token endpoints answer wrong credentials.
+        400 | 401 | 403 => "restricted",
+        429 | 503 => "busy",
+        _ => "offline",
+    }
+}
+
+fn busy_wait(response: &Response) -> u64 {
+    let seconds = response.header("retry-after").and_then(|text| text.trim().parse::<f64>().ok());
+    match seconds.filter(|seconds| seconds.is_finite() && *seconds > 0.0) {
+        Some(seconds) => ((seconds * 1000.0) as u64).max(1000).min(BUSY_MOST.load(Ordering::Relaxed)),
+        None => BUSY.load(Ordering::Relaxed),
+    }
+}
+
+/// Asks a source, once more when it is busy or the connection broke. A failure says why (see `source`).
+pub fn ask(request: &Request) -> Result<Response, Failure> {
+    let get = request.body.is_none();
+    let mut again = true;
+    loop {
+        match send(request) {
+            Err(Broken::Offline) if again && get && !request.late() => {
+                request.wait(DROPPED.load(Ordering::Relaxed));
+                if request.late() {
+                    return Err(source("slow"));
+                }
+            }
+            Err(broken) => return Err(broken.into()),
+            Ok(response) => {
+                if response.ok() || (request.redirects && response.redirects()) {
+                    return Ok(response);
+                }
+                let kind = kind_of(response.status);
+                let gateway = get && matches!(response.status, 502 | 504);
+                if !again || !(kind == "busy" || gateway) {
+                    return Err(source(kind));
+                }
+                let pause = if kind == "busy" { busy_wait(&response) } else { DROPPED.load(Ordering::Relaxed) };
+                drop(response);
+                request.wait(pause);
+                // A busy site whose wait outlasts the time is still "busy", not "slow".
+                if request.late() {
+                    return Err(source(if kind == "busy" { "busy" } else { "slow" }));
+                }
+            }
+        }
+        again = false;
+    }
+}
+
+/// MusicBrainz requests go one behind the other, a second apart, whatever they are for (R-449, R-461).
+pub fn musicbrainz_turn<T>(job: impl FnOnce() -> T) -> T {
+    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|broken| broken.into_inner());
+    if let Some(last) = *last {
+        std::thread::sleep(Duration::from_millis(PACE.load(Ordering::Relaxed)).saturating_sub(last.elapsed()));
+    }
+    let done = job();
+    *last = Some(Instant::now());
+    done
+}
+
+// --- Tests ---
+// Tests never reach a website: once `ask_instead` was called, every request and lookup is sent out as a question
+// ({"net":{…}}, without an id) and answered by `reply`. Only the program for unit tests and a window started by a UI
+// test call it (rust/core/src/main.rs, rust/src/native.rs).
+
+type Asker = Box<dyn Fn(&Value) + Send + Sync>;
+static ASKED: OnceLock<Asker> = OnceLock::new();
+static QUESTIONS: LazyLock<Mutex<HashMap<String, Sender<Value>>>> = LazyLock::new(Mutex::default);
+
+pub fn ask_instead(args: &Value, send: Asker) {
+    let _ = ASKED.set(send);
+    for (name, value) in [("busy", &BUSY), ("busyMost", &BUSY_MOST), ("dropped", &DROPPED), ("pace", &PACE)] {
+        if let Some(ms) = args[name].as_u64() {
+            value.store(ms, Ordering::Relaxed);
+        }
+    }
+}
+
+pub fn reply(args: &Value) -> Answer {
+    let waiting = QUESTIONS.lock().unwrap().remove(args["id"].as_str().unwrap_or(""));
+    if let Some(waiting) = waiting {
+        let _ = waiting.send(args.clone());
+    }
+    Ok(Reply::Json(Value::Null))
+}
+
+fn question(ask: &Asker, mut net: Value, time: Duration) -> Option<Value> {
+    let id = uuid::Uuid::new_v4().to_string();
+    let (sender, answer) = channel();
+    QUESTIONS.lock().unwrap().insert(id.clone(), sender);
+    net["id"] = json!(id);
+    ask(&json!({ "net": net }));
+    let answer = answer.recv_timeout(time).ok();
+    QUESTIONS.lock().unwrap().remove(&id);
+    answer
+}
+
+fn asked(ask: &Asker, request: &Request) -> Result<Response, Broken> {
+    let headers: HashMap<_, _> = request.headers.iter().cloned().collect();
+    let net = json!({
+        "url": request.url.as_str(),
+        "method": if request.body.is_some() { "POST" } else { "GET" },
+        "headers": headers,
+        "body": request.body,
+        "redirect": if request.redirects { "manual" } else { "error" },
+    });
+    let left = request.until.saturating_duration_since(Instant::now());
+    let answer = question(ask, net, left).ok_or(Broken::Slow)?;
+    if answer["error"].is_string() {
+        return Err(if answer["error"] == "slow" { Broken::Slow } else { Broken::Offline });
+    }
+    let headers = answer["headers"]
+        .as_object()
+        .map(|all| all.iter().map(|(name, value)| (name.to_ascii_lowercase(), super::values::text(value))).collect())
+        .unwrap_or_default();
+    let body = BASE64_STANDARD.decode(answer["body"].as_str().unwrap_or("")).unwrap_or_default();
+    Ok(Response {
+        status: answer["status"].as_u64().unwrap_or(0) as u16,
+        headers,
+        body: Box::new(std::io::Cursor::new(body)),
+        until: request.until,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+    use std::net::TcpListener;
+
+    use super::*;
+
+    #[test]
+    fn private_addresses_are_known_in_every_form() {
+        for ip in [
+            "10.1.2.3", "127.0.0.1", "169.254.1.1", "172.16.0.1", "192.168.0.1", "100.64.0.1", "0.0.0.0", "224.0.0.1",
+            "198.18.0.1", "192.0.0.8", "203.0.113.5", "::ffff:127.0.0.1", "::ffff:a00:1", "64:ff9b::a00:1", "::1", "::", "fd00::1", "fe80::1", "ff02::1", "2001:db8::1", "::ffff:10.0.0.1",
+            "::ffff:7f00:1", "64:ff9b::7f00:1", "64:ff9b:1::a00:1", "fec0::1", "2001:0:4136:e378::1", "2002:7f00:1::", "::7f00:1",
+        ] {
+            assert!(private(ip.parse().unwrap()), "{ip}");
+        }
+        for ip in ["93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:4700:4700::1111", "::ffff:8.8.8.8", "64:ff9b::5db8:d822"] {
+            assert!(!private(ip.parse().unwrap()), "{ip}");
+        }
+    }
+
+    #[test]
+    fn an_address_anyone_typed_never_leads_to_this_computer() {
+        for url in [
+            "http://127.0.0.1/", "https://[::1]/", "https://192.168.0.2/x", "https://a.localhost/", "https://localhost./",
+            "http://2130706433/", "http://0x7f.1/",
+        ] {
+            let refused = checked(&Url::parse(url).unwrap(), source("offline")).unwrap_err();
+            assert_eq!(refused.message, PRIVATE, "{url}");
+        }
+    }
+
+    // One answer per connection, then the listener is gone.
+    fn serve(answers: Vec<Vec<u8>>) -> (u16, std::thread::JoinHandle<Vec<String>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let seen = std::thread::spawn(move || {
+            let mut seen = Vec::new();
+            for answer in answers {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut head = Vec::new();
+                while !head.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    if stream.read(&mut byte).unwrap_or(0) == 0 {
+                        break;
+                    }
+                    head.push(byte[0]);
+                }
+                seen.push(String::from_utf8_lossy(&head).to_lowercase());
+                let _ = stream.write_all(&answer);
+            }
+            seen
+        });
+        (port, seen)
+    }
+
+    fn plain(text: &str) -> Vec<u8> {
+        text.replace('\n', "\r\n").into_bytes()
+    }
+
+    #[test]
+    fn the_connection_goes_only_to_the_checked_address_and_follows_nothing() {
+        let (port, seen) = serve(vec![
+            plain("HTTP/1.1 200 OK\nContent-Length: 2\nConnection: close\n\nhi"),
+            plain("HTTP/1.1 302 Found\nLocation: http://127.0.0.1/x\nContent-Length: 0\nConnection: close\n\n"),
+        ]);
+        // No name server knows this host; the connection goes to the address given.
+        let url = Url::parse(&format!("http://pinned.invalid:{port}/a?b=1")).unwrap();
+        let mut request = Request::new(url, vec![("user-agent", "Morph/test".into())]);
+        request.addresses = Some(vec!["127.0.0.1".parse().unwrap()]);
+        assert_eq!(send(&request).unwrap().bytes(10).unwrap(), b"hi");
+        request.redirects = true;
+        let response = send(&request).unwrap();
+        assert_eq!((response.status, response.header("location")), (302, Some("http://127.0.0.1/x")));
+        let seen = seen.join().unwrap();
+        assert!(seen[0].starts_with("get /a?b=1 http/1.1\r\n"), "{}", seen[0]);
+        assert!(seen[0].contains(&format!("host: pinned.invalid:{port}\r\n")), "{}", seen[0]);
+        assert!(seen[0].contains("user-agent: morph/test\r\n"), "{}", seen[0]);
+    }
+
+    #[test]
+    fn large_packed_and_slow_answers_are_cut_off() {
+        let mut packed = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
+        packed.write_all(&vec![0; 1_000_000]).unwrap();
+        let packed = packed.finish().unwrap();
+        let mut bomb =
+            plain(&format!("HTTP/1.1 200 OK\nContent-Encoding: gzip\nContent-Length: {}\nConnection: close\n\n", packed.len()));
+        bomb.extend(packed);
+        let (port, seen) = serve(vec![
+            plain("HTTP/1.1 200 OK\nContent-Length: 5000\nConnection: close\n\n"),
+            bomb,
+            plain("HTTP/1.1 200 OK\nContent-Length: 50\nConnection: close\n\nshort"),
+            plain("HTTP/1.1 301 Moved\nLocation: /y\nContent-Length: 0\nConnection: close\n\n"),
+        ]);
+        let request = || Request::new(Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap(), vec![]);
+        let body = |limit| send(&request()).unwrap().bytes(limit).map_err(|failure| failure.message);
+        assert_eq!(body(1000), Err(TOO_LARGE.into()), "by its own word");
+        assert_eq!(body(100_000), Err(TOO_LARGE.into()), "once unpacked");
+        assert_eq!(body(100_000), Err("source:offline".into()), "cut short");
+        assert_eq!(send(&request()).err(), Some(Broken::Offline), "a redirect nobody asked for");
+        seen.join().unwrap();
+
+        // A busy site whose wait outlasts the time is still "busy", and not asked again.
+        let (port, seen) = serve(vec![plain(
+            "HTTP/1.1 503 Busy\nRetry-After: 5\nContent-Length: 0\nConnection: close\n\n",
+        )]);
+        let mut request = Request::new(Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap(), vec![]);
+        request.until = Instant::now() + Duration::from_millis(700);
+        assert_eq!(ask(&request).err().unwrap().message, "source:busy");
+        assert_eq!(seen.join().unwrap().len(), 1);
+
+        let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut request = Request::new(Url::parse(&format!("http://{}/", silent.local_addr().unwrap())).unwrap(), vec![]);
+        request.until = Instant::now() + Duration::from_millis(300);
+        assert_eq!(ask(&request).err().unwrap().message, "source:slow");
+        assert!(request.until.elapsed() < Duration::from_secs(5));
+    }
+}

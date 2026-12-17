@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::host::Failure;
+use crate::host::{sentence, Failure};
 
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,11 +27,6 @@ pub struct Field {
     pub kind: String,
     pub project_id: String,
     pub attribute_id: String,
-}
-
-// A sentence with values in it, marked as src/shared/message.ts does; the window translates it and fills them in.
-fn with_value(sentence: &str, value: &str) -> Failure {
-    format!("\u{1e}{sentence}\u{1f}{}\u{1d}", json!([value])).into()
 }
 
 // What JavaScript takes for white space.
@@ -58,11 +53,11 @@ pub fn field(key: &str, available: &[&Field]) -> Result<(String, String), Failur
         return match alias {
             "path" if id.is_none() => Ok(("@path".into(), "string".into())),
             "name" | "folder_name" if id.is_none() => Ok(("@name".into(), "string".into())),
-            _ => Err(with_value("找不到欄位「{0}」，可從欄位提示選擇", key)),
+            _ => Err(sentence("找不到欄位「{0}」，可從欄位提示選擇", key)),
         };
     };
     if found.any(|field| field.attribute_id != first.attribute_id || field.kind != first.kind) {
-        return Err(with_value("欄位「{0}」有多個身分；請使用提示中的 key@完整屬性ID", alias));
+        return Err(sentence("欄位「{0}」有多個身分；請使用提示中的 key@完整屬性ID", alias));
     }
     Ok((first.attribute_id.clone(), first.kind.clone()))
 }

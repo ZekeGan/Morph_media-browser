@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Information from websites, the name search and pictures from an address are fetched and read by Rust code, with the same fixed hosts and limits. Pictures of Wikimedia and other sites that refuse unnamed programs can be fetched now, and more kinds of local network addresses are refused (R-643).
 - Opening music folders for the first time is faster: noting what was read no longer waits for the disk, about 0.15 s per folder on a hard disk (R-653).
 - A stuck test is stopped at once with the place it waits at, and `pnpm test:ui:changed` tests only what changed since everything passed (R-650–R-653).
 - The search index and the album and video facts on cards are made by Rust code. The first index of a large collection takes about half the time, and saving no longer waits for it. Artists with a slash ("AC/DC") and Chinese or Japanese tags in WAV files are shown whole (R-642).

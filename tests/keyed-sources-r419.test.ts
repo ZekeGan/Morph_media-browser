@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { metadata } from '../src/backend/metadata'
-import { TMDB_EPISODES_MAX, TMDB_SEASONS_MAX } from '../src/backend/sources/keyed'
-import { searchSources } from '../src/backend/sources/search'
+import { metadata, searchSources } from './support/network'
 
 // R-419: TMDB in the name search (only with a key), TMDB series seasons and episodes; SteamGridDB
 // no longer asks for hero/logo/icon (R-511).
@@ -114,9 +112,9 @@ test('R-419: a TMDB series lists its seasons and episodes; a failed season is sk
     'S03E01 E0',
     'season 2 failed and is skipped; season 0 (specials) is not asked'
   )
-  assert.equal(episodes.length, TMDB_EPISODES_MAX)
+  assert.equal(episodes.length, 500)
   const seasonRequests = asked.filter((url) => url.includes('/season/'))
-  assert.equal(seasonRequests.length, TMDB_SEASONS_MAX)
+  assert.equal(seasonRequests.length, 30)
   assert.ok(seasonRequests.every((url) => url.includes('language=ja-JP')))
   assert.ok(!asked.some((url) => url.includes('/season/0')))
   // A movie never asks for seasons.
@@ -140,7 +138,7 @@ test('R-511: SteamGridDB no longer asks for a hero, logo or icon', async () => {
     (async (input: RequestInfo | URL) => {
       const url = String(input)
       asked.push(url)
-      assert.equal(new URL(url).hostname, 'www.steamgriddb.com')
+      assert.ok(url.startsWith('https://www.steamgriddb.com/') || url === host + 'grid.png', url)
       if (url.endsWith('/games/id/5')) return json({ success: true, data: { id: 5, name: 'Game' } })
       const kind = /api\/v2\/(\w+)\/game\/5/.exec(url)?.[1] ?? ''
       return kind in answers ? json({ data: [{ url: answers[kind] }] }) : json({}, 404)

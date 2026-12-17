@@ -27,7 +27,8 @@ function dropped(id: string, file: string) {
 
 const line = new HostLine(
   (text) => process.stdout.write(text),
-  ({ drop, path }) => {
+  ({ drop, path, net }) => {
+    if (net) void answerNet(net as { id: string; url?: string })
     if (typeof drop === 'string') dropped(drop, typeof path === 'string' ? path : '')
   }
 )
@@ -59,18 +60,25 @@ export function droppedFile(id: string): Promise<string> {
 const testAnswers = new Map<string, unknown>()
 const testLog: { op: string; args: Record<string, unknown> }[] = []
 
-// Requests to websites: the JSON of the first address they start with, anything else 404.
-function stubFetch(pages: [start: string, body: unknown][]) {
-  globalThis.fetch = async (input) => {
-    const page = pages.find(([start]) => String(input).startsWith(start))
-    return page ? new Response(JSON.stringify(page[1])) : new Response('', { status: 404 })
-  }
+// Requests to websites: the JSON of the first address they start with, anything else 404. The host sends them here
+// only in a test (rust/core/src/sources/net.rs).
+let testPages: [start: string, body: unknown][] = []
+
+function answerNet({ id, url }: { id: string; url?: string }) {
+  const page = testPages.find(([start]) => url?.startsWith(start))
+  const body = Buffer.from(page ? JSON.stringify(page[1]) : '').toString('base64')
+  return line.ask('netReply', {
+    id,
+    ...(url ? { status: page ? 200 : 404, body } : { addresses: ['93.184.216.34'] }),
+  })
 }
 
-export function testHost(answers: Record<string, unknown> | null) {
+export async function testHost(answers: Record<string, unknown> | null) {
   for (const [op, value] of Object.entries(answers ?? {})) {
-    if (op === 'fetch') stubFetch(value as [string, unknown][])
-    else testAnswers.set(op, value)
+    if (op === 'fetch') {
+      testPages = value as typeof testPages
+      await line.ask('netFake', {})
+    } else testAnswers.set(op, value)
   }
   return testLog
 }

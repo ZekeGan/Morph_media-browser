@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { metadata, steamMetadata } from '../src/backend/metadata'
+import { metadata } from './support/network'
 
 test('ExHentai keeps its gallery identity while using the no-key metadata endpoint', async () => {
   const source = 'https://exhentai.org/g/12/abcdef0123/'
@@ -95,7 +95,7 @@ test('Steam accepts official URL/App ID, keeps store date semantics and limits i
   assert.equal(result.preview.values.find((v) => v.key === 'DESCRIPTION')?.value, 'Test')
   assert.ok(result.cover)
   assert.ok(requests[0].includes('appids=620&l=english'))
-  await steamMetadata('https://store.steampowered.com/app/620/Portal_2/?l=schinese', fetcher)
+  await metadata('https://store.steampowered.com/app/620/Portal_2/?l=schinese', fetcher)
   for (const url of [
     'https://store.steampowered.com.evil.test/app/620/',
     'http://store.steampowered.com/app/620/',
@@ -106,7 +106,7 @@ test('Steam accepts official URL/App ID, keeps store date semantics and limits i
     '4294967296',
   ]) {
     const count = requests.length
-    await assert.rejects(steamMetadata(url, fetcher))
+    await assert.rejects(metadata(url, fetcher, 'steam'))
     assert.equal(requests.length, count)
   }
 })
@@ -117,16 +117,16 @@ test('Steam rejects unavailable/mismatched/oversized replies and treats blocked 
     payload({ name: '' }),
   ]) {
     await assert.rejects(
-      steamMetadata('620', (async () => new Response(JSON.stringify(data))) as typeof fetch)
+      metadata('620', (async () => new Response(JSON.stringify(data))) as typeof fetch)
     )
   }
   await assert.rejects(
-    steamMetadata('620', (async () => new Response('{}', { status: 429 })) as typeof fetch),
+    metadata('620', (async () => new Response('{}', { status: 429 })) as typeof fetch),
     // R-461: too many requests is its own message (asked once more first).
     /暫時拒絕過多的請求/
   )
   await assert.rejects(
-    steamMetadata(
+    metadata(
       '620',
       (async () =>
         new Response('{}', {
@@ -136,7 +136,7 @@ test('Steam rejects unavailable/mismatched/oversized replies and treats blocked 
     /過大/
   )
   const requested: string[] = []
-  const result = await steamMetadata('620', (async (input: RequestInfo | URL) => {
+  const result = await metadata('620', (async (input: RequestInfo | URL) => {
     requested.push(String(input))
     return new Response(
       JSON.stringify(

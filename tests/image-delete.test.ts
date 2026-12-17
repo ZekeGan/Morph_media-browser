@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { DATA_DIR } from '../src/shared/model'
 
 import { exists, folderFile, readFolder, saveFolder } from '../src/backend/files'
+import { setNetwork } from './support/network'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(64, 1)])
@@ -17,10 +18,7 @@ test('saved images can be deleted: references cleared in one write, file removed
   await fs.writeFile(path.join(media, 'Game A', 'cover.png'), 'ORIGINAL')
   const lib = await openLibrary(root)
   const explorer = openExplorer(root, lib)
-  explorer.imageUrlOptions = {
-    fetcher: (async () => new Response(new Uint8Array(png))) as typeof fetch,
-    lookup: async () => ['93.184.216.34'],
-  }
+  await setNetwork((async () => new Response(new Uint8Array(png))) as typeof fetch)
   await lib.create(media, {
     name: 'Games',
     depth: { mode: 'through', level: 2 },

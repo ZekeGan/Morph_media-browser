@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { metadata } from '../src/backend/metadata'
-import { pickByLanguage, pickFromMap, tmdbLanguage } from '../src/backend/sources/language'
-import { VN_FIRST_WORK } from '../src/backend/sources/vndb'
 import { tinyPng } from './support/archive-fixture'
+import { metadata } from './support/network'
 
 // R-381 / R-393: external sources by preferred language, VNDB releases, MusicBrainz albums and covers. Every request
 // is answered by a fixed reply; nothing touches the network.
@@ -34,26 +32,6 @@ function mock(handler: (url: string, body: any) => Reply | undefined, seen: stri
 
 const value = (item: { preview: { values: { key: string; value: unknown }[] } }, key: string) =>
   item.preview.values.find((v) => v.key === key)?.value
-
-test('language choice: the first preferred language the source has, closest code first', () => {
-  const titles = [
-    { lang: 'en', title: 'English' },
-    { lang: 'zh-Hans', title: '简体' },
-    { lang: 'zh-Hant', title: '繁體' },
-    { lang: 'ja-ro', title: 'Romaji' },
-  ]
-  const pick = (languages: string[]) =>
-    pickByLanguage(titles, (item) => item.lang, languages)?.title
-  assert.equal(pick(['zh-TW', 'en']), '繁體')
-  assert.equal(pick(['zh-CN']), '简体')
-  assert.equal(pick(['ja', 'en']), 'English', 'ja-ro is Romaji, not Japanese: next language wins')
-  assert.equal(pick(['es']), undefined, 'no preferred language: the adapter keeps its default')
-  assert.equal(pick([]), undefined)
-  assert.equal(pickFromMap({ en: 'A', ja_jp: 'B' }, ['ja'], { ja_jp: 'ja' }), 'B')
-  assert.equal(pickFromMap(undefined, ['ja']), undefined)
-  assert.equal(tmdbLanguage('zh-TW'), 'zh-TW')
-  assert.equal(tmdbLanguage(undefined), 'en-US')
-})
 
 test('R-381: a VNDB work takes its title in the preferred language, else VNDB default; R-393: its picture, any rating', async () => {
   const asked: any[] = []
@@ -157,7 +135,7 @@ test('R-393: a VNDB release address uses the release for title, date, platforms 
     { languages: ['es'] }
   )
   assert.equal(many.preview.title, 'Release Title'.replace('Release Title', 'Release Title'))
-  assert.equal(value(many, 'WORK_NOTE'), VN_FIRST_WORK)
+  assert.match(String(value(many, 'WORK_NOTE')), /屬於多部作品/)
   assert.equal(value(many, 'FIRST_WORK'), 'The Work')
   assert.ok(seen.every((url) => /^https:\/\/(api|t)\.vndb\.org\//.test(url)))
   await assert.rejects(
@@ -222,6 +200,7 @@ test('R-393: a Cover Art Archive redirect to any other host, or a missing cover,
   const to = (location: string) =>
     mock((url) => {
       if (url.startsWith('https://musicbrainz.org/ws/2/release-group/')) return { body: data }
+      if (url.startsWith('https://musicbrainz.org/ws/2/release?')) return undefined
       if (url.startsWith('https://coverartarchive.org/')) {
         return { status: 307, headers: { location } }
       }

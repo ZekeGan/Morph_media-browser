@@ -1325,12 +1325,6 @@
     "en": "Discard field drafts before applying the boundary?",
     "es": "¿Descartar el borrador de los campos antes de aplicar el límite?"
   },
-  "請輸入 Steam 商店網址或 App ID": {
-    "ja": "SteamストアURLまたはApp IDを入力してください",
-    "zh-CN": "请输入 Steam 商店网址或 App ID",
-    "en": "Enter a Steam store URL or App ID",
-    "es": "Introduce una URL de Steam o un App ID"
-  },
   "已停止記錄": {
     "zh-CN": "已停止记录",
     "en": "Recording stopped",
@@ -1420,12 +1414,6 @@
     "zh-CN": "封面图片",
     "en": "Cover image",
     "es": "Imagen de portada"
-  },
-  "Steam 商店網址或 App ID": {
-    "ja": "SteamストアURLまたはApp ID",
-    "zh-CN": "Steam 商店网址或 App ID",
-    "en": "Steam store URL or App ID",
-    "es": "URL de Steam o App ID"
   },
   "取得預覽": {
     "ja": "プレビューを取得",
@@ -9665,36 +9653,6 @@
     "ja": "取得元に接続できません（HTTP {0}）",
     "es": "No se puede obtener la fuente (HTTP {0})"
   },
-  "來源沒有內容": {
-    "zh-CN": "来源没有内容",
-    "en": "The source returned nothing",
-    "ja": "取得元に内容がありません",
-    "es": "La fuente no devolvió nada"
-  },
-  "封面來源未允許": {
-    "zh-CN": "封面来源未允许",
-    "en": "The cover source is not allowed",
-    "ja": "表紙の取得元が許可されていません",
-    "es": "La fuente de la portada no está permitida"
-  },
-  "封面格式未支援": {
-    "zh-CN": "封面格式未支持",
-    "en": "Unsupported cover format",
-    "ja": "対応していない表紙の形式です",
-    "es": "Formato de portada no admitido"
-  },
-  "圖庫網址不合法": {
-    "zh-CN": "图库网址不合法",
-    "en": "The gallery address is invalid",
-    "ja": "ギャラリーの URL が正しくありません",
-    "es": "La dirección de la galería no es válida"
-  },
-  "請貼上完整的 E-Hentai／ExHentai 圖庫網址": {
-    "zh-CN": "请粘贴完整的 E-Hentai／ExHentai 图库网址",
-    "en": "Paste a full E-Hentai / ExHentai gallery address",
-    "ja": "E-Hentai／ExHentai のギャラリー URL を完全な形で貼り付けてください",
-    "es": "Pega una dirección completa de galería de E-Hentai / ExHentai"
-  },
   "只接受 E-Hentai／ExHentai 的完整公開圖庫網址（/g/ID/token/）；其他頁面連結未支援": {
     "zh-CN": "只接受 E-Hentai／ExHentai 的完整公开图库网址（/g/ID/token/）；其他页面链接未支持",
     "en": "Only full public E-Hentai / ExHentai gallery addresses (/g/ID/token/) are accepted; other pages aren't supported",
@@ -9706,12 +9664,6 @@
     "en": "The cover thumbnail can't be fetched; skip it or import by hand",
     "ja": "表紙のサムネイルを取得できません。スキップするか手動で取り込んでください",
     "es": "No se puede obtener la miniatura de portada; omítela o impórtala a mano"
-  },
-  "Steam 網址或 App ID 不合法": {
-    "zh-CN": "Steam 网址或 App ID 不合法",
-    "en": "The Steam address or App ID is invalid",
-    "ja": "Steam の URL または App ID が正しくありません",
-    "es": "La dirección o el App ID de Steam no es válido"
   },
   "只接受 Steam 官方 /app/ 商店網址或 App ID": {
     "zh-CN": "只接受 Steam 官方 /app/ 商店网址或 App ID",
@@ -9736,12 +9688,6 @@
     "en": "Not yet released",
     "ja": "未発売",
     "es": "Aún no publicado"
-  },
-  "Steam 封面來源未允許": {
-    "zh-CN": "Steam 封面来源未允许",
-    "en": "The Steam cover source is not allowed",
-    "ja": "Steam の表紙の取得元が許可されていません",
-    "es": "La fuente de portada de Steam no está permitida"
   },
   "來源網址不合法": {
     "zh-CN": "来源网址不合法",
@@ -10426,24 +10372,6 @@
     "en": "Choose the program that plays Flash (.exe)",
     "ja": "Flash を再生するプログラム（.exe）を選んでください",
     "es": "Elige el programa que reproduce Flash (.exe)"
-  },
-  "無法解析主機": {
-    "zh-CN": "无法解析主机",
-    "en": "The host can't be resolved",
-    "ja": "ホストを解決できません",
-    "es": "No se puede resolver el servidor"
-  },
-  "只接受不含帳號密碼的 HTTP(S) 網址": {
-    "zh-CN": "只接受不含账号密码的 HTTP(S) 网址",
-    "en": "Only HTTP(S) addresses without a user name or password are accepted",
-    "ja": "ユーザー名やパスワードを含まない HTTP(S) の URL のみ使えます",
-    "es": "Solo se aceptan direcciones HTTP(S) sin usuario ni contraseña"
-  },
-  "只接受 GET": {
-    "zh-CN": "只接受 GET",
-    "en": "Only GET is allowed",
-    "ja": "GET のみ使えます",
-    "es": "Solo se permite GET"
   },
   "Flash 播放器路徑不合法": {
     "zh-CN": "Flash 播放器路径不合法",

@@ -18,6 +18,7 @@ mod query;
 mod renpy;
 mod scan;
 mod search;
+pub mod sources;
 pub mod thumbnail;
 mod zip;
 

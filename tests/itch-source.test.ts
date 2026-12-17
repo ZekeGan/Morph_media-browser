@@ -3,8 +3,8 @@ import { test } from 'node:test'
 
 import { sourceForUrl } from '../src/shared/sources'
 
-import { metadata } from '../src/backend/metadata'
 import { tinyPng } from './support/archive-fixture'
+import { metadata } from './support/network'
 
 type Reply = string | object | Buffer | number
 

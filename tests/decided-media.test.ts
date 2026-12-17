@@ -8,10 +8,10 @@ import { defaultWorkspace } from '../src/shared/workspace'
 
 import { openArchive, readArchiveEntry } from '../src/backend/archive'
 import { folderFile, readFolder } from '../src/backend/files'
-import { metadata } from '../src/backend/metadata'
 import { writeSettingsFile } from '../src/backend/settings-file'
 import { exportSettings } from '../src/backend/settings-package'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { metadata, setNetwork } from './support/network'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
@@ -142,7 +142,9 @@ test('public metadata adapters use no credentials, retain source identities and 
     const requests: string[] = []
     const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
       requests.push(String(input))
-      assert.equal(init?.redirect, 'error')
+      // Only the Cover Art Archive may answer with another address, which is checked first.
+      const covers = String(input).startsWith('https://coverartarchive.org/')
+      assert.equal(init?.redirect, covers ? 'manual' : 'error')
       const headers = new Headers(init?.headers)
       assert.equal(headers.has('Authorization'), false)
       assert.equal(headers.has('Cookie'), false)
@@ -518,9 +520,8 @@ test('settings export supports safe overwrite with a recoverable backup and refu
 })
 test('source preview and fill/replace protect manual edits, preserve provenance, and roll back covers on failure', async (t) => {
   const { media, lib, explorer } = await fixture(t)
-  const originalFetch = globalThis.fetch
   let title = 'First'
-  globalThis.fetch = (async (input: RequestInfo | URL) =>
+  await setNetwork((async (input: RequestInfo | URL) =>
     String(input).includes('lain.bgm.tv')
       ? new Response(tinyPng)
       : new Response(
@@ -529,10 +530,7 @@ test('source preview and fill/replace protect manual edits, preserve provenance,
             name: title,
             images: { medium: 'https://lain.bgm.tv/cover.png' },
           })
-        )) as typeof fetch
-  t.after(() => {
-    globalThis.fetch = originalFetch
-  })
+        )) as typeof fetch)
   const state = await lib.create(media, {
     name: 'Sources',
     depth: { mode: 'through', level: 1 },

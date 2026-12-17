@@ -39,7 +39,7 @@
     "shot:docs": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/docs-shots.ts",
     "detect": "cargo build --quiet --locked --manifest-path rust/Cargo.toml -p morph-core && node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/detect.ts",
     "check:packaged": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/check-packaged.ts",
-    "check:sources": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs scripts/check-sources.ts",
+    "check:sources": "cargo build --quiet --locked --manifest-path rust/Cargo.toml -p morph-core && node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs scripts/check-sources.ts",
     "compat:sample": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/make-compat-sample.ts",
     "status": "node scripts/status.mjs",
     "stale": "node scripts/stale.mjs",

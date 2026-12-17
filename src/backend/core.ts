@@ -113,7 +113,10 @@ export class HostLine {
     }
     if (message.event !== undefined) return waiting.onEvent?.(message.event)
     this.waiting.delete(message.id!)
-    if (message.ok) return waiting.resolve(bytes ?? message.value)
+    if (message.ok) {
+      const both = bytes && message.value !== undefined
+      return waiting.resolve(both ? { value: message.value, bytes } : (bytes ?? message.value))
+    }
     const error: NodeJS.ErrnoException = new Error(message.error ?? '')
     if (message.system) error.code = 'EHOST'
     waiting.reject(error)
@@ -132,13 +135,15 @@ export function setCoreOperation(ask: CoreOperation) {
   operation = ask
 }
 
-// Built by `pnpm test`. It must not keep a finished test running, so it only counts as work while a request waits.
-function withoutWindow(): CoreOperation {
+// Built by `pnpm test`. other: a message that answers no request. It must not keep a finished test running, so it only counts as work while a request waits.
+export function coreWithoutWindow(
+  other?: (message: Record<string, unknown>) => void
+): CoreOperation {
   const child = spawn(path.resolve('rust/target/debug/morph-core.exe'), {
     stdio: ['pipe', 'pipe', 'inherit'],
     windowsHide: true,
   })
-  const line = new HostLine((text) => child.stdin.write(text))
+  const line = new HostLine((text) => child.stdin.write(text), other)
   child.on('error', () => line.close())
   child.on('exit', () => line.close())
   child.stdin.on('error', () => {})
@@ -159,4 +164,4 @@ function withoutWindow(): CoreOperation {
 }
 
 export const coreOperation: CoreOperation = (op, args, onEvent) =>
-  (operation ??= withoutWindow())(op, args, onEvent)
+  (operation ??= coreWithoutWindow())(op, args, onEvent)

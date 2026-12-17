@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use base64::Engine;
 use morph_core::host::{answer, Answer, Reply};
+use morph_core::sources::net;
 use morph_core::thumbnail;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
@@ -41,6 +42,13 @@ pub fn handle_line(app: &AppHandle, replies: &Replies, line: &str) {
     let started = std::thread::Builder::new().spawn(move || {
         let own = |op: &str, args: &Value| match op {
             "videoThumbnail" => video_thumbnail(args),
+            // Only a window that a UI test opened lets the test answer for the websites.
+            "netFake" if crate::test_data().is_some() => {
+                let replies = replies.clone();
+                net::ask_instead(args, Box::new(move |question| send(&replies, question)));
+                Ok(Reply::Json(Value::Null))
+            }
+            "netReply" if crate::test_data().is_some() => net::reply(args),
             _ => run(&app, op, args).map(Reply::Json).map_err(Into::into),
         };
         answer(&request, own, &|message, bytes| send_with(&replies, message, bytes));

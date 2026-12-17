@@ -3,9 +3,8 @@ import { test } from 'node:test'
 
 import { parseDate } from '../src/shared/fields'
 
-import { metadata } from '../src/backend/metadata'
-import { steamLanguage } from '../src/backend/sources/language'
 import { tinyPng } from './support/archive-fixture'
+import { metadata } from './support/network'
 
 // R-418: VNDB tags, play time, rating, links, engine and screenshots; Steam in the preferred language with screenshots.
 // Every request is answered by a fixed reply; nothing touches the network.
@@ -155,12 +154,4 @@ test('R-418: Steam asks in the first preferred language, keeps the App ID and li
       .pop()
       ?.endsWith('l=english')
   )
-  assert.deepEqual(['zh-TW', 'zh-CN', 'ja', 'en', 'es', undefined].map(steamLanguage), [
-    'tchinese',
-    'schinese',
-    'japanese',
-    'english',
-    'spanish',
-    'english',
-  ])
 })
