@@ -173,19 +173,18 @@ async function runGroup(group: Group, fixture: string) {
       await tool('暫停').click()
 
       await focus()
+      // How far it played before the pause depends on the machine.
+      const at = await page.evaluate(() => document.querySelector('video')!.currentTime)
+      const reached = (time: number) =>
+        page.waitForFunction(
+          (wanted) => Math.abs(document.querySelector('video')!.currentTime - wanted) < 0.2,
+          time
+        )
       await stage.press('l')
-      assert.ok(
-        await page
-          .locator('video')
-          .evaluate((element) => (element as HTMLVideoElement).currentTime >= 10)
-      )
+      await reached(at + 10)
 
       await stage.press('j')
-      assert.ok(
-        await page
-          .locator('video')
-          .evaluate((element) => (element as HTMLVideoElement).currentTime < 1)
-      )
+      await reached(at)
 
       const timeline = controls.getByRole('slider', { name: '播放進度', exact: true })
       await timeline.press('Home')

@@ -8,25 +8,23 @@ import { type Attribute, DATA_DIR, validateProject } from '../src/shared/model'
 import { parseQuery } from '../src/shared/query'
 import { parseSubtitles } from '../src/shared/subtitles'
 
-import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import type { DesktopOperations } from '../src/backend/explorer'
 import { THUMBNAIL_WORKERS } from '../src/backend/explorer-stream'
 import { exists, folderFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { ehMetadata } from '../src/backend/metadata'
 import { SearchIndex } from '../src/backend/search-index'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'explorer-'))
+  const root = await testFolder(t, 'explorer')
   const media = path.join(root, 'media')
   const local = path.join(root, 'local')
   await fs.mkdir(media)
-  const lib = new Library(local, undefined, false)
-  await lib.init()
+  const lib = await openLibrary(root)
   let chosen: string | undefined
   const executed: { file: string; args: string[] }[] = []
-  const desktop: DesktopOperations = {
+  const desktop: Partial<DesktopOperations> = {
     choose: async () => chosen,
     open: async (file) => {
       executed.push({ file, args: [] })
@@ -34,15 +32,8 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
     launch: async (file, args) => {
       executed.push({ file, args })
     },
-    thumbnail: async () => Buffer.from('thumbnail'),
   }
-  const explorer = new Explorer(lib, local, desktop)
-  t.after(async () => {
-    await explorer.close()
-    const target = await fs.realpath(root)
-    if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
-    await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
+  const explorer = openExplorer(root, lib, desktop)
   return {
     root,
     media,

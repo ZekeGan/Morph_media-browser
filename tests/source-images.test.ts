@@ -5,11 +5,10 @@ import { test } from 'node:test'
 
 import { DATA_DIR, validateFolder } from '../src/shared/model'
 
-import { type DesktopOperations, Explorer } from '../src/backend/explorer'
 import { readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { metadata } from '../src/backend/metadata'
 import { downloadSourceImages, MAX_TOTAL_BYTES } from '../src/backend/source-images'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 // R-422: the picture lists of VNDB, Steam and SteamGridDB are downloaded for the preview and imported by position.
 // Every request is answered by a fixed reply; nothing touches the network.
@@ -19,27 +18,11 @@ const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'source-images-'))
+  const root = await testFolder(t, 'source-images')
   const media = path.join(root, 'media')
-  const local = path.join(root, 'local')
   await fs.mkdir(media)
-  const lib = new Library(local, undefined, false)
-  await lib.init()
-  const desktop: DesktopOperations = {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.from('thumbnail'),
-  }
-  const explorer = new Explorer(lib, local, desktop)
-  t.after(async () => {
-    await explorer.close()
-    const target = await fs.realpath(root)
-    if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
-    await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
+  const lib = await openLibrary(root)
+  const explorer = openExplorer(root, lib)
   return { media, lib, explorer }
 }
 

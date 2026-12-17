@@ -4,6 +4,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { MediaFacts } from '../src/backend/media-facts'
+import { readDamaged } from './support/damage'
 
 // A silent mono WAV of the given length in seconds (44.1 kHz, 16 bit), with tags such as IPRD (album).
 function wav(seconds: number, tags: Record<string, string> = {}) {
@@ -151,4 +152,18 @@ test('R-642: the album, artist and year are shown when the first tracks agree on
   await fs.writeFile(path.join(album, '10.wav'), wav(1, { IPRD: 'Other' }))
   const facts = opened(path.join(root, 'local', 'media-facts.sqlite'))
   assert.deepEqual(await facts.read(album), { audio: 4, video: 0, album: '專輯', year: 2019 })
+})
+
+test('R-653: damaged sound files neither stop the program nor hold it up', async (t) => {
+  const root = await sandbox(t)
+  const good = path.join(root, 'good.wav')
+  await fs.writeFile(good, wav(1, { IPRD: 'Album', IART: 'Band' }).subarray(0, 4000))
+  // The same bytes as other kinds: each reader gets content it does not expect.
+  const named = ['mp3', 'flac', 'ogg', 'm4a', 'weba', 'aac'].map((kind) => good + '.' + kind)
+  for (const file of named) await fs.copyFile(good, file)
+  const facts = opened(path.join(root, 'local', 'media-facts.sqlite'))
+  await readDamaged([good, ...named], path.join(root, 'bad'), { copies: 70 }, (file) =>
+    facts.read(path.dirname(file))
+  )
+  assert.equal((await facts.read(root)).audio, 7, 'it still answers')
 })

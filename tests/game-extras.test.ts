@@ -6,11 +6,11 @@ import zlib from 'node:zlib'
 
 import { validateDetails } from '../src/shared/model'
 
-import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import type { DesktopOperations } from '../src/backend/explorer'
 import { readFolder, saveFolder } from '../src/backend/files'
 import { bundledSuggestions, engineSave, storeUrl } from '../src/backend/game-extras'
-import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const base = path.resolve('.test-output')
 
@@ -18,16 +18,14 @@ async function setup(
   t: { after: (fn: () => Promise<void>) => void },
   files: Record<string, string>
 ) {
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'game-extras-'))
+  const root = await testFolder(t, 'game-extras')
   const media = path.join(root, 'Game')
   for (const [name, body] of Object.entries(files)) {
     const file = path.join(media, name)
     await fs.mkdir(path.dirname(file), { recursive: true })
     await fs.writeFile(file, body)
   }
-  const library = new Library(path.join(root, 'local'), undefined, false)
-  await library.init()
+  const library = await openLibrary(root)
   const calls = {
     launch: [] as { file: string; args: string[]; timed: boolean }[],
     open: [] as string[],
@@ -37,7 +35,7 @@ async function setup(
   let picks: (string | undefined)[] = []
   let steam = true
   let leproc: string | undefined
-  const desktop: DesktopOperations = {
+  const desktop: Partial<DesktopOperations> = {
     choose: async () => picks.shift(),
     open: async (file) => {
       calls.open.push(file)
@@ -56,14 +54,8 @@ async function setup(
     },
     played: (folderId, started, ended) =>
       calls.played.push({ folderId, seconds: Math.round((ended - started) / 1000) }),
-    thumbnail: async () => Buffer.alloc(0),
   }
-  const explorer = new Explorer(library, library.userData, desktop)
-  t.after(async () => {
-    await explorer.close()
-    assert.ok((await fs.realpath(root)).startsWith(base + path.sep))
-    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
+  const explorer = openExplorer(root, library, desktop)
   await library.create(media, { name: 'Games', depth: { mode: 'through', level: 1 } })
   const row = () => library.snapshot().rows.find((r) => r.path === media)!
   return {

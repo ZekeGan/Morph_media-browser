@@ -33,6 +33,7 @@
     "measure": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/measure.ts",
     "stress": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/stress.ts",
     "verify:old": "node scripts/verify-old.mjs",
+    "compare:old": "node scripts/compare-old.mjs",
     "clean:test": "node scripts/clean-test-output.mjs",
     "preshot": "node scripts/clean-test-output.mjs --older-than 24 || exit 0",
     "shot": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/shot.ts",

@@ -17,11 +17,11 @@ import {
 import type { FolderRow } from '../src/shared/model'
 import { defaultWorkspace } from '../src/shared/workspace'
 
-import { Explorer } from '../src/backend/explorer'
 import { folderFile } from '../src/backend/files'
 import { hiddenFileNames } from '../src/backend/hidden'
 import { Library } from '../src/backend/library'
 import { validateWorkspace } from '../src/backend/workspace'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const entry = (
   id: string,
@@ -88,9 +88,7 @@ test('candidate UI qualification does not override an explicit not-game record',
   )
 })
 test('new media projects reopen without migration, enumerate audio and hidden flags, and preserve original files', async (t) => {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'mixed-contract-'))
+  const root = await testFolder(t, 'mixed-contract')
   const media = path.join(root, 'Media')
   const local = path.join(root, 'local')
   await fs.mkdir(media)
@@ -109,8 +107,7 @@ test('new media projects reopen without migration, enumerate audio and hidden fl
       windowsHide: true,
     })
   }
-  const library = new Library(local, undefined, false)
-  await library.init()
+  const library = await openLibrary(root)
   await library.create(media, {
     name: 'Mixed',
     scanAll: true,
@@ -120,13 +117,7 @@ test('new media projects reopen without migration, enumerate audio and hidden fl
   assert.equal(project.list.itemsPerRow, 3)
   assert.deepEqual(project.cardView, { mode: 'single', level: 1 })
   assert.equal(project.scanAll, true)
-  const explorer = new Explorer(library, local, {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.alloc(0),
-  })
-  t.after(() => explorer.close())
+  const explorer = openExplorer(root, library)
   const row = library.snapshot().rows[0]
   const before = await fs.readFile(folderFile(media))
   let cursor: string | undefined

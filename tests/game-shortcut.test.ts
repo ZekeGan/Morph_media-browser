@@ -5,9 +5,9 @@ import { test } from 'node:test'
 
 import { launchChoice, launchTemplate, launchTemplates } from '../src/shared/explorer'
 
-import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import type { DesktopOperations } from '../src/backend/explorer'
 import { folderFile, readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 test('launch actions: the cell picks its own action, falls back to the default, then to any launcher', () => {
   const le = { id: 'le', label: '用 LE 啟動', kind: 'shortcut' as const, color: '#123456' }
@@ -65,9 +65,7 @@ test('a launch cell falls back to the next action this folder has a target for',
 })
 
 test('shortcut actions are chosen from the folder, opened through the system and never rewrite files', async (t) => {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'game-shortcut-'))
+  const root = await testFolder(t, 'game-shortcut')
   const media = path.join(root, 'game')
   await fs.mkdir(path.join(media, 'sub'), { recursive: true })
   const original = {
@@ -80,11 +78,10 @@ test('shortcut actions are chosen from the folder, opened through the system and
   for (const [name, value] of Object.entries(original)) {
     await fs.writeFile(path.join(media, name), value)
   }
-  const library = new Library(path.join(root, 'local'), undefined, false)
-  await library.init()
+  const library = await openLibrary(root)
   const opened: string[] = []
   const launched: string[] = []
-  const desktop: DesktopOperations = {
+  const desktop: Partial<DesktopOperations> = {
     choose: async () => {
       throw new Error('shortcuts must not use a file dialog')
     },
@@ -94,15 +91,8 @@ test('shortcut actions are chosen from the folder, opened through the system and
     launch: async (file) => {
       launched.push(file)
     },
-    thumbnail: async () => Buffer.alloc(0),
   }
-  const explorer = new Explorer(library, library.userData, desktop)
-  t.after(async () => {
-    await explorer.close()
-    const target = await fs.realpath(root)
-    assert.ok(target.startsWith(base + path.sep))
-    await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
+  const explorer = openExplorer(root, library, desktop)
   await library.create(media, {
     name: 'Games',
     depth: { mode: 'through', level: 1 },

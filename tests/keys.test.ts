@@ -5,12 +5,10 @@ import { test } from 'node:test'
 
 import { KEY_MAYBE_NSFW, KEY_MISSING, KEY_REJECTED, keySites } from '../src/shared/keys'
 
-import { Explorer } from '../src/backend/explorer'
 import { type KeyCipher, KeyStore } from '../src/backend/keys'
-import { Library } from '../src/backend/library'
 import { metadata } from '../src/backend/metadata'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
-const base = path.resolve('.test-output')
 // A stand-in for the operating system's encryption: reversible, but never the plain text.
 const cipher: KeyCipher = {
   available: () => true,
@@ -38,9 +36,7 @@ const keysOf = (values: Record<string, Record<string, string>>) => ({
 })
 
 test('keys are stored encrypted on this computer and the window only learns whether they are set', async (t) => {
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'keys-'))
-  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 5 }))
+  const root = await testFolder(t, 'keys')
   const store = new KeyStore(root, cipher)
   await store.set('tmdb', { token: '  secret-token  ' })
   await store.set('steamgriddb', { apiKey: 'k' })
@@ -159,23 +155,15 @@ test('optional keys: Bangumi without a token explains a 404, with one it sends i
 })
 
 test('the key test passes when the site accepts the key and fails when it refuses it', async (t) => {
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'keys-test-'))
-  const library = new Library(path.join(root, 'local'), undefined, false)
-  await library.init()
+  const root = await testFolder(t, 'keys-test')
+  const library = await openLibrary(root)
   const keyStore = new KeyStore(path.join(root, 'local'), cipher)
-  const explorer = new Explorer(library, library.userData, {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.alloc(0),
+  const explorer = openExplorer(root, library, {
     keyStore,
   })
   const original = globalThis.fetch
-  t.after(async () => {
+  t.after(() => {
     globalThis.fetch = original
-    await explorer.close()
-    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
   await explorer.request({ action: 'setKey', site: 'tmdb', values: { token: 'good' } })
   globalThis.fetch = (async (input: RequestInfo | URL) =>

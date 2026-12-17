@@ -9,10 +9,10 @@ import { deflateSync } from 'node:zlib'
 import { assText, cuesToSrt, parseSubtitles } from '../src/shared/subtitles'
 import { decodeVobsub, parseVobsubHeader, vobsubTiming } from '../src/shared/vobsub'
 
-import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import type { DesktopOperations } from '../src/backend/explorer'
 import { isExplorerRequest } from '../src/backend/ipc-requests'
-import { Library } from '../src/backend/library'
 import { readMkvSubtitles, readPicturePackets } from '../src/backend/mkv-subtitles'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 // R-412: subtitle tracks inside MKV files. The files here are built byte by byte (and, when ffmpeg is installed, by
 // ffmpeg), so the reader is checked against real structure and against damaged and hostile input.
@@ -95,22 +95,13 @@ const sample = () =>
   )
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'embedded-subtitles-'))
-  const closers: (() => Promise<void>)[] = []
-  t.after(async () => {
-    for (const close of closers) await close()
-    const target = await fs.realpath(root)
-    if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
-    await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
+  const root = await testFolder(t, 'embedded-subtitles')
   const write = async (name: string, bytes: Buffer | string) => {
     const file = path.join(root, name)
     await fs.writeFile(file, bytes)
     return file
   }
-  return { root, write, closers }
+  return { root, write }
 }
 
 test('text and picture tracks are listed with their cues, the rest of the file is skipped', async (t) => {
@@ -284,24 +275,18 @@ test('a video made by ffmpeg: its text and ASS tracks are read, the video track 
 })
 
 test('the explorer lists and returns embedded tracks through a cache that follows the file', async (t) => {
-  const { root, closers } = await fixture(t)
+  const { root } = await fixture(t)
   const media = path.join(root, 'media')
   const local = path.join(root, 'local')
   await fs.mkdir(media)
   await fs.writeFile(path.join(media, 'film.mkv'), sample())
   await fs.writeFile(path.join(media, 'clip.mp4'), 'not matroska')
-  const library = new Library(local, undefined, false)
-  await library.init()
+  const library = await openLibrary(root)
   const progress: number[] = []
-  const desktop: DesktopOperations = {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.from('x'),
+  const desktop: Partial<DesktopOperations> = {
     subtitleProgress: (value) => progress.push(value.fraction),
   }
-  const explorer = new Explorer(library, local, desktop)
-  closers.push(() => explorer.close())
+  const explorer = openExplorer(root, library, desktop)
   const snapshot = await library.create(media, { name: 'P', depth: { mode: 'through', level: 1 } })
   const row = snapshot.rows[0]
   const content = await explorer.content(row.rowId)
@@ -496,21 +481,12 @@ test('a file with a cue index: only the indexed blocks are read, nearest the pla
 })
 
 test('the explorer answers early with the track list and the cues read so far', async (t) => {
-  const { root, closers } = await fixture(t)
+  const { root } = await fixture(t)
   const media = path.join(root, 'media')
-  const local = path.join(root, 'local')
   await fs.mkdir(media)
   await fs.writeFile(path.join(media, 'film.mkv'), indexed())
-  const library = new Library(local, undefined, false)
-  await library.init()
-  const desktop: DesktopOperations = {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.from('x'),
-  }
-  const explorer = new Explorer(library, local, desktop)
-  closers.push(() => explorer.close())
+  const library = await openLibrary(root)
+  const explorer = openExplorer(root, library)
   const snapshot = await library.create(media, { name: 'P', depth: { mode: 'through', level: 1 } })
   const row = snapshot.rows[0]
   const film = (await explorer.content(row.rowId)).entries.find(
@@ -874,7 +850,7 @@ test('a VobSub track is read with and without the index; its packets are read fr
 })
 
 test('the explorer answers with the picture cues around a time, from a cache that holds no packets', async (t) => {
-  const { root, closers } = await fixture(t)
+  const { root } = await fixture(t)
   const media = path.join(root, 'media')
   const local = path.join(root, 'local')
   await fs.mkdir(media)
@@ -894,18 +870,12 @@ test('the explorer answers with the picture cues around a time, from a cache tha
       )
     )
   )
-  const library = new Library(local, undefined, false)
-  await library.init()
+  const library = await openLibrary(root)
   const progress: number[] = []
-  const desktop: DesktopOperations = {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.from('x'),
+  const desktop: Partial<DesktopOperations> = {
     subtitleProgress: (value) => progress.push(value.fraction),
   }
-  const explorer = new Explorer(library, local, desktop)
-  closers.push(() => explorer.close())
+  const explorer = openExplorer(root, library, desktop)
   const snapshot = await library.create(media, { name: 'P', depth: { mode: 'through', level: 1 } })
   const row = snapshot.rows[0]
   const entries = (await explorer.content(row.rowId)).entries
@@ -1073,7 +1043,7 @@ test('with no subtitle places in the index the clusters are read from the playba
 })
 
 test('a read can be stopped, and opening another video stops the one before', async (t) => {
-  const { write, root, closers } = await fixture(t)
+  const { write, root } = await fixture(t)
   const stopped = new AbortController()
   stopped.abort()
   await assert.rejects(
@@ -1085,17 +1055,11 @@ test('a read can be stopped, and opening another video stops the one before', as
   const local = path.join(root, 'local')
   await fs.mkdir(media)
   await fs.writeFile(path.join(media, 'bad.mkv'), Buffer.from('not a video at all'))
-  const library = new Library(local, undefined, false)
-  await library.init()
+  const library = await openLibrary(root)
   const progress: number[] = []
-  const explorer = new Explorer(library, local, {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.from('x'),
+  const explorer = openExplorer(root, library, {
     subtitleProgress: (value) => progress.push(value.fraction),
   })
-  closers.push(() => explorer.close())
   const snapshot = await library.create(media, { name: 'P', depth: { mode: 'through', level: 1 } })
   const row = snapshot.rows[0]
   const bad = (await explorer.content(row.rowId)).entries.find((entry) => entry.name === 'bad.mkv')!

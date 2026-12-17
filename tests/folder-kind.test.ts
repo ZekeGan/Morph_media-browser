@@ -13,9 +13,8 @@ import {
 import { isGameFolder, isToolFolder } from '../src/shared/media'
 import type { FolderRow } from '../src/shared/model'
 
-import { type DesktopOperations, Explorer } from '../src/backend/explorer'
 import { readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const row = (details?: object, boundary?: object) =>
   ({
@@ -113,15 +112,8 @@ test('folder kind by content: video, music, text book, manga, in that order (R-3
 })
 
 test('the scan counts what a folder holds the way an opened folder does', async (t) => {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'folder-kind-scan-'))
+  const root = await testFolder(t, 'folder-kind-scan')
   const media = path.join(root, 'media')
-  t.after(async () => {
-    const target = await fs.realpath(root)
-    if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
-    await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
   const folders: Record<string, string[]> = {
     Album: ['01.mp3', '02.flac', 'cover.bmp', 'album.cue', '01.lrc'],
     Comic: ['v1.cbr', 'notes.bin'],
@@ -134,8 +126,7 @@ test('the scan counts what a folder holds the way an opened folder does', async 
     await fs.mkdir(path.join(media, name), { recursive: true })
     for (const file of list) await fs.writeFile(path.join(media, name, file), 'x')
   }
-  const lib = new Library(path.join(root, 'local'), undefined, false)
-  await lib.init()
+  const lib = await openLibrary(root)
   await lib.create(media, { name: 'Kinds', scanAll: true, depth: { mode: 'through', level: 2 } })
   const rowOf = (name: string) => lib.snapshot().rows.find((r) => r.name === name)!
   assert.deepEqual(rowOf('Album').contents, {
@@ -163,27 +154,11 @@ test('the scan counts what a folder holds the way an opened folder does', async 
 })
 
 test('the folderKind request stores or clears the manual kind and rejects unknown kinds', async (t) => {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'folder-kind-'))
+  const root = await testFolder(t, 'folder-kind')
   const media = path.join(root, 'media')
-  const local = path.join(root, 'local')
   await fs.mkdir(path.join(media, 'A'), { recursive: true })
-  const lib = new Library(local, undefined, false)
-  await lib.init()
-  const desktop: DesktopOperations = {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.from('x'),
-  }
-  const explorer = new Explorer(lib, local, desktop)
-  t.after(async () => {
-    await explorer.close()
-    const target = await fs.realpath(root)
-    if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
-    await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
+  const lib = await openLibrary(root)
+  const explorer = openExplorer(root, lib)
   await lib.create(media, {
     name: 'Kinds',
     depth: { mode: 'through', level: 2 },
@@ -261,27 +236,11 @@ test('the folderKind request stores or clears the manual kind and rejects unknow
 })
 
 test('folderKinds sets the kind of several folders and reports the ones that fail', async (t) => {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'folder-kinds-'))
+  const root = await testFolder(t, 'folder-kinds')
   const media = path.join(root, 'media')
-  const local = path.join(root, 'local')
   for (const name of ['A', 'B']) await fs.mkdir(path.join(media, name), { recursive: true })
-  const lib = new Library(local, undefined, false)
-  await lib.init()
-  const desktop: DesktopOperations = {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.from('x'),
-  }
-  const explorer = new Explorer(lib, local, desktop)
-  t.after(async () => {
-    await explorer.close()
-    const target = await fs.realpath(root)
-    if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
-    await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
+  const lib = await openLibrary(root)
+  const explorer = openExplorer(root, lib)
   await lib.create(media, { name: 'Kinds', depth: { mode: 'through', level: 2 } })
   const rowOf = (name: string) => lib.snapshot().rows.find((r) => r.name === name)!
   const a = rowOf('A')
@@ -361,28 +320,12 @@ test('R-404: pictures alone are not manga inside a music or video folder, or in 
 })
 
 test('R-457: a folder set as a tool is a protected ROOT that is not a game; choosing the game type undoes it', async (t) => {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'folder-tool-'))
+  const root = await testFolder(t, 'folder-tool')
   const media = path.join(root, 'media')
-  const local = path.join(root, 'local')
   await fs.mkdir(path.join(media, 'Tool', 'plugins'), { recursive: true })
   await fs.writeFile(path.join(media, 'Tool', 'Tool.exe'), 'x')
-  const lib = new Library(local, undefined, false)
-  await lib.init()
-  const desktop: DesktopOperations = {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.from('x'),
-  }
-  const explorer = new Explorer(lib, local, desktop)
-  t.after(async () => {
-    await explorer.close()
-    const target = await fs.realpath(root)
-    if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
-    await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
+  const lib = await openLibrary(root)
+  const explorer = openExplorer(root, lib)
   await lib.create(media, { name: 'Tools', scanAll: true, depth: { mode: 'through', level: 2 } })
   const rowOf = (name: string) => lib.snapshot().rows.find((r) => r.name === name)
   assert.ok(rowOf('plugins'), 'nothing detected: the inside is listed at first')

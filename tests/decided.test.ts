@@ -17,28 +17,11 @@ import { systemLocale } from '../src/shared/locales'
 import { fieldValue, validateProject } from '../src/shared/model'
 import { defaultWorkspace } from '../src/shared/workspace'
 
-import { Explorer } from '../src/backend/explorer'
 import { readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { exportSettings } from '../src/backend/settings-package'
 import { pruneSettingBackups, WorkspaceStore } from '../src/backend/workspace'
 import { modelProject } from './support/model-fixtures'
-
-async function directory(
-  t: { after: (fn: () => Promise<void>) => void },
-  before: () => unknown = () => {}
-) {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'decided-'))
-  t.after(async () => {
-    await before()
-    const target = await fs.realpath(root)
-    assert.ok(target.startsWith(base + path.sep))
-    await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
-  return root
-}
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 test('first-use language follows supported system preferences and remains saved', async (t) => {
   for (const [languages, expected] of [
@@ -51,7 +34,7 @@ test('first-use language follows supported system preferences and remains saved'
   ] as const) {
     assert.equal(systemLocale(languages), expected)
   }
-  const root = await directory(t)
+  const root = await testFolder(t, 'decided')
   const store = new WorkspaceStore(root, ['ja-JP'])
   await store.init()
   assert.equal((await store.read([])).prefs.locale, 'ja')
@@ -93,13 +76,11 @@ test('preset drafts keep unsaved copies independent, reject duplicate names, and
   assert.throws(() => removePreset(presetDraft(project)), /至少保留/)
 })
 test('new portable fields save through real library paths without changing schema or original media', async (t) => {
-  let close = async () => {}
-  const root = await directory(t, () => close())
+  const root = await testFolder(t, 'decided')
   const media = path.join(root, 'media')
   await fs.mkdir(media)
   await fs.writeFile(path.join(media, 'original.bin'), 'ORIGINAL')
-  const lib = new Library(path.join(root, 'local'), undefined, false)
-  await lib.init()
+  const lib = await openLibrary(root)
   const state = await lib.create(media, {
     name: 'Typed',
     depth: { mode: 'through', level: 1 },
@@ -112,13 +93,7 @@ test('new portable fields save through real library paths without changing schem
     ],
   }
   await lib.saveProject(project)
-  const explorer = new Explorer(lib, lib.userData, {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.alloc(0),
-  })
-  close = () => explorer.close()
+  const explorer = openExplorer(root, lib)
   let row = lib.snapshot().rows[0]
   await explorer.request({
     action: 'attributes',
@@ -168,7 +143,7 @@ test('new portable fields save through real library paths without changing schem
   assert.deepEqual(rowCells(assigned, row), [])
 })
 test('settings packages omit machine paths and credentials, preview without writes, and support backup restoration', async (t) => {
-  const root = await directory(t)
+  const root = await testFolder(t, 'decided')
   const store = new WorkspaceStore(root, ['ja'])
   await store.init()
   await store.read(['p1'])
@@ -232,7 +207,7 @@ test('settings packages omit machine paths and credentials, preview without writ
   )
 })
 test('failed settings backup prevents import and leaves the previous disk and memory state intact', async (t) => {
-  const root = await directory(t)
+  const root = await testFolder(t, 'decided')
   const store = new WorkspaceStore(root, ['en'])
   await store.init()
   const before = await fs.readFile(store.file, 'utf8')
@@ -255,7 +230,7 @@ test('failed settings backup prevents import and leaves the previous disk and me
 })
 
 test('settings backups keep only the newest ones and never touch other files', async (t) => {
-  const root = await directory(t)
+  const root = await testFolder(t, 'decided')
   const dir = path.join(root, 'workspace-backups')
   await fs.mkdir(dir, { recursive: true })
   const ids = Array.from(

@@ -157,7 +157,7 @@ fn last_sample(file: &mut (impl Read + Seek)) -> Option<u64> {
 
 // NAME=text, each after its length; the program that wrote them comes first.
 fn comments(mut bytes: &[u8]) -> Option<Vec<(String, String)>> {
-    let mut number = |bytes: &mut &[u8]| {
+    let number = |bytes: &mut &[u8]| {
         let (size, rest) = bytes.split_first_chunk::<4>()?;
         *bytes = rest;
         Some(u32::from_le_bytes(*size) as usize)

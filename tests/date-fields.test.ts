@@ -8,13 +8,12 @@ import { cellField, conditionMet } from '../src/shared/cells'
 import { parseDate, readDate } from '../src/shared/fields'
 import { type Cell, type FolderRow, type Project, validateProject } from '../src/shared/model'
 
-import { Explorer } from '../src/backend/explorer'
 import { importedValue } from '../src/backend/explorer-source'
 import { folderFile, readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { dateConditionCount, switchDateToText, switchTextToDate } from '../src/ui/editor/fieldTypes'
 import { tinyPng } from './support/archive-fixture'
 import { modelProject } from './support/model-fixtures'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 test('dates written as text are read when they name a full day, and nothing else is', () => {
   const day = (s: string) => parseDate(s)?.value
@@ -192,23 +191,12 @@ test('a date field becomes text and loses only the conditions comparing it as a 
 })
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'date-fields-'))
+  const root = await testFolder(t, 'date-fields')
   const media = path.join(root, 'media')
   await fs.mkdir(media)
-  const lib = new Library(path.join(root, 'local'), undefined, false)
-  await lib.init()
-  const explorer = new Explorer(lib, lib.userData, {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
+  const lib = await openLibrary(root)
+  const explorer = openExplorer(root, lib, {
     thumbnail: async () => tinyPng,
-  })
-  t.after(async () => {
-    await explorer.close()
-    assert.ok((await fs.realpath(root)).startsWith(base + path.sep))
-    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
   return { media, lib, explorer }
 }

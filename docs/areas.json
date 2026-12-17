@@ -762,7 +762,8 @@
         "routine-commands.test.ts",
         "safe-storage.test.ts",
         "tauri-sidecar.test.ts",
-        "test-report.test.ts"
+        "test-report.test.ts",
+        "test-runner.test.ts"
       ]
     }
   ]

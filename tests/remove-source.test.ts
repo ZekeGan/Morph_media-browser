@@ -3,30 +3,16 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { Explorer } from '../src/backend/explorer'
 import { readFolder, saveFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
-
-const base = path.resolve('.test-output')
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 test("R-339: removing a website's data keeps hand-changed values and other sources", async (t) => {
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'remove-source-'))
+  const root = await testFolder(t, 'remove-source')
   const media = path.join(root, 'Work')
   await fs.mkdir(media, { recursive: true })
   await fs.writeFile(path.join(media, 'a.png'), 'x')
-  const library = new Library(path.join(root, 'local'), undefined, false)
-  await library.init()
-  const explorer = new Explorer(library, library.userData, {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.alloc(0),
-  })
-  t.after(async () => {
-    await explorer.close()
-    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
+  const library = await openLibrary(root)
+  const explorer = openExplorer(root, library)
   await library.create(media, { name: 'Works', depth: { mode: 'through', level: 1 } })
   const row = () => library.snapshot().rows.find((r) => r.path === media)!
   const record = await readFolder(media)

@@ -83,8 +83,10 @@ pub fn open(path: &Path, args: &Value) -> Result<(), Failure> {
             moved.map_err(|_| rusqlite::Error::InvalidQuery).and_then(|()| Connection::open(path))
         })
         .or_else(|_| Connection::open_in_memory())?;
+    // Waiting for the disk at every folder took 0.15 s on a hard disk. What a power cut damages is found above and read again.
     db.execute_batch(
-        "CREATE TABLE IF NOT EXISTS facts(
+        "PRAGMA synchronous=OFF;
+        CREATE TABLE IF NOT EXISTS facts(
         folder TEXT PRIMARY KEY, sig TEXT NOT NULL, audio INTEGER NOT NULL, video INTEGER NOT NULL,
         album TEXT, artist TEXT, year INTEGER, duration REAL);",
     )?;

@@ -7,13 +7,10 @@ import { detectFolderKind, sampleOf } from '../src/shared/kind'
 import { validateDetails } from '../src/shared/model'
 import { bookPercent, latestNovel, packagePath, rubyPieces } from '../src/shared/novel'
 
-import { Explorer } from '../src/backend/explorer'
 import { readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { decodeText, isbnOf, readNovel, splitChapters } from '../src/backend/novel'
 import { tinyPng, zipFixture } from './support/archive-fixture'
-
-const base = path.resolve('.test-output')
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 test('text books decode UTF-8, byte-order marks and Shift_JIS', () => {
   assert.equal(decodeText(Buffer.from('第一章　始まり\n本文', 'utf8')).encoding, 'utf-8')
@@ -63,8 +60,7 @@ test('web-novel ruby, package paths and book progress', () => {
 })
 
 test('an EPUB is read from its package, navigation and spine; scripts stay text and images stay inside', async (t) => {
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'novel-'))
+  const root = await testFolder(t, 'novel')
   t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const file = path.join(root, 'book.epub')
   const text = (name: string, value: string) => ({ name, bytes: Buffer.from(value) })
@@ -139,23 +135,12 @@ test('an EPUB is read from its package, navigation and spine; scripts stay text 
 })
 
 test('a folder of text books opens in the novel reader and keeps its place in the record', async (t) => {
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'novel-folder-'))
+  const root = await testFolder(t, 'novel-folder')
   const media = path.join(root, 'Novels')
   await fs.mkdir(media)
   await fs.writeFile(path.join(media, 'story.txt'), '第一章\n本文\n第二章\n続き')
-  const library = new Library(path.join(root, 'local'), undefined, false)
-  await library.init()
-  const explorer = new Explorer(library, library.userData, {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.alloc(0),
-  })
-  t.after(async () => {
-    await explorer.close()
-    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
+  const library = await openLibrary(root)
+  const explorer = openExplorer(root, library)
   await library.create(media, { name: 'Novels', depth: { mode: 'through', level: 1 } })
   const row = () => library.snapshot().rows.find((r) => r.path === media)!
   const entries = (await explorer.content(row().rowId)).entries

@@ -7,32 +7,20 @@ import { stabilizeQuery } from '../src/shared/query'
 import { defaultWorkspace } from '../src/shared/workspace'
 
 import { openArchive, readArchiveEntry } from '../src/backend/archive'
-import { Explorer } from '../src/backend/explorer'
 import { folderFile, readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { metadata } from '../src/backend/metadata'
 import { writeSettingsFile } from '../src/backend/settings-file'
 import { exportSettings } from '../src/backend/settings-package'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'decided-media-'))
+  const root = await testFolder(t, 'decided-media')
   const media = path.join(root, 'media')
   await fs.mkdir(media)
-  const lib = new Library(path.join(root, 'local'), undefined, false)
-  await lib.init()
-  const explorer = new Explorer(lib, lib.userData, {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
+  const lib = await openLibrary(root)
+  const explorer = openExplorer(root, lib, {
     thumbnail: async () => tinyPng,
-  })
-  t.after(async () => {
-    await explorer.close()
-    assert.ok((await fs.realpath(root)).startsWith(base + path.sep))
-    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
   return { root, media, lib, explorer }
 }

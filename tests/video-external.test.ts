@@ -8,10 +8,10 @@ import { validateDetails } from '../src/shared/modelValidation'
 import { chooseSubtitleTrack, trackPreference } from '../src/shared/subtitleTrack'
 import { externalPlayerArgs, externalPlayerKind } from '../src/shared/videoPlayer'
 
-import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import type { DesktopOperations } from '../src/backend/explorer'
 import { readFolder } from '../src/backend/files'
 import { isExplorerRequest } from '../src/backend/ipc-requests'
-import { Library } from '../src/backend/library'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const track = (
   number: number,
@@ -155,19 +155,15 @@ test('the remembered subtitle track is validated with size caps', () => {
 })
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }, player?: string) {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'video-external-'))
+  const root = await testFolder(t, 'video-external')
   const media = path.join(root, 'media')
-  const local = path.join(root, 'local')
   await fs.mkdir(media)
-  const lib = new Library(local, undefined, false)
-  await lib.init()
+  const lib = await openLibrary(root)
   let chosen: string | undefined
   let configured = player
   const opened: string[] = []
   const launched: { file: string; args: string[] }[] = []
-  const desktop: DesktopOperations = {
+  const desktop: Partial<DesktopOperations> = {
     choose: async () => chosen,
     open: async (file) => {
       opened.push(file)
@@ -179,15 +175,8 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }, player?:
     setVideoPlayer: async (file) => {
       configured = file
     },
-    thumbnail: async () => Buffer.from('thumbnail'),
   }
-  const explorer = new Explorer(lib, local, desktop)
-  t.after(async () => {
-    await explorer.close()
-    const target = await fs.realpath(root)
-    if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
-    await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
+  const explorer = openExplorer(root, lib, desktop)
   return {
     root,
     media,

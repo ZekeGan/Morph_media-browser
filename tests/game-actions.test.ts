@@ -5,9 +5,9 @@ import { test } from 'node:test'
 
 import { gameActionTemplates, launchGap } from '../src/shared/explorer'
 
-import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import type { DesktopOperations } from '../src/backend/explorer'
 import { folderFile, readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 test('implicit launch template does not overwrite explicit templates', () => {
   assert.equal(gameActionTemplates({})[0].id, 'default-launch-game')
@@ -30,9 +30,7 @@ test('R-397: the launch hint follows the main launch action, not the default id'
 })
 
 test('game targets require explicit selection, preserve arguments and leave original files unchanged', async (t) => {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'game-actions-'))
+  const root = await testFolder(t, 'game-actions')
   const media = path.join(root, 'game')
   await fs.mkdir(media)
   const original = {
@@ -43,13 +41,12 @@ test('game targets require explicit selection, preserve arguments and leave orig
   for (const [name, value] of Object.entries(original)) {
     await fs.writeFile(path.join(media, name), value)
   }
-  const library = new Library(path.join(root, 'local'), undefined, false)
-  await library.init()
+  const library = await openLibrary(root)
   const calls: { file: string; args: string[] }[] = []
   const pickers: { kind: string; initialPath?: string }[] = []
   const urls: string[] = []
   let picks: (string | undefined)[] = []
-  const desktop: DesktopOperations = {
+  const desktop: Partial<DesktopOperations> = {
     choose: async (kind, initialPath) => {
       pickers.push({ kind, initialPath })
       return picks.shift()
@@ -63,15 +60,8 @@ test('game targets require explicit selection, preserve arguments and leave orig
     external: async (url) => {
       urls.push(url)
     },
-    thumbnail: async () => Buffer.alloc(0),
   }
-  const explorer = new Explorer(library, library.userData, desktop)
-  t.after(async () => {
-    await explorer.close()
-    const target = await fs.realpath(root)
-    assert.ok(target.startsWith(base + path.sep))
-    await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
+  const explorer = openExplorer(root, library, desktop)
   await library.create(media, {
     name: 'Games',
     depth: { mode: 'through', level: 1 },
@@ -254,32 +244,19 @@ test('game targets require explicit selection, preserve arguments and leave orig
 })
 
 test('R-555: targetArgs updates launch args without re-picking and unbindTarget clears binding and hidden state', async (t) => {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'game-actions-r555-'))
+  const root = await testFolder(t, 'game-actions-r555')
   const media = path.join(root, 'game')
   await fs.mkdir(media)
   await fs.writeFile(path.join(media, 'Game.exe'), 'CONTROLLED FAKE EXE')
-  const library = new Library(path.join(root, 'local'), undefined, false)
-  await library.init()
+  const library = await openLibrary(root)
   let chooseCount = 0
-  const desktop: DesktopOperations = {
+  const desktop: Partial<DesktopOperations> = {
     choose: async () => {
       chooseCount++
       return path.join(media, 'Game.exe')
     },
-    open: async () => {},
-    launch: async () => {},
-    external: async () => {},
-    thumbnail: async () => Buffer.alloc(0),
   }
-  const explorer = new Explorer(library, library.userData, desktop)
-  t.after(async () => {
-    await explorer.close()
-    const target = await fs.realpath(root)
-    assert.ok(target.startsWith(base + path.sep))
-    await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
+  const explorer = openExplorer(root, library, desktop)
   await library.create(media, { name: 'Games', depth: { mode: 'through', level: 1 } })
   const row = () => library.snapshot().rows[0]
   // Unbound target rejects targetArgs.

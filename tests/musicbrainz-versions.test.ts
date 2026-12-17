@@ -6,12 +6,11 @@ import { test } from 'node:test'
 import type { MetadataVersion } from '../src/shared/explorer'
 import { validateFolder } from '../src/shared/model'
 
-import { Explorer } from '../src/backend/explorer'
 import { readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { metadata } from '../src/backend/metadata'
 import { pace, pickVersion } from '../src/backend/sources/musicbrainz'
 import { tinyPng } from './support/archive-fixture'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 // R-449: a MusicBrainz album (release-group) lists its versions (releases), picks the one whose track count matches
 // the folder's music files, and merges it in: work data from the album, version data from the release.
@@ -215,25 +214,14 @@ test('no version matches: the earliest official one, marked as a fallback; a pas
 })
 
 test('importing keeps the version cover, the album cover or both, as ticked', async (t) => {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'mb-versions-'))
+  const root = await testFolder(t, 'mb-versions')
   const media = path.join(root, 'media')
-  const local = path.join(root, 'local')
   await fs.mkdir(media)
-  const lib = new Library(local, undefined, false)
-  await lib.init()
-  const explorer = new Explorer(lib, local, {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.from('thumbnail'),
-  })
+  const lib = await openLibrary(root)
+  const explorer = openExplorer(root, lib)
   const original = globalThis.fetch
-  t.after(async () => {
+  t.after(() => {
     globalThis.fetch = original
-    await explorer.close()
-    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
   await lib.create(media, { name: 'M', depth: { mode: 'through', level: 1 } })
   globalThis.fetch = sourceFetch([])

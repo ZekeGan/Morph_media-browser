@@ -2,7 +2,8 @@
 //   node scripts/run-ui-tests.mjs                 every UI test (parallel, default 2 workers)
 //   node scripts/run-ui-tests.mjs --jobs 2        override worker count (also UI_TEST_JOBS; 1 for serial)
 //   node scripts/run-ui-tests.mjs --smoke         the fast core set (~1 min)
-//   node scripts/run-ui-tests.mjs --changed       tests mapped from files changed vs origin/main (+ working tree)
+//   node scripts/run-ui-tests.mjs --changed       tests mapped from the files changed since everything passed
+//                                                 (scripts/ui-passed.mjs)
 //   node scripts/run-ui-tests.mjs --failed        only what failed in the last run
 //   node scripts/run-ui-tests.mjs video media     tests whose file name contains any of the words
 //   node scripts/run-ui-tests.mjs game --repeat 8 run each chosen test 8 times (no retry) to measure flakiness;
@@ -11,7 +12,7 @@
 //   node scripts/run-ui-tests.mjs novel --verbose also show everything the tests print (console.log while debugging)
 // The output stays short: the build says only that it ran (its full output only when it fails), and a failed test
 // shows its error, the line of the test it stopped at and where its screenshots are, not the whole log.
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -25,7 +26,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import { areasOf, isSource, smoke, uiTestsOf } from './areas.mjs'
+import { limitFor, remember, runTest, saveTimes } from './test-process.mjs'
 import { failureSummary, plain } from './test-report.mjs'
+import { changedSince, settle, snapshot } from './ui-passed.mjs'
 
 // Leftovers older than a day (failure artifacts, old screenshots) are pruned on every start.
 spawnSync(process.execPath, ['scripts/clean-test-output.mjs', '--older-than', '24'], {
@@ -34,8 +37,6 @@ spawnSync(process.execPath, ['scripts/clean-test-output.mjs', '--older-than', '2
 
 // Fast set that exercises navigation, the right panel, settings, the editor and the media browser.
 // Which UI tests cover which source files lives in docs/areas.json (one registry for tests, docs and stale checks).
-const git = (...args) =>
-  spawnSync('git', args, { encoding: 'utf8' }).stdout.split('\n').filter(Boolean)
 const all = readdirSync('tests')
   .filter((name) => name.endsWith('-ui.ts'))
   .map((name) => name.replace(/\.ts$/, ''))
@@ -110,24 +111,6 @@ if (inputs.some((path) => newestMtime(path) > newestMtime(exe))) {
   console.log(`Built in ${Math.round((Date.now() - started) / 1000)}s.`)
 }
 
-// Kills only one timed-out test's own process tree (node + its window + helpers), leaving sibling parallel tests intact (R-582).
-function killProcessTree(pid) {
-  if (!pid) return
-  if (process.platform === 'win32') {
-    spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' })
-  } else {
-    try {
-      process.kill(-pid, 'SIGKILL')
-    } catch {
-      try {
-        process.kill(pid, 'SIGKILL')
-      } catch {
-        // already exited
-      }
-    }
-  }
-}
-
 const args = process.argv.slice(2)
 const verbose = args.includes('--verbose')
 const repeatAt = args.indexOf('--repeat')
@@ -147,12 +130,7 @@ else if (args.includes('--failed')) {
   chosen = existsSync(lastFailed) ? JSON.parse(readFileSync(lastFailed, 'utf8')) : []
   console.log('Failed in the last run:', chosen.join(', ') || '(none)')
 } else if (args.includes('--changed')) {
-  const files = [
-    ...new Set([
-      ...git('diff', '--name-only', 'origin/main'),
-      ...git('ls-files', '--others', '--exclude-standard'),
-    ]),
-  ]
+  const files = changedSince()
   const direct = files
     .filter((file) => /^tests\/.+-ui\.ts$/.test(file))
     .map((file) => file.slice(6, -3))
@@ -182,51 +160,23 @@ const jobs =
 const results = []
 // Native drag and drop and window focus make a few tests sensitive to the machine being used at the same time, so a
 // failure is run once more; a pass on the second run is reported as flaky instead of hiding the first failure.
-// A test that has not finished in UI_TEST_TIMEOUT seconds (default 240; the slowest normally takes under a minute)
-// is stuck, usually on a prompt nobody answers: it is stopped, reported as TIMEOUT and not run again.
-const limit = Number(process.env.UI_TEST_TIMEOUT || 240) * 1000
-const tsHook = './scripts/node-ts-hooks.mjs'
-const execute = (name, workerId = 0) =>
-  new Promise((resolveRun) => {
-    let stdout = ''
-    let stderr = ''
-    let timedOut = false
-    const child = spawn(
-      process.execPath,
-      ['--experimental-transform-types', '--import', tsHook, `tests/${name}.ts`],
-      {
-        env: {
-          ...process.env,
-          UI_TEST_WORKER: String(workerId),
-        },
-        detached: process.platform !== 'win32',
-      }
-    )
-    child.stdout.on('data', (chunk) => {
-      stdout += String(chunk)
-    })
-    child.stderr.on('data', (chunk) => {
-      stderr += String(chunk)
-    })
-    const timer = setTimeout(() => {
-      timedOut = true
-      killProcessTree(child.pid)
-    }, limit)
-    child.on('close', (status) => {
-      clearTimeout(timer)
-      const output = { status: timedOut ? null : status, stdout, stderr, timedOut }
-      if (verbose) {
-        console.log(`--- ${name} output ---\n` + plain(output.stdout + output.stderr).trimEnd())
-      }
-      resolveRun(output)
-    })
-    child.on('error', (error) => {
-      clearTimeout(timer)
-      resolveRun({ status: 1, stdout, stderr: stderr + '\n' + String(error), timedOut })
-    })
+// A test that takes much longer than it ever did is stuck, usually on a prompt nobody answers: it is stopped, reported
+// with the place it waits at and not run again (R-650). UI_TEST_TIMEOUT sets the seconds for every test.
+const fixed = Number(process.env.UI_TEST_TIMEOUT) || undefined
+const limits = { least: 60, unknown: 240 }
+const execute = async (name, workerId = 0) => {
+  const run = await runTest({
+    args: [`tests/${name}.ts`],
+    env: { UI_TEST_WORKER: String(workerId) },
+    limit: fixed ?? limitFor(name, limits),
   })
+  if (run.status === 0) remember(name, run.quiet)
+  if (verbose) console.log(`--- ${name} output ---\n` + plain(run.output).trimEnd())
+  return run
+}
 
 const wallStart = Date.now()
+const tested = snapshot()
 // Repeat mode: every run counts, nothing is retried, so the pass count shows how flaky a test really is.
 for (const name of repeat > 1 ? files : []) {
   const started = Date.now()
@@ -234,10 +184,10 @@ for (const name of repeat > 1 ? files : []) {
   let firstFailure
   for (let round = 1; round <= repeat; round++) {
     const run = await execute(name, 0)
-    const verdict = run.status === 0 ? 'PASS' : run.timedOut ? 'TIMEOUT' : 'FAIL'
+    const verdict = run.status === 0 ? 'PASS' : run.stuck ? 'STUCK' : 'FAIL'
     console.log(`  ${name} run ${round}/${repeat}: ${verdict}`)
     if (run.status === 0) passed++
-    else firstFailure ??= failureSummary(run.stdout + run.stderr, name)
+    else firstFailure ??= failureSummary(run.output, name)
   }
   const seconds = Math.round((Date.now() - started) / 1000)
   results.push({ name, ok: passed === repeat, seconds, flaky: false })
@@ -257,27 +207,21 @@ if (repeat === 1 && files.length) {
       let run = await execute(name, workerId)
       let flaky = false
       // A window that did not open was tried again already (tests/support/tauri.ts).
-      const noWindow = (run.stdout + run.stderr).includes('did not open its window:')
-      if (run.status !== 0 && !run.timedOut && !noWindow) {
+      const noWindow = run.output.includes('did not open its window:')
+      if (run.status !== 0 && !run.stuck && !noWindow) {
         const first = run
         run = await execute(name, workerId)
         if (run.status === 0) {
           flaky = true
-          console.log('First run failed:\n' + failureSummary(first.stdout + first.stderr, name))
+          console.log('First run failed:\n' + failureSummary(first.output, name))
         }
       }
       const seconds = Math.round((Date.now() - started) / 1000)
       results.push({ name, ok: run.status === 0, seconds, flaky })
-      const verdict =
-        run.status === 0 ? (flaky ? 'FLAKY' : 'PASS') : run.timedOut ? 'TIMEOUT' : 'FAIL'
+      const verdict = run.status === 0 ? (flaky ? 'FLAKY' : 'PASS') : run.stuck ? 'STUCK' : 'FAIL'
       console.log(`${verdict} ${name} (${seconds}s)`)
       if (run.status !== 0) {
-        console.log(
-          run.timedOut
-            ? `Stopped after ${limit / 1000}s (waiting on a prompt?). ` +
-                failureSummary(run.stdout + run.stderr, name)
-            : failureSummary(run.stdout + run.stderr, name)
-        )
+        console.log((run.stuck ? `  ${run.stuck}\n` : '') + failureSummary(run.output, name))
       }
     }
   }
@@ -288,6 +232,15 @@ const wallSeconds = Math.round((Date.now() - wallStart) / 1000)
 const failed = results.filter((r) => !r.ok)
 mkdirSync('.test-output', { recursive: true })
 writeFileSync(lastFailed, JSON.stringify(failed.map((r) => r.name)))
+saveTimes()
+if (repeat === 1) {
+  const kind = args.includes('--changed')
+    ? 'changed'
+    : files.length === all.length
+      ? 'all'
+      : undefined
+  settle(kind, tested, results)
+}
 stopStrayWindows()
 removeProfiles()
 if (results.some((r) => r.flaky)) {

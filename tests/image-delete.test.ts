@@ -5,39 +5,22 @@ import { test } from 'node:test'
 
 import { DATA_DIR } from '../src/shared/model'
 
-import { type DesktopOperations, Explorer } from '../src/backend/explorer'
 import { exists, folderFile, readFolder, saveFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
+import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(64, 1)])
 
 test('saved images can be deleted: references cleared in one write, file removed after, originals kept', async (t) => {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'image-delete-'))
+  const root = await testFolder(t, 'image-delete')
   const media = path.join(root, 'media')
-  const local = path.join(root, 'local')
   await fs.mkdir(path.join(media, 'Game A'), { recursive: true })
   await fs.writeFile(path.join(media, 'Game A', 'cover.png'), 'ORIGINAL')
-  const lib = new Library(local, undefined, false)
-  await lib.init()
-  const desktop: DesktopOperations = {
-    choose: async () => undefined,
-    open: async () => {},
-    launch: async () => {},
-    thumbnail: async () => Buffer.from('x'),
-  }
-  const explorer = new Explorer(lib, local, desktop)
+  const lib = await openLibrary(root)
+  const explorer = openExplorer(root, lib)
   explorer.imageUrlOptions = {
     fetcher: (async () => new Response(new Uint8Array(png))) as typeof fetch,
     lookup: async () => ['93.184.216.34'],
   }
-  t.after(async () => {
-    await explorer.close()
-    const target = await fs.realpath(root)
-    if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
-    await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-  })
   await lib.create(media, {
     name: 'Games',
     depth: { mode: 'through', level: 2 },

@@ -59,6 +59,9 @@ try {
   for (const file of [
     'scripts/run-ui-tests.mjs',
     'scripts/test-report.mjs',
+    'scripts/test-process.mjs',
+    'scripts/test-child.mjs',
+    'scripts/ui-passed.mjs',
     'scripts/areas.mjs',
     'scripts/clean-test-output.mjs',
     'docs/areas.json',

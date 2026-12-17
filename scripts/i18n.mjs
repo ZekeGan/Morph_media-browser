@@ -6,7 +6,7 @@
 // An existing key is only replaced with --force; every translation must keep the {n} placeholders of its key.
 // A sentence using a word people do not understand is refused, with what to write instead (R-515).
 //   pnpm i18n diff [ref]
-// Lists the sentences added, changed or removed since ref (default origin/main, so the whole unpushed batch), with
+// Lists the sentences added, changed or removed since ref (default what was pushed last, so the whole unpushed batch), with
 // where each new one is used; the batch report quotes it (R-515).
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -69,7 +69,7 @@ function usedAt(root, key) {
   return '（多行字串或動態組合）'
 }
 
-function diff(ref = 'origin/main') {
+function diff(ref = '@{upstream}') {
   const root = path.resolve(import.meta.dirname, '..')
   const now = JSON.parse(fs.readFileSync(path.join(root, 'src/ui/i18n/messages.json'), 'utf8'))
   const before = JSON.parse(
