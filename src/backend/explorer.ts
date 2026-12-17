@@ -16,7 +16,7 @@ import { dateOrText, validFieldValue } from '../shared/fields'
 import type { KindSample } from '../shared/kind'
 import type { MediaSort } from '../shared/media'
 import { fmt } from '../shared/message'
-import { type Attribute, type FolderRecord, type Snapshot, validateDetails } from '../shared/model'
+import { type Attribute, type FolderRecord, validateDetails } from '../shared/model'
 import { sameData } from '../shared/sameData'
 import type { MetadataSourceId } from '../shared/sources'
 
@@ -187,7 +187,7 @@ export class Explorer {
     readonly desktop: DesktopOperations
   ) {
     this.index = new SearchIndex(path.join(root, 'search.sqlite'))
-    this.keepIndexed(library.snapshot())
+    this.keepIndexed()
     this.facts = new MediaFacts(path.join(root, 'media-facts.sqlite'))
   }
 
@@ -220,8 +220,8 @@ export class Explorer {
 
   // Beside the answer, which does not wait for it: every search brings the index up to date first, and says so when
   // that fails.
-  keepIndexed(snapshot: Snapshot) {
-    void this.index.sync(snapshot).catch(() => {})
+  keepIndexed() {
+    void this.index.sync(this.library).catch(() => {})
   }
 
   async record(rowId: string, revision: number) {
@@ -475,7 +475,7 @@ export class Explorer {
   }
 
   after(snapshot: ReturnType<Library['snapshot']>): ExplorerResponse {
-    this.keepIndexed(snapshot)
+    this.keepIndexed()
     return { snapshot }
   }
 

@@ -1,5 +1,5 @@
-// The steps that bring older records up to date. The window has the same ones (src/shared/upgrade.ts); both are tried on
-// the old formats in tests/fixtures. Only the copy in memory changes: it is written when the record is saved for another
+// The steps that bring older records up to date. They are tried on the old
+// formats in tests/fixtures. Only the copy in memory changes: it is written when the record is saved for another
 // reason. Rules: docs/architecture/DATA_FORMAT.md#格式升級與相容規則.
 use std::collections::{HashMap, HashSet};
 

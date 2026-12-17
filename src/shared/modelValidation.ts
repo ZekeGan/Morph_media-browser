@@ -5,12 +5,9 @@ import { GROW_KINDS, MAX_GROW_ROWS } from './cardGrid'
 import { withOnlyCells } from './cellLists'
 import { documentFile, type FolderDetails } from './explorer'
 import { compatibleFieldTypes, httpUrl, validFieldValue } from './fields'
-import { imageTypes } from './images'
 import { isFolderKind } from './kind'
 import {
-  type Attribute,
   cellConditions,
-  type FolderRecord,
   MAX_FALLBACKS,
   MAX_GROUP_MEMBERS,
   MAX_MORE_CONDITIONS,
@@ -142,53 +139,6 @@ function isValidLayoutRules(value: unknown): boolean {
   if (!Object.keys(value).every((key) => key === 'card' || key === 'panel')) return false
   if (value.card !== undefined && !isValidLayoutRule(value.card)) return false
   if (value.panel !== undefined && !isValidLayoutRule(value.panel)) return false
-  return true
-}
-
-function isValidAttribute(item: unknown): item is Attribute {
-  if (!isPlainObject(item)) return false
-  if (!isValidId(item.attributeId)) return false
-  if (!isBoundedText(item.key, 100)) return false
-  if (!isBoundedText(item.type, 40)) return false
-  if (!isBoundedText(item.source, 100)) return false
-  if (!('value' in item)) return false
-  if (
-    ['boolean', 'enum', 'url', 'date'].includes(item.type) &&
-    !validFieldValue(item.type, item.value)
-  ) {
-    return false
-  }
-  if (item.sourceRecord !== undefined) {
-    const source = item.sourceRecord
-    if (!isPlainObject(source)) return false
-    if (!isValidId(source.provider)) return false
-    if (!isBoundedText(source.url, 2048) || !/^https:\/\//.test(source.url)) return false
-    if (!isBoundedText(source.fetchedAt, 40) || !Number.isFinite(Date.parse(source.fetchedAt))) {
-      return false
-    }
-    if (
-      Object.hasOwn(source, 'originalValue') &&
-      source.originalValue !== undefined &&
-      !validFieldValue(item.type, source.originalValue)
-    ) {
-      return false
-    }
-  }
-  return true
-}
-
-function isValidAsset(asset: unknown): boolean {
-  if (!isPlainObject(asset)) return false
-  if (!isValidId(asset.assetId)) return false
-  if (!isSafeRelativePath(asset.relativePath)) return false
-  if (!/^assets\/[a-zA-Z0-9_-]+\.(png|jpg|webp|gif|bmp|avif|ico)$/.test(asset.relativePath)) {
-    return false
-  }
-  if (!isBoundedText(asset.originalName, 255)) return false
-  if (!Object.values(imageTypes).includes(asset.mediaType)) return false
-  if (asset.role !== undefined && !['screenshot', 'hero', 'logo', 'icon'].includes(asset.role)) {
-    return false
-  }
   return true
 }
 
@@ -662,30 +612,6 @@ function isValidPlaybackEntry([fileId, entry]: [string, unknown]): boolean {
   return true
 }
 
-export function validateFolder(record: unknown): asserts record is FolderRecord {
-  checkNotNewer('folder', record)
-  if (
-    !isPlainObject(record) ||
-    record.kind !== 'media-viewer.folder' ||
-    record.schemaVersion !== FORMAT_VERSION.folder ||
-    !isValidId(record.folderId) ||
-    !isIntInRange(record.revision, 1, Number.MAX_SAFE_INTEGER) ||
-    !Array.isArray(record.attributes) ||
-    !record.attributes.every(isValidAttribute) ||
-    new Set(record.attributes.map((item) => item.attributeId)).size !== record.attributes.length ||
-    !isPlainObject(record.projectOverrides) ||
-    !Object.entries(record.projectOverrides).every(
-      ([projectId, attrs]) =>
-        isValidId(projectId) && Array.isArray(attrs) && attrs.every(isValidAttribute)
-    ) ||
-    !Array.isArray(record.assets) ||
-    !record.assets.every(isValidAsset)
-  ) {
-    throw new Error('記錄損壞、版本不支援或不屬於本程式；原檔保留')
-  }
-  if (record.details !== undefined) validateDetails(record.details)
-}
-
 export function validateDetails(details: unknown): asserts details is FolderDetails {
   checkNotNewer('details', details)
   if (
@@ -1152,19 +1078,4 @@ function validateFieldGroups(project: Project): void {
   ) {
     throw new Error('資料夾指定的群組來源不合法')
   }
-}
-
-// Group cells were removed; a project saved while they existed loads without them (children go with the group).
-export function withoutGroupCells<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value
-      .filter((item) => !(isPlainObject(item) && item.kind === 'group'))
-      .map((item) => withoutGroupCells(item)) as T
-  }
-  if (isPlainObject(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, withoutGroupCells(item)])
-    ) as T
-  }
-  return value
 }

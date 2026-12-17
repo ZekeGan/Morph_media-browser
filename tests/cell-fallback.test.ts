@@ -11,7 +11,6 @@ import {
 } from '../src/shared/layouts'
 import {
   type Cell,
-  cellsWithoutField,
   fieldValue,
   type FolderRow,
   type Project,
@@ -20,6 +19,7 @@ import {
 
 import { fieldSource, fieldSourceGroups, rowFieldAttributes } from '../src/ui/editor/fieldSources'
 import { modelProject } from './support/model-fixtures'
+import { cellsWithoutField } from './support/records'
 
 const row = (values: Record<string, unknown>): FolderRow =>
   ({
@@ -67,7 +67,7 @@ test('a field cell shows the first field in order that has a value', () => {
   assert.equal(cellField(cell(), row({ steam: 0, dlsite: 5 })).value, 0)
 })
 
-test('fallback fields are validated and follow field deletion', () => {
+test('fallback fields are validated and follow field deletion', async () => {
   const base = modelProject()
   const project = (fallbackIds?: string[], extra: Project['fieldBindings'] = []) => ({
     ...base,
@@ -88,18 +88,18 @@ test('fallback fields are validated and follow field deletion', () => {
 
   // Deleting a field: the cell moves to its next field instead of vanishing; fallback entries are dropped.
   const full = cell()
-  assert.deepEqual(cellsWithoutField([full], 'steam')[0].attributeId, 'dlsite')
-  assert.deepEqual(cellsWithoutField([full], 'steam')[0].fallbackIds, ['getchu'])
-  assert.deepEqual(cellsWithoutField([full], 'dlsite')[0].fallbackIds, ['getchu'])
+  assert.deepEqual((await cellsWithoutField([full], 'steam'))[0].attributeId, 'dlsite')
+  assert.deepEqual((await cellsWithoutField([full], 'steam'))[0].fallbackIds, ['getchu'])
+  assert.deepEqual((await cellsWithoutField([full], 'dlsite'))[0].fallbackIds, ['getchu'])
   assert.equal(
-    cellsWithoutField([cell({ fallbackIds: ['dlsite'] })], 'dlsite')[0].fallbackIds,
+    (await cellsWithoutField([cell({ fallbackIds: ['dlsite'] })], 'dlsite'))[0].fallbackIds,
     undefined
   )
-  assert.equal(cellsWithoutField([cell({ fallbackIds: undefined })], 'steam').length, 0)
-  assert.equal(cellsWithoutField([full], 'unrelated')[0], full)
+  assert.equal((await cellsWithoutField([cell({ fallbackIds: undefined })], 'steam')).length, 0)
+  assert.deepEqual(await cellsWithoutField([full], 'unrelated'), [full])
 })
 
-test('text and tags share fallback displays without changing source values', () => {
+test('text and tags share fallback displays without changing source values', async () => {
   const values = { steam: ['甲, 工作室', '乙'], dlsite: '完整文字, 不拆分' }
   const original = row(values)
   const text = cell({ fallbackIds: ['dlsite'] })
@@ -142,7 +142,7 @@ test('text and tags share fallback displays without changing source values', () 
     /備用欄位/
   )
   validateProject({ ...project, cells: [tags] })
-  const promoted = cellsWithoutField([tags], 'dlsite')
+  const promoted = await cellsWithoutField([tags], 'dlsite')
   validateProject({ ...project, cells: promoted })
   assert.deepEqual(cellField(promoted[0], original).value, values.steam)
 })

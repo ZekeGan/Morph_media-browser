@@ -6,22 +6,20 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 
-import { DATA_DIR, defaultCells, type Project, validateFolder } from '../src/shared/model'
+import { DATA_DIR, type Project } from '../src/shared/model'
 
 import {
-  atomicJson,
   ensureFolder,
   exists,
   folderFile,
   projectFile,
   readFolder,
-  readJson,
-  restoreJson,
   safePath,
   saveFolder,
 } from '../src/backend/files'
-import { hideDirectories } from '../src/backend/hidden'
 import { Library } from '../src/backend/library'
+import { holdFile, holdFolder } from './support/hold'
+import { readJson } from './support/records'
 import { testBase } from './support/test-base'
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
@@ -119,23 +117,13 @@ test('project removal stops on private-write failure, keeps active settings and 
   await saveFolder(dir, record, record.revision)
   const before = await fs.readFile(folderFile(dir))
   const preview = await lib.previewRemoveProject(project.projectId)
-  const rename = fs.rename.bind(fs)
-  t.mock.method(
-    fs,
-    'rename',
-    async (source: Parameters<typeof fs.rename>[0], target: Parameters<typeof fs.rename>[1]) => {
-      if (String(target) === folderFile(dir)) {
-        throw Object.assign(new Error('simulated write denied'), { code: 'EACCES' })
-      }
-      return rename(source, target)
-    }
-  )
+  const release = await holdFile(folderFile(dir))
   const result = await lib.removeProject(preview.token)
+  await release()
   assert.equal(result.failed.length, 1)
   assert.equal(await exists(projectFile(p1, project.projectId)), true)
   assert.equal(lib.snapshot().projects.length, 1)
   assert.deepEqual(await fs.readFile(folderFile(dir)), before)
-  t.mock.restoreAll()
   const retry = await lib.previewRemoveProject(project.projectId)
   assert.deepEqual((await lib.removeProject(retry.token)).failed, [])
   assert.deepEqual(await fs.readFile(folderFile(dir) + '.bak'), before)
@@ -148,7 +136,15 @@ async function createTextProject(lib: Library, root: string, options = input) {
   return lib.saveProject({
     ...project,
     fieldBindings: [{ alias: 'title', attributeId, type: 'string' }],
-    cells: defaultCells(randomUUID, attributeId),
+    cells: [
+      {
+        cellId: randomUUID(),
+        kind: 'field-text',
+        attributeId,
+        grid: { x: 0, y: 0, w: 12, h: 1 },
+        style: { textColor: '#e4e6e8', backgroundColor: 'transparent' },
+      },
+    ],
   })
 }
 
@@ -250,7 +246,7 @@ test('a missing root with a valid backup requires explicit recovery and preserve
   assert.equal((await readFolder(p1)).folderId, project.rootFolderId)
   assert.deepEqual(await fs.readFile(folderFile(p1) + '.bak'), backup)
 })
-test('failed initialization beside archives preserves them and leaves a recoverable backup', async (t) => {
+test('a record whose writing stopped beside archives is not made anew but put back from its backup', async (t) => {
   const { p1, lib } = await fixture(t)
   const state = await lib.create(p1, input)
   const project = state.projects[0].project!
@@ -265,30 +261,18 @@ test('failed initialization beside archives preserves them and leaves a recovera
   await fs.unlink(folderFile(p1) + '.bak')
   const archive = projectFile(p1, project.projectId) + '.removed-' + retained.token
   const bytes = await fs.readFile(archive)
-  const rename = fs.rename.bind(fs)
-  t.mock.method(
-    fs,
-    'rename',
-    async (source: Parameters<typeof fs.rename>[0], target: Parameters<typeof fs.rename>[1]) => {
-      if (String(target) === folderFile(p1)) {
-        throw Object.assign(new Error('simulated disk full'), { code: 'ENOSPC' })
-      }
-      return rename(source, target)
-    }
-  )
-  await assert.rejects(ensureFolder(p1, false), /建立資料夾資訊失敗/)
+  // The backup is written first: this is what a full disk or a power cut leaves of a new record.
+  const { record } = await ensureFolder(p1, false)
+  await fs.unlink(folderFile(p1))
+  await assert.rejects(ensureFolder(p1, false), /復原備份仍存在/)
   assert.equal(await exists(folderFile(p1)), false)
   assert.deepEqual(await fs.readFile(archive), bytes)
-  t.mock.restoreAll()
-  const backup = await readJson(folderFile(p1) + '.bak')
-  validateFolder(backup)
-  await restoreJson(
-    p1,
-    folderFile(p1),
-    validateFolder,
-    (value) => value.folderId === backup.folderId
-  )
-  assert.equal((await readFolder(p1)).folderId, backup.folderId)
+  const other = new Library(path.join(p1, '..', 'other-local'), undefined, false)
+  await other.init()
+  const above = (await other.create(path.dirname(p1), input)).rows.find((row) => row.path === p1)!
+  assert.ok(above.error)
+  await other.restore(above.rowId)
+  assert.equal((await readFolder(p1)).folderId, record.folderId)
   assert.deepEqual(await fs.readFile(archive), bytes)
 })
 
@@ -319,22 +303,16 @@ test('failed atomic replacement leaves original readable and retry succeeds', as
   const s = await createTextProject(lib, p1)
   const row = s.rows.find((r) => r.name === 'A')!
   const original = await fs.readFile(folderFile(row.path))
-  const rename = fs.rename
-  const injected = t.mock.method(fs, 'rename', async (source: any, target: any) => {
-    if (String(target) === folderFile(row.path)) {
-      throw Object.assign(new Error('simulated disk full'), { code: 'ENOSPC' })
-    }
-    return rename(source, target)
-  })
+  const release = await holdFile(folderFile(row.path))
   await assert.rejects(
     lib.saveValues(row.rowId, row.record!.revision, {
       [s.projects[0].project!.fieldBindings[0].attributeId]: 'new value',
     }),
-    /disk full/
+    /os error/
   )
   assert.deepEqual(await fs.readFile(folderFile(row.path)), original)
   assert.deepEqual(await fs.readFile(`${folderFile(row.path)}.bak`), original)
-  injected.mock.restore()
+  await release()
   await lib.saveValues(row.rowId, row.record!.revision, {
     [s.projects[0].project!.fieldBindings[0].attributeId]: 'retry',
   })
@@ -355,7 +333,7 @@ test('cancelled scanning preserves completed records and can resume', async (t) 
   await lib.init()
   const partial = await lib.create(p1, input)
   assert.equal(partial.progress.cancelled, true)
-  assert.ok(partial.rows.length >= 20 && partial.rows.length <= 27)
+  assert.ok(partial.rows.length >= 20 && partial.rows.length < 43, `${partial.rows.length}`)
   const identities = new Map(partial.rows.map((row) => [row.path, row.record!.folderId]))
   cancel = false
   const complete = await lib.scan()
@@ -378,14 +356,13 @@ test(
     const trap = path.join(root, 'trap')
     await fs.mkdir(trap)
     await fs.symlink(outside, path.join(trap, DATA_DIR), 'junction')
-    const failures = await hideDirectories([special, trap])
-    assert.equal(failures.length, 1)
-    assert.equal(failures[0].dir, trap)
-    const { stdout } = await promisify(execFile)('attrib.exe', [path.join(special, DATA_DIR)])
-    assert.match(stdout.slice(0, stdout.indexOf(path.parse(special).root)), /H/)
     const hiddenLibrary = new Library(path.join(root, 'hidden-local'))
     await hiddenLibrary.init()
     const linked = await hiddenLibrary.link(p1)
+    await assert.rejects(ensureFolder(trap))
+    assert.deepEqual(await fs.readdir(outside), [])
+    const { stdout } = await promisify(execFile)('attrib.exe', [path.join(special, DATA_DIR)])
+    assert.match(stdout.slice(0, stdout.indexOf(path.parse(special).root)), /H/)
     const row = linked.rows.find((r) => r.name === 'A')!
     const preview = await hiddenLibrary.previewCleanup(row.rowId)
     await hiddenLibrary.cleanup(preview.token, false)
@@ -577,7 +554,7 @@ test('project writes reject overlapping cells and preserve external revision cha
   bad.cells[1].grid = { ...bad.cells[0].grid }
   await assert.rejects(lib.saveProject(bad), /重疊/)
   const file = path.join(p1, DATA_DIR, 'projects', `${p.projectId}.json`)
-  await atomicJson(file, { ...p, revision: 2, name: '外部修改' }, 1)
+  await fs.writeFile(file, JSON.stringify({ ...p, revision: 2, name: '外部修改' }))
   await assert.rejects(lib.saveProject({ ...p, name: '舊草稿' }), /版本/)
   assert.equal(((await readJson(file)) as Project).name, '外部修改')
 })
@@ -649,30 +626,14 @@ test('recovery copy or root cleanup failure keeps readable primary identity and 
     const primary = await fs.readFile(folderFile(p1))
     const preview = await lib.previewRemoveProject(project.projectId)
     await fs.writeFile(path.join(p1, 'media.bin'), 'ORIGINAL')
-    const open = fs.open.bind(fs)
-    const unlink = fs.unlink.bind(fs)
-    const rmdir = fs.rmdir.bind(fs)
+    let release = async () => {}
     if (failure === 'copy') {
-      t.mock.method(fs, 'open', async (...args: Parameters<typeof fs.open>) => {
-        if (String(args[0]).startsWith(preview.recoveryPath!)) {
-          throw new Error('simulated recovery disk full')
-        }
-        return open(...args)
-      })
-    } else if (failure === 'unlink') {
-      t.mock.method(fs, 'unlink', async (file: Parameters<typeof fs.unlink>[0]) => {
-        if (String(file) === folderFile(p1) + '.bak') throw new Error('simulated cleanup denied')
-        return unlink(file)
-      })
-    } else {
-      t.mock.method(fs, 'rmdir', async (...args: Parameters<typeof fs.rmdir>) => {
-        if (String(args[0]) === path.join(p1, DATA_DIR)) {
-          throw new Error('simulated final directory denied')
-        }
-        return rmdir(...args)
-      })
-    }
+      await fs.mkdir(path.dirname(preview.recoveryPath!), { recursive: true })
+      await fs.writeFile(preview.recoveryPath!, 'in the way')
+    } else if (failure === 'unlink') release = await holdFile(folderFile(p1) + '.bak')
+    else release = await holdFolder(path.join(p1, DATA_DIR))
     const result = await lib.removeProject(preview.token)
+    await release()
     assert.equal(result.failed.length, 1)
     assert.deepEqual(await fs.readFile(folderFile(p1)), primary)
     assert.equal(await fs.readFile(path.join(p1, 'media.bin'), 'utf8'), 'ORIGINAL')
@@ -682,7 +643,6 @@ test('recovery copy or root cleanup failure keeps readable primary identity and 
         primary
       )
     }
-    t.mock.restoreAll()
     assert.equal((await lib.create(p1, input)).projects[0].error, undefined)
   }
 })

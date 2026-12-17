@@ -81,7 +81,7 @@ impl Opened {
             Ok(job) => Ok(Opened { process: Mutex::new(process), _job: job, pipes: Mutex::new(pipes), stamp }),
             Err(error) => {
                 let _ = process.kill();
-                Err(Failure { message: error.to_string(), system: true })
+                Err(std::io::Error::from(error).into())
             }
         }
     }

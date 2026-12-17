@@ -3,11 +3,10 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 import ts from 'typescript'
 
-import { defaultCells } from '../src/shared/model'
-
 import { cellColors } from '../src/ui/cells/cellStyle'
 import { fieldTypeLabel, setLocale, t as tr } from '../src/ui/i18n'
 import { catalog } from '../src/ui/i18n/catalog'
+import { defaultCells } from './support/model-fixtures'
 
 test('every UI message has complete translations and preserves substitution values', () => {
   const sources = new Set<string>()

@@ -11,11 +11,10 @@ import {
 import { createGroup, dissolveGroup } from '../src/shared/fieldGroups'
 import { projectImageCells } from '../src/shared/layouts'
 import { type Cell, type Project, validateProject } from '../src/shared/model'
-import { settleFieldGroups } from '../src/shared/upgrade'
 
-import { withoutField } from '../src/backend/maintenance'
 import { switchTextType } from '../src/ui/editor/fieldTypes'
 import { modelProject } from './support/model-fixtures'
+import { readRecord, withoutField } from './support/records'
 
 // R-368: every routine that must reach every list of layout components goes through src/shared/cellLists. The fixture
 // puts one cell bound to the same field in every kind of list the module knows, and each check below walks the
@@ -96,8 +95,8 @@ test('R-368: validation checks each saved list without its own holders', () => {
   assert.equal(only.panelPresetId, undefined)
 })
 
-test('R-368: removing a field empties it from every list', () => {
-  const removed = withoutField(fixture(), 'note')
+test('R-368: removing a field empties it from every list', async () => {
+  const removed = await withoutField(fixture(), 'note')
   validateProject(removed)
   const lists = cellLists(removed)
   assert.deepEqual(kindsOf(lists), allKinds)
@@ -141,14 +140,14 @@ test('R-368: changing a field type converts its components in every list', () =>
   }
 })
 
-test('R-368: settling on read remaps dissolved group members in every list', () => {
+test('R-368: settling on read remaps dissolved group members in every list', async () => {
   const raw = mapCellLists(fixture(), (cells) =>
     cells.map((cell) =>
       cell.attributeId === 'note' ? { ...cell, groupId: 'gone', attributeId: 'missing' } : cell
     )
   ) as unknown as Record<string, unknown>
   raw.fieldGroups = [{ groupId: 'gone', name: 'G', memberIds: ['note', 'other'] }]
-  const settled = settleFieldGroups(raw) as Project
+  const settled = await readRecord<Project>(raw)
   const lists = cellLists(settled)
   assert.deepEqual(kindsOf(lists), allKinds)
   for (const list of lists) {

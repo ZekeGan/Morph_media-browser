@@ -1,5 +1,5 @@
-// One folder of a scan: whether it is a game, and if not, what is directly inside. The backend keeps the order of the
-// folders, the records and every write (src/backend/library-scan.ts).
+// One folder of a scan: whether it is a game, and if not, what is directly inside. The order of the folders, their records
+// and every write are in library/scan.rs.
 use std::path::Path;
 
 use serde_json::{json, Value};
@@ -10,21 +10,29 @@ use crate::game::{detect, Probe, Stop};
 use crate::host::Failure;
 use crate::picture_type;
 
-/// `detect`: ask whether it is a game first; a game's inside is not listed. `list`: what is inside is wanted.
-pub fn folder(path: &Path, args: &Value) -> Result<Value, Failure> {
+#[derive(Default)]
+pub struct Looked {
+    /// The game or tool it is. Its inside is not listed then.
+    pub found: Option<Value>,
+    pub inside: Option<Inside>,
+    /// Why the inside could not be listed, though the folder itself was judged.
+    pub unread: Option<String>,
+}
+
+/// `detecting`: ask whether it is a game first; `sources`: source code counts as a sign. `listing`: what is inside is
+/// wanted.
+pub fn look(path: &Path, detecting: bool, sources: bool, listing: bool) -> Result<Looked, Stop> {
     folder::safe_path(path, Path::new(""))?;
     let mut probe = Probe::new(path);
-    let detecting = args["detect"] == true;
+    let mut looked = Looked::default();
     if detecting {
-        match detect(&mut probe, args["sources"] == true) {
-            Ok(None) => {}
-            Ok(Some(found)) => return Ok(json!({ "found": found.json() })),
-            Err(Stop::Limit) => return Ok(json!({ "limit": true })),
-            Err(Stop::Failed(failure)) => return Err(failure),
+        if let Some(found) = detect(&mut probe, sources)? {
+            looked.found = Some(found.json());
+            return Ok(looked);
         }
     }
-    if args["list"] != true {
-        return Ok(json!({}));
+    if !listing {
+        return Ok(looked);
     }
     let mut inside = Inside::default();
     // The search has listed the folder already.
@@ -36,19 +44,34 @@ pub fn folder(path: &Path, args: &Value) -> Result<Value, Failure> {
         }
         None => folder::list(path).and_then(|mut found| found.try_for_each(|entry| entry.map(|entry| inside.add(&entry)))),
     };
-    Ok(match read {
-        Ok(()) => inside.json(),
-        // The folder itself was judged; only its inside stays unknown.
-        Err(error) => json!({ "unread": error.to_string() }),
+    match read {
+        Ok(()) => looked.inside = Some(inside),
+        Err(error) => looked.unread = Some(error.to_string()),
+    }
+    Ok(looked)
+}
+
+/// The request "scanFolder", for the tests of what a folder is taken for.
+pub fn folder(path: &Path, args: &Value) -> Result<Value, Failure> {
+    let wanted = |key: &str| args[key] == true;
+    Ok(match look(path, wanted("detect"), wanted("sources"), wanted("list")) {
+        Err(Stop::Limit) => json!({ "limit": true }),
+        Err(Stop::Failed(failure)) => return Err(failure),
+        Ok(Looked { found: Some(found), .. }) => json!({ "found": found }),
+        Ok(Looked { unread: Some(why), .. }) => json!({ "unread": why }),
+        Ok(Looked { inside: Some(inside), .. }) => {
+            json!({ "folders": inside.folders, "links": inside.links, "contents": inside.contents() })
+        }
+        Ok(_) => json!({}),
     })
 }
 
 // What a folder holds itself, by extension only (nothing is opened): the same counts as countFile in
 // src/shared/kind.ts, which the window uses for an opened folder.
 #[derive(Default)]
-struct Inside {
-    folders: Vec<String>,
-    links: Vec<String>,
+pub struct Inside {
+    pub folders: Vec<String>,
+    pub links: Vec<String>,
     pictures: Vec<String>,
     markdowns: Vec<String>,
     videos: usize,
@@ -99,23 +122,19 @@ impl Inside {
         }
     }
 
-    fn json(self) -> Value {
+    pub fn contents(&self) -> Value {
         json!({
-            "folders": self.folders,
-            "links": self.links,
-            "contents": {
-                "images": self.pictures.len(),
-                "videos": self.videos,
-                "audio": self.audio,
-                "texts": self.texts,
-                "epubs": self.epubs,
-                "comics": self.comics,
-                "sidecars": self.sidecars,
-                "pages": page_numbered(&self.pictures),
-                "markdowns": self.markdowns.len(),
-                "chapters": chapter_numbered(&self.markdowns),
-                "total": self.total,
-            },
+            "images": self.pictures.len(),
+            "videos": self.videos,
+            "audio": self.audio,
+            "texts": self.texts,
+            "epubs": self.epubs,
+            "comics": self.comics,
+            "sidecars": self.sidecars,
+            "pages": page_numbered(&self.pictures),
+            "markdowns": self.markdowns.len(),
+            "chapters": chapter_numbered(&self.markdowns),
+            "total": self.total,
         })
     }
 }

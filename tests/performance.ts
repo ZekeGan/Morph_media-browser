@@ -111,6 +111,10 @@ async function searchPipeline(template: Snapshot, root: string, count: number) {
   const started = performance.now()
   const explorer = new Explorer(library, library.userData, desktop)
   const initialIndexMs = performance.now() - started
+  // Rust has the records of a real collection itself; it is given the made-up ones instead.
+  const index = explorer.index
+  const syncIndex = index.sync.bind(index)
+  index.sync = (_collection, force) => syncIndex(state, force)
   try {
     assert.equal((await explorer.request({ action: 'search', query: '' })).search!.total, count)
     assert.equal(

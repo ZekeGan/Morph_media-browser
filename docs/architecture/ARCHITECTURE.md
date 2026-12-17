@@ -1,6 +1,6 @@
 # 現況架構與定位
 
-> 最後確認：2026-12-17（R-644）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
+> 最後確認：2026-12-18（R-645）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
 
 依目前程式整理；版本與依賴查 package.json。此頁只持有模組責任，功能規格由 [任務索引](../README.md) 導向。舊 Next.js／View／Cell／DataType／JsonStorage 原型不是目標資料模型。
 
@@ -59,7 +59,7 @@ flowchart TB
 
 Renderer 負責畫面、草稿與互動；`rust/adapter.js` 只暴露受控 API；main 驗證請求與呼叫來源、執行檔案及系統操作。頁面在 WebView2 的程序沙箱裡，沒有 Node；Tauri 只給它操作自己視窗的權限（`rust/capabilities/default.json`）。不能讓 renderer 任意讀路徑、執行命令或繞過 main 的身分／邊界檢查。唯一由畫面帶入的檔案是拖入字幕：路徑由 WebView2 交給 Rust 外殼再給側車，renderer 只能交出 File，看不到也無法指定路徑字串。
 
-後端由 `src/backend/backend.ts` 的 `startBackend` 啟動，跑在 Node 側車裡；外殼經 `NativeHost` 提供只有它能做的事（對話框、剪貼簿、開啟檔案、圖片與影片縮圖、視窗事件）。從 Node 換到 Rust 的工作（C-155）放在 `rust/core`，不依賴 Tauri，用 `pnpm test:rust` 單獨測試；側車檢查路徑後以 [core](../../src/backend/core.ts) 的 `coreOperation` 只傳路徑與參數，取回 JSON 或原始位元組，長工作邊讀邊回報；`rust/core` 只寫程式自己的檔案（設定、金鑰、備份，R-644）；收藏的記錄仍由側車的 `files.ts` 寫，因為視窗被強制結束時，側車還要把跨多筆記錄的變更做完或復原，到 R-645 整段一起換。單元測試沒有視窗，改由 `rust/core/src/main.rs` 的小程式回答同樣的訊息：
+後端由 `src/backend/backend.ts` 的 `startBackend` 啟動，跑在 Node 側車裡；外殼經 `NativeHost` 提供只有它能做的事（對話框、剪貼簿、開啟檔案、圖片與影片縮圖、視窗事件）。從 Node 換到 Rust 的工作（C-155）放在 `rust/core`，不依賴 Tauri，用 `pnpm test:rust` 單獨測試；側車檢查路徑後以 [core](../../src/backend/core.ts) 的 `coreOperation` 只傳路徑與參數，取回 JSON 或原始位元組，長工作邊讀邊回報；寫檔只在兩個地方：收藏的記錄由 `rust/core/src/library` 讀寫（R-645），程式自己的檔案（設定、金鑰、備份）由 `files`、`settings`、`keys`、`backup`（R-644）。收藏的狀態由 Rust 持有，側車的 `Library` 只轉問並留一份副本給 `explorer*.ts` 讀；每次回答只帶和上一版的差別。跨多筆記錄的修改先存副本與「未完成」清單，中途停止時下次啟動自動復原（規則見 [STORAGE_OPTIONS](STORAGE_OPTIONS.md#中途停止時的復原)）。單元測試沒有視窗，改由 `rust/core/src/main.rs` 的小程式回答同樣的訊息：
 
 ```mermaid
 flowchart LR
@@ -67,7 +67,7 @@ flowchart LR
   A["adapter.js<br/>window.media · explorer · desktop"]
   S["Node sidecar · src/backend/sidecar<br/>startBackend"]
   H["Rust shell · rust<br/>window · dialogs"]
-  C["rust/core<br/>picture thumbnails · ZIP · MKV subtitles<br/>game detection · folder scan · hidden attribute<br/>search index · album facts (SQLite)<br/>website sources (HTTPS)<br/>settings · website keys (DPAPI) · backup folders"]
+  C["rust/core<br/>picture thumbnails · ZIP · MKV subtitles<br/>collection records · scan · clean-up · export<br/>game detection · hidden attribute<br/>search index · album facts (SQLite)<br/>website sources (HTTPS)<br/>settings · website keys (DPAPI) · backup folders"]
   X["second morph.exe<br/>libarchive: RAR · 7z"]
   R <--> A
   A <-->|"HTTP 127.0.0.1<br/>IPC token + Origin"| S
@@ -75,10 +75,11 @@ flowchart LR
   A <-->|"own window, sidecar ports"| H
   S <-->|"stdin / stdout"| H
   H --> C
+  C --> Rec[("Portable records<br/>source of truth")]
   C <-->|"pipes"| X
 ```
 
-側車只聽 127.0.0.1，每個請求都檢查 Host；IPC 與事件需要每次啟動產生的 token 加上 Tauri 頁面的 Origin，媒體網址用另一個 token，嵌入檢視的檔案讀得到自己的網址也不能呼叫 IPC。對話框、開檔、加密與隱藏屬性只由側車經 stdin/stdout 向 Rust 提出，頁面沒有這些權限；設定隱藏只接受 `.morph`／`.media-viewer` 資料夾。遊戲辨識、每個資料夾的內容統計與隱藏屬性由 `rust/core` 讀取，全部唯讀，唯一的改動是隱藏屬性；掃描順序、邊界判斷與記錄寫入留在側車。`rust/core` 只寫兩個可重建的本機索引（`search.sqlite`、`media-facts.sqlite`），路徑由側車指定且必須是 `.sqlite`。
+側車只聽 127.0.0.1，每個請求都檢查 Host；IPC 與事件需要每次啟動產生的 token 加上 Tauri 頁面的 Origin，媒體網址用另一個 token，嵌入檢視的檔案讀得到自己的網址也不能呼叫 IPC。對話框、開檔、加密與隱藏屬性只由側車經 stdin/stdout 向 Rust 提出，頁面沒有這些權限；設定隱藏只接受 `.morph`／`.media-viewer` 資料夾。遊戲辨識與每個資料夾的內容統計全部唯讀；掃描、邊界判斷、隱藏屬性與記錄寫入都在 `rust/core/src/library`，每次寫入前重驗路徑沒有離開專案、沒有經過連結。兩個可重建的本機索引（`search.sqlite`、`media-facts.sqlite`）的路徑由側車指定且必須是 `.sqlite`。
 
 視窗先開，側車同時啟動：兩個 token 在啟動腳本裡（只給最上層頁面），連接埠等側車開始接聽後由頁面用 `sidecar_ports` 取得，在那之前所有呼叫都等待、內嵌頁框一律不能連網，畫面是 `StartScreen`。縮小約 30 秒後 WebView2 休眠（`rust/src/sleep.rs`），播放中不休眠；側車照常運作。資料在 `%APPDATA%\morph`，與舊的 Electron 版（0.44 以前）共用，以同一個 `lockfile` 互斥，不能同時開。
 
@@ -90,15 +91,15 @@ flowchart LR
 | --- | --- | --- |
 | 啟動／IPC／協定／系統操作 | [backend](../../src/backend/backend.ts)、[sidecar](../../src/backend/sidecar/sidecar.ts)、[app_data](../../rust/core/src/app_data.rs)；外殼與 `adapter.js` 在 [rust/](../../rust/README.md) | 視窗、userData 啟動遷移、來源驗證、原生對話框、受控媒體串流 |
 | IPC 請求檢查與 library 分派 | [ipc-requests](../../src/backend/ipc-requests.ts)、[library-dispatch](../../src/backend/library-dispatch.ts) | 每個 IPC 入口先驗證呼叫來源，再檢查請求形狀（動作在允許清單、各欄位型別）；巢狀內容由寫入端驗證。library 請求在 library-dispatch 轉成 Library、備份與原生對話框呼叫，資料夾選擇以短期代號交給 renderer |
-| 專案與可攜記錄 | [library](../../src/backend/library.ts) `Library` | create/link/saveValues、身分、副本與復原；類別只保留協調與狀態，其餘函式在同層模組並由 `Library` 轉呼叫：[掃描與造訪](../../src/backend/library-scan.ts)、[欄位刪除](../../src/backend/library-field-removal.ts)、[專案移除](../../src/backend/library-removal.ts)、[清理與復原](../../src/backend/library-cleanup.ts)、[匯出](../../src/backend/library-export.ts)；移除與欄位刪除共用 [maintenance](../../src/backend/maintenance.ts) 的備份與回滾流程；[backup](../../src/backend/backup.ts) 管理備份資料夾 |
-| 原子檔案／路徑 | [files](../../src/backend/files.ts)、[hidden](../../src/backend/hidden.ts) | safePath/within、atomicJson、記錄備份／指紋、Windows 隱藏目錄 |
+| 專案與可攜記錄 | [library](../../rust/core/src/library/mod.rs)（側車入口 [library](../../src/backend/library.ts) `Library`） | 已連結的專案、資料夾記錄與狀態；一次只做一個修改，讀取與取消不必等它。同層模組：[狀態](../../rust/core/src/library/state.rs)、[掃描](../../rust/core/src/library/scan.rs)、[專案設定](../../rust/core/src/library/project.rs)、[單一資料夾](../../rust/core/src/library/row.rs)、[清理與復原](../../rust/core/src/library/cleanup.rs)、[移除](../../rust/core/src/library/removal.rs)、[欄位維護](../../rust/core/src/library/fields.rs)、[匯出匯入](../../rust/core/src/library/export.rs)；移除與欄位維護共用 [maintenance](../../rust/core/src/library/maintenance.rs) 的副本、回滾與中斷復原 |
+| 讀寫單一記錄／路徑 | [record_files](../../rust/core/src/library/record_files.rs)、[folder](../../rust/core/src/folder.rs)（側車入口 [files](../../src/backend/files.ts)） | 資料目錄的位置與改名、讀取即升級、檢查版本後原子替換並留 `.bak`、路徑範圍與連結檢查、隱藏目錄 |
 | 媒體／縮圖／字幕／遊戲動作 | [explorer](../../src/backend/explorer.ts) `Explorer` | attributes、request 協調；其餘函式在同層模組並由 `Explorer` 轉呼叫：[請求分派](../../src/backend/explorer-dispatch.ts)、[內容列表](../../src/backend/explorer-content.ts)、[串流與縮圖](../../src/backend/explorer-stream.ts)、[閒置時預產縮圖](../../src/backend/thumbnail-warm.ts)（R-505，畫面閒置時由 `warmThumbnails` 請求開始、任何輸入即停）、[圖片縮圖解碼](../../rust/core/src/thumbnail.rs)（R-639，Rust；由 `NativeHost.pictureThumbnail` 交給外殼）、[外部資料與圖片網址](../../src/backend/explorer-source.ts)、[檔案總覽](../../src/backend/explorer-overview.ts)、[媒體檔案分類](../../src/backend/media-files.ts)；另有 content/overview/stream/thumbnail、目標綁定與執行、外部資料套用 |
 | 遊戲辨識 | [game](../../rust/core/src/game.rs)、[scan](../../rust/core/src/scan.rs)（側車入口 [game-detection](../../src/backend/game-detection.ts)） | 有限探測、證據與 ROOT 邊界 |
 | 遊戲附加功能 | [game_extras](../../rust/core/src/game_extras.rs)、[renpy](../../rust/core/src/renpy.rs)（側車入口 [game-extras](../../src/backend/game-extras.ts)） | Steam App ID、商店網址、依引擎推算存檔資料夾、附帶程式與說明書建議（R-305～R-310），全部唯讀；由 `Explorer` 的 gameExtras／gameAvailability（R-409，卡片上多個遊戲的附加按鈕可用性，一次最多 60 筆、不偵測引擎）／runExtra 等請求呼叫。直接啟動的 EXE 結束時，main 把遊玩時間寫進 `WorkspaceStore`（本機設定，不進可攜記錄） |
-| 搜尋索引 | [search](../../rust/core/src/search.rs)、[query](../../rust/core/src/query.rs)（側車入口 [search-index](../../src/backend/search-index.ts) `SearchIndex`） | SQLite、Unicode 子字串 grams、查詢語法、分頁；可重建，非資料來源。側車決定每個資料夾有哪些可搜尋的值，只送有變的資料夾 |
+| 搜尋索引 | [search](../../rust/core/src/search.rs)、[query](../../rust/core/src/query.rs)（側車入口 [search-index](../../src/backend/search-index.ts) `SearchIndex`） | SQLite、Unicode 子字串 grams、查詢語法、分頁；可重建，非資料來源。每個資料夾有哪些可搜尋的值由 [library/index](../../rust/core/src/library/index.rs) 從收藏的狀態決定，只寫有變的資料夾 |
 | 卡片的專輯與影片資料 | [facts](../../rust/core/src/facts.rs)、[audio](../../rust/core/src/audio.rs)（側車入口 [media-facts](../../src/backend/media-facts.ts)） | 音訊與影片數、標籤、總長度；可重建的 SQLite |
 | 本機 UI 設定 | [settings](../../rust/core/src/settings/mod.rs)（側車入口 [workspace](../../src/backend/workspace.ts) `WorkspaceStore`） | 群組／排序／窗格／偏好；`valid` 驗證、`package` 管設定包的允許清單與合併、`format` 管版本；寫檔在 [files](../../rust/core/src/files.rs)（先寫暫存檔再換名，前一份留成 `.bak`） |
-| 備份 | [backup](../../rust/core/src/backup.rs)（側車入口 [backup](../../src/backend/backup.ts)） | 建立、列出、複製、刪除備份資料夾與讀 `backup.json`；各專案的匯出與匯入仍由側車的 `library-export` 做 |
+| 備份 | [backup](../../rust/core/src/backup.rs)（側車入口 [backup](../../src/backend/backup.ts)） | 建立、列出、複製、刪除備份資料夾與讀 `backup.json`；各專案的匯出與匯入由 [library/export](../../rust/core/src/library/export.rs) 做，順序與設定包的還原由側車安排 |
 | 網站金鑰 | [keys](../../rust/core/src/keys.rs)（側車入口 [keys](../../src/backend/keys.ts)） | 以 Windows 帳號的 DPAPI 與 AES-GCM 加密，格式與 Electron 版相同；只有向該網站送請求時才交給側車 |
 | 外部來源 | [sources](../../rust/core/src/sources/mod.rs)（側車入口 [sources](../../src/backend/sources.ts)） | [分類註冊](../../src/shared/sources.ts)決定網址屬於哪個網站；側車取金鑰並把錯誤代碼換成句子，其餘在 Rust：[net](../../rust/core/src/sources/net.rs) 是唯一的對外連線（時間、大小、重試、私有位址檢查 R-334），[site](../../rust/core/src/sources/site.rs) 限制每站的固定主機，其餘檔案是各網站、名稱搜尋與網頁讀取。測試用 [network](../../tests/support/network.ts) 代替網路 |
 | 契約與驗證 | [model](../../src/shared/model.ts)（R-369：只重新匯出 [modelTypes](../../src/shared/modelTypes.ts) 型別與上限、[modelValidation](../../src/shared/modelValidation.ts) 驗證、[modelCells](../../src/shared/modelCells.ts) 組件輔助）、[explorer](../../src/shared/explorer.ts)、[workspace](../../src/shared/workspace.ts) | 型別及寫入前的 runtime 驗證（validateProject、validateDetails 等）；IPC 入口的形狀檢查在 ipc-requests。修改 IPC 時型別、ipc-requests 與呼叫端一起改 |

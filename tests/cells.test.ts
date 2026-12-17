@@ -8,9 +8,9 @@ import { type Cell, type FolderRow, validateProject } from '../src/shared/model'
 
 import { folderFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { withoutField } from '../src/backend/maintenance'
 import { localDragPosition } from '../src/ui/editor/editorDrag'
 import { modelFolder, modelProject } from './support/model-fixtures'
+import { withoutField } from './support/records'
 import { testFolder } from './support/workspace'
 
 const row: FolderRow = {
@@ -91,7 +91,7 @@ test('optional CELL capabilities validate and roundtrip without changing schema 
     assert.throws(() => validateProject({ ...project, cells: [{ ...project.cells[0], ...extra }] }))
   }
 })
-test('field deletion removes condition references from all template scopes without changing unrelated cells', () => {
+test('field deletion removes condition references from all template scopes without changing unrelated cells', async () => {
   const project = modelProject()
   const conditional = cell({
     cellId: 'conditional',
@@ -100,7 +100,7 @@ test('field deletion removes condition references from all template scopes witho
   project.cells.push(conditional)
   project.layoutPresets![0].cells.push(conditional)
   project.panelPresets![0].cells.push(conditional)
-  const clean = withoutField(project, 'flag')
+  const clean = await withoutField(project, 'flag')
   assert.equal(
     clean.cells.some((c) => c.condition?.attributeId === 'flag'),
     false

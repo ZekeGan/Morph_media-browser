@@ -16,10 +16,9 @@ import {
   setGroupSource,
 } from '../src/shared/fieldGroups'
 import { type Cell, type FolderRow, type Project, validateProject } from '../src/shared/model'
-import { upgradeStored } from '../src/shared/upgrade'
 
-import { withoutField } from '../src/backend/maintenance'
 import { modelProject } from './support/model-fixtures'
+import { readRecord, withoutField } from './support/records'
 
 const style = { textColor: '#ffffff', backgroundColor: 'transparent' }
 const cell = (patch: Partial<Cell>): Cell => ({
@@ -184,7 +183,7 @@ test('an older component with fallbacks becomes a group in the same order', () =
   assert.equal(p.layoutPresets![0].cells[0].groupId, 'g1')
 })
 
-test('deleting a field takes it out of its group; cells keep showing the group', () => {
+test('deleting a field takes it out of its group; cells keep showing the group', async () => {
   let p = createGroup(base(), ['steam', 'dlsite'], 'Title', 'g1')
   p = {
     ...p,
@@ -193,12 +192,12 @@ test('deleting a field takes it out of its group; cells keep showing the group',
     activeLayoutId: undefined,
   }
   p = setGroupSource(p, 'f', 'g1', 'steam')
-  const next = valid(withoutField(p, 'steam'))
+  const next = valid(await withoutField(p, 'steam'))
   assert.deepEqual(next.fieldGroups![0].memberIds, ['dlsite'])
   assert.equal(next.cells[0].attributeId, 'dlsite')
   assert.equal(next.groupSources, undefined)
   // Deleting the only member dissolves the group and the cell showing it goes too.
-  const gone = valid(withoutField(next, 'dlsite'))
+  const gone = valid(await withoutField(next, 'dlsite'))
   assert.equal(gone.fieldGroups, undefined)
   assert.equal(gone.cells.length, 0)
 })
@@ -232,7 +231,7 @@ test('a field sharing a group cannot become a choice field', async () => {
   assert.ok('project' in switchTextType(alone, 'steam', 'enum', ['a']))
 })
 
-test('a project an older version changed is settled on reading instead of refused', () => {
+test('a project an older version changed is settled on reading instead of refused', async () => {
   const p = createGroup(base(), ['steam', 'dlsite', 'vndb'], 'Title', 'g1')
   const group = p.fieldGroups![0]
   // An older version deleted "steam", renamed a field to the group's name and kept a choice for the deleted member.
@@ -247,17 +246,17 @@ test('a project an older version changed is settled on reading instead of refuse
     groupSources: { f: { g1: 'steam' }, h: { g1: 'vndb' } },
   }
   assert.throws(() => validateProject(old))
-  const read = valid(upgradeStored(old) as Project)
+  const read = valid(await readRecord<Project>(old))
   assert.deepEqual(read.fieldGroups![0].memberIds, ['dlsite', 'vndb'])
   assert.equal(read.fieldGroups![0].name, 'Title 2')
   assert.equal(read.cells[0].attributeId, 'dlsite')
   assert.deepEqual(read.groupSources, { h: { g1: 'vndb' } })
   // With every member gone, the group and its cells' group binding go.
-  const empty = upgradeStored({
+  const empty = await readRecord<Project>({
     ...old,
     fieldBindings: old.fieldBindings.filter((f) => !['dlsite', 'vndb'].includes(f.attributeId)),
     groupSources: undefined,
-  }) as Project
+  })
   assert.equal(empty.fieldGroups, undefined)
   assert.equal(empty.cells[0].groupId, undefined)
 })

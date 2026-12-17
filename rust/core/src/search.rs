@@ -1,14 +1,13 @@
 // The search index: every folder's searchable values in a local SQLite file. It is thrown away and made anew at every
-// start and can always be rebuilt from the folders' records. The backend says which values a folder has and which
-// folders changed (src/backend/search-index.ts).
+// start and can always be rebuilt from the folders' records. Which values a folder is found by: library/index.rs.
 use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::types::Value as Sql;
 use rusqlite::{params_from_iter, Connection};
-use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::host::Failure;
@@ -16,7 +15,7 @@ use crate::query::{self, normalize, Field, Term};
 
 impl From<rusqlite::Error> for Failure {
     fn from(error: rusqlite::Error) -> Self {
-        Failure { message: error.to_string(), system: true }
+        Failure { message: error.to_string(), system: true, gone: false }
     }
 }
 
@@ -25,55 +24,63 @@ pub fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// What a search needs to know about the linked projects.
-#[derive(Default, Deserialize)]
-struct Context {
-    projects: Vec<Linked>,
-    fields: Vec<Field>,
-    // A field and the others that are searched with it: a group's members, and the fallback fields its cells list.
-    chains: HashMap<String, Vec<String>>,
-    groups: HashMap<String, Vec<String>>,
-    // The own words of yes/no fields (R-234).
-    words: Vec<Words>,
+#[derive(Default)]
+pub struct Context {
+    pub projects: Vec<Project>,
+    pub fields: Vec<Field>,
+    /// A field and the others that are searched with it: a group's members, and the fallback fields its cells list.
+    pub chains: HashMap<String, Vec<String>>,
+    pub groups: HashMap<String, Vec<String>>,
+    /// The own words of yes/no fields (R-234).
+    pub words: Vec<Words>,
 }
 
-#[derive(Deserialize)]
-struct Linked {
-    id: String,
-    root: String,
-    unread: bool,
+pub struct Project {
+    pub id: String,
+    pub root: String,
+    /// Its folders are not all known.
+    pub unread: bool,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Words {
-    project_id: String,
-    attribute_id: String,
-    yes: Option<String>,
-    no: Option<String>,
+pub struct Words {
+    pub project_id: String,
+    pub attribute_id: String,
+    pub yes: Option<String>,
+    pub no: Option<String>,
 }
 
-#[derive(Deserialize)]
-struct Row {
-    id: String,
-    project: String,
-    name: String,
-    path: String,
-    values: Vec<Entry>,
+pub struct Row {
+    pub id: String,
+    pub project: String,
+    pub name: String,
+    pub path: String,
+    pub values: Vec<Entry>,
 }
 
-#[derive(Deserialize)]
-struct Entry {
-    field: String,
-    key: String,
-    #[serde(rename = "type")]
-    kind: String,
-    #[serde(default)]
-    value: Value,
+pub struct Entry {
+    pub field: String,
+    pub key: String,
+    pub kind: String,
+    pub value: Value,
+}
+
+impl Row {
+    // Everything a search reads of it.
+    fn signature(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        (&self.project, &self.name, &self.path).hash(&mut hasher);
+        for entry in &self.values {
+            (&entry.field, &entry.key, &entry.kind, crate::json::compact(&entry.value)).hash(&mut hasher);
+        }
+        hasher.finish()
+    }
 }
 
 struct Index {
     db: Connection,
     context: Context,
+    /// The folders in it, each with the signature of what was written.
+    known: HashMap<String, u64>,
 }
 
 type Indexes = HashMap<PathBuf, Arc<Mutex<Index>>>;
@@ -121,7 +128,7 @@ pub fn open(path: &Path) -> Result<(), Failure> {
             PRIMARY KEY(gram,doc,field)) WITHOUT ROWID;
         CREATE INDEX grams_doc ON grams(doc);",
     )?;
-    indexes.insert(path.to_path_buf(), Arc::new(Mutex::new(Index { db, context: Context::default() })));
+    indexes.insert(path.to_path_buf(), Arc::new(Mutex::new(Index { db, context: Context::default(), known: HashMap::new() })));
     Ok(())
 }
 
@@ -133,43 +140,47 @@ fn index_at(path: &Path) -> Result<Arc<Mutex<Index>>, Failure> {
     locked(&INDEXES).get(path).cloned().ok_or_else(|| "the search index is not open".into())
 }
 
-/// Folders that are gone (`removed`) and folders that are new or changed (`rows`), all or none of them; and the
-/// projects when they changed (`context`).
-pub fn sync(path: &Path, args: &Value) -> Result<(), Failure> {
-    let unreadable = |error: serde_json::Error| Failure::from(error.to_string());
-    let context = match &args["context"] {
-        Value::Null => None,
-        context => Some(Context::deserialize(context).map_err(unreadable)?),
-    };
-    let removed = Vec::<String>::deserialize(&args["removed"]).map_err(unreadable)?;
-    let rows = Vec::<Row>::deserialize(&args["rows"]).map_err(unreadable)?;
+/// Makes the index hold these folders. Only what changed since the last time is written, all of it or nothing; `force`
+/// writes everything again.
+pub fn sync(path: &Path, context: Context, rows: &[Row], force: bool) -> Result<(), Failure> {
     let index = index_at(path)?;
     let mut index = locked(&index);
-    let change = index.db.transaction()?;
-    {
-        let mut remove = change.prepare("DELETE FROM docs WHERE id=?")?;
-        let mut doc = change.prepare("INSERT INTO docs VALUES(?,?,?,?)")?;
-        let mut val = change.prepare("INSERT INTO vals VALUES(?,?,?,?,?)")?;
-        let mut gram = change.prepare("INSERT INTO grams VALUES(?,?,?)")?;
-        for id in &removed {
-            remove.execute([id])?;
-        }
-        for row in &rows {
-            remove.execute([&row.id])?;
-            doc.execute([&row.id, &row.project, &row.name, &row.path])?;
-            for entry in &row.values {
-                let text = normalize(&entry.value, &entry.kind);
-                val.execute([&row.id, &entry.field, &entry.key, &entry.kind, &text])?;
-                for part in grams(&text).into_iter().collect::<HashSet<_>>() {
-                    gram.execute([part, &row.id, &entry.field])?;
+    let present: HashSet<&str> = rows.iter().map(|row| row.id.as_str()).collect();
+    let removed: Vec<String> = index.known.keys().filter(|id| !present.contains(id.as_str())).cloned().collect();
+    let changed: Vec<(&Row, u64)> = rows
+        .iter()
+        .map(|row| (row, row.signature()))
+        .filter(|(row, signature)| force || index.known.get(&row.id) != Some(signature))
+        .collect();
+    if !removed.is_empty() || !changed.is_empty() {
+        let change = index.db.transaction()?;
+        {
+            let mut remove = change.prepare("DELETE FROM docs WHERE id=?")?;
+            let mut doc = change.prepare("INSERT INTO docs VALUES(?,?,?,?)")?;
+            let mut val = change.prepare("INSERT INTO vals VALUES(?,?,?,?,?)")?;
+            let mut gram = change.prepare("INSERT INTO grams VALUES(?,?,?)")?;
+            for id in &removed {
+                remove.execute([id])?;
+            }
+            for (row, _) in &changed {
+                remove.execute([&row.id])?;
+                doc.execute([&row.id, &row.project, &row.name, &row.path])?;
+                for entry in &row.values {
+                    let text = normalize(&entry.value, &entry.kind);
+                    val.execute([&row.id, &entry.field, &entry.key, &entry.kind, &text])?;
+                    for part in grams(&text).into_iter().collect::<HashSet<_>>() {
+                        gram.execute([part, &row.id, &entry.field])?;
+                    }
                 }
             }
         }
+        change.commit()?;
+        for id in &removed {
+            index.known.remove(id);
+        }
+        index.known.extend(changed.into_iter().map(|(row, signature)| (row.id.clone(), signature)));
     }
-    change.commit()?;
-    if let Some(context) = context {
-        index.context = context;
-    }
+    index.context = context;
     Ok(())
 }
 

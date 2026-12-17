@@ -5,37 +5,15 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { detectFolderKind } from '../src/shared/kind'
-import { plainMessage } from '../src/shared/message'
-import {
-  type Cell,
-  type FolderRow,
-  type Project,
-  validateFolder,
-  validateProject,
-} from '../src/shared/model'
+import { type Cell, type FolderRow, type Project, validateProject } from '../src/shared/model'
 import { classifyError, errorMessage } from '../src/shared/notifications'
-import { migrateRecord } from '../src/shared/project-export'
-import {
-  FORMAT_VERSION,
-  isNewerFormat,
-  NewerFormatError,
-  UPGRADE_STEPS,
-  upgradeFormat,
-  upgradeStored,
-} from '../src/shared/upgrade'
+import { FORMAT_VERSION, isNewerFormat, NewerFormatError } from '../src/shared/upgrade'
 
-import {
-  ensureFolder,
-  folderFile,
-  readFolder,
-  readJson,
-  restoreJson,
-  saveFolder,
-} from '../src/backend/files'
+import { ensureFolder, folderFile, readFolder, saveFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { managedTree } from '../src/backend/maintenance'
 import { WorkspaceStore } from '../src/backend/workspace'
 import { modelProject } from './support/model-fixtures'
+import { readJson, readRecord } from './support/records'
 import { testBase } from './support/test-base'
 
 // A folder record as version 1 wrote it (R-387): shared values, a project's private values, fields this version does
@@ -63,36 +41,9 @@ async function sandbox(t: { after: (fn: () => Promise<void>) => void }, name: st
 
 const raw = async (file: string) => JSON.parse(await fs.readFile(file, 'utf8'))
 
-test('upgrade steps run in order, and a missing step or newer data is refused', (t) => {
-  assert.deepEqual(upgradeFormat('details', { schemaVersion: 1, a: 1 }), {
-    schemaVersion: 1,
-    a: 1,
-  })
-  assert.deepEqual(upgradeFormat('folder', { schemaVersion: 1, a: 1 }), {
-    schemaVersion: 2,
-    a: 1,
-  })
-  assert.throws(() => upgradeFormat('folder', { schemaVersion: 3 }), NewerFormatError)
-  const real = FORMAT_VERSION.project
-  FORMAT_VERSION.project = real + 2
-  t.after(() => {
-    FORMAT_VERSION.project = real
-    delete UPGRADE_STEPS.project[real]
-    delete UPGRADE_STEPS.project[real + 1]
-  })
-  UPGRADE_STEPS.project[real] = (v) => ({ ...v, trail: ['a'] })
-  assert.throws(
-    () => upgradeFormat('project', { schemaVersion: real }),
-    (error) => plainMessage(String(error)).includes(`v${real + 1} → v${real + 2}`)
-  )
-  UPGRADE_STEPS.project[real + 1] = (v) => ({ ...v, trail: [...(v.trail as string[]), 'b'] })
-  const input = { schemaVersion: real }
-  assert.deepEqual(upgradeFormat('project', input), { schemaVersion: real + 2, trail: ['a', 'b'] })
-  assert.deepEqual(input, { schemaVersion: real }, 'the value read is never changed in place')
-})
-
 test('an older folder record is upgraded on read and written in the new format only on save', async (t) => {
-  const dir = await sandbox(t, 'upgrade-folder')
+  const root = await sandbox(t, 'upgrade-folder')
+  const dir = path.join(root, 'A')
   const before = await placeV1(dir)
   await fs.writeFile(path.join(dir, 'clip.mp4'), 'ORIGINAL')
   const record = await readFolder(dir)
@@ -115,13 +66,16 @@ test('an older folder record is upgraded on read and written in the new format o
     'the v1 file stays as the backup'
   )
   // Every reader of the v1 backup sees the current format.
-  assert.equal(
-    ((await readJson(folderFile(dir) + '.bak')) as { schemaVersion: number }).schemaVersion,
-    2
-  )
+  assert.equal((await readRecord(await readJson(folderFile(dir) + '.bak'))).schemaVersion, 2)
   // The v1 backup is still usable after the upgrade.
   await fs.writeFile(folderFile(dir), '{broken')
-  await restoreJson(dir, folderFile(dir), validateFolder, (v) => v.folderId === record.folderId)
+  const lib = new Library(path.join(root, 'local'), undefined, false)
+  await lib.init()
+  await lib.create(root, { name: 'P', scanAll: true, depth: { mode: 'through', level: 2 } })
+  const row = lib.snapshot().rows.find((one) => one.path === dir)!
+  assert.ok(row.error)
+  await lib.restore(row.rowId)
+  assert.equal((await readFolder(dir)).folderId, record.folderId)
   assert.equal((await readFolder(dir)).schemaVersion, 2)
   assert.equal((await readFolder(dir)).details?.kind, undefined)
   assert.equal(await fs.readFile(path.join(dir, 'clip.mp4'), 'utf8'), 'ORIGINAL')
@@ -130,15 +84,13 @@ test('an older folder record is upgraded on read and written in the new format o
 test('folder records v1 -> v2: the combined audio/video kind set by hand is dropped, the rest is kept (R-387)', async () => {
   const old = await v1Folder()
   const before = structuredClone(old)
-  const next = upgradeStored(old) as Record<string, any>
-  assert.deepEqual(old, before, 'the value read is never changed in place')
+  const next = await readRecord<Record<string, any>>(old)
   const { kind: _kind, ...details } = before.details
   assert.deepEqual(next, { ...before, schemaVersion: 2, details })
   assert.deepEqual(next.futureNote, { kept: true }, 'unknown fields stay')
   assert.deepEqual(next.details.futureDetail, [1, 2, 3])
   assert.equal(next.projectOverrides['fixture-project'][0].value, 'Private title')
-  validateFolder(next)
-  assert.deepEqual(upgradeStored(next), next, 'upgrading again changes nothing')
+  assert.deepEqual(await readRecord(next), next, 'upgrading again changes nothing')
   // With the manual choice gone, what the folder holds decides.
   const row = { record: next } as unknown as FolderRow
   const sample = { images: 0, videos: 0, audio: 0, total: 0 }
@@ -148,13 +100,12 @@ test('folder records v1 -> v2: the combined audio/video kind set by hand is drop
   // Every other manual kind, and a record without details, only gets the new version number.
   for (const kind of ['game', 'book', 'general']) {
     const record = { ...before, details: { ...before.details, kind } }
-    assert.deepEqual(upgradeStored(record), { ...record, schemaVersion: 2 })
+    assert.deepEqual(await readRecord(record), { ...record, schemaVersion: 2 })
   }
   const { details: _details, ...bare } = before
-  assert.deepEqual(upgradeStored(bare), { ...bare, schemaVersion: 2 })
-  // A v2 record cannot carry the old kind, and an export holding v1 records imports as v2.
-  assert.throws(() => validateFolder({ ...next, details: { ...next.details, kind: 'media' } }))
-  assert.deepEqual(upgradeStored(migrateRecord(2, structuredClone(before), 'folder')), next)
+  assert.deepEqual(await readRecord(bare), { ...bare, schemaVersion: 2 })
+  // A v2 record cannot carry the old kind.
+  await assert.rejects(readRecord({ ...next, details: { ...next.details, kind: 'media' } }))
 })
 
 test('a scan reads a v1 folder record in the new format without rewriting it', async (t) => {
@@ -178,7 +129,9 @@ test('a scan reads a v1 folder record in the new format without rewriting it', a
 })
 
 test('a folder record from a newer version is read-only: not recreated, restored over or cleaned', async (t) => {
-  const dir = await sandbox(t, 'upgrade-newer')
+  const root = await sandbox(t, 'upgrade-newer')
+  const dir = path.join(root, 'A')
+  await fs.mkdir(dir)
   const inner = path.join(dir, 'Inner')
   await ensureFolder(dir, false)
   await fs.mkdir(inner)
@@ -187,15 +140,23 @@ test('a folder record from a newer version is read-only: not recreated, restored
   await saveFolder(dir, record, record.revision)
   const newer = JSON.stringify({ ...(await raw(folderFile(dir))), schemaVersion: 3, future: 1 })
   await fs.writeFile(folderFile(dir), newer)
-  await assert.rejects(readFolder(dir), NewerFormatError)
-  await assert.rejects(ensureFolder(dir, false), NewerFormatError)
-  await assert.rejects(saveFolder(dir, record, record.revision + 1), NewerFormatError)
-  await assert.rejects(
-    restoreJson(dir, folderFile(dir), validateFolder, () => true),
-    NewerFormatError
+  await assert.rejects(readFolder(dir), isNewerFormat)
+  await assert.rejects(ensureFolder(dir, false), isNewerFormat)
+  await assert.rejects(saveFolder(dir, record, record.revision + 1), isNewerFormat)
+  const lib = new Library(path.join(root, 'local'), undefined, false)
+  await lib.init()
+  const state = await lib.create(root, {
+    name: 'P',
+    scanAll: true,
+    depth: { mode: 'through', level: 2 },
+  })
+  await assert.rejects(lib.restore(state.rows.find((one) => one.path === dir)!.rowId))
+  const tree = await lib.previewFullRemoval(state.projects[0].projectId)
+  assert.ok(tree.paths.length)
+  assert.ok(
+    !tree.paths.some((file) => file.startsWith(dir + path.sep)),
+    'nothing of a newer folder or below it is offered for clean-up'
   )
-  const tree = await managedTree(dir)
-  assert.deepEqual(tree.files, [], 'nothing of a newer folder or below it is offered for clean-up')
   assert.ok(tree.skipped.some((line) => line.includes('含較新版本的資料')))
   assert.equal(await fs.readFile(folderFile(dir), 'utf8'), newer)
 })
@@ -278,7 +239,7 @@ test('projects v1 -> v2: book and content templates become panel layouts, older 
   const v1 = JSON.parse(
     await fs.readFile(path.resolve('tests/fixtures/project-v1.json'), 'utf8')
   ) as Record<string, unknown>
-  const next = upgradeStored(v1) as Project
+  const next = await readRecord<Project>(v1)
   validateProject(next)
   assert.equal(next.schemaVersion, FORMAT_VERSION.project)
   for (const key of [
@@ -311,22 +272,17 @@ test('projects v1 -> v2: book and content templates become panel layouts, older 
   assert.deepEqual(next.cells, v1.cells)
   assert.deepEqual(next.layoutPresets, v1.layoutPresets)
   assert.deepEqual((next as unknown as Record<string, unknown>).futureNote, { kept: true })
-  assert.deepEqual(upgradeStored(next), next)
+  assert.deepEqual(await readRecord(next), next)
 })
 
 // R-437: a project as version 2 wrote it: game covers (one with its own fit) on the card, in a card layout and, album and
 // video info in a right-panel layout (one too narrow for a cover, one whose cover id is already taken), and a banner image.
-test('projects v2 -> v3: game cover, album info and video info become cover images and facts (R-437)', () => {
+test('projects v2 -> v3: game cover, album info and video info become cover images and facts (R-437)', async () => {
   const v2 = JSON.parse(
     readFileSync(path.resolve('tests/fixtures/project-v2.json'), 'utf8')
   ) as Record<string, unknown>
-  const before = structuredClone(v2)
-  // The 2 -> 3 step alone (R-469 changes the facts components again, checked below).
-  const next = {
-    ...UPGRADE_STEPS.project[2]!(structuredClone(v2)),
-    schemaVersion: 3,
-  } as unknown as Project
-  assert.deepEqual(v2, before, 'the value read is never changed in place')
+  // The facts components are changed again by the next step (R-469), checked below.
+  const next = await readRecord<Project>(v2)
   const shape = (cells: Cell[]) =>
     cells.map((c) => [c.cellId, c.kind, c.grid.x, c.grid.w, c.imageCover, c.imageFit])
   assert.deepEqual(shape(next.cells).slice(1), [
@@ -337,36 +293,30 @@ test('projects v2 -> v3: game cover, album info and video info become cover imag
     ['gc', 'image', 0, 6, true, 'blur'],
   ])
   const album = next.panelPresets!.find((p) => p.id === 'album')!.cells
-  assert.deepEqual(shape(album), [
+  assert.deepEqual(shape(album.filter((c) => c.kind === 'image')), [
     ['album-info-cover-2', 'image', 0, 4, true, undefined],
-    ['album-info', 'album-facts', 4, 8, undefined, undefined],
-    ['album-info-cover', 'name', 0, 12, undefined, undefined],
-    ['narrow', 'video-facts', 0, 1, undefined, undefined],
     ['vi-cover', 'image', 0, 4, true, undefined],
-    ['vi', 'video-facts', 4, 8, undefined, undefined],
     ['hero', 'image', 0, 12, undefined, undefined],
   ])
   // R-435's banner choice is untouched, and the rest of the project is kept as it was.
   assert.equal(album.at(-1)!.imageRole, 'hero')
   assert.deepEqual(next.panelPresets!.slice(0, -1), (v2.panelPresets as unknown[]).slice(0, -1))
-  // A v2 project goes on to the current version in one read, and a v1 project the whole way.
-  validateProject(upgradeStored(v2) as Project)
-  const whole = upgradeStored(
+  // A v1 project goes the whole way in one read.
+  validateProject(next)
+  const whole = await readRecord<Project>(
     JSON.parse(readFileSync(path.resolve('tests/fixtures/project-v1.json'), 'utf8'))
-  ) as Project
+  )
   assert.equal(whole.schemaVersion, FORMAT_VERSION.project)
   validateProject(whole)
 })
 
 // R-469: a project as version 3 wrote it: album facts four rows tall, video facts one column wide and two columns wide,
 // and a book card whose second id is already taken.
-test('projects v3 -> v4: album facts, video facts and the book card become small components in their place (R-469)', () => {
+test('projects v3 -> v4: album facts, video facts and the book card become small components in their place (R-469)', async () => {
   const v3 = JSON.parse(
     readFileSync(path.resolve('tests/fixtures/project-v3.json'), 'utf8')
   ) as Record<string, unknown>
-  const before = structuredClone(v3)
-  const next = upgradeStored(v3) as Project
-  assert.deepEqual(v3, before, 'the value read is never changed in place')
+  const next = await readRecord<Project>(v3)
   validateProject(next)
   assert.equal(next.schemaVersion, 4)
   const shape = (cells: Cell[]) =>
@@ -402,10 +352,10 @@ test('projects v3 -> v4: album facts, video facts and the book card become small
   assert.equal(/album-facts|video-facts|book-card/.test(kinds), false)
   assert.deepEqual(next.cells, (v3 as unknown as Project).cells)
   assert.deepEqual(next.layoutPresets, (v3 as unknown as Project).layoutPresets)
-  assert.deepEqual(upgradeStored(next), next, 'upgrading again changes nothing')
+  assert.deepEqual(await readRecord(next), next, 'upgrading again changes nothing')
 })
 
-test('projects v3 -> v4: a list that the split would take past 50 components keeps one per old one; long ids stay valid (R-469)', () => {
+test('projects v3 -> v4: a list that the split would take past 50 components keeps one per old one; long ids stay valid (R-469)', async () => {
   const v3 = JSON.parse(
     readFileSync(path.resolve('tests/fixtures/project-v3.json'), 'utf8')
   ) as Record<string, unknown>
@@ -422,7 +372,7 @@ test('projects v3 -> v4: a list that the split would take past 50 components kee
     })),
   ]
   const full = { ...v3, panelPresets: [{ id: 'full', name: 'Full', cells }] }
-  const next = upgradeStored(full) as Project
+  const next = await readRecord<Project>(full)
   validateProject(next)
   const list = next.panelPresets![0].cells
   assert.equal(list.length, 48)
@@ -431,10 +381,10 @@ test('projects v3 -> v4: a list that the split would take past 50 components kee
     [long, 'albumName', { x: 0, y: 0, w: 12, h: 3 }]
   )
   // Room enough: split, and the new ids are cut to fit.
-  const roomy = upgradeStored({
+  const roomy = await readRecord<Project>({
     ...v3,
     panelPresets: [{ id: 'r', name: 'R', cells: cells.slice(0, 2) }],
-  }) as Project
+  })
   validateProject(roomy)
   const split = roomy.panelPresets![0].cells
   assert.equal(split.length, 6)
@@ -517,7 +467,7 @@ test('an older project record is upgraded on read and written in the new format 
   assert.equal(await fs.readFile(path.join(media, 'clip.mp4'), 'utf8'), 'ORIGINAL')
 })
 
-test('projects v1 -> v2: an edited book template from before R-362 gets the cover component; rules already set win', () => {
+test('projects v1 -> v2: an edited book template from before R-362 gets the cover component; rules already set win', async () => {
   const style = { textColor: '#e4e6e8', backgroundColor: 'transparent' }
   const cell = (cellId: string, grid: Cell['grid']) =>
     ({ cellId, kind: 'field-text', attributeId: 'title', grid, style }) as Cell
@@ -536,7 +486,7 @@ test('projects v1 -> v2: an edited book template from before R-362 gets the cove
     layoutRules: { panel: { types: { music: 'kept' } } },
     folderLayouts: { ignored: 'x' },
   }
-  const next = upgradeStored(base) as Project
+  const next = await readRecord<Project>(base)
   const book = next.panelPresets!.find((p) => p.id === 'panel-book')!
   assert.equal(book.name, '書籍 預設')
   assert.deepEqual(
@@ -554,25 +504,24 @@ test('projects v1 -> v2: an edited book template from before R-362 gets the cove
     panel: { types: { music: 'kept', book: 'panel-book', video: 'panel-media' } },
   })
   assert.equal(next.panelPresets!.find((p) => p.id === 'panel-media')!.name, '音樂／影片 預設')
-  // Grids outside the canvas (left to validation) and a component already named book-cover get no cover.
-  for (const odd of [
-    cell('a', { x: 0, y: -1e308, w: 1, h: 1.7e308 }),
-    { ...cell('book-cover', { x: 0, y: 0, w: 12, h: 1 }), kind: 'name' },
-  ]) {
-    const kept = upgradeStored({ ...base, contentCells: { book: [odd] } }) as Project
-    assert.deepEqual(kept.panelPresets![0].cells, [odd])
-  }
+  // A component already named book-cover gets no cover; one outside the canvas is left to validation.
+  const named = { ...cell('book-cover', { x: 0, y: 0, w: 12, h: 1 }), kind: 'name' }
+  const { attributeId: _field, ...own } = named
+  const kept = await readRecord<Project>({ ...base, contentCells: { book: [own] } })
+  assert.deepEqual(kept.panelPresets![0].cells, [own])
+  const far = cell('a', { x: 0, y: -1e308, w: 1, h: 1.7e308 })
+  await assert.rejects(readRecord({ ...base, contentCells: { book: [far] } }))
   // A book rule naming a template that is gone takes the project's default again.
-  const stale = upgradeStored({
+  const stale = await readRecord<Project>({
     ...base,
     contentCells: undefined,
     bookPresets: [{ id: 'bk', name: 'B', cells: [] }],
     bookPresetId: 'bk',
     layoutRules: { panel: { types: { book: 'gone' } } },
-  }) as Project
+  })
   assert.deepEqual(stale.layoutRules, { panel: { types: { book: 'bk' } } })
   // A cover template already holding its cover (contentCover) is kept as it is.
-  const covered = upgradeStored({ ...base, contentCover: true }) as Project
+  const covered = await readRecord<Project>({ ...base, contentCover: true })
   assert.deepEqual(
     covered.panelPresets![0].cells.map((c) => c.cellId),
     ['a', 'b', 'c']

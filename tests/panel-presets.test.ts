@@ -11,8 +11,8 @@ import {
 } from '../src/shared/layouts'
 import { type Cell, type FolderRow, type Project, validateProject } from '../src/shared/model'
 
-import { withoutField } from '../src/backend/maintenance'
 import { modelProject } from './support/model-fixtures'
+import { withoutField } from './support/records'
 
 // R-409: the right-panel layouts (book templates before), edited with the editor's layout tools.
 const style = { textColor: '#e4e6e8', backgroundColor: 'transparent' }
@@ -133,7 +133,7 @@ test('panel layout lists are checked like card layouts', () => {
   assert.throws(() => validateProject({ ...base, panelPresetId: 'a' }), /清單不存在/)
 })
 
-test('removing a field and changing groups reach panel layouts, so the project still saves', () => {
+test('removing a field and changing groups reach panel layouts, so the project still saves', async () => {
   const field = (cellId: string, attributeId: string, extra: Partial<Cell> = {}) =>
     ({
       cellId,
@@ -172,7 +172,7 @@ test('removing a field and changing groups reach panel layouts, so the project s
   const dissolved = dissolveGroup(project, 'g1')
   validateProject(dissolved)
   assert.ok(dissolved.panelPresets!.every((p) => p.cells.every((c) => !c.groupId)))
-  const removed = withoutField(dissolved, 'b')
+  const removed = await withoutField(dissolved, 'b')
   validateProject(removed)
   assert.ok(removed.panelPresets!.every((p) => p.cells.every((c) => c.attributeId !== 'b')))
   // A group dissolved inside the panel editor settles the card layouts restored on saving.

@@ -1,6 +1,6 @@
 // Backups (R-644): a folder with the settings package, an export of every linked project and backup.json, which is written
-// last, so a folder without it is no backup. The exports themselves are made and read by the backend (library-export.ts)
-// until R-645. The app keeps its backups in <app data>\backups; `root` is the app data folder here.
+// last, so a folder without it is no backup. The exports themselves are made and read by library/export.rs.
+// The app keeps its backups in <app data>\backups; `root` is the app data folder here.
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 

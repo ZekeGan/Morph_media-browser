@@ -2,15 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { cellVisible, ruleText } from '../src/shared/cells'
-import {
-  type Cell,
-  cellsWithoutField,
-  type FolderRow,
-  type Project,
-  validateProject,
-} from '../src/shared/model'
+import { type Cell, type FolderRow, type Project, validateProject } from '../src/shared/model'
 
 import { modelProject } from './support/model-fixtures'
+import { cellsWithoutField } from './support/records'
 
 // Display conditions with several parts, relative dates, and layout text chosen by rules (R-239).
 const style = { textColor: '#ffffff', backgroundColor: 'transparent' }
@@ -121,19 +116,19 @@ test('validation keeps the new condition parts consistent', () => {
   )
 })
 
-test('deleting a field drops the extra conditions and rules that read it', () => {
+test('deleting a field drops the extra conditions and rules that read it', async () => {
   const c = cell({
     condition: { attributeId: 'score', operator: 'gt', value: 4 },
     moreConditions: [{ attributeId: 'note', operator: 'set' }],
     conditionMode: 'any',
     textRules: [{ when: { attributeId: 'note', operator: 'set' }, text: 'Has note' }],
   })
-  const [kept] = cellsWithoutField([c], 'note')
+  const [kept] = await cellsWithoutField([c], 'note')
   assert.equal(kept.moreConditions, undefined)
   assert.equal(kept.conditionMode, undefined)
   assert.equal(kept.textRules, undefined)
   assert.equal(
-    cellsWithoutField([c], 'score').length,
+    (await cellsWithoutField([c], 'score')).length,
     0,
     'the main condition still removes the cell'
   )

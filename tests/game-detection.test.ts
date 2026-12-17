@@ -11,9 +11,10 @@ import { chapterNumbered, countFile, emptySample, pageNumbered } from '../src/sh
 import { DATA_DIR } from '../src/shared/model'
 
 import { ensureFolder, exists, folderFile, readFolder, saveFolder } from '../src/backend/files'
-import { detectGame, scanFolder } from '../src/backend/game-detection'
+import { detectGame } from '../src/backend/game-detection'
 import { Library } from '../src/backend/library'
 import { mediaTypes } from '../src/backend/media-files'
+import { scanFolder } from './support/records'
 import { testBase } from './support/test-base'
 
 const input = {
@@ -1264,8 +1265,7 @@ test('R-641: the scan counts files as the window does, and names that end in a d
   wanted.chapters = chapterNumbered(
     names.filter((name) => path.extname(name).toLowerCase() === '.md')
   )
-  const look = { detect: true, sources: false, list: true }
-  const { inside } = await scanFolder(counted, look)
+  const inside = await scanFolder(counted)
   assert.deepEqual(inside, { folders: ['Inner'], links: ['Link'], contents: wanted })
 
   // Windows drops the dot from an ordinary path, so these two would be read as one.
@@ -1273,7 +1273,7 @@ test('R-641: the scan counts files as the window does, and names that end in a d
   const dotted = path.join(media, 'Same.')
   await files(plain, ['one.jpg'])
   await fs.mkdir(dotted)
-  assert.equal((await scanFolder(plain, look)).inside!.contents.total, 1)
-  assert.equal((await scanFolder(dotted, look)).inside!.contents.total, 0)
+  assert.equal((await scanFolder(plain)).contents.total, 1)
+  assert.equal((await scanFolder(dotted)).contents.total, 0)
   await fs.rmdir(dotted)
 })

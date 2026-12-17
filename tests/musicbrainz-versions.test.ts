@@ -3,11 +3,10 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { validateFolder } from '../src/shared/model'
-
 import { readFolder } from '../src/backend/files'
 import { tinyPng } from './support/archive-fixture'
 import { metadata, setNetwork } from './support/network'
+import { readRecord } from './support/records'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 // R-449: a MusicBrainz album (release-group) lists its versions (releases), picks the one whose track count matches
@@ -228,7 +227,7 @@ test('importing keeps the version cover, the album cover or both, as ticked', as
     'musicbrainz-album-cover.png',
     'musicbrainz-cover.png',
   ])
-  validateFolder(record)
+  await readRecord(record)
   const date = record.attributes.find((a) => a.attributeId === 'musicbrainz-edition_date')
   assert.equal(date?.type, 'date', 'the version date is stored as a date')
   assert.equal(date?.value, '2004-03-04')

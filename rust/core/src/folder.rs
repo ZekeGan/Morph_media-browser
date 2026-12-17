@@ -61,6 +61,18 @@ pub fn within(folder: &Path, path: &Path) -> bool {
     path.strip_prefix(&folder).is_some_and(|rest| rest.is_empty() || rest.starts_with('\\'))
 }
 
+/// The path from a folder to something inside it; None when it is not inside.
+pub fn below(folder: &Path, path: &Path) -> Option<PathBuf> {
+    let mut parts = path.components();
+    let same = |part: Component| parts.next().is_some_and(|other| key(part.as_ref()) == key(other.as_ref()));
+    folder.components().all(same).then(|| parts.as_path().to_path_buf())
+}
+
+/// The same with the separator the records use.
+pub fn relative(folder: &Path, path: &Path) -> String {
+    below(folder, path).unwrap_or_else(|| path.to_path_buf()).to_string_lossy().replace('\\', "/")
+}
+
 /// There is no such file or folder. Windows' own codes: a share that dropped is also ErrorKind::NotFound, but says nothing
 /// about what is there.
 pub fn gone(error: &std::io::Error) -> bool {
@@ -94,6 +106,11 @@ pub fn safe_path(root: &Path, below: &Path) -> Result<(), Failure> {
         }
     }
     Ok(())
+}
+
+/// The same for the whole path of something inside the root.
+pub fn check(root: &Path, path: &Path) -> Result<(), Failure> {
+    safe_path(root, &below(root, path).ok_or("路徑超出受管範圍")?)
 }
 
 fn entry(found: std::fs::DirEntry) -> std::io::Result<Entry> {

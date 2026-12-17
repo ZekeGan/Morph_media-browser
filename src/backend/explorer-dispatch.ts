@@ -37,7 +37,14 @@ import { epubIndex, openArchive } from './archive'
 import * as embeddedFns from './embedded-subtitles'
 import { type Explorer, SUBTITLE_EXTENSIONS } from './explorer'
 import * as streamFns from './explorer-stream'
-import { migrateMetaDir, readFolder, resolveMetaDir, safePath, saveFolder } from './files'
+import {
+  dropAdded,
+  migrateMetaDir,
+  readFolder,
+  resolveMetaDir,
+  safePath,
+  saveFolder,
+} from './files'
 import { detectGame } from './game-detection'
 import {
   bundledSuggestions,
@@ -149,7 +156,7 @@ export async function dispatchRequest(
       await ex.desktop.external(req.url)
       return {}
     case 'search':
-      await ex.index.sync(ex.library.snapshot())
+      await ex.index.sync(ex.library)
       return {
         search: await ex.index.search(
           req.query,
@@ -160,7 +167,7 @@ export async function dispatchRequest(
         ),
       }
     case 'rebuildIndex':
-      await ex.index.sync(ex.library.snapshot(), true)
+      await ex.index.sync(ex.library, true)
       return { notice: { level: 'success', message: '索引已依資料夾資訊重建' } }
     case 'content':
       return { content: await ex.content(req.rowId, req.limit, req.cursor, req.sort) }
@@ -274,7 +281,7 @@ export async function dispatchRequest(
       }
       for (const item of req.rows) await ex.library.refreshRecord(item.rowId).catch(() => {})
       const snapshot = ex.library.snapshot()
-      ex.keepIndexed(snapshot)
+      ex.keepIndexed()
       return {
         snapshot,
         notice: completionNotice(
@@ -353,7 +360,7 @@ export async function dispatchRequest(
         }
       }
       const snapshot = ex.library.snapshot()
-      ex.keepIndexed(snapshot)
+      ex.keepIndexed()
       return {
         snapshot,
         notice: completionNotice(
@@ -1043,7 +1050,7 @@ export async function dispatchRequest(
         try {
           await saveFolder(row.path, r, r.revision, { hide: ex.library.hide })
         } catch (e) {
-          await fs.unlink(target)
+          await dropAdded([target], e)
           throw e
         }
         portable = true

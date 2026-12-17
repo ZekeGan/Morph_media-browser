@@ -20,12 +20,23 @@ type Message = {
   error?: string
   // The computer said no (a locked file, a busy disk), not the file's content.
   system?: boolean
+  // There is no such file or folder.
+  gone?: boolean
   event?: never
 }
 
 // Like any system error it carries a code, so nothing keeps it as what a file says.
 const closed = (): NodeJS.ErrnoException =>
-  Object.assign(new Error('視窗已關閉'), { code: 'EHOST' })
+  Object.assign(new Error('視窗已關閉'), { code: 'EHOST', unanswered: true })
+
+// Whether a request may have been carried out all the same: the host went away before it answered.
+export const unanswered = (error: unknown) =>
+  (error as { unanswered?: boolean } | undefined)?.unanswered === true
+
+export function coreError({ error, system, gone }: Pick<Message, 'error' | 'system' | 'gone'>) {
+  const code = gone ? 'ENOENT' : system ? 'EHOST' : undefined
+  return Object.assign(new Error(error ?? ''), code ? { code } : {})
+}
 
 export class HostLine {
   private waiting = new Map<string, Waiting>()
@@ -117,9 +128,7 @@ export class HostLine {
       const both = bytes && message.value !== undefined
       return waiting.resolve(both ? { value: message.value, bytes } : (bytes ?? message.value))
     }
-    const error: NodeJS.ErrnoException = new Error(message.error ?? '')
-    if (message.system) error.code = 'EHOST'
-    waiting.reject(error)
+    waiting.reject(coreError(message))
   }
 }
 

@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import type { Cell, Project } from '../src/shared/model'
 
-import { folderFile, projectFile, readFolder, readJson } from '../src/backend/files'
+import { folderFile, projectFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import {
   closeApp,
@@ -14,6 +14,7 @@ import {
   resizeApp,
   zoomApp,
 } from './support/app'
+import { readJson } from './support/records'
 import { testBase } from './support/test-base'
 
 const base = testBase

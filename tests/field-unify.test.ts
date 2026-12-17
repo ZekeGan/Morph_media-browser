@@ -3,23 +3,24 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { textAsDate, unifyTarget } from '../src/shared/unifyDates'
-
 import { folderFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
+import { rule } from './support/records'
 import { testBase } from './support/test-base'
 
-test('R-364: text is read as the field date type; only text next to one date type is unified', () => {
-  assert.equal(textAsDate('2026-07-20T00:38:17', 'datetime'), '2026-07-20T00:38:17')
-  assert.equal(textAsDate('2024-05-06', 'datetime'), undefined)
-  assert.equal(textAsDate('2025-03-14T16:46:03', 'date'), '2025-03-14')
-  assert.equal(textAsDate('2024/5/6', 'date'), '2024-05-06')
-  assert.equal(textAsDate('soon', 'date'), undefined)
-  assert.equal(unifyTarget(['string', 'datetime', 'datetime']), 'datetime')
-  assert.equal(unifyTarget(['string', 'date']), 'date')
-  assert.equal(unifyTarget(['datetime']), undefined)
-  assert.equal(unifyTarget(['string', 'date', 'datetime']), undefined)
-  assert.equal(unifyTarget(['string', 'number']), undefined)
+test('R-364: text is read as the field date type; only text next to one date type is unified', async () => {
+  const textAsDate = (text: string, to: string) => rule('textAsDate', text, to)
+  const unifyTarget = (types: string[]) => rule('unifyTarget', types)
+  assert.equal(await textAsDate('2026-07-20T00:38:17', 'datetime'), '2026-07-20T00:38:17')
+  assert.equal(await textAsDate('2024-05-06', 'datetime'), null)
+  assert.equal(await textAsDate('2025-03-14T16:46:03', 'date'), '2025-03-14')
+  assert.equal(await textAsDate('2024/5/6', 'date'), '2024-05-06')
+  assert.equal(await textAsDate('soon', 'date'), null)
+  assert.equal(await unifyTarget(['string', 'datetime', 'datetime']), 'datetime')
+  assert.equal(await unifyTarget(['string', 'date']), 'date')
+  assert.equal(await unifyTarget(['datetime']), null)
+  assert.equal(await unifyTarget(['string', 'date', 'datetime']), null)
+  assert.equal(await unifyTarget(['string', 'number']), null)
 })
 
 test('R-364: a field kept as text in some folders and as a date in others is unified after a preview', async (t) => {

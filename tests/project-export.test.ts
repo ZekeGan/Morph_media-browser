@@ -4,11 +4,11 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { DATA_DIR } from '../src/shared/model'
-import { migrateRecord } from '../src/shared/project-export'
-import { NewerFormatError } from '../src/shared/upgrade'
+import { isNewerFormat } from '../src/shared/upgrade'
 
 import { ensureFolder, exists, folderFile, readFolder, saveFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
+import { rule } from './support/records'
 import { testBase } from './support/test-base'
 
 const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(64, 7)])
@@ -200,7 +200,7 @@ test('export refuses a destination inside the project; import warns when the pro
   assert.match(preview.blocker ?? '', /仍連結在另一個位置/)
 })
 
-test('an export from before folder types is upgraded: categories dropped, templates keyed by kind', () => {
+test('an export from before folder types is upgraded: categories dropped, templates keyed by kind', async () => {
   const old = {
     name: 'Old',
     mediaCategory: 'media',
@@ -212,15 +212,14 @@ test('an export from before folder types is upgraded: categories dropped, templa
       game: [],
     },
   }
-  const next = migrateRecord(1, structuredClone(old), 'project') as Record<string, any>
+  const next = await rule<Record<string, any>>('package', old, 'project')
   assert.equal('mediaCategory' in next, false)
   assert.equal('mediaSourceCategory' in next, false)
   assert.deepEqual(Object.keys(next.contentCells).sort(), ['book', 'game', 'media'])
   assert.equal(next.contentCells.media[0].cellId, 'c')
   assert.equal(next.contentCells.book[0].cellId, 'a')
   const folder = { folderId: 'f' }
-  assert.deepEqual(migrateRecord(1, folder, 'folder'), folder)
-  assert.equal(migrateRecord(2, old, 'project'), old)
+  assert.deepEqual(await rule('package', folder, 'folder'), folder)
 })
 
 test('import never overwrites a project record a newer version wrote, even with overwrite', async (t) => {
@@ -242,7 +241,7 @@ test('import never overwrites a project record a newer version wrote, even with 
   const newer = JSON.stringify({ ...exported, schemaVersion: 5, rootFolderId: rootRecord.folderId })
   await fs.writeFile(localFile, newer)
   const preview = await dst.lib.previewProjectImport(dir, dst.media)
-  await assert.rejects(dst.lib.applyProjectImport(preview.token, true), NewerFormatError)
+  await assert.rejects(dst.lib.applyProjectImport(preview.token, true), isNewerFormat)
   assert.equal(await fs.readFile(localFile, 'utf8'), newer)
   assert.equal(await exists(localFile + '.bak'), false)
 })

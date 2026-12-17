@@ -16,6 +16,7 @@ mod hidden;
 pub mod host;
 mod json;
 mod keys;
+pub mod library;
 mod mkv;
 mod mkv_tracks;
 mod packed;

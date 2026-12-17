@@ -22,6 +22,19 @@ pub fn by_name(name: &str) -> Option<&'static str> {
     })
 }
 
+/// The extension a picture of a type is saved with.
+pub fn ending(kind: &str) -> &'static str {
+    match kind {
+        "image/png" => "png",
+        "image/jpeg" => "jpg",
+        "image/gif" => "gif",
+        "image/webp" => "webp",
+        "image/bmp" => "bmp",
+        "image/avif" => "avif",
+        _ => "ico",
+    }
+}
+
 pub fn by_content(bytes: &[u8]) -> Option<&'static str> {
     let has = |at: usize, text: &[u8]| bytes.get(at..).is_some_and(|rest| rest.starts_with(text));
     let brands = bytes.get(8..bytes.len().min(40)).unwrap_or_default();

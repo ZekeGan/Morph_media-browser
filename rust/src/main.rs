@@ -479,6 +479,12 @@ fn main() {
             if let tauri::RunEvent::Exit = event {
                 let sidecar = app.state::<Sidecar>();
                 sidecar.ending.store(true, Ordering::SeqCst);
+                // A second start from here on is told that the data is in use, instead of waiting for this window.
+                #[cfg(desktop)]
+                tauri_plugin_single_instance::destroy(app);
+                // The records are written in this very program. The sidecar lives until that is done: it keeps the data
+                // locked, so that no other M:orph starts in between.
+                morph_core::library::finish(Duration::from_secs(60));
                 let child = sidecar.child.lock().unwrap().take();
                 if let Some(mut child) = child {
                     // Closing stdin ends the sidecar once its writes are done. One that needs longer is left to finish

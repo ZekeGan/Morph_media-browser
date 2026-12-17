@@ -455,6 +455,7 @@
         "src/shared/search*",
         "src/backend/search-index*",
         "rust/core/src/search*",
+        "rust/core/src/library/index.rs",
         "rust/core/src/query*"
       ],
       "ui": [
@@ -507,7 +508,7 @@
       ],
       "code": [
         "src/backend/game-detection*",
-        "src/backend/library-scan*",
+        "rust/core/src/library/scan.rs",
         "rust/core/src/game.rs",
         "rust/core/src/scan*",
         "rust/core/src/file_names*",
@@ -639,11 +640,10 @@
       ],
       "code": [
         "src/backend/library.ts",
-        "src/backend/library-cleanup*",
         "src/backend/files*",
+        "rust/core/src/library/*",
         "rust/core/src/folder*",
         "rust/core/src/records/*",
-        "src/backend/maintenance*",
         "src/shared/model*",
         "src/ui/storage/ProblemsDialog*"
       ],
@@ -656,8 +656,7 @@
         "library.test.ts",
         "maintenance.test.ts",
         "model.test.ts",
-        "record-rules.test.ts",
-        "remove-dir.test.ts"
+        "record-rules.test.ts"
       ]
     },
     {
@@ -692,7 +691,7 @@
         "src/backend/backup*",
         "rust/core/src/backup*",
         "rust/core/src/settings/package.rs",
-        "src/backend/library-export*",
+        "rust/core/src/library/export.rs",
         "src/shared/backup*",
         "src/shared/project-export*",
         "src/ui/settings/ApplicationSettings*"
@@ -716,11 +715,9 @@
       ],
       "code": [
         "src/ui/settings/ProjectSettings*",
-        "src/backend/library-removal*",
-        "src/backend/library-field-maintenance*",
-        "src/backend/library-field-removal*",
-        "src/backend/library-field-unify*",
-        "src/shared/unifyDates*"
+        "rust/core/src/library/cleanup.rs",
+        "rust/core/src/library/fields.rs",
+        "rust/core/src/library/removal.rs"
       ],
       "ui": [
         "decided-ui",

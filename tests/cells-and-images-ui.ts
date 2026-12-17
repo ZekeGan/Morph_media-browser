@@ -7,14 +7,7 @@ import { crc32, deflateSync } from 'node:zlib'
 
 import { type Cell, DATA_DIR, type Project } from '../src/shared/model'
 
-import {
-  ensureFolder,
-  folderFile,
-  projectFile,
-  readFolder,
-  readJson,
-  saveFolder,
-} from '../src/backend/files'
+import { ensureFolder, folderFile, projectFile, readFolder, saveFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import {
   closeApp,
@@ -24,6 +17,7 @@ import {
   removeTestRoot,
   reportFailure,
 } from './support/app'
+import { readJson } from './support/records'
 import { testBase } from './support/test-base'
 
 function solidPng(width: number, height: number) {

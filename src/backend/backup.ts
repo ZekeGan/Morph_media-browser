@@ -1,6 +1,6 @@
 // Backup and restore: one folder with the settings package and an export of every linked project. Rust makes, lists, copies
 // and deletes the folders and reads their list (rust/core/src/backup.rs, R-644); the projects in them are exported and
-// imported here by the library (preview, checksums, rollback) until R-645.
+// imported by the library (rust/core/src/library/export.rs: preview, checksums, rollback).
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'

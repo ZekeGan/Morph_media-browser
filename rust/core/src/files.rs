@@ -1,7 +1,5 @@
-// Writing the app's own files: settings, keys and backups (R-644). A file is replaced whole or not at all: the new one is
-// written beside it and renamed. The records of the collection are still written by src/backend/files.ts, by the same
-// rules, until the work around them is Rust too (R-645): when the window is ended by force, the backend finishes or
-// undoes a change of many records, and it could not if its writes went through here.
+// Writing files: the app's own (settings, keys, backups; R-644) and the records of the collection (R-645). A file is
+// replaced whole or not at all: the new one is written beside it and renamed.
 use std::io::Write;
 use std::path::Path;
 
@@ -73,6 +71,13 @@ fn swap(file: &Path, bytes: &[u8], kept: Option<&[u8]>) -> Result<(), Failure> {
     placed
 }
 
+/// JSON as it is written. What could not be read again must never take the place of what can.
+pub fn text(value: &Value) -> Result<String, Failure> {
+    let text = json::pretty(value);
+    json::parse(&text).map_err(|error| error.to_string())?;
+    Ok(text)
+}
+
 /// Replaces a JSON file and keeps the one before it as <file>.bak. `revision`: the one the file must still have.
 pub fn save(file: &Path, value: &Value, revision: Option<f64>) -> Result<(), Failure> {
     let old = read(file)?;
@@ -85,7 +90,7 @@ pub fn save(file: &Path, value: &Value, revision: Option<f64>) -> Result<(), Fai
             return Err("版本衝突：資料已在別處改變，你還沒保存的修改保留，請重新載入後比較".into());
         }
     }
-    swap(file, json::pretty(value).as_bytes(), old.as_deref())
+    swap(file, text(value)?.as_bytes(), old.as_deref())
 }
 
 /// Replaces a file of another program, without a copy beside it.

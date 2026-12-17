@@ -1,14 +1,13 @@
 // The collection's portable records: what a folder's and a project's file may hold, how an older one is brought up to date,
-// and what removing a field changes in them (C-155, R-645). Nothing here reads or writes a file. The window needs the same
-// rules while something is edited, so src/shared has them too: modelValidation.ts, upgrade.ts, cellLists.ts,
-// fieldGroups.ts, fields.ts, unifyDates.ts, query.ts and project-export.ts. tests/record-rules.test.ts asks both and
-// compares.
+// and what removing a field changes in them (C-155, R-645). Nothing here reads or writes a file. The window needs some
+// of the rules while something is edited, so src/shared has them too: modelValidation.ts (projects and folder details),
+// cellLists.ts, fieldGroups.ts, fields.ts and query.ts. tests/record-rules.test.ts asks both and compares.
 //
 // Records are kept as the JSON they came as: what this version does not know is written back unchanged.
-mod cells;
-mod check;
-mod export;
-mod fields;
+pub mod cells;
+pub mod check;
+pub mod export;
+pub mod fields;
 mod groups;
 pub mod upgrade;
 
@@ -18,14 +17,14 @@ use crate::host::Failure;
 use crate::json;
 use crate::query::{self, Field};
 
-type Object = Map<String, Value>;
+pub type Object = Map<String, Value>;
 
-fn array(value: &Value) -> &[Value] {
+pub fn array(value: &Value) -> &[Value] {
     value.as_array().map_or(&[], Vec::as_slice)
 }
 
 // What JavaScript counts as something in `if (value)`.
-fn truthy(value: &Value) -> bool {
+pub fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,
         Value::Bool(yes) => *yes,
@@ -54,7 +53,7 @@ fn searches(search: &Value, field: &str) -> bool {
 }
 
 /// A project without one of its fields, wherever it was used.
-fn without_field(project: &mut Object, field: &str) {
+pub fn without_field(project: &mut Object, field: &str) {
     groups::without_field(project, field);
     cells::change(project, |cells| cells::without_field(cells, field));
     if let Some(bindings) = project.get_mut("fieldBindings").and_then(Value::as_array_mut) {
@@ -66,7 +65,7 @@ fn without_field(project: &mut Object, field: &str) {
 }
 
 /// Group components were removed; a project saved while they existed loads without them and what they held.
-fn without_group_cells(value: &mut Value) {
+pub fn without_group_cells(value: &mut Value) {
     match value {
         Value::Array(list) => {
             list.retain(|item| item.get("kind").is_none_or(|kind| kind != "group"));

@@ -8,7 +8,7 @@ import { type Attribute, DATA_DIR, validateDetails } from '../shared/model'
 import { type MetadataSourceId, sourceFamily, sourceForUrl } from '../shared/sources'
 
 import type { Explorer } from './explorer'
-import { migrateMetaDir, safePath, saveFolder } from './files'
+import { dropAdded, migrateMetaDir, safePath, saveFolder } from './files'
 import { fetchImageUrl, metadata, sourceImageName } from './sources'
 
 // Imported dates are stored as dates (R-240): the gallery's posting time with its time, release dates as the day
@@ -112,7 +112,7 @@ export async function applyImageUrl(
   try {
     await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
   } catch (e) {
-    await fs.unlink(target).catch(() => {})
+    await dropAdded([target], e)
     throw e
   }
   ex.imagePreviews.delete(req.token)
@@ -238,7 +238,7 @@ export async function applyMetadata(
     }
     await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
   } catch (e) {
-    for (const file of added) await fs.unlink(file).catch(() => {})
+    await dropAdded(added, e)
     throw e
   }
   item.images = undefined

@@ -1,5 +1,5 @@
 // A project export is a folder: manifest.json and files/<path below the project's root> with the project's records and
-// pictures, and no media (src/shared/project-export.ts).
+// pictures, and no media.
 use std::collections::HashSet;
 
 use serde_json::{Map, Value};

@@ -3,10 +3,11 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { DATA_DIR, validateFolder } from '../src/shared/model'
+import { DATA_DIR } from '../src/shared/model'
 
 import { readFolder } from '../src/backend/files'
 import { metadata, setNetwork } from './support/network'
+import { readRecord } from './support/records'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 // R-422: the picture lists of VNDB, Steam and SteamGridDB are downloaded for the preview and imported by position.
@@ -166,7 +167,7 @@ test('R-422: importing stores only the checked pictures with their roles; forged
     ],
     'only the checked ones, with their roles'
   )
-  validateFolder(record)
+  await readRecord(record)
   for (const asset of record.assets) {
     assert.ok(await fs.stat(path.join(media, DATA_DIR, asset.relativePath)))
   }
@@ -193,9 +194,9 @@ test('R-422: importing stores only the checked pictures with their roles; forged
   assert.equal((await readFolder(media)).assets.length, 3)
 })
 
-test('R-422: a bad role in a stored asset is refused', () => {
-  assert.throws(() =>
-    validateFolder({
+test('R-422: a bad role in a stored asset is refused', async () => {
+  await assert.rejects(
+    readRecord({
       kind: 'media-viewer.folder',
       schemaVersion: 2,
       folderId: 'f',

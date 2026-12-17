@@ -1,15 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import {
-  validateDetails,
-  validateFolder,
-  validateProject,
-  withoutGroupCells,
-} from '../src/shared/model'
-import { NewerFormatError } from '../src/shared/upgrade'
+import { type Project, validateDetails, validateProject } from '../src/shared/model'
+import { isNewerFormat, NewerFormatError } from '../src/shared/upgrade'
 
 import { modelDetails, modelFolder, modelProject } from './support/model-fixtures'
+import { readRecord, rule } from './support/records'
 
 const reject = (check: (value: unknown) => void, value: unknown, message: string) => {
   assert.throws(
@@ -20,17 +16,13 @@ const reject = (check: (value: unknown) => void, value: unknown, message: string
 
 test('portable validation accepts representative records without changing values or schema', () => {
   for (const [check, value] of [
-    [validateFolder, modelFolder()],
     [validateProject, modelProject()],
     [validateDetails, modelDetails()],
   ] as const) {
     const before = structuredClone(value)
     check(value)
     assert.deepEqual(value, before)
-    assert.equal(
-      value.schemaVersion,
-      check === validateDetails ? 1 : check === validateProject ? 4 : 2
-    )
+    assert.equal(value.schemaVersion, check === validateDetails ? 1 : 4)
     // Data a newer version wrote is reported as such, never as damaged.
     assert.throws(
       () => check({ ...value, schemaVersion: value.schemaVersion + 1 }),
@@ -39,26 +31,22 @@ test('portable validation accepts representative records without changing values
     reject(
       check,
       { ...value, schemaVersion: 0 },
-      check === validateFolder
-        ? '記錄損壞、版本不支援或不屬於本程式；原檔保留'
-        : check === validateProject
-          ? '專案設定不合法或版本不支援'
-          : '內容設定不合法'
+      check === validateProject ? '專案設定不合法或版本不支援' : '內容設定不合法'
     )
   }
 })
 
-test('folder identity, duplicate attributes and portable asset paths reject invalid input', () => {
+test('folder identity, duplicate attributes and portable asset paths reject invalid input', async () => {
   const message = '記錄損壞、版本不支援或不屬於本程式；原檔保留'
+  const refused = (value: unknown) => assert.rejects(readRecord(value), { message })
+  assert.deepEqual(await readRecord(modelFolder()), modelFolder())
+  await refused({ ...modelFolder(), schemaVersion: 0 })
+  await assert.rejects(readRecord({ ...modelFolder(), schemaVersion: 3 }), isNewerFormat)
   for (const folderId of ['', '__proto__', 'constructor', 'prototype', 'a'.repeat(101)]) {
-    reject(validateFolder, { ...modelFolder(), folderId }, message)
+    await refused({ ...modelFolder(), folderId })
   }
   const folder = modelFolder()
-  reject(
-    validateFolder,
-    { ...folder, attributes: [folder.attributes[0], folder.attributes[0]] },
-    message
-  )
+  await refused({ ...folder, attributes: [folder.attributes[0], folder.attributes[0]] })
   for (const relativePath of [
     '../cover.png',
     '/assets/cover.png',
@@ -66,12 +54,10 @@ test('folder identity, duplicate attributes and portable asset paths reject inva
     'assets\\cover.png',
     'assets/cover.exe',
   ]) {
-    reject(validateFolder, { ...folder, assets: [{ ...folder.assets[0], relativePath }] }, message)
+    await refused({ ...folder, assets: [{ ...folder.assets[0], relativePath }] })
   }
-  assert.doesNotThrow(() =>
-    validateFolder({ ...folder, projectOverrides: { another: folder.attributes } })
-  )
-  reject(validateFolder, { ...folder, projectOverrides: JSON.parse('{"__proto__":[]}') }, message)
+  await readRecord({ ...folder, projectOverrides: { another: folder.attributes } })
+  await refused({ ...folder, projectOverrides: JSON.parse('{"__proto__":[]}') })
 })
 
 test('CELL bounds, required field bindings, aliases and overlap keep distinct failures', () => {
@@ -260,7 +246,7 @@ test('image fit is limited to image cells and valid values', () => {
   )
 })
 
-test('group cells were removed: they are invalid, and older saved projects load without them', () => {
+test('group cells were removed: they are invalid, and older saved projects load without them', async () => {
   const style = { textColor: '#e4e6e8', backgroundColor: 'transparent' }
   const old = modelProject()
   old.cells.push({
@@ -273,7 +259,7 @@ test('group cells were removed: they are invalid, and older saved projects load 
     ],
   } as never)
   reject(validateProject, old, '專案設定不合法或版本不支援')
-  const loaded = withoutGroupCells(old)
+  const loaded = await rule<Project>('withoutGroupCells', old)
   assert.doesNotThrow(() => validateProject(loaded))
   assert.equal(
     loaded.cells.some((c) => c.cellId === 'group-1' || c.cellId === 'a'),

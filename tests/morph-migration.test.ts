@@ -7,13 +7,6 @@ import { test } from 'node:test'
 
 import { plainMessage } from '../src/shared/message'
 import { DATA_DIR, LEGACY_DATA_DIR } from '../src/shared/model'
-import {
-  checkManifest,
-  EXPORT_KIND,
-  EXPORT_VERSION,
-  exportPathRole,
-  normalizeExportPath,
-} from '../src/shared/project-export'
 import { FORMAT_VERSION } from '../src/shared/upgrade'
 
 import { createBackup, previewBackup } from '../src/backend/backup'
@@ -30,8 +23,8 @@ import {
 } from '../src/backend/files'
 import { hiddenFileNames } from '../src/backend/hidden'
 import { Library } from '../src/backend/library'
-import { managedTree } from '../src/backend/maintenance'
 import { WorkspaceStore } from '../src/backend/workspace'
+import { rule } from './support/records'
 
 const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -197,7 +190,7 @@ test('R-587: legacy .media-viewer reads without writing and atomically migrates 
   assert.equal(await exists(path.join(folderA, LEGACY_DATA_DIR)), true)
   assert.equal(await exists(path.join(folderA, DATA_DIR)), false)
 
-  // Reopen: read-only operations (init, scan, projectsAt, asset, explorer.content, managedTree) MUST NOT rename.
+  // Reopen: read-only operations (init, scan, projectsAt, asset, explorer.content, previews) MUST NOT rename.
   const lib = new Library(local, undefined, false)
   await lib.init()
   const snap = lib.snapshot()
@@ -298,10 +291,10 @@ test('R-587: conflict (both .morph and .media-viewer), newer format, symlink and
     'OLD'
   )
 
-  // managedTree skips legacy .media-viewer when .morph exists and never treats it as a media subfolder.
-  const tree = await managedTree(media)
+  // A full removal skips legacy .media-viewer when .morph exists and never treats it as a media subfolder.
+  const tree = await lib.previewFullRemoval(snap.projects[0].projectId)
   assert.ok(tree.skipped.some((s) => plainMessage(s).includes(path.join(both, LEGACY_DATA_DIR))))
-  assert.ok(!tree.files.some((f) => f.path.includes(path.join(both, LEGACY_DATA_DIR))))
+  assert.ok(!tree.paths.some((file) => file.includes(path.join(both, LEGACY_DATA_DIR))))
 
   // Newer format in legacy .media-viewer stays untouched.
   assert.equal(await exists(path.join(newer, LEGACY_DATA_DIR)), true)
@@ -399,8 +392,9 @@ test('R-587: cleanup, field maintenance, export and old .media-viewer backup imp
     manifest.files.map(async (entry: { path: string; sha256: string; size: number }) => {
       const legacyRel = entry.path.replace(/(^|\/)\.morph\//, `$1${LEGACY_DATA_DIR}/`)
       const fileBytes = await fs.readFile(path.join(legacyBundle, 'files', ...legacyRel.split('/')))
-      assert.equal(exportPathRole(legacyRel) !== undefined, true)
-      assert.equal(normalizeExportPath(legacyRel), entry.path)
+      const [role, normal] = await rule<[string | null, string]>('path', legacyRel)
+      assert.ok(role)
+      assert.equal(normal, entry.path)
       return {
         path: legacyRel,
         sha256: createHash('sha256').update(fileBytes).digest('hex'),
@@ -529,37 +523,41 @@ test('R-587 review regressions: non-retiring removeProject, concurrent userData,
     assert.ok(projFiles.some((f) => f.startsWith(`${proj.projectId}.json.removed-`)))
   }
 
-  // #3: checkManifest rejects manifests listing equivalent .morph and .media-viewer paths.
-  assert.throws(
-    () =>
-      checkManifest({
-        kind: EXPORT_KIND,
-        schemaVersion: EXPORT_VERSION,
-        exportedAt: new Date().toISOString(),
-        appVersion: '0.42.2-beta',
-        projectId: 'p1',
-        projectName: 'P1',
-        files: [
-          { path: '.morph/folder.json', sha256: 'a'.repeat(64), size: 10 },
-          { path: '.media-viewer/folder.json', sha256: 'b'.repeat(64), size: 10 },
-        ],
-      }),
+  // #3: an export is refused when its list holds equivalent .morph and .media-viewer paths.
+  await assert.rejects(
+    rule('manifest', {
+      kind: 'media-viewer.project-export',
+      schemaVersion: 2,
+      exportedAt: new Date().toISOString(),
+      appVersion: '0.42.2-beta',
+      projectId: 'p1',
+      projectName: 'P1',
+      files: [
+        { path: '.morph/folder.json', sha256: 'a'.repeat(64), size: 10 },
+        { path: '.media-viewer/folder.json', sha256: 'b'.repeat(64), size: 10 },
+      ],
+    }),
     /重複項目/
   )
 
-  // #4: managedTree does NOT fall through to .media-viewer when .morph is a symlink/file.
+  // #4: a full removal does NOT fall through to .media-viewer when .morph is a symlink/file.
   {
-    const dir = path.join(root, 'SymlinkPrimary')
+    const parent = path.join(root, 'SymlinkParent')
+    const dir = path.join(parent, 'SymlinkPrimary')
     const decoy = path.join(root, 'SymlinkDecoy')
-    await fs.mkdir(dir)
+    await fs.mkdir(dir, { recursive: true })
     await fs.mkdir(decoy)
     const lib = new Library(path.join(root, 'sym-local'), undefined, false)
     await lib.init()
-    await lib.create(dir, { name: 'Sym', depth: { mode: 'through', level: 1 } })
+    const { projects } = await lib.create(parent, {
+      name: 'Sym',
+      depth: { mode: 'through', level: 2 },
+    })
     await downgradeToLegacyMeta(dir)
     await fs.symlink(decoy, path.join(dir, DATA_DIR), 'junction')
-    const tree = await managedTree(dir)
-    assert.equal(tree.files.length, 0)
+    const tree = await lib.previewFullRemoval(projects[0].projectId)
+    assert.ok(tree.paths.length)
+    assert.ok(!tree.paths.some((file) => file.startsWith(dir)))
     assert.ok(tree.skipped.some((s) => plainMessage(s).includes(path.join(dir, LEGACY_DATA_DIR))))
   }
 

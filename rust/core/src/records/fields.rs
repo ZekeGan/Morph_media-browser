@@ -1,4 +1,4 @@
-// The values of the collection's fields, read as the window reads them (src/shared/fields.ts and unifyDates.ts). Both are
+// The values of the collection's fields, read as the window reads them (src/shared/fields.ts). Both are
 // held to the same answers by tests/record-rules.test.ts.
 use std::sync::LazyLock;
 

@@ -1,5 +1,5 @@
 import { defaultSubtitle, type FolderDetails } from '../../src/shared/explorer'
-import { defaultCells, type FolderRecord, type Project } from '../../src/shared/model'
+import { type Cell, type FolderRecord, type Project } from '../../src/shared/model'
 
 export function modelDetails(): FolderDetails {
   return {
@@ -38,6 +38,19 @@ export function modelFolder(): FolderRecord {
     ],
     details: modelDetails(),
   }
+}
+
+// The components a new project starts with (rust/core/src/library/project.rs).
+export function defaultCells(makeId: () => string, attributeId?: string): Cell[] {
+  return (
+    ['name', 'path', ...(attributeId ? ['field-text' as const] : []), 'open-folder'] as const
+  ).map((kind, y) => ({
+    cellId: makeId(),
+    kind,
+    ...(kind === 'field-text' ? { attributeId } : {}),
+    grid: { x: 0, y, w: 12, h: 1 },
+    style: { textColor: '#e4e6e8', backgroundColor: 'transparent' },
+  }))
 }
 
 export function modelProject(): Project {

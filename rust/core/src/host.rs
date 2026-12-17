@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 
 use crate::{
-    app_data, backup, facts, foreign, game, game_extras, hidden, keys, mkv, records, scan, search, settings, sources, thumbnail, zip,
+    app_data, backup, facts, folder, foreign, game, game_extras, hidden, keys, library, mkv, records, scan, search, settings, sources, thumbnail, zip,
 };
 
 pub enum Reply {
@@ -18,16 +18,17 @@ pub enum Reply {
 }
 
 /// What went wrong. `system`: the computer said it (a busy disk, a locked file), not the file's content, so the same
-/// request may work later.
+/// request may work later. `gone`: there is no such file or folder.
 #[derive(Clone, Debug)]
 pub struct Failure {
     pub message: String,
     pub system: bool,
+    pub gone: bool,
 }
 
 impl From<String> for Failure {
     fn from(message: String) -> Self {
-        Failure { message, system: false }
+        Failure { message, system: false, gone: false }
     }
 }
 
@@ -39,7 +40,7 @@ impl From<&str> for Failure {
 
 impl From<std::io::Error> for Failure {
     fn from(error: std::io::Error) -> Self {
-        Failure { message: error.to_string(), system: true }
+        Failure { message: error.to_string(), system: true, gone: folder::gone(&error) }
     }
 }
 
@@ -94,7 +95,11 @@ pub fn answer(request: &Value, own: impl Fn(&str, &Value) -> Answer, send: &dyn 
         }
         Ok(Reply::Bytes(bytes)) => send(&json!({ "id": id, "ok": true, "bytes": bytes.len() }), &bytes),
         Err(failure) => {
-            send(&json!({ "id": id, "ok": false, "error": failure.message, "system": failure.system }), &[])
+            let mut message = json!({ "id": id, "ok": false, "error": failure.message, "system": failure.system });
+            if failure.gone {
+                message["gone"] = true.into();
+            }
+            send(&message, &[])
         }
     }
 }
@@ -107,9 +112,9 @@ fn index_arg(args: &Value) -> Result<PathBuf, Failure> {
     })
 }
 
-// The backend has checked every path and keeps the results. Nothing here writes a file of the collection: the only change
-// made to it is the hidden attribute of record folders. What is written is the app's own (R-644): its settings and keys
-// in the app's data folder, the backups there, and the copy of a backup in a folder the user chose.
+// Two things are written: the collection's records with their pictures, only by library/ (R-645), and the app's own files
+// (R-644): its settings and keys in the app's data folder, the backups there, and the copy of a backup in a folder the
+// user chose. For everything else the backend has checked the path and keeps the results.
 fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, Failure> {
     Ok(Some(match op {
         "pictureThumbnail" => {
@@ -143,9 +148,8 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "bundledFiles" => Reply::Json(game_extras::bundled(&path_arg(args, "path")?)),
         "localeProfiles" => Reply::Json(game_extras::locale_profiles(&path_arg(args, "path")?)),
         "hiddenNames" => Reply::Json(hidden::names(&path_arg(args, "path")?)?),
-        "hideFolders" => Reply::Json(hidden::hide(args)),
         "searchOpen" => Reply::Json(json!(search::open(&index_arg(args)?)?)),
-        "searchSync" => Reply::Json(json!(search::sync(&index_arg(args)?, args)?)),
+        "searchSync" => Reply::Json(json!(library::sync_index(&index_arg(args)?, args)?)),
         "search" => Reply::Json(search::search(&index_arg(args)?, args)?),
         "searchClose" => Reply::Json(json!(search::close(&index_arg(args)?))),
         "factsOpen" => Reply::Json(json!(facts::open(&index_arg(args)?, args)?)),
@@ -155,6 +159,9 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "settingsOpen" => Reply::Json(settings::open(&path_arg(args, "path")?, args)?),
         "settings" => Reply::Json(settings::request(args)?),
         "keys" => Reply::Json(keys::request(&path_arg(args, "path")?, args)?),
+        "libraryOpen" => Reply::Json(library::open(&path_arg(args, "path")?, args)),
+        "library" => Reply::Json(library::request(args, event)?),
+        "recordFile" => Reply::Json(library::record_file(&path_arg(args, "path")?, args)?),
         "backupStart" => Reply::Json(backup::start(&path_arg(args, "path")?, args)?),
         "backupFinish" => Reply::Json(backup::finish(&path_arg(args, "path")?, args)?),
         "backupOpen" => Reply::Json(backup::open(&path_arg(args, "path")?, args)?),

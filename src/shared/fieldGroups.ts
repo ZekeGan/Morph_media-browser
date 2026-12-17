@@ -242,8 +242,3 @@ export function groupFromFallbacks(
     cells.map((c) => (c.cellId === cellId ? bindCellToGroup(c, group) : c))
   )
 }
-
-// Deleting a field: it leaves its group first, so cells showing the group move on to the next member.
-export function groupsWithoutField(project: Project, attributeId: string): Project {
-  return removeFromGroup(project, attributeId)
-}

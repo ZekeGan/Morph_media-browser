@@ -24,20 +24,8 @@ pub fn names(path: &Path) -> Result<Value, Failure> {
     Ok(json!(names))
 }
 
-/// Hides record folders; answers with those that could not be hidden. The backend has checked that they are inside a
-/// linked project.
-pub fn hide(args: &Value) -> Value {
-    let mut failures = Vec::new();
-    for path in args["paths"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        if let Err(failure) = hide_one(Path::new(path)) {
-            failures.push(json!({ "path": path, "error": failure.message }));
-        }
-    }
-    json!(failures)
-}
-
-// Only .morph, or .media-viewer from older versions; never a link, never anything else.
-fn hide_one(path: &Path) -> Result<(), Failure> {
+/// Hides a record folder: only .morph, or .media-viewer from older versions; never a link, never anything else.
+pub fn hide_one(path: &Path) -> Result<(), Failure> {
     let name = path.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
     if !path.is_absolute() || ![".morph", ".media-viewer"].contains(&name.as_str()) {
         return Err("invalid path".into());

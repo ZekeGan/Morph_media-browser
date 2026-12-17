@@ -1,8 +1,7 @@
 import type { Cell, Project } from './model'
 
 // R-368: the one place that knows where a project keeps lists of layout components. Everything that must reach
-// every list (removing a field, field groups, changing a field's type, usage lists, the search index, settling on
-// read, validation) goes through here, so a new kind of list is added to `holders` and nowhere else.
+// every list (removing a field, field groups, changing a field's type, usage lists, validation) goes through here, so a new kind of list is added to `holders` and nowhere else.
 //
 // Each holder is an array of { id, name, cells }. `refs` are the settings that only mean something next to the
 // holder (the chosen preset).
@@ -29,9 +28,6 @@ export interface CellList {
   cells: Cell[]
 }
 
-const plain = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === 'object' && !Array.isArray(value)
-
 // Every cell list of a project, in a stable order: the card, the card layouts, the right-panel layouts. The active
 // card layout's saved copy is listed like any other; callers that count things once skip it themselves.
 export function cellLists(
@@ -50,30 +46,14 @@ export function cellLists(
   ]
 }
 
-// The same change applied to every list of a record that has not been validated yet (read from disk, on its way
-// through an upgrade). Holders that are absent stay absent; anything of an unexpected shape is left as it is.
-export function mapRawCellLists(
-  value: Record<string, unknown>,
-  map: (list: unknown) => unknown
-): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...value, cells: map(value.cells) }
+// One change applied to every cell list of a project. Holders that are absent stay absent.
+export function mapCellLists(project: Project, map: (cells: Cell[]) => Cell[]): Project {
+  const next: Project = { ...project, cells: map(project.cells) }
   for (const { key } of holders) {
-    const held = value[key]
-    if (Array.isArray(held)) {
-      next[key] = held.map((preset) =>
-        plain(preset) ? { ...preset, cells: map(preset.cells) } : preset
-      )
-    }
+    const held = project[key]
+    if (held) next[key] = held.map((preset) => ({ ...preset, cells: map(preset.cells) }))
   }
   return next
-}
-
-// One change applied to every cell list of a project.
-export function mapCellLists(project: Project, map: (cells: Cell[]) => Cell[]): Project {
-  return mapRawCellLists(
-    project as unknown as Record<string, unknown>,
-    map as (list: unknown) => unknown
-  ) as unknown as Project
 }
 
 // The value with one list as its card and no other list: what validation checks each saved list as, so a list is

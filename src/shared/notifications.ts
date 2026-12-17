@@ -27,7 +27,20 @@ export type ErrorKind =
   'permission' | 'busy' | 'diskFull' | 'missing' | 'offline' | 'conflict' | 'newer' | 'unknown'
 
 // Classifies raw system errors (Node error codes, network failures) so the UI can say what to do next.
+// Windows' own numbers, as Rust writes them behind the sentence.
+const systemErrors: Record<string, ErrorKind> = {
+  2: 'missing',
+  3: 'missing',
+  5: 'permission',
+  32: 'busy',
+  33: 'busy',
+  39: 'diskFull',
+  112: 'diskFull',
+}
+
 export function classifyError(text: string): ErrorKind {
+  const known = systemErrors[/\(os error (\d+)\)/.exec(text)?.[1] ?? '']
+  if (known) return known
   if (/\b(EPERM|EACCES)\b|permission denied|operation not permitted/i.test(text)) {
     return 'permission'
   }

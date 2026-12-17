@@ -1,30 +1,16 @@
-// R-645: the rules of the portable records are written twice: for the window (src/shared) and for what reads and writes the
-// files (rust/core/src/records). Here both are asked about the same records, good ones, older ones and thousands that were
-// changed at random, and must give the same record back or refuse it with the same sentence.
+// R-645: Rust reads and writes the portable records (rust/core/src/records), and the window checks what is being edited
+// (src/shared). Here both are asked about the same records, good ones and thousands that were changed at random: what
+// the window accepts must be accepted and kept the same by Rust, and what Rust reads must be good for the window.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { dateOrText, readDate, validFieldValue } from '../src/shared/fields'
 import { projectImageCells } from '../src/shared/layouts'
-import {
-  type Project,
-  validateFolder,
-  validateProject,
-  withoutGroupCells,
-} from '../src/shared/model'
-import {
-  checkManifest,
-  exportPathRole,
-  migrateRecord,
-  normalizeExportPath,
-} from '../src/shared/project-export'
+import { type Project, validateDetails, validateProject } from '../src/shared/model'
 import { stabilizeQuery } from '../src/shared/query'
-import { textAsDate, unifyTarget } from '../src/shared/unifyDates'
-import { upgradeStored } from '../src/shared/upgrade'
 
 import { coreOperation } from '../src/backend/core'
-import { withoutField } from '../src/backend/maintenance'
 import { randomOf } from './support/damage'
 
 // More of them when the rules change: RECORD_COPIES=200000.
@@ -53,12 +39,12 @@ function window(rule: () => unknown): Answer {
     return { text: JSON.stringify(rule()) ?? 'null' }
   } catch (error) {
     // The window's rules trip over a list where they expect a record; that refuses it too, without a sentence.
-    return { error: error instanceof TypeError ? undefined : (error as Error).message }
+    return { error: error instanceof TypeError ? 'TypeError' : (error as Error).message }
   }
 }
 
 const differ = (a: Answer, b: Answer) =>
-  a.text !== b.text || (a.error !== b.error && !('error' in a && a.error === undefined))
+  a.text !== b.text || (a.error !== b.error && a.error !== 'TypeError')
 
 async function same(
   rule: string,
@@ -80,11 +66,29 @@ async function same(
   return answer
 }
 
-const read = (value: unknown) => () => {
-  const record = upgradeStored(structuredClone(value))
-  if ((value as Json)?.kind === 'media-viewer.project') validateProject(record)
-  else validateFolder(record)
-  return record
+// What Rust makes of a record, checked against the window's rules for what it edits: projects and folder details.
+async function read(record: Json): Promise<Answer> {
+  const answer = await rust('read', record)
+  const whole = JSON.stringify(record).slice(0, 6000)
+  if (answer.text !== undefined) {
+    const now = JSON.parse(answer.text) as Json
+    if (now.kind === 'media-viewer.project') validateProject(now)
+    else if (now.details !== undefined) validateDetails(now.details)
+  }
+  if (record.kind === 'media-viewer.project' && record.schemaVersion === 4) {
+    const window = windowSays(() => validateProject(record))
+    // Rust settles the field groups before it checks them, so it may find something else wrong after them.
+    if (!window) assert.equal(answer.error, undefined, whole)
+    else if (answer.error && window !== 'TypeError' && !window.includes('群組')) {
+      assert.equal(answer.error, window, whole)
+    }
+  }
+  return answer
+}
+
+const windowSays = (check: () => void) => {
+  const { error } = window(() => void check())
+  return error
 }
 
 const good = [
@@ -96,16 +100,16 @@ const good = [
   json('project-v3'),
 ]
 
-test('R-645: good records, older ones included, are read the same', async () => {
+test('R-645: good records, older ones included, are read', async () => {
   for (const record of good) {
-    const answer = await same('read', record, read(record))
+    const answer = await read(record)
     assert.equal(answer.error, undefined, JSON.stringify(record).slice(0, 200))
   }
   for (const version of [5, 99, 4.5, '4', null]) {
     const newer = { ...project, schemaVersion: version }
-    await same('read', newer, read(newer))
+    await read(newer)
     const details = { ...folder, details: { ...folder.details, schemaVersion: version } }
-    await same('read', details, read(details))
+    await read(details)
   }
 })
 
@@ -121,7 +125,7 @@ test('R-645: an old component without a size in numbers is never lost: the proje
     for (const kind of ['album-facts', 'book-card', 'album-info']) {
       const grid = { x: 0, y: 0, w: 4, h: height }
       const old = { ...v3, schemaVersion: kind === 'album-info' ? 2 : 3, cells: [cell(kind, grid)] }
-      const answer = await same('read', old, read(old))
+      const answer = await read(old)
       assert.ok(answer.error, kind + ' ' + JSON.stringify(height))
     }
   }
@@ -236,93 +240,40 @@ async function many(count: number, one: (n: number) => Promise<unknown>) {
   }
 }
 
-test('R-645: records changed at random are read or refused the same', async () => {
+test('R-645: records changed at random are read or refused as the window would', async () => {
   const random = randomOf(SEED)
   let accepted = 0
   await many(COPIES, async (n) => {
     const record = spoil(good[n % good.length], random)
-    const answer = await same('read', record, read(record))
+    const answer = await read(record)
     if (answer.text) accepted++
   })
   console.log(`${accepted} of ${COPIES} were still good`)
   assert.ok(accepted > COPIES / 50 && accepted < COPIES)
-})
-
-test('R-645: a removed field leaves every part of a project the same', async () => {
-  const random = randomOf(SEED + 1)
-  const ids = [...project.fieldBindings.map((field: Json) => field.attributeId), 'missing']
-  for (const id of ids) {
-    await same('withoutField', project, () => withoutField(project as Project, id), id)
-  }
-  await many(COPIES / 2, async (n) => {
-    const { text } = window(read(spoil(project, random)))
-    if (!text) return
-    const record = JSON.parse(text) as Json
-    const id = ids[n % ids.length]
-    await same('withoutField', record, () => withoutField(record as Project, id), id)
-    await same('pictures', record, () => projectImageCells(record as Project))
+  await many(COPIES / 2, async () => {
+    const details = spoil(folder.details, random)
+    const answer = await rust('read', { ...folder, details })
+    const says = windowSays(() => validateDetails(details))
+    if (says !== 'TypeError') assert.equal(answer.error, says, JSON.stringify(details))
   })
 })
 
-test('R-645: groups of components and older exports are brought up to date the same', async () => {
-  const group = { kind: 'group', cells: [{ kind: 'name' }] }
-  const old = {
-    cells: [group, { kind: 'name', children: [group, 1] }],
-    group,
-    list: [[group], null],
+test('R-645: a removed field leaves a good project, and pictures are found in the same components', async () => {
+  const random = randomOf(SEED + 1)
+  const ids = [...project.fieldBindings.map((field: Json) => field.attributeId), 'missing']
+  for (const id of ids) {
+    const left = await rust('withoutField', project, id)
+    validateProject(JSON.parse(left.text!))
+    if (id !== 'missing') assert.ok(!left.text!.includes(`"attributeId":"${id}"`), id)
   }
-  await same('withoutGroupCells', old, () => withoutGroupCells(old))
-  const cells = (text: string) => [{ text }]
-  for (const value of [
-    {
-      name: 'a',
-      mediaCategory: 'x',
-      contentCells: { album: cells('a'), video: cells('v'), manga: cells('m') },
-    },
-    {
-      mediaSourceCategory: 'video',
-      contentCells: { album: cells('a'), video: cells('v') },
-      name: 'b',
-    },
-    { mediaSourceCategory: 'video', contentCells: null },
-    { contentCells: {} },
-    {},
-    null,
-    'x',
-  ]) {
-    for (const kind of ['project', 'folder'] as const) {
-      await same('package', value, () => migrateRecord(1, structuredClone(value), kind), kind)
-    }
-  }
-})
-
-test('R-645: the list of an export is checked the same', async () => {
-  const random = randomOf(SEED + 2)
-  const paths = [
-    '.morph/folder.json', 'a/.media-viewer/projects/p-1.json', '名/.MORPH/assets/a_1.png', '.morph/subtitles/s.vtt',
-    '.morph/projects/.json', '.morph/assets/a.exe', '.morph/assets/a.b.png', 'folder.json', '../.morph/folder.json',
-    '/.morph/folder.json', 'a//.morph/folder.json', 'C:/.morph/folder.json', 'a\\.morph/folder.json', '.morph',
-    '.morph/x/folder.json', '.morph/folder.json/', '.morph/.morph/folder.json', '', `${'a/'.repeat(600)}.morph/folder.json`,
-    '.morph/folder.json.bak', '.morph/projects/專案.json', './.morph/folder.json',
-  ] // prettier-ignore
-  for (const path of paths) {
-    await same('path', path, () => [exportPathRole(path) ?? null, normalizeExportPath(path)])
-  }
-  const manifest = {
-    kind: 'media-viewer.project-export',
-    schemaVersion: 2,
-    exportedAt: '2026-12-18T04:05:06.789Z',
-    appVersion: '1',
-    projectId: 'p-1',
-    projectName: 'P',
-    files: paths.slice(0, 4).map((path, size) => ({ path, sha256: 'a0'.repeat(32), size })),
-  }
-  const check = (value: unknown) => same('manifest', value, () => void checkManifest(value))
-  assert.equal((await check(manifest)).error, undefined)
-  const twice = { ...manifest.files[0], path: '.MEDIA-viewer/folder.json' }
-  await check({ ...manifest, files: [...manifest.files, twice] })
-  await check({ ...manifest, schemaVersion: 3 })
-  await many(COPIES / 4, () => check(spoil(manifest, random)))
+  await many(COPIES / 2, async (n) => {
+    const { text } = await read(spoil(project, random))
+    if (!text) return
+    const record = JSON.parse(text) as Json
+    const left = await rust('withoutField', record, ids[n % ids.length])
+    validateProject(JSON.parse(left.text!))
+    await same('pictures', record, () => projectImageCells(record as Project))
+  })
 })
 
 test('R-645: values, dates and searches are read the same', async () => {
@@ -361,15 +312,11 @@ test('R-645: values, dates and searches are read the same', async () => {
     for (const kind of kinds) await same('valid', value, () => validFieldValue(kind, value), kind)
     for (const kind of ['date', 'datetime'] as const) {
       await same('readDate', value, () => readDate(value, kind) ?? null, kind)
-      await same('textAsDate', value, () => textAsDate(value, kind) ?? null, kind)
     }
   }
   for (const a of kinds) {
     for (const b of kinds) {
       await same('dateOrText', a, () => dateOrText(a, b), b)
-      for (const more of [[], ['string'], ['date', 'string'], ['datetime', 'string', 'string']]) {
-        await same('unifyTarget', [a, b, ...more], () => unifyTarget([a, b, ...more]) ?? null)
-      }
     }
   }
   const { fields, parse, keys } = json('search-queries') as Json

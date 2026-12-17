@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict'
+import { execFile, spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
+import { promisify } from 'node:util'
 
-import {
-  exists,
-  fingerprint,
-  folderFile,
-  projectFile,
-  readFolder,
-  readJson,
-} from '../src/backend/files'
+import { plainMessage } from '../src/shared/message'
+
+import { HostLine } from '../src/backend/core'
+import { exists, folderFile, projectFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { stableRead } from '../src/backend/library-field-removal'
-import { applyMaintenance, MaintenanceFailure, managedTree } from '../src/backend/maintenance'
+import { holdFile } from './support/hold'
+import { fingerprint, readJson } from './support/records'
 import { testBase } from './support/test-base'
 
 async function fixture(t: { after: (callback: () => Promise<void>) => void }) {
@@ -143,84 +143,241 @@ test('backup failure prevents full removal and leaves definitions, links, and or
   const before = structuredClone(lib.state)
   const bytes = await fs.readFile(folderFile(media))
   const preview = await lib.previewFullRemoval(before.projects[0].projectId)
-  const open = fs.open
-  fs.open = (async (...args: Parameters<typeof fs.open>) => {
-    if (String(args[0]).startsWith(path.join(local, 'maintenance-backups'))) {
-      throw new Error('CONTROLLED BACKUP FAILURE')
-    }
-    return open(...args)
-  }) as typeof fs.open
-  try {
-    await assert.rejects(lib.fullRemoveProject(preview.token), /BACKUP FAILURE/)
-  } finally {
-    fs.open = open
-  }
+  await fs.writeFile(path.join(local, 'maintenance-backups'), 'in the way')
+  await assert.rejects(lib.fullRemoveProject(preview.token), /os error/)
   assert.deepEqual(await fs.readFile(folderFile(media)), bytes)
   assert.deepEqual(lib.state, before)
   assert.ok(await exists(projectFile(media, before.projects[0].projectId)))
 })
-test('maintenance restores exact bytes on mid-write failure and refuses stale bytes or an in-tree backup', async (t) => {
-  const { media, local } = await fixture(t)
-  const one = folderFile(media)
-  const two = folderFile(path.join(media, 'A'))
-  const before = await fs.readFile(one)
-  const beforeTwo = await fs.readFile(two)
-  const changes = [
-    { root: media, path: one, hash: await fingerprint(one), value: { changed: true } },
-    { root: media, path: two, hash: await fingerprint(two), value: { unserializable: 1n } },
-  ]
-  await assert.rejects(
-    applyMaintenance(changes, path.join(local, 'recovery'), local, [media]),
-    /已復原/
+
+// Two folders with a value of the field `target`; what their files are, and a preview of removing it.
+async function withField(lib: Library, media: string, more: string[] = []) {
+  const project = lib.snapshot().projects[0].project!
+  await lib.saveProject({
+    ...project,
+    fieldBindings: [{ alias: 'Target', attributeId: 'target', type: 'number' }],
+  })
+  const files = [media, path.join(media, 'A'), ...more].map(folderFile)
+  for (const file of files) {
+    const record = (await readJson(file)) as { attributes: unknown[] }
+    record.attributes = [
+      { attributeId: 'target', key: 'Target', type: 'number', value: 1, source: 'manual' },
+    ]
+    await fs.writeFile(file, JSON.stringify(record))
+  }
+  await lib.scan()
+  const all = [...files, ...files.map((file) => file + '.bak')]
+  all.push(projectFile(media, project.projectId))
+  const before = new Map(
+    await Promise.all(all.map(async (file) => [file, await fingerprint(file)] as const))
   )
-  assert.deepEqual(await fs.readFile(one), before)
-  assert.deepEqual(await fs.readFile(two), beforeTwo)
-  await assert.rejects(
-    applyMaintenance(changes, path.join(media, 'backup'), local, [media]),
-    /範圍外/
+  return { files, before, preview: await lib.previewDeleteField(project.projectId, 'target') }
+}
+
+const same = async (before: Map<string, string>) => {
+  for (const [file, hash] of before) assert.equal(await fingerprint(file), hash, file)
+}
+
+test('a change of many records restores the exact bytes when one cannot be written, and needs a place outside for the copies', async (t) => {
+  const { lib, media } = await fixture(t)
+  const { files, before, preview } = await withField(lib, media)
+  const release = await holdFile(files[1])
+  await assert.rejects(lib.deleteField(preview.token), (error: Error) =>
+    plainMessage(error.message).includes('已復原本次寫入')
   )
-  changes[0].hash = 'stale'
-  await assert.rejects(applyMaintenance(changes, path.join(local, 'stale'), local, [media]), /變更/)
-  assert.equal(await exists(path.join(local, 'stale')), false)
+  await release()
+  await same(before)
+  assert.ok(await exists(path.join(preview.recoveryPath, 'manifest.json')))
+  assert.equal(await exists(path.join(preview.recoveryPath, 'unfinished.json')), false)
+
+  const inside = new Library(path.join(media, 'local'), undefined, false)
+  await inside.init()
+  await inside.link(media)
+  const id = lib.snapshot().projects[0].projectId
+  const again = await inside.previewDeleteField(id, 'target')
+  await assert.rejects(inside.deleteField(again.token), /位於修改範圍內/)
+  await same(before)
 })
-test('incomplete data restoration retains durable scan stops', async (t) => {
-  const { media, local } = await fixture(t)
-  const stop = path.join(local, 'stop.json')
-  const one = folderFile(media)
-  const two = folderFile(path.join(media, 'A'))
-  await fs.writeFile(stop, JSON.stringify({ stopped: false }))
-  const rename = fs.rename
-  fs.rename = (async (...args: Parameters<typeof fs.rename>) => {
-    if (String(args[1]) === one) throw new Error('CONTROLLED RESTORE FAILURE')
-    return rename(...args)
-  }) as typeof fs.rename
+
+test('when the records cannot all be put back, the project stays out of the list so that nothing is made anew', async (t) => {
+  const { lib, media, local } = await fixture(t)
+  // The copy beside a record is deleted before any record is.
+  const child = folderFile(path.join(media, 'A')) + '.bak'
+  const preview = await lib.previewFullRemoval(lib.snapshot().projects[0].projectId)
+  const exec = promisify(execFile)
+  const system32 = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
+  const { stdout } = await exec(path.join(system32, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'])
+  const sid = '*' + stdout.match(/S-1-[\d-]+/)![0]
+  // Files can be deleted from the child's folder, but none can be made there.
+  const icacls = path.join(system32, 'icacls.exe')
+  await exec(icacls, [path.dirname(child), '/deny', `${sid}:(WD)`])
+  const release = await holdFile(folderFile(media))
   try {
-    await assert.rejects(
-      applyMaintenance(
-        [
-          {
-            root: local,
-            path: stop,
-            hash: await fingerprint(stop),
-            value: { stopped: true },
-            stopScan: true,
-          },
-          { root: media, path: one, hash: await fingerprint(one) },
-          { root: media, path: two, hash: await fingerprint(two), value: { invalid: 1n } },
-        ],
-        path.join(local, 'partial'),
-        local,
-        [media]
-      ),
-      (error) => error instanceof MaintenanceFailure && error.rollbackIncomplete
+    await assert.rejects(lib.fullRemoveProject(preview.token), (error: Error) =>
+      plainMessage(error.message).includes('部分復原未完成')
     )
   } finally {
-    fs.rename = rename
+    await release()
+    await exec(icacls, [path.dirname(child), '/remove:d', sid])
   }
-  assert.deepEqual(await readJson(stop), { stopped: true })
-  assert.equal(await exists(one), false)
-  assert.ok(await exists(path.join(local, 'partial', 'manifest.json')))
+  assert.equal(await exists(child), false)
+  assert.equal(lib.snapshot().projects.length, 0)
+  assert.deepEqual(await readJson(path.join(local, 'poc-projects.json')), [])
+  assert.ok(await exists(path.join(preview.recoveryPath, 'manifest.json')))
+  // The user was told; the next start changes nothing more.
+  const next = new Library(local, undefined, false)
+  await next.init()
+  assert.deepEqual(next.recovered, [])
+  assert.equal(await exists(child), false)
 })
+
+// A program of its own that begins to remove the field `target`, so that it can be ended meanwhile.
+async function removeInOwnProgram(lib: Library, local: string) {
+  const child = spawn(path.resolve('rust/target/debug/morph-core.exe'), { windowsHide: true })
+  const line = new HostLine((text) => child.stdin.write(text))
+  line.listen(child.stdout)
+  child.on('exit', () => line.close())
+  const store = await line.ask<string>('libraryOpen', { path: local, hide: false })
+  const ask = async (what: string, args: object = {}) =>
+    (await line.ask<{ value: any }>('library', { store, do: what, ...args })).value
+  await ask('start')
+  const { projectId } = lib.snapshot().projects[0]
+  const wanted = { projectId, attributeId: 'target' }
+  const { token, recoveryPath } = await ask('fieldRemovalPreview', wanted)
+  const change = ask('fieldRemoval', { token }).catch((error: Error) => error)
+  return { child, change, recoveryPath: recoveryPath as string }
+}
+
+test('R-645: a change that was cut off is undone at the next start; what was changed since is left and named', async (t) => {
+  const { lib, media, local } = await fixture(t)
+  const more = Array.from({ length: 40 }, (_, n) => path.join(media, 'More ' + n))
+  for (const dir of more) await fs.mkdir(dir)
+  await lib.scan()
+  const { files, before } = await withField(lib, media, more)
+
+  const { child, change, recoveryPath } = await removeInOwnProgram(lib, local)
+  const unfinished = path.join(recoveryPath, 'unfinished.json')
+  const changed = async () => {
+    const hashes = await Promise.all(files.map((file) => fingerprint(file).catch(() => '')))
+    return files.filter((_, at) => hashes[at] && hashes[at] !== before.get(files[at]))
+  }
+  const until = performance.now() + 60000
+  while (!(await exists(unfinished)) || (await changed()).length < 3) {
+    assert.ok(performance.now() < until, 'the change never began')
+  }
+  child.kill()
+  assert.match(String(await change), /視窗已關閉/)
+  assert.ok(await exists(unfinished), 'the change was over before the program was ended')
+  const [other] = await changed()
+  await fs.writeFile(other, 'CHANGED SINCE')
+
+  const next = new Library(local, undefined, false)
+  await next.init()
+  assert.equal(next.recovered.length, 1)
+  const told = plainMessage(next.recovered[0])
+  assert.match(told, /上次的批次修改中途停止/)
+  assert.ok(told.includes(other), told)
+  assert.equal(await fs.readFile(other, 'utf8'), 'CHANGED SINCE')
+  before.delete(other)
+  await same(before)
+  assert.equal(await exists(unfinished), false)
+  // Told once, and nothing left to do.
+  const again = new Library(local, undefined, false)
+  await again.init()
+  assert.deepEqual(again.recovered, [])
+})
+
+test('R-645: closing the window lets a change that has begun finish', async (t) => {
+  const { lib, media, local } = await fixture(t)
+  const more = Array.from({ length: 20 }, (_, n) => path.join(media, 'More ' + n))
+  for (const dir of more) await fs.mkdir(dir)
+  await lib.scan()
+  const { files, before } = await withField(lib, media, more)
+  const { child, recoveryPath } = await removeInOwnProgram(lib, local)
+  const until = performance.now() + 60000
+  while (!(await exists(path.join(recoveryPath, 'unfinished.json')))) {
+    assert.ok(performance.now() < until, 'the change never began')
+  }
+  const gone = once(child, 'exit')
+  child.stdin.end()
+  await gone
+  assert.equal(await exists(path.join(recoveryPath, 'unfinished.json')), false)
+  for (const file of files) assert.notEqual(await fingerprint(file), before.get(file), file)
+  const next = new Library(local, undefined, false)
+  await next.init()
+  assert.deepEqual(next.recovered, [])
+})
+
+test('R-645: a folder whose first record was never finished gets one', async (t) => {
+  const { lib, media } = await fixture(t)
+  const dir = path.join(media, 'New')
+  const data = path.dirname(folderFile(dir))
+  await fs.mkdir(data, { recursive: true })
+  const left = `folder.json.${randomUUID()}.tmp`
+  await fs.writeFile(path.join(data, left), '{"kind"')
+  await fs.writeFile(path.join(data, left + '.bak'), '')
+  await lib.scan()
+  assert.equal(lib.snapshot().rows.find((row) => row.path === dir)!.error, undefined)
+  assert.ok((await readFolder(dir)).folderId)
+})
+
+test('R-645: records that cannot be reached at the next start are put back at a later one', async (t) => {
+  const { lib, media, local, root } = await fixture(t)
+  const { before, preview } = await withField(lib, media)
+  await lib.deleteField(preview.token)
+  // The list as it is while the change is made, of the records that it had changed.
+  const { files } = (await readJson(path.join(preview.recoveryPath, 'manifest.json'))) as {
+    files: { path: string; hash: string; backup: string }[]
+  }
+  const steps = await Promise.all(
+    files.map(async ({ path: file, hash, backup }) => ({
+      root: media,
+      path: file,
+      backup,
+      before: hash,
+      after: await fingerprint(file),
+      stopScan: false,
+    }))
+  )
+  const unfinished = path.join(preview.recoveryPath, 'unfinished.json')
+  await fs.writeFile(unfinished, JSON.stringify({ version: 1, files: steps }))
+  const start = async () => {
+    const next = new Library(local, undefined, false)
+    await next.init()
+    return next.recovered.map(plainMessage).join()
+  }
+  const release = await holdFile(files[0].path)
+  assert.match(await start(), /下次啟動會再試/)
+  await release()
+  assert.equal(((await readJson(unfinished)) as { files: unknown[] }).files.length, 1)
+  assert.match(await start(), /已把 1 個檔案復原/)
+  assert.equal(await exists(unfinished), false)
+  await same(before)
+
+  // Done again before they could be put back: the older list does not undo it.
+  await fs.writeFile(unfinished, JSON.stringify({ version: 1, files: steps }))
+  await lib.scan()
+  const { projectId } = lib.snapshot().projects[0]
+  await lib.deleteField((await lib.previewDeleteField(projectId, 'target')).token)
+  assert.equal(await exists(unfinished), false)
+  assert.equal(await start(), '')
+  for (const step of steps) assert.equal(await fingerprint(step.path), step.after, step.path)
+
+  // A project that was moved or deleted is told of once: its drive is there.
+  await fs.writeFile(unfinished, JSON.stringify({ version: 1, files: steps }))
+  const away = path.join(root, 'away')
+  await fs.rename(media, away)
+  assert.match(await start(), /沒有復原/)
+  assert.equal(await start(), '')
+  await fs.rename(away, media)
+  for (const step of steps) assert.equal(await fingerprint(step.path), step.after, step.path)
+
+  // A list that cannot be read changes nothing.
+  await fs.writeFile(unfinished, '{"version":1,"files":[{"root":"C:\\\\","path":"D:\\\\x"}]}')
+  assert.match(await start(), /復原清單讀不出來/)
+  for (const step of steps) assert.equal(await fingerprint(step.path), step.after, step.path)
+})
+
 test('full removal invalidates changed bindings and added metadata, excludes ancestors and never recreates removed records', async (t) => {
   const { lib, media } = await fixture(t)
   const ancestor = lib.snapshot().projects[0].projectId
@@ -394,30 +551,11 @@ test('full metadata inventory handles historical game records and archived defin
   await fs.mkdir(outside)
   await fs.writeFile(path.join(outside, 'original'), 'OUTSIDE')
   await fs.symlink(outside, path.join(media, 'linked'), 'junction')
-  const tree = await managedTree(media)
-  assert.ok(tree.files.some((file) => file.path === folderFile(historical)))
-  assert.ok(tree.files.some((file) => file.path.endsWith('.removed-history')))
-  assert.ok(tree.skipped.some((file) => file.includes('linked')))
   const preview = await lib.previewFullRemoval(project.projectId)
+  assert.ok(preview.paths.includes(folderFile(historical)))
+  assert.ok(preview.paths.some((file) => file.endsWith('.removed-history')))
+  assert.ok(preview.skipped.some((file) => file.includes('linked')))
   await lib.fullRemoveProject(preview.token)
   assert.equal(await exists(folderFile(historical)), false)
   assert.equal(await fs.readFile(path.join(outside, 'original'), 'utf8'), 'OUTSIDE')
-})
-test('R-366: a file saved while a preview reads it stops the preview instead of pairing old content with the new hash', async (t) => {
-  const { root } = await fixture(t)
-  const file = path.join(root, 'record.json')
-  await fs.writeFile(file, '{"a":1}')
-  const { value, hash } = await stableRead(file, async () =>
-    JSON.parse(await fs.readFile(file, 'utf8'))
-  )
-  assert.deepEqual(value, { a: 1 })
-  assert.ok(hash)
-  await assert.rejects(
-    stableRead(file, async () => {
-      const before = JSON.parse(await fs.readFile(file, 'utf8'))
-      await fs.writeFile(file, '{"a":2}')
-      return before
-    }),
-    /正在變更/
-  )
 })

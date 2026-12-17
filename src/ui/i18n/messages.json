@@ -8717,12 +8717,6 @@
     "ja": "隠し属性の読み取りがタイムアウトしました",
     "es": "Se agotó el tiempo al leer el atributo oculto"
   },
-  "設定隱藏屬性逾時": {
-    "zh-CN": "设置隐藏属性超时",
-    "en": "Setting the hidden attribute timed out",
-    "ja": "隠し属性の設定がタイムアウトしました",
-    "es": "Se agotó el tiempo al fijar el atributo oculto"
-  },
   "圖片網址不合法": {
     "zh-CN": "图片网址不合法",
     "en": "The image address is invalid",
@@ -10133,12 +10127,6 @@
     "ja": "フォルダーに指定したグループの取得元が正しくありません",
     "es": "Fuente de grupo asignada a la carpeta no válida"
   },
-  "沒有從匯出版本 {0} 升級的方式": {
-    "zh-CN": "没有从导出版本 {0} 升级的方式",
-    "en": "There's no way to upgrade from export version {0}",
-    "ja": "書き出しバージョン {0} からアップグレードする方法がありません",
-    "es": "No hay forma de actualizar desde la versión de exportación {0}"
-  },
   "這不是專案匯出資料夾": {
     "zh-CN": "这不是项目导出文件夹",
     "en": "This is not a project export folder",
@@ -10264,12 +10252,6 @@
     "en": "This {0} comes from a newer M:orph (format v{1}; this version knows up to v{2}). Update the app — until then it can only be viewed, never written or overwritten.",
     "ja": "この{0}は新しい M:orph のものです（形式 v{1}、このバージョンは v{2} まで対応）。アプリを更新してください。それまでは表示のみで、書き込みや上書きはしません。",
     "es": "Este {0} viene de un M:orph más nuevo (formato v{1}; esta versión conoce hasta v{2}). Actualiza la app: hasta entonces solo se puede ver, nunca escribir ni sobrescribir."
-  },
-  "缺少{0}格式 v{1} → v{2} 的升級步驟": {
-    "zh-CN": "缺少{0}格式 v{1} → v{2} 的升级步骤",
-    "en": "No upgrade step for {0} format v{1} → v{2}",
-    "ja": "{0}の形式 v{1} → v{2} のアップグレード手順がありません",
-    "es": "Falta el paso de actualización de {0} del formato v{1} → v{2}"
   },
   "在 {0} 開啟": {
     "zh-CN": "在 {0} 打开",
@@ -13702,5 +13684,35 @@
     "en": "The window is closed",
     "ja": "ウィンドウは閉じられました",
     "es": "La ventana está cerrada"
+  },
+  "{0}：等其他檔案復原後才復原": {
+    "zh-CN": "{0}：等其他文件恢复后才恢复",
+    "en": "{0}: will be restored after the other files",
+    "ja": "{0}：ほかのファイルを元に戻してから戻します",
+    "es": "{0}: se restaurará después de los demás archivos"
+  },
+  "上次的批次修改中途停止，但復原清單讀不出來：{0}；復原位置：{1}": {
+    "zh-CN": "上次的批量修改中途停止，但恢复清单读不出来：{0}；恢复位置：{1}",
+    "en": "The last batch change stopped partway, but its recovery list cannot be read: {0}; recovery location: {1}",
+    "ja": "前回の一括変更が途中で止まりましたが、復元用の一覧を読み取れません：{0}。復元用の場所：{1}",
+    "es": "El último cambio en lote se detuvo a medias, pero no se puede leer su lista de recuperación: {0}; ubicación de recuperación: {1}"
+  },
+  "上次的批次修改中途停止，已把 {0} 個檔案復原成修改前的樣子；復原位置：{1}": {
+    "zh-CN": "上次的批量修改中途停止，已把 {0} 个文件恢复成修改前的样子；恢复位置：{1}",
+    "en": "The last batch change stopped partway. Files put back as they were before: {0}; recovery location: {1}",
+    "ja": "前回の一括変更が途中で止まったため、{0} 個のファイルを変更前の状態に戻しました。復元用の場所：{1}",
+    "es": "El último cambio en lote se detuvo a medias. Archivos devueltos a su estado anterior: {0}; ubicación de recuperación: {1}"
+  },
+  "這些檔案後來又被改過，所以沒有復原：{0}": {
+    "zh-CN": "这些文件后来又被改过，所以没有恢复：{0}",
+    "en": "These files were changed again later, so they were not restored: {0}",
+    "ja": "次のファイルはその後に変更されたため、元に戻していません：{0}",
+    "es": "Estos archivos se modificaron después, por lo que no se restauraron: {0}"
+  },
+  "這些檔案目前無法復原，下次啟動會再試：{0}": {
+    "zh-CN": "这些文件目前无法恢复，下次启动会再试：{0}",
+    "en": "These files cannot be restored right now; the next start will try again: {0}",
+    "ja": "次のファイルは今は元に戻せません。次回の起動時にもう一度試します：{0}",
+    "es": "Estos archivos no se pueden restaurar ahora; se volverá a intentar en el próximo inicio: {0}"
   }
 }

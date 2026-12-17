@@ -248,6 +248,13 @@ export async function startBackend(
           notice: { level: 'error', message: startupError },
         } satisfies Response
       }
+      // What the start put back after a change that was cut off is told once, with the first look at the collection.
+      if (request.action === 'snapshot' && library.recovered.length) {
+        return {
+          snapshot: library.snapshot(),
+          notice: { level: 'warning', message: library.recovered.splice(0).join('\n') },
+        } satisfies Response
+      }
       // A scan started after the close would reset the cancellation and keep the window open.
       if (request.action === 'scan' && closeWhenIdle) return { snapshot: library.snapshot() }
       const scan = request.action === 'scan'

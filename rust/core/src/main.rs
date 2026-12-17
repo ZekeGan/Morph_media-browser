@@ -30,4 +30,5 @@ fn main() {
         let Some(request) = morph_core::host::request(&line) else { continue };
         std::thread::spawn(move || morph_core::host::answer(&request, own, &send));
     }
+    morph_core::library::finish(std::time::Duration::from_secs(60));
 }
