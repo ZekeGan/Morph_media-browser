@@ -100,7 +100,7 @@ export function runTest({ args, env = {}, limit }) {
       if (message.where) child.emit('where', message.where)
       if (message.starts) running.set(message.starts, message.line)
       if (message.ends) running.delete(message.ends)
-      if (message.starts || message.ends) progress()
+      if (message.starts || message.ends || message.progress) progress()
     })
     for (const stream of [child.stdout, child.stderr]) {
       stream.setEncoding('utf8').on('data', (chunk) => {

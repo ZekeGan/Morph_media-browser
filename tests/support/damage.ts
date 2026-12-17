@@ -24,11 +24,12 @@ export function damage(good: Buffer, random: (below: number) => number): Buffer 
 }
 
 // Has `read` open damaged copies, one after another. An error is a good answer; a read that takes longer than
-// `seconds` is not, and the error then names the copy, which stays in `folder`.
+// `seconds` is not, and the error then names the copy, which stays in `folder`. With every test running on a hard disk a
+// good read can wait there for more than 5 s, so the limit is far above that; a reader that hangs never ends anyway.
 export async function readDamaged(
   goodFiles: string[],
   folder: string,
-  { copies = 200, seed = 1, seconds = 5 },
+  { copies = 200, seed = 1, seconds = 20 },
   read: (file: string) => Promise<unknown>
 ) {
   const random = randomOf(seed)
@@ -59,6 +60,8 @@ export async function readDamaged(
       clearTimeout(timer)
     }
     await fs.rm(path.dirname(file), { recursive: true, force: true })
+    // Tells the runner (scripts/test-process.mjs) that this long test is not stuck.
+    process.send?.({ progress: true })
   }
   return understood
 }

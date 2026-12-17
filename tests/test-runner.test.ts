@@ -7,6 +7,8 @@ import { test } from 'node:test'
 import { limitFor, runTest } from '../scripts/test-process.mjs'
 // @ts-expect-error - a plain .mjs tooling module without type declarations
 import { stillLeft } from '../scripts/ui-passed.mjs'
+import { readDamaged } from './support/damage'
+import { testFolder } from './support/workspace'
 
 // A test file of its own, inside tests/ because only places in src/ and tests/ are reported.
 async function stuckFile(t: { after: (fn: () => Promise<void>) => void }, body: string) {
@@ -69,4 +71,23 @@ test('R-652: a state counts as passed only when every test that failed on it has
   assert.deepEqual(stillLeft(['b'], false, [result('b', false)]), ['b'])
   assert.deepEqual(stillLeft(['b'], false, [result('b', true)]), [])
   assert.equal(stillLeft(undefined, false, [result('a', true)]), undefined, 'nothing is open')
+})
+
+test('R-653: a reader that hangs on a damaged file is reported, and a long test that goes on is not stuck', async (t) => {
+  const root = await testFolder(t, 'damage')
+  const good = path.join(root, 'good.bin')
+  await fs.writeFile(good, 'good')
+  await assert.rejects(
+    readDamaged([good], root, { copies: 1, seconds: 1 }, () => new Promise(() => {})),
+    /copy 0 \(seed 1\) is not read within 1 s/
+  )
+  const slow = await stuckFile(
+    t,
+    `for (let n = 0; n < 5; n++) {
+  await new Promise((done) => setTimeout(done, 1000))
+  process.send!({ progress: true })
+}
+`
+  )
+  assert.equal((await runTest({ args: [slow], limit: 4 })).stuck, undefined)
 })
