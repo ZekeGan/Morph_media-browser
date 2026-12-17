@@ -10,6 +10,7 @@ import { bookPercent, latestNovel, packagePath, rubyPieces } from '../src/shared
 import { readFolder } from '../src/backend/files'
 import { decodeText, isbnOf, readNovel, splitChapters } from '../src/backend/novel'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 test('text books decode UTF-8, byte-order marks and Shift_JIS', () => {
@@ -183,7 +184,7 @@ test('a folder of text books opens in the novel reader and keeps its place in th
 })
 
 test('R-623: a Markdown chapter is named by its first heading, or left unnamed without one', async (t) => {
-  const dir = await fs.mkdtemp(path.join(path.resolve('.test-output'), 'novel-md-'))
+  const dir = await fs.mkdtemp(path.join(testBase, 'novel-md-'))
   t.after(() => fs.rm(dir, { recursive: true, force: true }))
   const named = path.join(dir, 'ch001.md')
   await fs.writeFile(

@@ -4,10 +4,11 @@ import path from 'node:path'
 
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { testBase } from './support/test-base'
 
 // R-623: a folder of Markdown files numbered as chapters is a book: it gets the book shelf, and a chapter opens in
 // the novel reader named by its first heading, as a TXT book would (a lone Markdown note stays a document, R-622).
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'markdown-book-ui-'))
 const media = path.join(root, 'Novel')

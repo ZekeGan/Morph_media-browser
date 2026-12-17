@@ -6,9 +6,10 @@ import { promisify } from 'node:util'
 
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp } from './support/app'
+import { testBase } from './support/test-base'
 
 const baseline = process.env.GALLERY_BENCH_BASELINE === '1'
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, baseline ? 'gallery-before-' : 'gallery-after-'))
 const local = path.join(root, 'local')

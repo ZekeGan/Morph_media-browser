@@ -14,8 +14,9 @@ import {
   resizeApp,
   zoomApp,
 } from './support/app'
+import { testBase } from './support/test-base'
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'cell-editor-ui-'))
 const media = path.join(root, 'Controlled')

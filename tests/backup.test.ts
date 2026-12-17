@@ -16,10 +16,11 @@ import {
 import { folderFile, readFolder, saveFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
+import { testBase } from './support/test-base'
 
 // Backup and restore on controlled folders only: create, restore in place, a moved root, a tampered list.
 async function setup(t: { after: (fn: () => Promise<void>) => void }) {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, 'backup-'))
   t.after(async () => {

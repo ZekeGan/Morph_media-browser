@@ -14,6 +14,7 @@ import { Library } from '../../src/backend/library'
 import { WorkspaceStore } from '../../src/backend/workspace'
 import { closeApp, launchApp, removeTestRoot } from './app'
 import { buildDemoLibrary, demoDetails } from './demo-data'
+import { testBase } from './test-base'
 
 const out = path.resolve('docs/images')
 const want = process.argv.slice(2)
@@ -143,7 +144,7 @@ const shots: Shot[] = [
   { name: '07-theme-paper', theme: 'paper', run: select('Moonlit Garden') },
 ]
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 await fs.mkdir(out, { recursive: true })
 // The sample library sits at the top of the drive, so no personal folder name shows in the screenshots.

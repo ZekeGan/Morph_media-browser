@@ -4,10 +4,11 @@ import path from 'node:path'
 
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure, stubFetch } from './support/app'
+import { testBase } from './support/test-base'
 
 // R-449: a MusicBrainz album preview offers its versions, picks the one whose track count matches the folder's music
 // files, and switching versions keeps what was ticked. Main's fetch is replaced: no request leaves the computer.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'musicbrainz-version-ui-'))
 const media = path.join(root, 'Album')

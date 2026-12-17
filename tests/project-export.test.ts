@@ -9,11 +9,12 @@ import { NewerFormatError } from '../src/shared/upgrade'
 
 import { ensureFolder, exists, folderFile, readFolder, saveFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
+import { testBase } from './support/test-base'
 
 const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(64, 7)])
 
 async function workspace(t: { after: (fn: () => Promise<void>) => void }, name: string) {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, name + '-'))
   t.after(async () => {

@@ -37,6 +37,7 @@ import { Library } from '../src/backend/library'
 import { managedTree } from '../src/backend/maintenance'
 import { WorkspaceStore } from '../src/backend/workspace'
 import { modelProject } from './support/model-fixtures'
+import { testBase } from './support/test-base'
 
 // A folder record as version 1 wrote it (R-387): shared values, a project's private values, fields this version does
 // not know, and the combined audio/video kind set by hand.
@@ -50,7 +51,7 @@ async function placeV1(dir: string) {
 }
 
 async function sandbox(t: { after: (fn: () => Promise<void>) => void }, name: string) {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, `${name}-`))
   t.after(async () => {

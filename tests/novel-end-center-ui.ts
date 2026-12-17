@@ -5,10 +5,11 @@ import path from 'node:path'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, reportFailure, resizeApp } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 
 // R-428: the button that goes on at the end of a chapter sits in the middle of the page: the end card of paged
 // reading and the next-book button of scroll reading, in horizontal and vertical text, wide and narrow windows.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'novel-center-'))
 const media = path.join(root, 'Novels')

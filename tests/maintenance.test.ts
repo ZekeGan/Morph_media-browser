@@ -14,9 +14,10 @@ import {
 import { Library } from '../src/backend/library'
 import { stableRead } from '../src/backend/library-field-removal'
 import { applyMaintenance, MaintenanceFailure, managedTree } from '../src/backend/maintenance'
+import { testBase } from './support/test-base'
 
 async function fixture(t: { after: (callback: () => Promise<void>) => void }) {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, 'maintenance-'))
   const media = path.join(root, 'media')

@@ -8,6 +8,7 @@ import path from 'node:path'
 
 import { testEnv } from './app'
 import { closeTauri, launchTauri } from './tauri'
+import { testBase } from './test-base'
 
 const version = JSON.parse(await fs.readFile('package.json', 'utf8')).version as string
 const folder = path.resolve(
@@ -27,7 +28,7 @@ for (const name of [
 ]) {
   await fs.access(path.join(folder, name))
 }
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const local = await fs.mkdtemp(path.join(base, 'packaged-'))
 const app = await launchTauri(testEnv(local), executable)

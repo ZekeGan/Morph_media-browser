@@ -9,8 +9,9 @@ import { Library } from '../src/backend/library'
 import { exportSettings } from '../src/backend/settings-package'
 import { chooseNext, closeApp, launchApp, openLayoutEditor } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'decided-ui-'))
 const local = path.join(root, 'local')

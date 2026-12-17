@@ -11,6 +11,7 @@ import { folderFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { catalog } from '../src/ui/i18n/catalog'
 import { closeApp, launchApp, unsavedPrompt } from './support/app'
+import { testBase } from './support/test-base'
 
 // R-474: the fields that differ between two records, as "path: before → after".
 const recordDiff = (before: unknown, after: unknown, at = ''): string[] => {
@@ -27,7 +28,7 @@ const recordDiff = (before: unknown, after: unknown, at = ''): string[] => {
   }
   return [`${at}: ${JSON.stringify(before)} → ${JSON.stringify(after)}`]
 }
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'appearance-'))
 const local = path.join(root, 'local')

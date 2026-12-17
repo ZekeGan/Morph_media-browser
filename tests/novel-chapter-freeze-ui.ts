@@ -6,10 +6,11 @@ import { readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure, withoutFlush } from './support/app'
 import { zipFixture } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 
 // R-448: reading on through long chapters in scroll mode, in a project the size of a real collection, never freezes
 // at a chapter crossing: no frame takes much longer than a few frames (it froze about 0.25 s and then jumped).
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'novel-freeze-'))
 const media = path.join(root, 'Shelf')

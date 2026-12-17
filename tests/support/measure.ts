@@ -13,6 +13,7 @@ import { Library } from '../../src/backend/library'
 import { closeApp, detachApp, launchApp, processId, removeTestRoot } from './app'
 import { type Memory, memory } from './memory'
 import type { TauriApp } from './tauri'
+import { testBase } from './test-base'
 
 const args = process.argv.slice(2)
 const option = (name: string) => {
@@ -23,7 +24,7 @@ const runs = Number(option('runs') ?? 3)
 const only = option('only')
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'measure-'))
 

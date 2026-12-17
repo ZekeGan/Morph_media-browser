@@ -1,10 +1,12 @@
 // Deletes the leftovers of earlier test runs in .test-output (screenshots, scratch data, failure artifacts).
 // The fixtures cache (generated sample videos) is kept because rebuilding it is slow.
 //   node scripts/clean-test-output.mjs                    everything except fixtures
-//   node scripts/clean-test-output.mjs --older-than 24    only entries untouched for 24 hours (what pnpm test, pnpm shot
-//                                                         and the UI runner do on start, so failure artifacts last a day)
+//   node scripts/clean-test-output.mjs --older-than 24    only entries untouched for 24 hours (what the unit and UI runners
+//                                                         and pnpm shot do on start, so failure artifacts last a day)
+// What is left is then kept under 2 GB (--limit <MB>): the oldest entries go first. Entries of the last hour stay, as a
+// test may still be using them.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const directory = resolve('.test-output')
@@ -17,6 +19,40 @@ const remove = (path) =>
     ? spawnSync('cmd', ['/c', 'rmdir', '/s', '/q', path], { windowsHide: true }).status === 0 ||
       !existsSync(path)
     : (rmSync(path, { recursive: true, force: true }), true)
+const limitAt = process.argv.indexOf('--limit')
+const limit = (limitAt >= 0 ? Number(process.argv[limitAt + 1]) : 2048) * 1024 * 1024
+const HOUR = 3600 * 1000
+
+// A link (the node_modules of a worktree) counts as nothing; what it points to is not in here.
+function sizeOf(path) {
+  const stat = lstatSync(path)
+  if (!stat.isDirectory()) return stat.isFile() ? stat.size : 0
+  return readdirSync(path).reduce((sum, name) => sum + sizeOf(join(path, name)), 0)
+}
+
+function keepUnder(limit) {
+  const entries = []
+  for (const name of readdirSync(directory)) {
+    const path = join(directory, name)
+    try {
+      entries.push({ name, path, size: sizeOf(path), at: statSync(path).mtimeMs })
+    } catch {
+      // Deleted by its test meanwhile.
+    }
+  }
+  let total = entries.reduce((sum, entry) => sum + entry.size, 0)
+  for (const { name, path, size, at } of entries.sort((a, b) => a.at - b.at)) {
+    if (total <= limit) return
+    if (name === 'fixtures' || at > Date.now() - HOUR) continue
+    if (statSync(path).isDirectory() ? !remove(path) : (rmSync(path, { force: true }), false)) {
+      continue
+    }
+    total -= size
+    removed++
+  }
+  if (total > limit) console.log(`Still ${Math.round(total / 1024 / 1024)} MB in ${directory}.`)
+}
+
 let removed = 0
 try {
   if (existsSync(directory)) {
@@ -37,6 +73,7 @@ try {
         }
       }
     }
+    keepUnder(limit)
   }
 } catch (error) {
   console.log('Cleanup skipped: ' + String(error))

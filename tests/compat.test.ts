@@ -7,6 +7,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { files, placeCompatSample, SHELF, summariseCompatSample } from './support/compat-sample'
+import { testBase } from './support/test-base'
 
 const samples = path.resolve('tests', 'compat')
 const versions = (await fs.readdir(samples).catch(() => [] as string[])).sort()
@@ -17,7 +18,7 @@ test('there is at least one saved sample from a released version', () => {
 
 for (const version of versions) {
   test(`data saved by ${version} opens unchanged`, async (t) => {
-    const base = path.resolve('.test-output')
+    const base = testBase
     await fs.mkdir(base, { recursive: true })
     const dir = await fs.mkdtemp(path.join(base, `compat-${version}-`))
     t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))

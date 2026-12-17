@@ -9,8 +9,9 @@ import { folderFile, projectFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
 import { closeApp, launchApp, resizeApp } from './support/app'
+import { testBase } from './support/test-base'
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'search-dialog-'))
 const media = path.join(root, 'Folders')

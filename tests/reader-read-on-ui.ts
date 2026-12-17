@@ -6,11 +6,12 @@ import { promisify } from 'node:util'
 
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { testBase } from './support/test-base'
 
 // R-372, R-373, R-374: reading on in the manga reader. The wheel turns the page (Ctrl + wheel zooms), Space and the
 // Page keys finish a page larger than the window before turning it, and in two-page mode a page wider than tall
 // gets the screen to itself.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'reader-read-on-ui-'))
 const comic = path.join(root, 'Book')

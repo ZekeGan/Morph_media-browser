@@ -6,8 +6,9 @@ import path from 'node:path'
 
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openLayoutConfig, removeTestRoot, reportFailure } from './support/app'
+import { testBase } from './support/test-base'
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'shell-checks-ui-'))
 const local = path.join(root, 'local')

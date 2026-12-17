@@ -9,8 +9,9 @@ import { promisify } from 'node:util'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'reader-flow-'))
 const local = path.join(root, 'local')

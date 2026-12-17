@@ -7,9 +7,10 @@ import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
 import { closeApp, hostCalls, launchApp, minimizeApp, resizeApp, restoreApp } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 import { videoFixture } from './support/video-fixture'
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'mixed-ui-'))
 const media = path.join(root, 'Media')

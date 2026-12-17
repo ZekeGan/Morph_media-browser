@@ -6,10 +6,11 @@ import { readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, reportFailure } from './support/app'
 import { rarFixture, tinyPng, zipFixture } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 
 // R-407: the comic archives of a book folder are a list in file name order (numbers as numbers) under the folder's
 // details; they share the folder's reading settings, each remembers its own page, and RAR (CBR) archives open too.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'book-volumes-'))
 const media = path.join(root, 'Series')

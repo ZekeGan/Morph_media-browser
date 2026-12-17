@@ -5,6 +5,7 @@ import { test } from 'node:test'
 
 import { MediaFacts } from '../src/backend/media-facts'
 import { readDamaged } from './support/damage'
+import { testBase } from './support/test-base'
 
 // A silent mono WAV of the given length in seconds (44.1 kHz, 16 bit), with tags such as IPRD (album).
 function wav(seconds: number, tags: Record<string, string> = {}) {
@@ -40,7 +41,7 @@ const opened = (path: string, pause?: number) => {
 }
 
 async function sandbox(t: { after: (fn: () => Promise<void>) => void }) {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, 'media-facts-'))
   t.after(async () => {

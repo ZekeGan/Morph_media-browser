@@ -6,10 +6,11 @@ import zlib from 'node:zlib'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, reportFailure } from './support/app'
 import { zipFixture } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 
 // R-442: in scroll mode, with several short chapters on the screen at once, the text never jumps back while reading
 // on: every chapter on the screen only moves up from one frame to the next.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'novel-steady-'))
 const media = path.join(root, 'Novels')

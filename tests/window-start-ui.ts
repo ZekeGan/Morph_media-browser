@@ -7,10 +7,11 @@ import { chromium } from 'playwright-core'
 import { Library } from '../src/backend/library'
 import { removeTestRoot, reportFailure } from './support/app'
 import { closeTauri, launchTauri, showTauri } from './support/tauri'
+import { testBase } from './support/test-base'
 
 // R-632, R-633: the window opens while the backend still starts, in the last theme's colours;
 // nothing starts PowerShell; a minimized window sleeps, except while something plays, and goes on when it is back.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'window-start-ui-'))
 const media = path.join(root, 'Library')

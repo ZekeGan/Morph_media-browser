@@ -4,10 +4,11 @@ import path from 'node:path'
 
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openPanel, removeTestRoot, reportFailure } from './support/app'
+import { testBase } from './support/test-base'
 
 // R-451: 從上次繼續 plays the podcast episode heard part of the way from where it was left, not from 0:00, and the
 // place it was left at is still kept once it has started again.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'podcast-resume-ui-'))
 const show = path.join(root, 'Show')

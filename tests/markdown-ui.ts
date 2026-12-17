@@ -4,10 +4,11 @@ import path from 'node:path'
 
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure, resizeApp } from './support/app'
+import { testBase } from './support/test-base'
 
 // R-399, R-622: a Markdown file opens as a document (not in the novel reader) typeset (headings, lists, tables, code),
 // with no HTML run and no picture loaded; the toolbar switches it back to the plain text and finds words in it.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'markdown-ui-'))
 const media = path.join(root, 'Notes')

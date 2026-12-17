@@ -4,9 +4,10 @@ import path from 'node:path'
 
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openLayoutEditor, removeTestRoot, reportFailure } from './support/app'
+import { testBase } from './support/test-base'
 
 // Field rename, enum condition dropdown and the tabbed inspector (content / style / condition) in the CELL editor.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'field-edit-ui-'))
 const media = path.join(root, 'Library')

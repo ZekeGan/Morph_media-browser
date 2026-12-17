@@ -5,12 +5,13 @@ import path from 'node:path'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
 import { tinyPng } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 
 // (File names that are not page numbers, so the folder is a general one with the file list, R-479.)
 // Coming back to a folder listed before: its complete list stays on screen while the folder is read again and is
 // replaced once, when the new list is complete. It used to drop to the first part (96 files) and grow back part by
 // part, re-sorting each time, so the page visibly jumped.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'folder-reload-ui-'))
 const media = path.join(root, 'Media')

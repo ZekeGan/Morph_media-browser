@@ -4,10 +4,11 @@ import path from 'node:path'
 
 import { Library } from '../src/backend/library'
 import { closeApp, closeWindow, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { testBase } from './support/test-base'
 
 // R-618: closing the window while a scan runs (the one started on coming back to the window) cancels the scan, lets
 // the records already being written finish, then closes; it used to refuse with "operation in progress".
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'close-during-scan-ui-'))
 const media = path.join(root, 'Media')

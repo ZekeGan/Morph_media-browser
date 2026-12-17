@@ -8,6 +8,7 @@ import path from 'node:path'
 import { readFolder, saveFolder } from '../../src/backend/files'
 import { Library } from '../../src/backend/library'
 import { closeApp, launchApp, openLayoutEditor, removeTestRoot } from './app'
+import { testBase } from './test-base'
 
 const args = process.argv.slice(2)
 const kind = (['game', 'manga', 'album', 'other'] as const).find((name) => name === args[0])
@@ -29,7 +30,7 @@ const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9X8AAAAASUVORK5CYII=',
   'base64'
 )
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'shot-'))
 const media = path.join(root, 'Library')

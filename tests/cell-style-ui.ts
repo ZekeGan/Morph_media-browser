@@ -7,9 +7,10 @@ import type { Cell } from '../src/shared/model'
 import { ensureFolder, folderFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openLayoutEditor, removeTestRoot, reportFailure } from './support/app'
+import { testBase } from './support/test-base'
 
 // Text, box and tag/choice colour styles show on cards and can be set in the editor's Style section.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'cell-style-ui-'))
 const media = path.join(root, 'Library')

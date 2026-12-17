@@ -7,8 +7,9 @@ import { type Locator } from 'playwright-core'
 
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, maximizeApp, resizeApp, windowBox } from './support/app'
+import { testBase } from './support/test-base'
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'reader-ui-'))
 const comic = path.join(root, 'Comic')

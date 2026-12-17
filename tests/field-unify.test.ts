@@ -7,6 +7,7 @@ import { textAsDate, unifyTarget } from '../src/shared/unifyDates'
 
 import { folderFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
+import { testBase } from './support/test-base'
 
 test('R-364: text is read as the field date type; only text next to one date type is unified', () => {
   assert.equal(textAsDate('2026-07-20T00:38:17', 'datetime'), '2026-07-20T00:38:17')
@@ -22,7 +23,7 @@ test('R-364: text is read as the field date type; only text next to one date typ
 })
 
 test('R-364: a field kept as text in some folders and as a date in others is unified after a preview', async (t) => {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, 'field-unify-'))
   const media = path.join(root, 'media')
@@ -90,7 +91,7 @@ test('R-364: a field kept as text in some folders and as a date in others is uni
 })
 
 test('R-364: a preview is refused when the field has no text next to a date', async (t) => {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, 'field-unify-'))
   const media = path.join(root, 'media')
@@ -107,7 +108,7 @@ test('R-364: a preview is refused when the field has no text next to a date', as
 })
 
 test('R-364: a field some project uses as text is not unified', async (t) => {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, 'field-unify-'))
   const media = path.join(root, 'media')

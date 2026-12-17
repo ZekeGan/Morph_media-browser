@@ -14,12 +14,13 @@ import {
   reportFailure,
   resizeApp,
 } from './support/app'
+import { testBase } from './support/test-base'
 
 // The editor's "Your fields" section (source groups, not-yet-added rows, search, create from search, value filter,
 // reference only), a field group shown by a text component (made from the row menu, a tags member converted, order
 // changed in the opened group, saved) and the folder settings keeping 0 / false and a field being cleared visible.
 // Folder records are never rewritten by the editor.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'editor-fields-ui-'))
 const media = path.join(root, 'Library')

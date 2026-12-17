@@ -5,11 +5,12 @@ import path from 'node:path'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, reportFailure } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 
 // R-427: in scroll mode a book whose first chapters are shorter than the window (a cover picture page, the cover, the
 // contents, a one-line first chapter) can be read on with the wheel: the view is not pinned to the start, and the
 // reading goes on into the first long chapter.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'novel-short-'))
 const media = path.join(root, 'Novels')

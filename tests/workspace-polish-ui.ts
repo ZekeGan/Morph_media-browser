@@ -11,8 +11,9 @@ import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
 import { catalog } from '../src/ui/i18n/catalog'
 import { closeApp, launchApp, resizeApp, withoutFlush } from './support/app'
+import { testBase } from './support/test-base'
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'workspace-polish-'))
 const local = path.join(root, 'local')

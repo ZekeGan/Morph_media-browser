@@ -5,11 +5,12 @@ import { test } from 'node:test'
 
 import { disposeArchive, openArchive, readArchiveEntry } from '../src/backend/archive'
 import { rarFixture, sevenZipPages, tinyPng, zipFixture } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 
 // R-407, R-620, R-640: CBR (RAR) and CB7 (7z) archives are read by libarchive in a process of its own; the real
 // content picks the format.
 async function folder(t: { after: (fn: () => Promise<void>) => void }) {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, 'archive-foreign-'))
   t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))

@@ -8,8 +8,9 @@ import path from 'node:path'
 
 import { type DesktopOperations, Explorer } from '../../src/backend/explorer'
 import { Library } from '../../src/backend/library'
+import { testBase } from './test-base'
 
-const base = path.resolve('.test-output')
+const base = testBase
 const opened = new Map<string, Explorer[]>()
 
 export async function testFolder(

@@ -6,11 +6,12 @@ import { promisify } from 'node:util'
 
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { testBase } from './support/test-base'
 
 // R-412: a video with subtitle tracks inside (text, ASS and picture) lists them in the player's subtitle settings
 // next to the files, a text track shows on the video, and a picture track says it cannot be shown.
 // R-421: a VobSub picture track is a button like the text tracks and is drawn over the video.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'video-embedded-ui-'))
 const media = path.join(root, 'Videos')

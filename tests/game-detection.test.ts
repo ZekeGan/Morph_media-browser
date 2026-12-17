@@ -14,6 +14,7 @@ import { ensureFolder, exists, folderFile, readFolder, saveFolder } from '../src
 import { detectGame, scanFolder } from '../src/backend/game-detection'
 import { Library } from '../src/backend/library'
 import { mediaTypes } from '../src/backend/media-files'
+import { testBase } from './support/test-base'
 
 const input = {
   name: 'Games',
@@ -37,7 +38,7 @@ async function unlisted(dir: string, job: () => Promise<void>) {
 }
 
 async function fixture(t: { after: (callback: () => Promise<void>) => void }) {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, 'game-boundary-'))
   const media = path.join(root, 'media')

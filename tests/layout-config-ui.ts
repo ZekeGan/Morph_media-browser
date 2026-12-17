@@ -14,11 +14,12 @@ import {
   reportFailure,
   resizeApp,
 } from './support/app'
+import { testBase } from './support/test-base'
 
 // R-413: the layout configuration window. A folder that is not a work takes its level's layout, a work its kind's;
 // the tree shows each choice and where it comes from, and a folder's own layout set there is saved in the project's
 // layout rules and shown on its card.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'layout-config-ui-'))
 const media = path.join(root, 'Library')

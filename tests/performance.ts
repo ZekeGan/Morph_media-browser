@@ -9,6 +9,7 @@ import { filterRows, sortRows } from '../src/shared/search'
 
 import { type DesktopOperations, Explorer } from '../src/backend/explorer'
 import { Library } from '../src/backend/library'
+import { testBase } from './support/test-base'
 
 async function measure(operation: () => unknown | Promise<unknown>, count = 24) {
   for (let i = 0; i < 3; i++) await operation()
@@ -147,7 +148,7 @@ async function searchPipeline(template: Snapshot, root: string, count: number) {
   }
 }
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'performance-'))
 const count = Number(process.env.POC_PERF_COUNT ?? 1000)

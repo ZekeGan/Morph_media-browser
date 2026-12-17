@@ -6,10 +6,11 @@ import { readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 
 // R-282: the novel reader. A TXT book with chapter headings and ruby, and an EPUB with a picture, in a folder of
 // text books: pages turn, vertical text, contents, search and bookmarks work, and the place is kept.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'novel-ui-'))
 const media = path.join(root, 'Novels')

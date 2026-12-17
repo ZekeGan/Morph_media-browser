@@ -5,9 +5,10 @@ import path from 'node:path'
 
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { testBase } from './support/test-base'
 import { videoFixture } from './support/video-fixture'
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'video-checks-ui-'))
 const brokenMedia = path.join(root, 'Videos')

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { folderFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp } from './support/app'
+import { testBase } from './support/test-base'
 import { videoFixture } from './support/video-fixture'
 
 const groups = ['controls', 'subtitles', 'appearance'] as const
@@ -50,7 +51,7 @@ if (selectedGroups.length) {
 async function runGroup(group: Group, fixture: string) {
   const started = Date.now()
 
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
 
   const root = await fs.mkdtemp(path.join(base, 'video-controls-' + group + '-'))

@@ -6,10 +6,11 @@ import { keySites } from '../src/shared/keys'
 
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { testBase } from './support/test-base'
 
 // R-285: the website keys tab lists every keyed site, and pasting a keyed site's address in the import panel says a
 // key is needed and opens that row. No request leaves the computer in this test.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'keys-ui-'))
 const media = path.join(root, 'Library')

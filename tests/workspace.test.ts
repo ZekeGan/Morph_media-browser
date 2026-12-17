@@ -6,12 +6,13 @@ import { test } from 'node:test'
 import { sectionIds, sectionProjects, type WorkspaceCommand } from '../src/shared/workspace'
 
 import { WorkspaceStore } from '../src/backend/workspace'
+import { testBase } from './support/test-base'
 
 const unclassified = (ids: string[], prefs: Parameters<typeof sectionProjects>[1]) =>
   sectionProjects(ids, prefs, 'unclassified')
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, 'workspace-'))
   t.after(async () => {

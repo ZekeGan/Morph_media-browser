@@ -38,6 +38,10 @@ if (!chosen.length) {
   process.exit(0)
 }
 
+spawnSync(process.execPath, ['scripts/clean-test-output.mjs', '--older-than', '24'], {
+  stdio: 'ignore',
+})
+
 // The file work done by Rust answers through this small program (src/backend/core.ts).
 const built = spawnSync(
   'cargo',

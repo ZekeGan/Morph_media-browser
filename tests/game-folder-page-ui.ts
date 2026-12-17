@@ -5,10 +5,11 @@ import path from 'node:path'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openPanel, removeTestRoot, reportFailure } from './support/app'
 import { tinyPng } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 
 // A folder in a game project that is not a game ROOT must show the shared folder page:
 // details, subfolders and files, not a bare name/path card.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'game-folder-page-ui-'))
 const media = path.join(root, 'Games')

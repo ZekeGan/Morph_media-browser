@@ -11,6 +11,7 @@ import { Library } from '../src/backend/library'
 import { withoutField } from '../src/backend/maintenance'
 import { localDragPosition } from '../src/ui/editor/editorDrag'
 import { modelFolder, modelProject } from './support/model-fixtures'
+import { testFolder } from './support/workspace'
 
 const row: FolderRow = {
   rowId: 'row',
@@ -118,10 +119,8 @@ test('canvas drag uses local coordinates after scroll and scaling', () => {
     top: 200,
   })
 })
-test('conditional templates persist across reopening and field removal previews and cleans every template scope', async () => {
-  const base = path.resolve('.test-output')
-  await fs.mkdir(base, { recursive: true })
-  const root = await fs.mkdtemp(path.join(base, 'cells-'))
+test('conditional templates persist across reopening and field removal previews and cleans every template scope', async (t) => {
+  const root = await testFolder(t, 'cells')
   const media = path.join(root, 'controlled')
   const local = path.join(root, 'local')
   await fs.mkdir(media)

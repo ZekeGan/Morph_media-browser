@@ -7,10 +7,11 @@ import type { Cell } from '../src/shared/model'
 import { ensureFolder, folderFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure, resizeApp } from './support/app'
+import { testBase } from './support/test-base'
 
 // R-398: a row whose components are all hidden collapses, and a component set to grow takes the rows its content needs
 // (up to its limit) and pushes the components below it down.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'card-grid-ui-'))
 const media = path.join(root, 'Library')

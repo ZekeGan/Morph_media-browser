@@ -8,8 +8,9 @@ import { folderFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openLayoutEditor, resizeApp } from './support/app'
 import { tinyPng } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'game-cover-cell-ui-'))
 const media = path.join(root, 'Games')

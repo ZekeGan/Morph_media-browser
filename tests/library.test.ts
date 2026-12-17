@@ -22,9 +22,10 @@ import {
 } from '../src/backend/files'
 import { hideDirectories } from '../src/backend/hidden'
 import { Library } from '../src/backend/library'
+import { testBase } from './support/test-base'
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, 'library-'))
   t.after(async () => {

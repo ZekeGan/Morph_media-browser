@@ -7,9 +7,10 @@ import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
 import { closeApp, launchApp, resizeApp } from './support/app'
 import { tinyPng } from './support/archive-fixture'
+import { testBase } from './support/test-base'
 import { videoFixture } from './support/video-fixture'
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'media-feedback-'))
 const media = path.join(root, 'Media')
@@ -197,7 +198,7 @@ try {
   // 全部播放 makes the album the play queue and marks the track playing; the previous queue can be put back.
   await button('全部播放').click()
   await page.locator('.album-track[aria-current="true"]').waitFor()
-  await page.screenshot({ path: path.join(path.resolve('.test-output'), 'shot', 'r390-album.png') })
+  await page.screenshot({ path: path.join(testBase, 'shot', 'r390-album.png') })
   // The queue was empty, so there is nothing to put back; the second time it held the album.
   assert.equal(await page.locator('.album-undo').count(), 0)
   await button('隨機播放').click()

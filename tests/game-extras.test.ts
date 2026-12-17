@@ -10,9 +10,10 @@ import type { DesktopOperations } from '../src/backend/explorer'
 import { readFolder, saveFolder } from '../src/backend/files'
 import { bundledSuggestions, engineSave, storeUrl } from '../src/backend/game-extras'
 import { WorkspaceStore } from '../src/backend/workspace'
+import { testBase } from './support/test-base'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
-const base = path.resolve('.test-output')
+const base = testBase
 
 async function setup(
   t: { after: (fn: () => Promise<void>) => void },

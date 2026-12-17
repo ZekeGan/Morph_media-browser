@@ -100,6 +100,13 @@
 
 資料與 UI 測試只使用自建測試樹及隔離的 userData，勿指向使用者收藏。UI runner 用專案根 `args: ['.']` 啟動，配合 `MEDIA_VIEWER_TEST_DATA`；檢查 runner 的媒體生成條件，勿把缺環境工具誤報為產品失敗。
 
+測試的暫存都在 `.test-output`（測試從 `tests/support/test-base.ts` 取得位置）。執行器開始時會清掉超過 24 小時的殘留，其餘超過 2 GB 時從最舊的刪起（最近 1 小時的不動）；`pnpm clean:test` 全部清空。專案放在傳統硬碟時，把它換成指向固態硬碟的連結，單元測試從 98～275 秒變成約 45 秒（2026-12-17 實測）。先移走或刪除原本的 `.test-output`，再執行：
+
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.cache\morph-test-output"
+New-Item -ItemType Junction -Path .test-output -Target "$env:USERPROFILE\.cache\morph-test-output"
+```
+
 `tests/support/video-fixture.ts` 供播放器與媒體 UI runner 共用受控 H.264／AAC 影片；首次需要 FFmpeg 產生，後續讀取 `.test-output/fixtures/` 並校驗 SHA-256，再複製至各案媒體樹。產生參數改變會使用新的快取目錄；校驗失敗會中止，不繼續使用損壞素材。共享快取不得作為測試修改對象。播放器的取消倒數／離開後不接續以 renderer 受控時鐘越過期限；自然接續仍保留一次實際 5 秒倒數，正式應用計時未改。
 
 播放器 `appearance` 群組拍攝三主題的一般／窄視窗／全螢幕共九種狀態，並寫出該次輸出目錄的 `computed-styles.json`。樣式重整前可先跑一次留基準；重整後設定 `VIDEO_CSS_REFERENCE` 為該 JSON 的路徑，再執行同一群組，比對關鍵元素的計算樣式及窄視窗操作範圍。基準使用受控資料，不作固定產品數值或跨機器像素保證。

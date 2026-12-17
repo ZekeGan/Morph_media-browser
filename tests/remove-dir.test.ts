@@ -4,10 +4,11 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { removeEmptiedDir } from '../src/backend/files'
+import { testBase } from './support/test-base'
 
 // R-227: a folder emptied a moment ago may still report ENOTEMPTY on Windows while another program closes its handle
 // on a deleted file. The retry must never wait for, or remove, anything the operation did not delete itself.
-const base = path.resolve('.test-output')
+const base = testBase
 
 async function folder(t: { after: (fn: () => Promise<void>) => void }) {
   await fs.mkdir(base, { recursive: true })

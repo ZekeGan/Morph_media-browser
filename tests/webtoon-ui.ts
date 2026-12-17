@@ -7,10 +7,11 @@ import { promisify } from 'node:util'
 import { readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { testBase } from './support/test-base'
 
 // R-256: webtoon mode. Tall pages suggest it once; it shows one gapless column whose width the toolbar slider and
 // +/- change, keys scroll a window height, and the mode, width and answered suggestion stay with the book.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'webtoon-ui-'))
 const comic = path.join(root, 'Strip')

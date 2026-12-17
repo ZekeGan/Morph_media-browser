@@ -11,8 +11,9 @@ import { DATA_DIR } from '../src/shared/model'
 import { folderFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { chooseNext, closeApp, launchApp, openLayoutEditor } from './support/app'
+import { testBase } from './support/test-base'
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'workspace05-'))
 const local = path.join(root, 'local')

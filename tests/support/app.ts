@@ -10,6 +10,8 @@ export {
   tauriWindow as windowBox,
 } from './tauri'
 
+import { testBase } from './test-base'
+
 // Shared UI test harness: environment, launch with a fixed window size, and a close that
 // bypasses unload prompts. New UI tests should use these instead of copying the boilerplate.
 export const testEnv = (local: string) =>
@@ -114,7 +116,7 @@ export async function reportFailure(page: Page, dir: string) {
 
 // Deletes a test's own folder; refuses anything outside .test-output.
 export async function removeTestRoot(root: string) {
-  const base = path.resolve('.test-output')
+  const base = testBase
   const target = path.resolve(root)
   if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup: ' + target)
   await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })

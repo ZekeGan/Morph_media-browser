@@ -7,9 +7,10 @@ import type { Cell } from '../src/shared/model'
 import { ensureFolder, folderFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openLayoutEditor, removeTestRoot, reportFailure } from './support/app'
+import { testBase } from './support/test-base'
 
 // The "launch game" cell: disabled until the folder has a bound launch file, enabled afterwards. Never clicked here.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'game-launch-cell-ui-'))
 const media = path.join(root, 'Games')

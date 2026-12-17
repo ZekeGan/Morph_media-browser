@@ -4,9 +4,10 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { probeFile } from '../src/backend/explorer'
+import { testBase } from './support/test-base'
 
 test('probeFile tells disguised and empty files from real media by their first bytes', async (t) => {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const dir = await fs.mkdtemp(path.join(base, 'probe-'))
   t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))

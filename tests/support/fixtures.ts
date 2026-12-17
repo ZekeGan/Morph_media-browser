@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { Library } from '../../src/backend/library'
 import { removeTestRoot, withoutFlush } from './app'
+import { testBase } from './test-base'
 
 export const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9X8AAAAASUVORK5CYII=',
@@ -12,7 +13,7 @@ export const TINY_PNG = Buffer.from(
 )
 
 export async function makeTestRoot(prefix: string) {
-  const base = path.resolve('.test-output')
+  const base = testBase
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, `${prefix}-`))
   return {

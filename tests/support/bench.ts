@@ -11,6 +11,7 @@ import { Library } from '../../src/backend/library'
 import { closeApp, processId, removeTestRoot, resizeApp, testEnv, withoutFlush } from './app'
 import { memory } from './memory'
 import { launchTauri } from './tauri'
+import { testBase } from './test-base'
 
 type BundleMetrics = {
   mainJsKB: number
@@ -286,7 +287,7 @@ function printReport(report: BenchReport, baseline?: BenchReport) {
   }
 }
 
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'bench-'))
 try {

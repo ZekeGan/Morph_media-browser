@@ -6,6 +6,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { buildCompatSample, placeCompatSample, summariseCompatSample } from './compat-sample'
+import { testBase } from './test-base'
 
 const version = JSON.parse(await fs.readFile('package.json', 'utf8')).version as string
 const target = path.resolve('tests', 'compat', version)
@@ -14,7 +15,7 @@ await fs.mkdir(target, { recursive: true })
 const data = path.join(target, 'data')
 await buildCompatSample(data)
 // Read it back through a placed copy, so the stored sample keeps the placeholder.
-const base = path.resolve('.test-output')
+const base = testBase
 await fs.mkdir(base, { recursive: true })
 const scratch = await fs.mkdtemp(path.join(base, 'compat-make-'))
 try {
