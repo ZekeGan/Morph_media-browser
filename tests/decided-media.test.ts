@@ -4,12 +4,9 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { stabilizeQuery } from '../src/shared/query'
-import { defaultWorkspace } from '../src/shared/workspace'
 
 import { openArchive, readArchiveEntry } from '../src/backend/archive'
 import { folderFile, readFolder } from '../src/backend/files'
-import { writeSettingsFile } from '../src/backend/settings-file'
-import { exportSettings } from '../src/backend/settings-package'
 import { tinyPng, zipFixture } from './support/archive-fixture'
 import { metadata, setNetwork } from './support/network'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
@@ -500,23 +497,6 @@ test('saved queries keep field identities through alias changes and support numb
   for (const query of ['flag:yes', 'flag:sí', 'flag:はい', 'flag:是']) {
     assert.equal((await explorer.request({ action: 'search', query })).search!.total, 1, query)
   }
-})
-test('settings export supports safe overwrite with a recoverable backup and refuses unrelated files', async (t) => {
-  const { root } = await fixture(t)
-  const file = path.join(root, 'settings.json')
-  const settings = exportSettings(defaultWorkspace())
-  await writeSettingsFile(file, settings)
-  const before = await fs.readFile(file)
-  await writeSettingsFile(file, { ...settings, prefs: { ...settings.prefs, theme: 'paper' } })
-  const backups = (await fs.readdir(root)).filter(
-    (name) => name.startsWith('settings.json.') && name.endsWith('.bak')
-  )
-  assert.equal(backups.length, 1)
-  assert.deepEqual(await fs.readFile(path.join(root, backups[0])), before)
-  const unrelated = path.join(root, 'important.json')
-  await fs.writeFile(unrelated, '{"data":"KEEP"}')
-  await assert.rejects(writeSettingsFile(unrelated, settings))
-  assert.equal(await fs.readFile(unrelated, 'utf8'), '{"data":"KEEP"}')
 })
 test('source preview and fill/replace protect manual edits, preserve provenance, and roll back covers on failure', async (t) => {
   const { media, lib, explorer } = await fixture(t)

@@ -1,4 +1,4 @@
-// R-628: the sidecar's two ways out. Native work (dialogs, the shell, the clipboard, DPAPI, thumbnails) and the file
+// R-628: the sidecar's two ways out. Native work (dialogs, the shell, the clipboard, thumbnails) and the file
 // work done by Rust go to the Tauri host over stdout and stdin (../core.ts, rust/src/native.rs). Work only the page
 // can do (decoding a picture) and events for the page go over the page's event stream (/events), answered at
 // /page-reply.

@@ -5,7 +5,7 @@ import { fmt } from './message'
 // order (v1 -> v2 -> ...) right after reading; the upgraded value is written back only when that record is saved for
 // another reason. Data written by a newer app is never treated as damaged: it raises NewerFormatError, stays read-only
 // and is never restored over, cleaned or rewritten. Rules: docs/architecture/DATA_FORMAT.md#格式升級與相容規則.
-export type FormatKind = 'folder' | 'details' | 'project' | 'workspace' | 'settings'
+export type FormatKind = 'folder' | 'details' | 'project'
 
 // The version this build writes. Bump one together with a step from the previous version, a fixture of the old
 // format and a test (see the checklist in docs/architecture/DATA_FORMAT.md).
@@ -13,8 +13,6 @@ export const FORMAT_VERSION: Record<FormatKind, number> = {
   folder: 2,
   details: 1,
   project: 4,
-  workspace: 1,
-  settings: 1,
 }
 
 type Step = (value: Record<string, unknown>) => Record<string, unknown>
@@ -41,16 +39,12 @@ export const UPGRADE_STEPS: Record<FormatKind, Partial<Record<number, Step>>> = 
     // 3 -> 4 (R-469): the album facts, video facts and book card components become small components; see projectV3.
     3: (value) => projectV3(value),
   },
-  workspace: {},
-  settings: {},
 }
 
 const NAMES: Record<FormatKind, string> = {
   folder: '資料夾資訊',
   details: '資料夾內容設定',
   project: '專案設定',
-  workspace: '應用程式設定',
-  settings: '設定包',
 }
 
 export class NewerFormatError extends Error {

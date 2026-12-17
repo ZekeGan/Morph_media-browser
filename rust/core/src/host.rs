@@ -6,7 +6,9 @@ use std::path::PathBuf;
 
 use serde_json::{json, Value};
 
-use crate::{facts, foreign, game, game_extras, hidden, mkv, scan, search, sources, thumbnail, zip};
+use crate::{
+    app_data, backup, facts, foreign, game, game_extras, hidden, keys, mkv, scan, search, settings, sources, thumbnail, zip,
+};
 
 pub enum Reply {
     Json(Value),
@@ -43,7 +45,12 @@ impl From<std::io::Error> for Failure {
 
 /// A sentence with a value in it, marked as src/shared/message.ts does; the window translates it and fills it in.
 pub fn sentence(sentence: &str, value: &str) -> Failure {
-    format!("\u{1e}{sentence}\u{1f}{}\u{1d}", json!([value])).into()
+    words(sentence, &[value])
+}
+
+/// The same with {0}, {1}…
+pub fn words(sentence: &str, values: &[&str]) -> Failure {
+    format!("\u{1e}{sentence}\u{1f}{}\u{1d}", json!(values)).into()
 }
 
 pub type Answer = Result<Reply, Failure>;
@@ -54,6 +61,11 @@ pub fn path_arg(args: &Value, key: &str) -> Result<PathBuf, Failure> {
         return Err("invalid path".into());
     }
     Ok(path)
+}
+
+/// The request of one line, if it is one. Half of a character in a name must not lose it: the backend would wait for ever.
+pub fn request(line: &str) -> Option<Value> {
+    crate::json::parse(line.strip_prefix("MORPH_HOST ")?).ok()
 }
 
 /// Runs a request and sends its answer. `own` answers the operations not known here.
@@ -87,7 +99,7 @@ pub fn answer(request: &Value, own: impl Fn(&str, &Value) -> Answer, send: &dyn 
     }
 }
 
-// A local index, which can be thrown away and made anew: the only files written here.
+// A local index, which can be thrown away and made anew.
 fn index_arg(args: &Value) -> Result<PathBuf, Failure> {
     path_arg(args, "index").and_then(|path| match path.extension() {
         Some(kind) if kind == "sqlite" => Ok(path),
@@ -95,8 +107,9 @@ fn index_arg(args: &Value) -> Result<PathBuf, Failure> {
     })
 }
 
-// The backend has checked every path and keeps the results. Nothing here writes a file of the collection; the only
-// change made to it is the hidden attribute of record folders.
+// The backend has checked every path and keeps the results. Nothing here writes a file of the collection: the only change
+// made to it is the hidden attribute of record folders. What is written is the app's own (R-644): its settings and keys
+// in the app's data folder, the backups there, and the copy of a backup in a folder the user chose.
 fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, Failure> {
     Ok(Some(match op {
         "pictureThumbnail" => {
@@ -138,6 +151,17 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "factsOpen" => Reply::Json(json!(facts::open(&index_arg(args)?, args)?)),
         "facts" => Reply::Json(facts::read(&index_arg(args)?, &path_arg(args, "path")?)?),
         "factsClose" => Reply::Json(json!(facts::close(&index_arg(args)?))),
+        "appData" => Reply::Json(app_data::find(&path_arg(args, "path")?)),
+        "settingsOpen" => Reply::Json(settings::open(&path_arg(args, "path")?, args)?),
+        "settings" => Reply::Json(settings::request(args)?),
+        "keys" => Reply::Json(keys::request(&path_arg(args, "path")?, args)?),
+        "backupStart" => Reply::Json(backup::start(&path_arg(args, "path")?, args)?),
+        "backupFinish" => Reply::Json(backup::finish(&path_arg(args, "path")?, args)?),
+        "backupOpen" => Reply::Json(backup::open(&path_arg(args, "path")?, args)?),
+        "backupList" => Reply::Json(json!(backup::list(&path_arg(args, "path")?))),
+        "backupFind" => Reply::Json(json!(backup::find(&path_arg(args, "path")?, args)?)),
+        "backupDelete" => Reply::Json(json!(backup::delete(&path_arg(args, "path")?, args)?)),
+        "backupExport" => Reply::Json(json!(backup::export(&path_arg(args, "path")?, args)?)),
         "sourcePreview" => sources::preview(args)?,
         "sourceSearch" => sources::search(args)?,
         "webPicture" => sources::picture(args)?,

@@ -12,7 +12,7 @@ import { nativeText } from '../shared/native-messages'
 import { coreOperation } from './core'
 import { type DesktopOperations, Explorer } from './explorer'
 import { isExplorerRequest, isLibraryRequest, isWorkspaceCommand, ref } from './ipc-requests'
-import { type KeyCipher, KeyStore } from './keys'
+import { KeyStore } from './keys'
 import { Library } from './library'
 import { libraryDispatcher } from './library-dispatch'
 import { THUMB_EDGE } from './media-files'
@@ -40,7 +40,6 @@ export interface NativeHost {
   reveal(file: string): void
   openExternal(url: string): Promise<void>
   protocolReady(scheme: string): boolean
-  cipher: KeyCipher
   // The shell's thumbnail of a video, as a JPEG.
   videoThumbnail(file: string): Promise<Buffer>
   // A picture the window decodes (AVIF, BMP, ICO, an audio file's cover): a JPEG at most THUMB_EDGE on its longer side.
@@ -157,21 +156,21 @@ export async function startBackend(
     reveal: (file) => host.reveal(file),
     launch: launchProgram,
     protocolReady: (scheme) => host.protocolReady(scheme),
-    localeEmulator: () => workspace.localeEmulatorPath(),
+    localeEmulator: () => workspace.program('localeEmulator'),
     setLocaleEmulator: async (file) => {
-      await workspace.setLocaleEmulator(file)
+      await workspace.setProgram('localeEmulator', file)
     },
     sourceLanguages: () => workspace.sourceLanguages(),
     subtitleProgress: (progress) => host.send('explorer:subtitleProgress', progress),
-    flashPlayer: () => workspace.flashPlayerPath(),
+    flashPlayer: () => workspace.program('flashPlayer'),
     setFlashPlayer: async (file) => {
-      await workspace.setFlashPlayer(file)
+      await workspace.setProgram('flashPlayer', file)
     },
-    videoPlayer: () => workspace.videoPlayerPath(),
+    videoPlayer: () => workspace.program('videoPlayer'),
     setVideoPlayer: async (file) => {
-      await workspace.setVideoPlayer(file)
+      await workspace.setProgram('videoPlayer', file)
     },
-    keyStore: new KeyStore(userData, host.cipher),
+    keyStore: new KeyStore(userData),
     played: (folderId, started, ended) => {
       void workspace.recordPlay(folderId, started, ended).catch(() => {})
     },

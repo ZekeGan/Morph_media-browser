@@ -10,7 +10,7 @@ mod page;
 mod search;
 mod site;
 mod steam;
-mod values;
+pub(crate) mod values;
 mod vndb;
 mod works;
 

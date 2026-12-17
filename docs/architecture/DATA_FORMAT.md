@@ -1,6 +1,6 @@
 # 資料格式參考
 
-> 最後確認：2026-12-15（R-587）。可攜記錄與應用程式資料的格式；型別以 `src/shared/model.ts`、`src/shared/workspace.ts` 為準，升級在 `src/shared/upgrade.ts`。
+> 最後確認：2026-12-17（R-644）。可攜記錄與應用程式資料的格式；型別以 `src/shared/model.ts`、`src/shared/workspace.ts` 為準，升級在 `src/shared/upgrade.ts`，應用程式設定與設定包在 `rust/core/src/settings/format.rs`。
 
 M:orph 的資料以**可攜的 JSON 記錄**為準，SQLite 搜尋索引只是可重建的副本。此頁列出各檔案的位置與欄位，讓其他工具或貢獻者能讀懂；設計理由見 [資料模型](FOLDER_PROJECT_MODEL.md) 與 [儲存安全](STORAGE_OPTIONS.md)，型別定義的原始碼是 [src/shared/model.ts](../../src/shared/model.ts)、[src/shared/explorer.ts](../../src/shared/explorer.ts)、[src/shared/workspace.ts](../../src/shared/workspace.ts)，驗證在同檔的 `validate*` 函式。
 
@@ -143,7 +143,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 
 使用者的目標：資料結構在版本之間改變時，使用者不必做任何多餘操作，`%APPDATA%` 與資料夾裡的私有資料都自動轉換。階段與承諾範圍見 [RELEASING](RELEASING.md#階段)：Alpha 不承諾相容，**Beta 起必須符合本節**。決策見 [DECISIONS C-119](../DECISIONS.md#c-119版本階段打-tag-與資料自動升級2026-11-04)。
 
-> 實作：入口是 `src/shared/upgrade.ts`（`FORMAT_VERSION`、`UPGRADE_STEPS`、`upgradeFormat`、`NewerFormatError`）；已有的步驟列在[下面](#已有的升級步驟)。驗證函式依 `FORMAT_VERSION` 檢查，較新版本丟出 `NewerFormatError`。資料夾與專案記錄（含 `.bak`）一律經 `src/backend/files.ts` 的 `readJson` 讀取，讀到就已是最新格式，新增讀取路徑不必自己呼叫升級。測試在 `tests/upgrade.test.ts`：資料夾記錄用舊格式樣本 `tests/fixtures/folder-v1.json` 走真正的升級步驟，還沒有步驟的格式以暫時把它當成下一版的方式走完整條升級與唯讀路徑。
+> 實作：資料夾與專案記錄的入口是 `src/shared/upgrade.ts`（`FORMAT_VERSION`、`UPGRADE_STEPS`、`upgradeFormat`、`NewerFormatError`）；已有的步驟列在[下面](#已有的升級步驟)。驗證函式依 `FORMAT_VERSION` 檢查，較新版本丟出 `NewerFormatError`。資料夾與專案記錄（含 `.bak`）一律經 `src/backend/files.ts` 的 `readJson` 讀取，讀到就已是最新格式，新增讀取路徑不必自己呼叫升級。測試在 `tests/upgrade.test.ts`：資料夾記錄用舊格式樣本 `tests/fixtures/folder-v1.json` 走真正的升級步驟，還沒有步驟的格式以暫時把它當成下一版的方式走完整條升級與唯讀路徑。
 
 **什麼時候要升 `schemaVersion`**
 
@@ -152,7 +152,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 
 **版本範圍**：資料夾記錄、專案記錄、`%APPDATA%` 的工作區與設定檔、設定包、專案匯出包各自有 `schemaVersion`，彼此獨立，也與應用程式版本號無關。搜尋索引是可重建副本，不遷移，版本不符就重建。
 
-**升級鏈**：每一步是 v→v+1 的純函式（不做 I/O、重複執行結果相同），登記在 `src/shared/upgrade.ts` 的 `UPGRADE_STEPS`，所有舊版依序升到最新。專案匯出包（備份）的 `migrateRecord` 只處理**包裝格式**（`EXPORT_VERSION`）；包內每筆記錄接著走同一份 `UPGRADE_STEPS`，記錄格式只有一套升級鏈（[DECISIONS C-126](../DECISIONS.md#c-126記錄升級只有一套匯出包只升包裝2026-11-05)）。
+**升級鏈**：每一步是 v→v+1 的純函式（不做 I/O、重複執行結果相同），登記在 `src/shared/upgrade.ts` 的 `UPGRADE_STEPS`（應用程式設定與設定包在 `rust/core/src/settings/format.rs`，寫進步驟清單就會升一版），所有舊版依序升到最新。專案匯出包（備份）的 `migrateRecord` 只處理**包裝格式**（`EXPORT_VERSION`）；包內每筆記錄接著走同一份 `UPGRADE_STEPS`，記錄格式只有一套升級鏈（[DECISIONS C-126](../DECISIONS.md#c-126記錄升級只有一套匯出包只升包裝2026-11-05)）。
 
 **升級時機**
 

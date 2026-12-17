@@ -5,33 +5,7 @@ use serde_json::{json, Value};
 use super::{source, Failure};
 
 pub fn parse(text: &str) -> Result<Value, Failure> {
-    serde_json::from_str(text).or_else(|_| {
-        // Half of a character pair ("\ud83d" alone, where a site cut a text) is no valid text, but the rest is.
-        serde_json::from_str(&without_halves(text)).map_err(|_| source("format"))
-    })
-}
-
-fn without_halves(text: &str) -> String {
-    let unit = |at: usize| {
-        let digits = text.get(at..at + 6)?.strip_prefix("\\u")?;
-        u16::from_str_radix(digits, 16).ok()
-    };
-    let mut out = String::with_capacity(text.len());
-    let mut at = 0;
-    while let Some(found) = text[at..].find('\\') {
-        out.push_str(&text[at..at + found]);
-        at += found;
-        let (size, half) = match unit(at) {
-            Some(0xd800..=0xdbff) if matches!(unit(at + 6), Some(0xdc00..=0xdfff)) => (12, false),
-            Some(0xd800..=0xdfff) => (6, true),
-            // A backslash and what it stands before, so that "\\ud800" stays a backslash and text.
-            _ => (1 + text[at + 1..].chars().next().map_or(0, char::len_utf8), false),
-        };
-        out.push_str(if half { "\\ufffd" } else { &text[at..at + size] });
-        at += size;
-    }
-    out.push_str(&text[at..]);
-    out
+    crate::json::parse(text).map_err(|_| source("format"))
 }
 
 pub fn space(c: char) -> bool {
@@ -245,7 +219,11 @@ pub fn unescape(text: &str) -> Option<String> {
 
 /// 2026-11-13T04:05:06.000Z from a Unix time in seconds.
 pub fn utc(seconds: f64) -> Option<String> {
-    let ms = (seconds * 1000.0).trunc();
+    utc_ms((seconds * 1000.0).trunc())
+}
+
+/// The same from milliseconds.
+pub fn utc_ms(ms: f64) -> Option<String> {
     // Year 1 to 9999.
     if !(-62_135_596_800_000.0..=253_402_300_799_999.0).contains(&ms) {
         return None;
@@ -282,13 +260,5 @@ mod tests {
         assert_eq!(escape("a b/ü&"), "a%20b%2F%C3%BC%26");
         assert_eq!(unescape("a%20b%C3%BC").as_deref(), Some("a bü"));
         assert_eq!((unescape("%zz"), unescape("%C3")), (None, None));
-    }
-
-    #[test]
-    fn half_a_character_does_not_spoil_a_reply() {
-        let half = parse(r#"{"a":"x\ud83d","b":"\\ud83d","c":"\ud83d\ude00"}"#).unwrap();
-        assert_eq!(half, json!({ "a": "x\u{fffd}", "b": "\\ud83d", "c": "😀" }));
-        assert!(parse("<html>").is_err());
-        assert!(parse("\\").is_err());
     }
 }

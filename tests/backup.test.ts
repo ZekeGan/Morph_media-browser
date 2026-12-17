@@ -3,6 +3,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
+import { plainMessage } from '../src/shared/message'
+
 import {
   applyBackup,
   createBackup,
@@ -13,9 +15,11 @@ import {
   locateBackupProject,
   previewBackup,
 } from '../src/backend/backup'
+import { coreWithoutWindow, setCoreOperation } from '../src/backend/core'
 import { folderFile, readFolder, saveFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
+import { damage, randomOf } from './support/damage'
 import { testBase } from './support/test-base'
 
 // Backup and restore on controlled folders only: create, restore in place, a moved root, a tampered list.
@@ -181,4 +185,88 @@ test('kept backups form one list of what the user made, and ids cannot leave the
   await assert.rejects(exportBackup(library, manual.id, out), /同名的備份/)
   await deleteBackup(library, manual.id)
   assert.ok(!(await listBackups(library)).some((entry) => entry.id === manual.id))
+})
+
+test('R-644: a damaged list or a link is refused, and only whole backups are listed', async (t) => {
+  const { root, local, out, library, workspace, ids } = await setup(t)
+  const kept = await createKeptBackup(library, workspace, ids(), '0.0.0-test')
+  const file = path.join(kept.dir, 'backup.json')
+  const good = await fs.readFile(file)
+  const manifest = JSON.parse(good.toString())
+  const project = manifest.projects[0]
+  for (const change of [
+    { settings: '../../site-keys.json' },
+    { settings: 'C:\\Windows\\win.ini' },
+    { settings: null },
+    { label: 'other' },
+    { schemaVersion: 2 },
+    { projects: [project, project] },
+    { projects: [{ ...project, dir: 'projects/../../x' }] },
+    { projects: [{ ...project, projectId: '../x' }] },
+    { projects: {} },
+  ]) {
+    await fs.writeFile(file, JSON.stringify({ ...manifest, ...change }))
+    await assert.rejects(previewBackup(library, workspace, ids(), kept.dir), /不是有效的/)
+    assert.deepEqual(await listBackups(library), [])
+  }
+  const random = randomOf(1)
+  for (let n = 0; n < 100; n++) {
+    await fs.writeFile(file, damage(good, random))
+    await listBackups(library)
+    await previewBackup(library, workspace, ids(), kept.dir).catch(() => {})
+  }
+  // Damaged settings leave the projects.
+  await fs.writeFile(file, good)
+  await fs.writeFile(path.join(kept.dir, 'settings.json'), '{broken')
+  const preview = await previewBackup(library, workspace, ids(), kept.dir)
+  assert.equal(preview.settings, undefined)
+  assert.equal(preview.projects[0].state, 'ready')
+
+  // A link in the place of a backup: neither read, copied nor emptied.
+  const outside = path.join(root, 'outside')
+  await fs.cp(kept.dir, outside, { recursive: true })
+  const link = path.join(local, 'backups', 'M-orph-backup-20200101T000000')
+  await fs.symlink(outside, link, 'junction')
+  assert.deepEqual(
+    (await listBackups(library)).map((entry) => entry.id),
+    [kept.id]
+  )
+  await assert.rejects(deleteBackup(library, path.basename(link)), /junction/)
+  await assert.rejects(exportBackup(library, path.basename(link), out), /junction/)
+  // A copy that fails half-way leaves nothing behind.
+  await fs.symlink(outside, path.join(kept.dir, 'projects', 'link'), 'junction')
+  await assert.rejects(exportBackup(library, kept.id, out), /junction/)
+  assert.deepEqual(await fs.readdir(out), [])
+  await deleteBackup(library, kept.id)
+  assert.ok((await fs.readdir(outside)).includes('backup.json'), 'a link is removed, not followed')
+})
+
+test('R-644: settings that cannot be saved do not stop a backup of the projects', async (t) => {
+  const { local, out, library, ids } = await setup(t)
+  await fs.writeFile(path.join(local, 'workspace-ui.json'), '{broken')
+  const damaged = new WorkspaceStore(local)
+  await damaged.init()
+  const created = await createBackup(library, damaged, ids(), out, '0.0.0-test')
+  assert.equal(created.projects, 1)
+  assert.match(plainMessage(created.skipped.join()), /^設定：側欄設定無法讀取/)
+  assert.deepEqual((await fs.readdir(created.dir)).sort(), ['backup.json', 'projects'])
+  const preview = await previewBackup(library, damaged, ids(), created.dir)
+  assert.equal(preview.settings, undefined)
+})
+
+test('R-644: a backup that the window did not finish leaves no folder behind', async (t) => {
+  const { out, library, workspace, ids } = await setup(t)
+  // The window is gone after the settings were saved.
+  const exportProject = library.exportProject.bind(library)
+  const answering = coreWithoutWindow()
+  t.after(async () => setCoreOperation(answering))
+  t.mock.method(library, 'exportProject', async (...args: Parameters<typeof exportProject>) => {
+    const result = await exportProject(...args)
+    setCoreOperation(async () => {
+      throw new Error('視窗已關閉')
+    })
+    return result
+  })
+  await assert.rejects(createBackup(library, workspace, ids(), out, '0.0.0-test'), /已關閉/)
+  assert.deepEqual(await fs.readdir(out), [])
 })

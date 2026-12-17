@@ -1,7 +1,6 @@
 // R-587: Plan B migration and dual-read compatibility for .media-viewer -> .morph and %APPDATA%/media-viewer -> %APPDATA%/morph.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import fsSync from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -18,6 +17,7 @@ import {
 import { FORMAT_VERSION } from '../src/shared/upgrade'
 
 import { createBackup, previewBackup } from '../src/backend/backup'
+import { coreOperation } from '../src/backend/core'
 import { Explorer } from '../src/backend/explorer'
 import {
   ensureFolder,
@@ -31,7 +31,6 @@ import {
 import { hiddenFileNames } from '../src/backend/hidden'
 import { Library } from '../src/backend/library'
 import { managedTree } from '../src/backend/maintenance'
-import { resolveUserDataDir } from '../src/backend/userdata'
 import { WorkspaceStore } from '../src/backend/workspace'
 
 const TINY_PNG = Buffer.from(
@@ -75,13 +74,18 @@ async function downgradeToLegacyMeta(dir: string): Promise<void> {
   }
 }
 
-test('R-587: resolveUserDataDir migrates legacy media-viewer to morph with conflict, error and link guards', async (t) => {
+const findAppData = (parent: string) =>
+  coreOperation<{ dir: string; migrated: boolean; fallbackReason?: string }>('appData', {
+    path: parent,
+  })
+
+test('R-587: the app data folder media-viewer becomes morph, with conflict, error and link guards', async (t) => {
   const base = await sandbox(t, 'r587-userdata')
 
   // 1. Fresh install: neither exists -> uses morph without migrating.
   const fresh = path.join(base, 'fresh')
   await fs.mkdir(fresh)
-  assert.deepEqual(resolveUserDataDir(fresh), {
+  assert.deepEqual(await findAppData(fresh), {
     dir: path.join(fresh, 'morph'),
     migrated: false,
   })
@@ -90,7 +94,7 @@ test('R-587: resolveUserDataDir migrates legacy media-viewer to morph with confl
   const migrate = path.join(base, 'migrate')
   await fs.mkdir(path.join(migrate, 'media-viewer'), { recursive: true })
   await fs.writeFile(path.join(migrate, 'media-viewer', 'poc-projects.json'), '[{"ok":1}]')
-  const migrated = resolveUserDataDir(migrate)
+  const migrated = await findAppData(migrate)
   assert.deepEqual(migrated, { dir: path.join(migrate, 'morph'), migrated: true })
   assert.equal(await exists(path.join(migrate, 'media-viewer')), false)
   assert.equal(
@@ -103,7 +107,7 @@ test('R-587: resolveUserDataDir migrates legacy media-viewer to morph with confl
   await fs.mkdir(path.join(emptyTarget, 'morph'), { recursive: true })
   await fs.mkdir(path.join(emptyTarget, 'media-viewer'), { recursive: true })
   await fs.writeFile(path.join(emptyTarget, 'media-viewer', 'workspace-ui.json'), '{"v":1}')
-  assert.deepEqual(resolveUserDataDir(emptyTarget), {
+  assert.deepEqual(await findAppData(emptyTarget), {
     dir: path.join(emptyTarget, 'morph'),
     migrated: true,
   })
@@ -119,7 +123,7 @@ test('R-587: resolveUserDataDir migrates legacy media-viewer to morph with confl
   await fs.mkdir(path.join(conflict, 'media-viewer'), { recursive: true })
   await fs.writeFile(path.join(conflict, 'morph', 'workspace-ui.json'), '{"new":true}')
   await fs.writeFile(path.join(conflict, 'media-viewer', 'workspace-ui.json'), '{"old":true}')
-  assert.deepEqual(resolveUserDataDir(conflict), {
+  assert.deepEqual(await findAppData(conflict), {
     dir: path.join(conflict, 'morph'),
     migrated: false,
     conflict: true,
@@ -137,20 +141,17 @@ test('R-587: resolveUserDataDir migrates legacy media-viewer to morph with confl
   const locked = path.join(base, 'locked')
   await fs.mkdir(path.join(locked, 'media-viewer'), { recursive: true })
   await fs.writeFile(path.join(locked, 'media-viewer', 'poc-projects.json'), '[]')
-  const fallback = resolveUserDataDir(locked, {
-    renameSync: () => {
-      throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' })
-    },
-  })
+  const open = await fs.open(path.join(locked, 'media-viewer', 'poc-projects.json'))
+  const fallback = await findAppData(locked).finally(() => open.close())
   assert.equal(fallback.dir, path.join(locked, 'media-viewer'))
   assert.equal(fallback.migrated, false)
-  assert.match(fallback.fallbackReason ?? '', /EBUSY/)
+  assert.ok(fallback.fallbackReason)
 
   // 6. Legacy is a regular file (or junction/symlink) -> refused, never renamed.
   const notDir = path.join(base, 'not-dir')
   await fs.mkdir(notDir)
   await fs.writeFile(path.join(notDir, 'media-viewer'), 'FILE')
-  assert.deepEqual(resolveUserDataDir(notDir), {
+  assert.deepEqual(await findAppData(notDir), {
     dir: path.join(notDir, 'morph'),
     migrated: false,
   })
@@ -161,7 +162,7 @@ test('R-587: resolveUserDataDir migrates legacy media-viewer to morph with confl
   await fs.mkdir(linkBase)
   await fs.mkdir(outside)
   await fs.symlink(outside, path.join(linkBase, 'media-viewer'), 'junction')
-  assert.deepEqual(resolveUserDataDir(linkBase), {
+  assert.deepEqual(await findAppData(linkBase), {
     dir: path.join(linkBase, 'morph'),
     migrated: false,
   })
@@ -526,20 +527,6 @@ test('R-587 review regressions: non-retiring removeProject, concurrent userData,
     assert.equal(await exists(path.join(media, LEGACY_DATA_DIR)), false)
     const projFiles = await fs.readdir(path.join(media, DATA_DIR, 'projects'))
     assert.ok(projFiles.some((f) => f.startsWith(`${proj.projectId}.json.removed-`)))
-  }
-
-  // #2: resolveUserDataDir concurrent rename ENOENT -> joins target instead of recreating legacy.
-  {
-    const appData = path.join(root, 'concurrent-appdata')
-    await fs.mkdir(path.join(appData, 'media-viewer'), { recursive: true })
-    const resolved = resolveUserDataDir(appData, {
-      renameSync: (oldPath, newPath) => {
-        // Simulate another instance finishing the rename right before our rename throws ENOENT.
-        fsSync.renameSync(oldPath, newPath)
-        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
-      },
-    })
-    assert.deepEqual(resolved, { dir: path.join(appData, 'morph'), migrated: false })
   }
 
   // #3: checkManifest rejects manifests listing equivalent .morph and .media-viewer paths.

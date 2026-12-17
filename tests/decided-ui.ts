@@ -2,14 +2,12 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { defaultWorkspace } from '../src/shared/workspace'
-
 import { folderFile } from '../src/backend/files'
 import { Library } from '../src/backend/library'
-import { exportSettings } from '../src/backend/settings-package'
 import { chooseNext, closeApp, launchApp, openLayoutEditor } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
 import { testBase } from './support/test-base'
+import { settingsPackage } from './support/workspace'
 
 const base = testBase
 await fs.mkdir(base, { recursive: true })
@@ -71,16 +69,7 @@ for (const file of [
   originals.set(file, await fs.readFile(file))
 }
 const incoming = path.join(root, 'incoming.json')
-await fs.writeFile(
-  incoming,
-  JSON.stringify(
-    exportSettings({
-      ...defaultWorkspace(),
-      theme: 'paper',
-      locale: 'zh-TW',
-    })
-  )
-)
+await fs.writeFile(incoming, JSON.stringify(settingsPackage({ theme: 'paper', locale: 'zh-TW' })))
 const errors: string[] = []
 const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 page.setDefaultTimeout(15000)

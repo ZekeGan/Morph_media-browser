@@ -3,9 +3,20 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { sectionIds, sectionProjects, type WorkspaceCommand } from '../src/shared/workspace'
+import { folderKinds } from '../src/shared/kind'
+import { localeIds } from '../src/shared/locales'
+import { searchableSources } from '../src/shared/sources'
+import { themeIds } from '../src/shared/themes'
+import {
+  defaultWorkspace,
+  playOrders,
+  sectionIds,
+  sectionProjects,
+  type WorkspaceCommand,
+} from '../src/shared/workspace'
 
 import { WorkspaceStore } from '../src/backend/workspace'
+import { damage, randomOf } from './support/damage'
 import { testBase } from './support/test-base'
 
 const unclassified = (ids: string[], prefs: Parameters<typeof sectionProjects>[1]) =>
@@ -401,4 +412,69 @@ test('R-424: the name-search sources are kept per folder kind on this computer a
     await assert.rejects(reopened.update(command as WorkspaceCommand, ids))
   }
   assert.deepEqual(await fs.readFile(store.file), before)
+})
+
+test('R-644: Rust accepts every choice the window offers', async (t) => {
+  const { root, store } = await fixture(t)
+  assert.deepEqual(
+    { ...(await store.read([])).prefs, revision: 0 },
+    defaultWorkspace(),
+    'the first settings are those of src/shared/workspace.ts'
+  )
+  for (const theme of themeIds) {
+    for (const locale of localeIds) await store.update({ action: 'appearance', theme, locale }, [])
+  }
+  await store.update({ action: 'sourceLanguages', value: [...localeIds] }, [])
+  for (const value of playOrders) await store.update({ action: 'playOrder', value }, [])
+  for (const kind of folderKinds) {
+    await store.update({ action: 'searchSources', kind, value: [...searchableSources] }, [])
+  }
+  const reopened = new WorkspaceStore(root)
+  await reopened.init()
+  assert.deepEqual((await reopened.read([])).prefs, (await store.read([])).prefs)
+})
+
+test('R-644: what this version does not know is written back unchanged, and odd text stops nothing', async (t) => {
+  const { root, store } = await fixture(t)
+  const saved = {
+    ...defaultWorkspace(),
+    future: { list: [1.5, 0.1, 1e21, null, 'x'], empty: {} },
+    videoAudio: { volume: 0.30000000000000004, muted: false },
+  }
+  await fs.writeFile(store.file, JSON.stringify(saved, null, 2))
+  const reopened = new WorkspaceStore(root)
+  await reopened.init()
+  await reopened.update({ action: 'layout', sidebarHidden: true }, [])
+  assert.equal(
+    await fs.readFile(store.file, 'utf8'),
+    JSON.stringify({ ...saved, revision: 1, sidebarHidden: true }, null, 2)
+  )
+  assert.equal(await fs.readFile(store.file + '.bak', 'utf8'), JSON.stringify(saved, null, 2))
+  // Half of a character, as a cut emoji leaves it, and a package nested deeper than any reader follows.
+  const { prefs } = await reopened.update({ action: 'createGroup', name: 'A\ud83d' }, [])
+  assert.equal(prefs.groups[0].name, 'A\ufffd')
+  let value: unknown = {}
+  for (let depth = 0; depth < 500; depth++) value = [value]
+  await assert.rejects(reopened.update({ action: 'previewPackage', value: { prefs: value } }, []))
+  assert.equal((await reopened.read([])).prefs.groups.length, 1)
+})
+
+test('R-644: a damaged settings file is never written over', async (t) => {
+  const { root, store } = await fixture(t)
+  await store.update({ action: 'createGroup', name: 'G' }, ['p1', 'p2'])
+  const good = await fs.readFile(store.file)
+  const random = randomOf(1)
+  let refused = 0
+  for (let n = 0; n < 150; n++) {
+    const bytes = damage(good, random)
+    await fs.writeFile(store.file, bytes)
+    const reopened = new WorkspaceStore(root)
+    await reopened.init()
+    const state = await reopened.read(['p1', 'p2'])
+    if (!state.error) continue
+    refused++
+    await assert.rejects(reopened.update({ action: 'createGroup', name: 'H' }, ['p1', 'p2']))
+    assert.deepEqual(await fs.readFile(store.file), bytes, `copy ${n}`)
+  }
+  assert.ok(refused > 100, `${refused} of 150 refused`)
 })

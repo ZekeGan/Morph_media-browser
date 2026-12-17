@@ -21,7 +21,6 @@ import { setMediaUrlBase } from '../../shared/mediaUrl'
 import { type Backend, type Channel, type NativeHost, startBackend } from '../backend'
 import { setCoreOperation } from '../core'
 import { THUMB_EDGE } from '../media-files'
-import { resolveUserDataDir } from '../userdata'
 import {
   connectPage,
   disconnectPage,
@@ -33,7 +32,6 @@ import {
   pageReply,
   testHost,
 } from './host'
-import { chromiumCipher } from './safe-storage'
 
 const token = process.env.MORPH_TOKEN ?? ''
 const mediaToken = process.env.MORPH_MEDIA_TOKEN ?? ''
@@ -74,7 +72,9 @@ let userData: string
 if (testData) {
   userData = path.resolve(testData)
 } else {
-  const resolved = resolveUserDataDir(process.env.APPDATA ?? '')
+  const resolved = await hostOperation<{ dir: string; conflict?: boolean }>('appData', {
+    path: process.env.APPDATA ?? '',
+  })
   if (resolved.conflict) {
     console.warn('Both morph and legacy media-viewer userData folders exist; using morph.')
   }
@@ -141,14 +141,6 @@ const host: NativeHost = {
     protocols.set(scheme, { ready, checked: Date.now() })
     return ready
   },
-  cipher: await chromiumCipher(userData, async (data, protect) =>
-    Buffer.from(
-      await hostOperation<string>(protect ? 'protect' : 'unprotect', {
-        data: data.toString('base64'),
-      }),
-      'base64'
-    )
-  ),
   async videoThumbnail(file) {
     return hostOperation<Buffer>('videoThumbnail', { path: file })
   },

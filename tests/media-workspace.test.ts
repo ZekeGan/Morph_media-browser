@@ -20,7 +20,7 @@ import { defaultWorkspace } from '../src/shared/workspace'
 import { folderFile } from '../src/backend/files'
 import { hiddenFileNames } from '../src/backend/hidden'
 import { Library } from '../src/backend/library'
-import { validateWorkspace } from '../src/backend/workspace'
+import { WorkspaceStore } from '../src/backend/workspace'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const entry = (
@@ -45,7 +45,7 @@ test('unsupported file kinds stay browsable but cannot form viewer queues', () =
     assert.deepEqual(mediaQueue([selected, entry('other', 'other')], selected), [selected])
   }
 })
-test('queues use the displayed same-kind sequence, retain zero-result filters and distinguish hidden attributes from extensions', () => {
+test('queues use the displayed same-kind sequence, retain zero-result filters and distinguish hidden attributes from extensions', async (t) => {
   const entries = [
     entry('2'),
     entry('clip', 'video'),
@@ -71,10 +71,14 @@ test('queues use the displayed same-kind sequence, retain zero-result filters an
   assert.equal(visibleFile(entry('hidden', 'other', { hidden: true })), false)
   // R-485: a name starting with a dot is listed; a preference an older version saved is still accepted and ignored.
   assert.equal(visibleFile(entry('.dot')), true)
-  validateWorkspace({
-    ...defaultWorkspace(),
-    fileVisibility: { hidden: true, dotfiles: false },
-  } as never)
+  const root = await testFolder(t, 'old-preference')
+  const saved = { ...defaultWorkspace(), fileVisibility: { hidden: true, dotfiles: false } }
+  await fs.writeFile(path.join(root, 'workspace-ui.json'), JSON.stringify(saved))
+  const store = new WorkspaceStore(root)
+  await store.init()
+  const state = await store.read(['p1'])
+  assert.equal(state.error, undefined)
+  assert.deepEqual((state.prefs as typeof saved).fileVisibility, saved.fileVisibility)
 })
 test('candidate UI qualification does not override an explicit not-game record', () => {
   const row = {

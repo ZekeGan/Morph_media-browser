@@ -1,13 +1,12 @@
 // R-628: what only the window host can do, asked for by the Node sidecar. The sidecar writes one line
 // `MORPH_HOST {"id","op","args"}` to its stdout; the answer goes back as one JSON line on its stdin. The page
-// never reaches these operations: dialogs, the shell, the clipboard and encryption stay out of its permissions.
+// never reaches these operations: dialogs, the shell and the clipboard stay out of its permissions.
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ChildStdin;
 use std::sync::{Arc, Mutex};
 
-use base64::Engine;
-use morph_core::host::{answer, Answer, Reply};
+use morph_core::host::{answer, request, Answer, Reply};
 use morph_core::sources::net;
 use morph_core::thumbnail;
 use serde_json::{json, Value};
@@ -33,8 +32,7 @@ fn send_with(replies: &Replies, message: &Value, bytes: &[u8]) {
 }
 
 pub fn handle_line(app: &AppHandle, replies: &Replies, line: &str) {
-    let Some(body) = line.strip_prefix("MORPH_HOST ") else { return };
-    let Ok(request) = serde_json::from_str::<Value>(body) else { return };
+    let Some(request) = request(line) else { return };
     let app = app.clone();
     let replies = replies.clone();
     let (id, unanswered) = (request["id"].clone(), replies.clone());
@@ -131,7 +129,6 @@ fn video_thumbnail(args: &Value) -> Answer {
 }
 
 fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
-    let b64 = base64::engine::general_purpose::STANDARD;
     if crate::quiet_test() {
         // Nobody can answer a dialog in a UI test: choosing is cancelled, "discard changes?" is accepted.
         match op {
@@ -160,10 +157,6 @@ fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
             }
             app.opener().open_url(url, None::<&str>).map(|_| Value::Null).map_err(|e| e.to_string())
         }
-        "protect" | "unprotect" => {
-            let data = b64.decode(text(args, "data")).map_err(|e| e.to_string())?;
-            Ok(json!(b64.encode(windows_native::dpapi(&data, op == "protect")?)))
-        }
         // The page has to act, though its window may be minimized and asleep.
         "wake" => {
             if let Some(window) = app.get_webview_window("main") {
@@ -189,36 +182,16 @@ fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
 pub mod windows_native {
     use std::path::Path;
 
-    use windows::core::{HSTRING, PCWSTR};
-    use windows::Win32::Foundation::{HLOCAL, LocalFree, SIZE};
+    use windows::core::HSTRING;
+    use windows::Win32::Foundation::SIZE;
     use windows::Win32::Graphics::Gdi::{
         DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
         BI_RGB, DIB_RGB_COLORS, HGDIOBJ,
-    };
-    use windows::Win32::Security::Cryptography::{
-        CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB,
     };
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Shell::{
         IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_THUMBNAILONLY,
     };
-
-    // The same protection Chromium gives its os_crypt key: the current user's DPAPI, no extra entropy.
-    pub fn dpapi(data: &[u8], protect: bool) -> Result<Vec<u8>, String> {
-        unsafe {
-            let input = CRYPT_INTEGER_BLOB { cbData: data.len() as u32, pbData: data.as_ptr() as *mut u8 };
-            let mut output = CRYPT_INTEGER_BLOB::default();
-            let result = if protect {
-                CryptProtectData(&input, PCWSTR::null(), None, None, None, 0, &mut output)
-            } else {
-                CryptUnprotectData(&input, None, None, None, None, 0, &mut output)
-            };
-            result.map_err(|e| e.to_string())?;
-            let bytes = std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec();
-            let _ = LocalFree(Some(HLOCAL(output.pbData as _)));
-            Ok(bytes)
-        }
-    }
 
     // The shell's thumbnail (what Explorer shows), fitted in edge x edge; never the file type's icon.
     pub fn shell_thumbnail(file: &Path, edge: i32) -> Result<(i32, i32, Vec<u8>), String> {

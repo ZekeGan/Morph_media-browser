@@ -7931,12 +7931,6 @@
     "ja": "バックアップの一覧が大きすぎます",
     "es": "La lista de la copia es demasiado grande"
   },
-  "備份裡的設定檔不完整": {
-    "zh-CN": "备份里的设置文件不完整",
-    "en": "The settings file in the backup is incomplete",
-    "ja": "バックアップ内の設定ファイルが不完全です",
-    "es": "El archivo de ajustes de la copia está incompleto"
-  },
   "還原預覽已過期，請重新選擇備份": {
     "zh-CN": "还原预览已过期，请重新选择备份",
     "en": "The restore preview has expired; choose the backup again",
@@ -9737,24 +9731,6 @@
     "ja": "SQLite · トライグラム索引／短語の範囲スキャン",
     "es": "SQLite · índice de trigramas / escaneo de rango para términos cortos"
   },
-  "請選擇獨立的 JSON 設定包檔案": {
-    "zh-CN": "请选择独立的 JSON 设置包文件",
-    "en": "Choose a standalone JSON settings pack file",
-    "ja": "単独の JSON 設定パックファイルを選んでください",
-    "es": "Elige un archivo de paquete de configuración JSON independiente"
-  },
-  "既有檔案不是設定包，沒有取代": {
-    "zh-CN": "既有文件不是设置包，没有取代",
-    "en": "The existing file isn't a settings pack; not overwritten",
-    "ja": "既存のファイルは設定パックではないため、上書きしていません",
-    "es": "El archivo existente no es un paquete de configuración; no se sobrescribió"
-  },
-  "設定包在匯出時有變動，沒有取代": {
-    "zh-CN": "设置包在导出时有变动，没有取代",
-    "en": "The settings pack changed during export; not overwritten",
-    "ja": "書き出し中に設定パックが変わったため、上書きしていません",
-    "es": "El paquete de configuración cambió durante la exportación; no se sobrescribió"
-  },
   "設定包格式不合法": {
     "zh-CN": "设置包格式不合法",
     "en": "Invalid settings pack format",
@@ -9910,12 +9886,6 @@
     "en": "Invalid project identity",
     "ja": "プロジェクトの ID が正しくありません",
     "es": "Identidad de proyecto no válida"
-  },
-  "無效的側欄操作": {
-    "zh-CN": "无效的侧栏操作",
-    "en": "Invalid sidebar operation",
-    "ja": "サイドバーの操作が無効です",
-    "es": "Operación de barra lateral no válida"
   },
   "群組不存在": {
     "zh-CN": "群组不存在",

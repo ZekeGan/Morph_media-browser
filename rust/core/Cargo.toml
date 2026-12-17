@@ -23,9 +23,10 @@ lofty = "0.26.0"
 moxcms = "0.8"
 ogg_pager = "0.8.0"
 regex = "1.13.2"
+ring = "0.17"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 ureq = { version = "3.6.0", default-features = false, features = ["rustls", "gzip", "brotli"] }
 url = "2.5.9"
 uuid = { version = "1", features = ["v4"] }
@@ -33,6 +34,7 @@ windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_Security",
   "Win32_Security_Authorization",
+  "Win32_Security_Cryptography",
   "Win32_Storage_FileSystem",
   "Win32_System_JobObjects",
   "Win32_System_SystemServices",

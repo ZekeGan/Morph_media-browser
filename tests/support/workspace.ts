@@ -6,6 +6,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
+import type { WorkspacePrefs } from '../../src/shared/workspace'
+
 import { type DesktopOperations, Explorer } from '../../src/backend/explorer'
 import { Library } from '../../src/backend/library'
 import { testBase } from './test-base'
@@ -53,3 +55,11 @@ export function openExplorer(
   opened.get(root)!.push(explorer)
   return explorer
 }
+
+// A settings package as another computer would have exported it.
+export const settingsPackage = (prefs: Partial<WorkspacePrefs>) => ({
+  kind: 'media-viewer.settings' as const,
+  schemaVersion: 1 as const,
+  exportedAt: new Date().toISOString(),
+  prefs,
+})

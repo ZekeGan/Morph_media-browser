@@ -2441,7 +2441,6 @@ dependencies = [
 name = "morph"
 version = "0.0.0"
 dependencies = [
- "base64 0.22.1",
  "morph-core",
  "serde_json",
  "tauri",
@@ -2476,6 +2475,7 @@ dependencies = [
  "moxcms",
  "ogg_pager",
  "regex",
+ "ring",
  "rusqlite",
  "serde",
  "serde_json",

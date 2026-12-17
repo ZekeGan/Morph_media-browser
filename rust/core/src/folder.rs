@@ -41,17 +41,24 @@ pub fn exact(path: &Path) -> PathBuf {
 }
 
 // How paths are compared: as Windows does, without regard to case.
-fn key(path: &Path) -> String {
+pub fn key(path: &Path) -> String {
     let text = path.to_string_lossy().replace('/', "\\").to_lowercase();
     text.trim_end_matches('\\').to_string()
 }
 
-fn real(path: &Path) -> std::io::Result<PathBuf> {
+/// Where a path is, without links.
+pub fn real(path: &Path) -> std::io::Result<PathBuf> {
     let text = std::fs::canonicalize(exact(path))?.to_string_lossy().into_owned();
     Ok(match text.strip_prefix(r"\\?\UNC\") {
         Some(share) => format!(r"\\{share}").into(),
         None => text.strip_prefix(r"\\?\").unwrap_or(&text).into(),
     })
+}
+
+/// Whether a path is the folder or something below it.
+pub fn within(folder: &Path, path: &Path) -> bool {
+    let (folder, path) = (key(folder), key(path));
+    path.strip_prefix(&folder).is_some_and(|rest| rest.is_empty() || rest.starts_with('\\'))
 }
 
 /// There is no such file or folder. Windows' own codes: a share that dropped is also ErrorKind::NotFound, but says nothing

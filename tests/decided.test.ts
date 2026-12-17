@@ -18,10 +18,9 @@ import { fieldValue, validateProject } from '../src/shared/model'
 import { defaultWorkspace } from '../src/shared/workspace'
 
 import { readFolder } from '../src/backend/files'
-import { exportSettings } from '../src/backend/settings-package'
-import { pruneSettingBackups, WorkspaceStore } from '../src/backend/workspace'
+import { WorkspaceStore } from '../src/backend/workspace'
 import { modelProject } from './support/model-fixtures'
-import { openExplorer, openLibrary, testFolder } from './support/workspace'
+import { openExplorer, openLibrary, settingsPackage, testFolder } from './support/workspace'
 
 test('first-use language follows supported system preferences and remains saved', async (t) => {
   for (const [languages, expected] of [
@@ -158,11 +157,22 @@ test('settings packages omit machine paths and credentials, preview without writ
     },
     nextOrder: 3,
   }
-  const transferable = exportSettings({
-    ...incoming,
-    browse: { p1: { mode: 'CARD', location: 'D:\\private-media', panelWidth: 400, widths: {} } },
-    token: 'SECRET',
-  } as never)
+  const other = path.join(root, 'other')
+  await fs.mkdir(other)
+  await fs.writeFile(
+    path.join(other, 'workspace-ui.json'),
+    JSON.stringify({
+      ...incoming,
+      browse: { p1: { mode: 'CARD', location: 'private-media', panelWidth: 400, widths: {} } },
+      videoPlayer: 'D:\\private-media\\player.exe',
+      token: 'SECRET',
+    })
+  )
+  const exporting = new WorkspaceStore(other)
+  await exporting.init()
+  const transferable = (await exporting.update({ action: 'exportPackage' }, ['p1']))
+    .settingsPackage!
+  assert.equal(transferable.prefs.locale, 'es')
   assert.equal(JSON.stringify(transferable).includes('private-media'), false)
   assert.equal(JSON.stringify(transferable).includes('SECRET'), false)
   let preview = await store.update({ action: 'previewPackage', value: transferable }, ['p1'])
@@ -212,7 +222,7 @@ test('failed settings backup prevents import and leaves the previous disk and me
   await store.init()
   const before = await fs.readFile(store.file, 'utf8')
   const state = await store.read([])
-  const packageValue = exportSettings({ ...defaultWorkspace(), locale: 'es' })
+  const packageValue = settingsPackage({ locale: 'es' })
   const preview = await store.update({ action: 'previewPackage', value: packageValue }, [])
   await fs.writeFile(path.join(root, 'workspace-backups'), 'CONTROLLED BLOCKER')
   await assert.rejects(
@@ -244,10 +254,20 @@ test('settings backups keep only the newest ones and never touch other files', a
     await fs.utimes(file, time, time)
   }
   await fs.writeFile(path.join(dir, 'notes.txt'), 'keep me')
-  await pruneSettingBackups(root, 30)
+  const store = new WorkspaceStore(root)
+  await store.init()
+  const preview = await store.update(
+    { action: 'previewPackage', value: settingsPackage({ theme: 'paper' }) },
+    []
+  )
+  const { backupId } = await store.update(
+    { action: 'applyPackage', token: preview.importPreview!.token, mode: 'merge' },
+    []
+  )
   const left = (await fs.readdir(dir)).sort()
   assert.equal(left.filter((name) => name.endsWith('.json')).length, 30)
   assert.ok(left.includes('notes.txt'), 'unrelated files stay')
+  assert.ok(left.includes(backupId + '.json'), 'the one just made stays')
   assert.ok(
     !left.includes(ids[0] + '.json') && left.includes(ids[34] + '.json'),
     'the oldest go first'

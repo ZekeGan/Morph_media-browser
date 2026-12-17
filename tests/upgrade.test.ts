@@ -17,7 +17,6 @@ import { classifyError, errorMessage } from '../src/shared/notifications'
 import { migrateRecord } from '../src/shared/project-export'
 import {
   FORMAT_VERSION,
-  type FormatKind,
   isNewerFormat,
   NewerFormatError,
   UPGRADE_STEPS,
@@ -60,22 +59,6 @@ async function sandbox(t: { after: (fn: () => Promise<void>) => void }, name: st
     await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
   return root
-}
-
-// Pretends this build writes the next version of one format, with a step from the current one, for the length of a
-// test.
-function pretendNext(
-  t: { after: (fn: () => void) => void },
-  format: FormatKind,
-  step: (value: Record<string, unknown>) => Record<string, unknown>
-) {
-  const current = FORMAT_VERSION[format]
-  FORMAT_VERSION[format] = current + 1
-  UPGRADE_STEPS[format][current] = step
-  t.after(() => {
-    FORMAT_VERSION[format] = current
-    delete UPGRADE_STEPS[format][current]
-  })
 }
 
 const raw = async (file: string) => JSON.parse(await fs.readFile(file, 'utf8'))
@@ -238,29 +221,24 @@ test('a scan shows a newer folder as needing an update and leaves it as it is', 
   })
 })
 
-test('app settings are upgraded once at start-up after the old file is kept; newer settings stop saving', async (t) => {
+// Their upgrade at start-up: rust/core/tests/own_files.rs.
+test('app settings of a newer version are shown and never saved over', async (t) => {
   const root = await sandbox(t, 'upgrade-workspace')
   const first = new WorkspaceStore(root)
   await first.init()
   await first.update({ action: 'createGroup', name: 'G' }, [])
   const file = path.join(root, 'workspace-ui.json')
-  const v1 = await fs.readFile(file, 'utf8')
-  pretendNext(t, 'workspace', (v) => ({ ...v, extra: true }))
-  const upgraded = new WorkspaceStore(root)
-  await upgraded.init()
-  assert.equal((await raw(file)).schemaVersion, 2)
-  assert.equal((await raw(file)).extra, true)
-  const kept = (await fs.readdir(path.join(root, 'workspace-backups'))).filter((n) =>
-    n.startsWith('before-upgrade-')
-  )
-  assert.equal(kept.length, 1)
-  assert.equal(await fs.readFile(path.join(root, 'workspace-backups', kept[0]), 'utf8'), v1)
-
   const newer = JSON.stringify({ ...(await raw(file)), schemaVersion: 9 })
   await fs.writeFile(file, newer)
   const blocked = new WorkspaceStore(root)
   await blocked.init()
-  assert.ok(isNewerFormat((await blocked.read([])).error))
+  assert.equal(
+    (await blocked.read([])).error,
+    new NewerFormatError('project', 9).message
+      .replace('專案設定', '應用程式設定')
+      .replace(String(FORMAT_VERSION.project), '1'),
+    'Rust words it as src/shared/upgrade.ts does'
+  )
   await assert.rejects(blocked.update({ action: 'createGroup', name: 'H' }, []))
   assert.equal(await fs.readFile(file, 'utf8'), newer)
 })

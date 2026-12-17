@@ -1,25 +1,22 @@
+// Backup and restore: one folder with the settings package and an export of every linked project. Rust makes, lists, copies
+// and deletes the folders and reads their list (rust/core/src/backup.rs, R-644); the projects in them are exported and
+// imported here by the library (preview, checksums, rollback) until R-645.
 import { randomUUID } from 'node:crypto'
-// Backup and restore: one folder with the settings package and an export of every linked project.
-// Restoring reuses the project import (preview, checksums, rollback) and the settings import (backup first).
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import {
-  BACKUP_ID,
-  BACKUP_KIND,
-  BACKUP_VERSION,
-  type BackupEntry,
-  type BackupManifest,
-  type BackupPreview,
-  type BackupProjectPreview,
-  checkBackupManifest,
+import type {
+  BackupEntry,
+  BackupManifest,
+  BackupPreview,
+  BackupProjectPreview,
 } from '../shared/backup'
 import { fmt } from '../shared/message'
 import type { ProjectImportPreview } from '../shared/project-export'
 
-import { exists, message, readJson, resolveProjectFile, safePath, within } from './files'
+import { coreOperation } from './core'
+import { exists, message, resolveProjectFile, safePath } from './files'
 import type { Library } from './library'
-import { writeSettingsFile } from './settings-file'
 import type { WorkspaceStore } from './workspace'
 
 interface BackupPlan {
@@ -33,82 +30,54 @@ interface BackupPlan {
 
 const plans = new Map<string, BackupPlan>()
 
+const roots = (library: Library) => library.snapshot().projects.map((linked) => linked.root)
+
 export async function createBackup(
   library: Library,
   workspace: WorkspaceStore,
   ids: string[],
   parent: string,
-  appVersion: string,
-  label: 'manual' | 'auto' = 'manual'
+  appVersion: string
 ) {
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)
-  parent = await fs.realpath(parent)
-  // Inside a project's folder the copied records would be scanned as that project's folders.
+  const started = await workspace.use<{
+    dir: string
+    projects: string
+    settings: boolean
+    skipped: string[]
+  }>(ids, 'backupStart', { path: path.resolve(parent), roots: roots(library) })
+  const projects: BackupManifest['projects'] = []
+  const skipped = started.skipped
   for (const linked of library.snapshot().projects) {
-    if (within(linked.root, parent)) {
-      throw new Error(fmt('備份位置不能放在專案資料夾裡，請選擇其他位置：{0}', linked.root))
+    const name = linked.project?.name ?? linked.root
+    if (!linked.project || linked.error) {
+      skipped.push(name)
+      continue
+    }
+    try {
+      const result = await library.exportProject(linked.projectId, started.projects, appVersion)
+      projects.push({
+        projectId: linked.projectId,
+        name: linked.project.name,
+        root: linked.root,
+        dir: path.relative(started.dir, result.dir).split(path.sep).join('/'),
+      })
+    } catch (error) {
+      skipped.push(`${name}：${message(error)}`)
     }
   }
-  // Two backups in the same second get a counter instead of failing.
-  let out = path.join(parent, `M-orph-backup-${stamp}`)
-  for (let n = 2; ; n++) {
-    try {
-      await fs.mkdir(out)
-      break
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || n > 99) throw error
-      out = path.join(parent, `M-orph-backup-${stamp}-${n}`)
+  const finished = await coreOperation<{ dir: string; id: string }>('backupFinish', {
+    path: started.dir,
+    appVersion,
+    settings: started.settings,
+    projects,
+  }).catch(async (error) => {
+    // The window was ended meanwhile. Without its list the folder is no backup and would never be listed.
+    if (!(await exists(path.join(started.dir, 'backup.json')))) {
+      await fs.rm(started.dir, { recursive: true, force: true })
     }
-  }
-  try {
-    // A damaged settings file must not stop a backup (and so a restore) of the projects.
-    let settings: string | undefined = 'settings.json'
-    const projects: BackupManifest['projects'] = []
-    const skipped: string[] = []
-    try {
-      const state = await workspace.update({ action: 'exportPackage' }, ids)
-      await writeSettingsFile(path.join(out, 'settings.json'), state.settingsPackage!)
-    } catch (error) {
-      settings = undefined
-      skipped.push(fmt('設定：{0}', message(error)))
-    }
-    const projectsDir = path.join(out, 'projects')
-    await fs.mkdir(projectsDir)
-    for (const linked of library.snapshot().projects) {
-      const name = linked.project?.name ?? linked.root
-      if (!linked.project || linked.error) {
-        skipped.push(name)
-        continue
-      }
-      try {
-        const result = await library.exportProject(linked.projectId, projectsDir, appVersion)
-        projects.push({
-          projectId: linked.projectId,
-          name: linked.project.name,
-          root: linked.root,
-          dir: path.relative(out, result.dir).split(path.sep).join('/'),
-        })
-      } catch (error) {
-        skipped.push(`${name}：${message(error)}`)
-      }
-    }
-    const manifest: BackupManifest = {
-      kind: BACKUP_KIND,
-      schemaVersion: BACKUP_VERSION,
-      createdAt: new Date().toISOString(),
-      appVersion,
-      label,
-      settings,
-      projects,
-    }
-    await fs.writeFile(path.join(out, 'backup.json'), JSON.stringify(manifest, null, 2), {
-      flag: 'wx',
-    })
-    return { dir: out, id: path.basename(out), projects: projects.length, skipped }
-  } catch (error) {
-    await fs.rm(out, { recursive: true, force: true })
     throw error
-  }
+  })
+  return { ...finished, projects: projects.length, skipped }
 }
 
 const isDirectory = async (dir: string) =>
@@ -165,39 +134,18 @@ export async function previewBackup(
   ids: string[],
   chosen: string
 ): Promise<BackupPreview> {
-  const dir = await fs.realpath(chosen)
-  const manifestFile = path.join(dir, 'backup.json')
-  await safePath(dir, manifestFile)
-  const stat = await fs.stat(manifestFile).catch(() => undefined)
-  if (!stat?.isFile()) throw new Error('這個資料夾不是 M:orph 備份（找不到 backup.json）')
-  if (stat.size > 4 * 1024 * 1024) throw new Error('備份清單過大')
-  const manifest = checkBackupManifest(await readJson(manifestFile))
+  const { dir, manifest, settings } = await workspace.use<{
+    dir: string
+    manifest: BackupManifest
+    settings?: { token: string; changes: number }
+  }>(ids, 'backupOpen', { path: path.resolve(chosen) })
   const plan: BackupPlan = {
     dir,
     manifest,
+    settingsToken: settings?.token,
     imports: new Map(),
     projects: [],
     expires: Date.now() + 3600000,
-  }
-  let changes: number | undefined
-  if (manifest.settings) {
-    const file = path.join(dir, ...manifest.settings.split('/'))
-    await safePath(dir, file)
-    try {
-      const settingsStat = await fs.stat(file)
-      if (!settingsStat.isFile() || settingsStat.size > 4 * 1024 * 1024) {
-        throw new Error('備份裡的設定檔不完整')
-      }
-      const state = await workspace.update(
-        { action: 'previewPackage', value: JSON.parse(await fs.readFile(file, 'utf8')) },
-        ids
-      )
-      plan.settingsToken = state.importPreview?.token
-      changes = state.importPreview?.changes.length ?? 0
-    } catch {
-      // A damaged settings file leaves only the projects to restore.
-      plan.settingsToken = undefined
-    }
   }
   for (let index = 0; index < manifest.projects.length; index++) {
     plan.projects.push(
@@ -207,7 +155,7 @@ export async function previewBackup(
   const token = randomUUID()
   for (const [id, old] of plans) if (old.expires < Date.now()) plans.delete(id)
   plans.set(token, plan)
-  return view(token, plan, changes)
+  return view(token, plan, settings?.changes)
 }
 
 const live = (token: string) => {
@@ -274,86 +222,28 @@ export async function applyBackup(
   return { projects: restored, failed, settings: !!settingsUndo, settingsUndo }
 }
 
-// Backups kept in the app's own data folder: one list for manual and automatic backups.
-export const backupsDir = (library: Library) => path.join(library.userData, 'backups')
+// Backups kept in the app's own data folder: one list for manual and automatic backups. (Those labelled 'auto' were made
+// before restores by an earlier version; they stay listed until the user deletes them.)
+const kept = <T>(library: Library, op: string, args: object = {}) =>
+  coreOperation<T>(op, { path: path.resolve(library.userData), ...args })
 
-async function folderSize(dir: string): Promise<number> {
-  let total = 0
-  for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-    if (entry.isFile()) total += (await fs.stat(path.join(dir, entry.name))).size
-    else if (entry.isDirectory() && !entry.isSymbolicLink()) {
-      total += await folderSize(path.join(dir, entry.name))
-    }
-  }
-  return total
-}
+// The folder of a kept backup.
+export const keptBackup = (library: Library, id: string) =>
+  kept<string>(library, 'backupFind', { id })
 
-// A kept backup by id; the id comes from the window, so it must look like one and stay inside the folder.
-export async function keptBackup(library: Library, id: string) {
-  if (typeof id !== 'string' || !BACKUP_ID.test(id)) throw new Error('備份不存在')
-  const dir = backupsDir(library)
-  const target = path.join(dir, id)
-  await safePath(dir, target)
-  if (!(await exists(path.join(target, 'backup.json')))) throw new Error('備份不存在')
-  return target
-}
-
-export async function listBackups(library: Library): Promise<BackupEntry[]> {
-  const dir = backupsDir(library)
-  const names = await fs.readdir(dir).catch(() => [] as string[])
-  const entries: BackupEntry[] = []
-  for (const id of names.filter((name) => BACKUP_ID.test(name))) {
-    try {
-      const target = await keptBackup(library, id)
-      const manifest = checkBackupManifest(await readJson(path.join(target, 'backup.json')))
-      entries.push({
-        id,
-        createdAt: manifest.createdAt,
-        label: manifest.label ?? 'manual',
-        size: await folderSize(target),
-        projects: manifest.projects.length,
-      })
-    } catch {
-      // A damaged or foreign folder is not listed and not touched.
-    }
-  }
-  return entries.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-}
+export const listBackups = (library: Library) => kept<BackupEntry[]>(library, 'backupList')
 
 export async function deleteBackup(library: Library, id: string) {
-  await fs.rm(await keptBackup(library, id), { recursive: true })
+  await kept(library, 'backupDelete', { id })
 }
 
 // Copies a kept backup to another place (another disk, another computer).
-export async function exportBackup(library: Library, id: string, dest: string) {
-  const source = await keptBackup(library, id)
-  dest = await fs.realpath(dest)
-  for (const linked of library.snapshot().projects) {
-    if (within(linked.root, dest)) {
-      throw new Error(fmt('匯出位置不能放在專案資料夾裡，請選擇其他位置：{0}', linked.root))
-    }
-  }
-  if (within(backupsDir(library), dest)) throw new Error('請選擇程式備份資料夾以外的位置')
-  const target = path.join(dest, id)
-  if (await exists(target)) throw new Error(fmt('這個位置已經有同名的備份：{0}', target))
-  try {
-    await fs.cp(source, target, { recursive: true, errorOnExist: true, force: false })
-  } catch (error) {
-    // An incomplete copy would look like a backup; only what this call created is removed.
-    await fs.rm(target, { recursive: true, force: true })
-    throw error
-  }
-  return target
-}
+export const exportBackup = (library: Library, id: string, to: string) =>
+  kept<string>(library, 'backupExport', { id, to: path.resolve(to), roots: roots(library) })
 
-// A backup in the app's own folder. (Backups labelled 'auto' were made before restores by an earlier
-// version; they stay listed until the user deletes them.)
-export async function createKeptBackup(
+export const createKeptBackup = (
   library: Library,
   workspace: WorkspaceStore,
   ids: string[],
   appVersion: string
-) {
-  await fs.mkdir(backupsDir(library), { recursive: true })
-  return createBackup(library, workspace, ids, backupsDir(library), appVersion)
-}
+) => createBackup(library, workspace, ids, path.join(library.userData, 'backups'), appVersion)

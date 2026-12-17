@@ -27,8 +27,7 @@ fn main() {
         return;
     }
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
-        let Some(body) = line.strip_prefix("MORPH_HOST ") else { continue };
-        let Ok(request) = serde_json::from_str::<Value>(body) else { continue };
+        let Some(request) = morph_core::host::request(&line) else { continue };
         std::thread::spawn(move || morph_core::host::answer(&request, own, &send));
     }
 }
