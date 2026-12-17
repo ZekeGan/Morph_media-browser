@@ -28,6 +28,9 @@
 
 ## 已登記（未核定）
 
+- **R-655** 副本分配新 ID 後，專案不再暫時無法匯出、備份或刪除欄位 ｜小｜資料寫入｜無｜領域：storage、project、backup｜依賴：無
+  R-645 比對時發現，舊版就有。複製的資料夾分配新 ID 後，folder.json 是新 ID，folder.json.bak 還是舊 ID；在下次保存那個資料夾之前，整個專案的匯出、備份、欄位刪除與完全移除都會被「主記錄與備份身分不符」擋住。要處理已經處在這個狀態的資料夾，且不放寬真正不符時的檢查。程式：rust/core/src/library 的 row.rs（copy_identity）、maintenance.rs（tree）、fields.rs。
+
 - **R-654** 兩個偶爾失敗的介面測試找出原因 ｜小｜一般｜無｜領域：video、novel｜依賴：無
   video-player-ui 修正後 11 次失敗 1 次（等待逾時，未留下停在哪一行）；novel-scroll-steady-ui 全部測試時第一次失敗（橫排捲動在第 142 格停了 3 格畫面），重跑通過；novel-chapter-freeze-ui 在 R-644 的全部測試第二次才過。要分清是測試太嚴還是真的停頓。
 
