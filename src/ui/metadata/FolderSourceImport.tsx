@@ -160,7 +160,8 @@ export function FolderSourceImport({
     setSaved(undefined)
     void window.desktop
       .workspace()
-      .then((state) => alive && setSaved(state.prefs.searchSources?.[kind]))
+      // R-649: what the user ticked while this was being read stays.
+      .then((state) => alive && setSaved((now) => now ?? state.prefs.searchSources?.[kind]))
       .catch(() => {})
     void window.explorer
       .request({ action: 'keyStatus' })

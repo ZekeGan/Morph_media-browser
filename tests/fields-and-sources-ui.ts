@@ -485,6 +485,21 @@ try {
   // 6. R-443: name search sources selector button, groups, keyless sources, empty choice, defaults.
   await page.getByRole('button', { name: '開啟專案 Search', exact: true }).first().click()
   await page.locator('.folder-card', { hasText: 'Work' }).first().waitFor()
+  // R-649: the saved choice is read slowly, and arrives after the user has changed it.
+  await page.evaluate(() => {
+    const w = window as any
+    const read = w.desktop.workspace
+    const held: (() => void)[] = (w.__heldReads = [])
+    w.desktop.workspace = async () => {
+      const state = await read()
+      await new Promise<void>((resolve) => held.push(resolve))
+      return state
+    }
+    w.__letRead = () => {
+      w.desktop.workspace = read
+      for (const go of held) go()
+    }
+  })
   await button('目前資料夾設定').click()
   await page.locator('.folder-panel-dock-settings').waitFor()
   await button('從網站匯入…').click()
@@ -504,6 +519,10 @@ try {
   await page.waitForFunction(
     () => document.querySelector('.source-search-sources')?.textContent?.trim() === 'MusicBrainz +5'
   )
+  await page.waitForFunction(() => (window as any).__heldReads.length > 0)
+  await page.evaluate(() => (window as any).__letRead())
+  await page.waitForTimeout(300)
+  assert.equal((await sourcesBtn.innerText()).trim(), 'MusicBrainz +5')
   await page.waitForFunction(async () => {
     const saved = (await window.desktop.workspace()).prefs.searchSources?.general
     return !!saved && !saved.includes('vndb') && saved.includes('musicbrainz')

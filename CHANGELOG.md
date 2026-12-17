@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- A search source unticked right after opening the folder settings stays unticked while the saved choice is still being read (R-649).
 - Opening and leaving the same manga again right after leaving it keeps the second reading place, instead of reporting a version conflict and staying at the first (R-648).
 - ZIP / CBZ, EPUB, RAR / CBR, 7z / CB7 and the subtitles inside MKV / WebM videos are read by Rust code. Pages of a ZIP and subtitles arrive faster; RAR and 7z are read in a separate process with the lowest rights, so a damaged archive cannot take the window down (R-640).
 - Picture thumbnails are made by Rust code instead of sharp (libvips): the same size, direction and colours, and a smaller app. AVIF pictures are decoded by the window (R-639).
