@@ -1,0 +1,257 @@
+{
+  "folder": {
+    "kind": "media-viewer.folder",
+    "schemaVersion": 2,
+    "folderId": "folder-1",
+    "revision": 12,
+    "attributes": [
+      { "attributeId": "title", "key": "TITLE", "type": "string", "value": "書名 😀", "source": "manual" },
+      { "attributeId": "tags", "key": "Tags", "type": "tags", "value": ["artist:abc", "b"], "source": "manual" },
+      { "attributeId": "score", "key": "Score", "type": "number", "value": 7.5, "source": "manual" },
+      { "attributeId": "seen", "key": "Seen", "type": "boolean", "value": null, "source": "manual" },
+      {
+        "attributeId": "site",
+        "key": "Site",
+        "type": "url",
+        "value": "https://example.com/a?b=1",
+        "source": "vndb",
+        "sourceRecord": {
+          "provider": "vndb",
+          "url": "https://vndb.org/v11",
+          "fetchedAt": "2026-12-18T04:05:06.789Z",
+          "originalValue": "https://example.com/"
+        }
+      },
+      { "attributeId": "out", "key": "Out", "type": "date", "value": "2020-02-29", "source": "manual" },
+      { "attributeId": "state", "key": "State", "type": "enum", "value": "Done", "source": "manual" },
+      { "attributeId": "read", "key": "Read", "type": "datetime", "value": "2026-12-18T04:05", "source": "manual" }
+    ],
+    "projectOverrides": {
+      "project-1": [
+        { "attributeId": "title", "key": "TITLE", "type": "string", "value": "own", "source": "manual" }
+      ],
+      "7": []
+    },
+    "assets": [
+      {
+        "assetId": "asset-1",
+        "relativePath": "assets/asset-1.png",
+        "originalName": "cover.png",
+        "mediaType": "image/png",
+        "role": "hero"
+      }
+    ],
+    "details": {
+      "schemaVersion": 1,
+      "boundary": { "state": "root", "engines": ["Unity"], "evidence": ["UnityPlayer.dll"], "role": "tool" },
+      "hiddenActions": ["start"],
+      "shownExtras": ["steam", "save"],
+      "kind": "game",
+      "browseAs": "work",
+      "bannerAssetId": "asset-1",
+      "cellImages": { "cover": "asset-1" },
+      "reading": {
+        "mode": "manga", "page": 3, "fit": "width", "webtoonWidth": 60, "spread": true, "rtl": true,
+        "firstSingle": false, "webtoon": false, "webtoonAsked": true
+      },
+      "targets": {
+        "start": { "kind": "exe", "path": "bin/game.exe", "relative": true, "args": ["-w"], "localeEmulator": true },
+        "jp": {
+          "kind": "exe", "path": "C:\\game.exe", "relative": false, "args": [],
+          "localeEmulator": "01234567-89ab-cdef-0123-456789ABCDEF"
+        },
+        "web": { "kind": "url", "path": "https://example.com/", "relative": false, "args": [] },
+        "link": { "kind": "shortcut", "path": "Play Game.LNK", "relative": true, "args": [] },
+        "manual": { "kind": "file", "path": "docs/manual.pdf", "relative": true, "args": [] },
+        "open": {
+          "kind": "file-app", "path": "a/b.dat", "relative": true, "args": [],
+          "application": { "path": "C:\\tools\\app.exe", "relative": false }
+        }
+      },
+      "novels": {
+        "book.txt": {
+          "chapter": 2, "position": 0.25, "percent": 0.5, "updated": "2026-12-18T04:05:06.789Z",
+          "bookmarks": [{ "chapter": 1, "position": 0, "label": "第一章" }]
+        }
+      },
+      "volumes": { "vol 1.zip": { "page": 4, "total": 200, "updated": "2026-12-18T04:05:06Z" } },
+      "saveFolder": { "path": "C:\\Users\\a\\save", "relative": false },
+      "subtitles": [{ "id": "sub-1", "name": "a.srt", "relativePath": "subtitles/sub-1.srt" }],
+      "playback": {
+        "file-1": {
+          "time": 12.5,
+          "subtitle": "sub-1",
+          "settings": {
+            "sub-1": {
+              "offset": -1.5, "size": 24, "bottom": 8, "color": "#ffffff", "background": "#000000", "encoding": "utf-8"
+            }
+          }
+        }
+      },
+      "subtitleTrack": { "name": "Full", "language": "zh" },
+      "later": { "kept": [1, 2] }
+    }
+  },
+  "project": {
+    "kind": "media-viewer.project",
+    "schemaVersion": 4,
+    "projectId": "project-1",
+    "rootFolderId": "folder-1",
+    "revision": 9,
+    "name": "專案 Rich",
+    "depth": { "mode": "through", "level": 3 },
+    "scanAll": true,
+    "cardView": { "mode": "multi", "level": "all", "works": true },
+    "fieldBindings": [
+      { "alias": "TITLE", "attributeId": "title", "type": "string" },
+      { "alias": "別名", "attributeId": "other", "type": "string" },
+      { "alias": "Tags", "attributeId": "tags", "type": "tags" },
+      { "alias": "Score", "attributeId": "score", "type": "number" },
+      { "alias": "Score 2", "attributeId": "score2", "type": "number" },
+      { "alias": "Seen", "attributeId": "seen", "type": "boolean", "trueLabel": "看過", "falseLabel": "沒看過" },
+      {
+        "alias": "State", "attributeId": "state", "type": "enum", "options": ["Done", "Open"],
+        "optionColors": { "Done": "#00FF00" }
+      },
+      { "alias": "Site", "attributeId": "site", "type": "url" },
+      { "alias": "Out", "attributeId": "out", "type": "date" },
+      { "alias": "Read", "attributeId": "read", "type": "datetime" }
+    ],
+    "cells": [
+      {
+        "cellId": "c-name", "kind": "name", "wrap": true, "growMax": 2,
+        "grid": { "x": 0, "y": 0, "w": 12, "h": 1 },
+        "style": {
+          "textColor": "#e4e6e8", "backgroundColor": "#101010", "fontSize": "large", "align": "center",
+          "valign": "top", "weight": "bold", "italic": true, "underline": false, "strike": false,
+          "lineHeight": "tight", "letterSpacing": "wide", "padding": "compact", "radius": "small",
+          "borderColor": "#123abc", "borderWidth": "thin", "opacity": "soft"
+        }
+      },
+      {
+        "cellId": "c-group", "kind": "field-text", "attributeId": "title", "groupId": "g-title", "copyValue": true,
+        "grid": { "x": 0, "y": 1, "w": 6, "h": 1 },
+        "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" },
+        "condition": { "attributeId": "title", "operator": "set" },
+        "moreConditions": [
+          { "attributeId": "score", "operator": "gt", "value": 3 },
+          { "attributeId": "out", "operator": "within", "value": 30 }
+        ],
+        "conditionMode": "any"
+      },
+      {
+        "cellId": "c-score", "kind": "field-number", "attributeId": "score", "fallbackIds": ["score2"],
+        "presentation": "rating", "unit": "點", "unitPosition": "suffix", "decimals": 1, "maximum": 10,
+        "grid": { "x": 6, "y": 1, "w": 6, "h": 1 },
+        "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" }
+      },
+      {
+        "cellId": "c-tags", "kind": "field-tags", "attributeId": "tags", "tagColors": "namespace", "tagPrefix": false,
+        "scroll": true,
+        "grid": { "x": 0, "y": 2, "w": 4, "h": 2 },
+        "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" }
+      },
+      {
+        "cellId": "c-state", "kind": "field-enum", "attributeId": "state", "presentation": "badge",
+        "grid": { "x": 4, "y": 2, "w": 4, "h": 1 },
+        "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" },
+        "condition": { "attributeId": "state", "operator": "not-equals", "value": "Open" }
+      },
+      {
+        "cellId": "c-text", "kind": "static-text", "text": "hi",
+        "textRules": [
+          { "when": { "attributeId": "seen", "operator": "equals", "value": true }, "text": "seen" },
+          { "when": { "attributeId": "read", "operator": "older", "value": 7 }, "text": "old" }
+        ],
+        "grid": { "x": 8, "y": 2, "w": 4, "h": 1 },
+        "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" }
+      },
+      {
+        "cellId": "c-image", "kind": "image", "imageFit": "blur", "imageBleed": true, "imageCover": true,
+        "grid": { "x": 4, "y": 3, "w": 4, "h": 1 },
+        "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" }
+      },
+      {
+        "cellId": "c-launch", "kind": "game-launch", "actionId": "start", "fallbackActionIds": ["jp"], "iconOnly": true,
+        "grid": { "x": 8, "y": 3, "w": 4, "h": 1 },
+        "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" }
+      }
+    ],
+    "list": { "itemsPerRow": 3, "pageSize": 100 },
+    "excludedRelativePaths": ["a/b", "c"],
+    "fieldGroups": [
+      { "groupId": "g-title", "name": "標題", "memberIds": ["title", "other"] },
+      { "groupId": "g-site", "name": "Link", "memberIds": ["site"] }
+    ],
+    "groupSources": { "folder-1": { "g-title": "other" }, "12": { "g-site": "site" } },
+    "layoutPresets": [
+      {
+        "id": "layout-a", "name": "A",
+        "cells": [
+          {
+            "cellId": "a-site", "kind": "field-url", "attributeId": "site", "groupId": "g-site",
+            "grid": { "x": 0, "y": 0, "w": 6, "h": 1 },
+            "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" }
+          },
+          {
+            "cellId": "a-hero", "kind": "image", "imageRole": "hero", "attributeId": "own",
+            "grid": { "x": 6, "y": 0, "w": 6, "h": 1 },
+            "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" }
+          }
+        ]
+      },
+      { "id": "layout-b", "name": "B", "cells": [] }
+    ],
+    "activeLayoutId": "layout-a",
+    "panelPresets": [
+      {
+        "id": "panel-a", "name": "Panel",
+        "cells": [
+          {
+            "cellId": "p-info", "kind": "system-info", "systemInfo": "playTime",
+            "grid": { "x": 0, "y": 0, "w": 6, "h": 1 },
+            "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" }
+          },
+          {
+            "cellId": "p-extra", "kind": "game-extra", "gameExtra": "steam",
+            "grid": { "x": 6, "y": 0, "w": 3, "h": 1 },
+            "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" }
+          },
+          {
+            "cellId": "p-image", "kind": "image", "imageIndex": 2,
+            "grid": { "x": 9, "y": 0, "w": 3, "h": 1 },
+            "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" }
+          },
+          {
+            "cellId": "p-out", "kind": "field-date-only", "attributeId": "out",
+            "grid": { "x": 0, "y": 1, "w": 3, "h": 1 },
+            "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" },
+            "condition": { "attributeId": "other", "operator": "unset" }
+          }
+        ]
+      }
+    ],
+    "panelPresetId": "panel-a",
+    "layoutRules": {
+      "card": { "types": { "game": "layout-a" }, "levels": ["", "layout-b"] },
+      "panel": { "folders": { "folder-1": "panel-a" } }
+    },
+    "stylePresets": [
+      { "id": "s1", "name": "Plain", "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" } }
+    ],
+    "actionTemplates": [{ "id": "start", "label": "Start", "kind": "exe", "color": "#336699" }],
+    "savedSearches": [
+      {
+        "id": "q1", "name": "Both", "query": "title:a ~ -b",
+        "queryAst": {
+          "version": 1,
+          "groups": [
+            [{ "field": "g-site", "type": "url", "value": "a", "exclude": false }],
+            [{ "value": "b", "exclude": true }, { "field": "score2", "type": "number", "value": "1", "exclude": false }]
+          ]
+        }
+      },
+      { "id": "q2", "name": "Old", "query": "別名:x" }
+    ]
+  }
+}

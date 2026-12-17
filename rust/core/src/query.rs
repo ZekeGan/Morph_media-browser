@@ -64,7 +64,6 @@ pub fn field(key: &str, available: &[&Field]) -> Result<(String, String), Failur
 
 #[derive(Deserialize)]
 struct Saved {
-    version: f64,
     groups: Vec<Vec<SavedTerm>>,
 }
 
@@ -77,28 +76,48 @@ struct SavedTerm {
     exclude: bool,
 }
 
-impl Saved {
-    fn valid(&self) -> bool {
-        let terms = || self.groups.iter().flatten();
-        self.version == 1.0
-            && (1..=50).contains(&self.groups.len())
-            && terms().count() <= 50
-            && terms().map(|term| length(&term.value)).sum::<usize>() <= 2000
-            && terms().all(|term| match &term.field {
-                None => true,
-                Some(field) => {
-                    let id = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-');
-                    (matches!(field.as_str(), "@name" | "@path")
-                        || ((1..=100).contains(&field.len()) && field.chars().all(id)))
-                        && term.kind.as_ref().is_some_and(|kind| length(kind) <= 40)
-                }
-            })
-    }
+/// Whether a search may be saved like this.
+pub fn valid(saved: &Value) -> bool {
+    let Some(groups) = saved["groups"].as_array().filter(|groups| groups.iter().all(Value::is_array)) else {
+        return false;
+    };
+    let terms = || groups.iter().filter_map(Value::as_array).flatten();
+    let id = |id: &str| {
+        let sign = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-');
+        matches!(id, "@name" | "@path") || ((1..=100).contains(&id.len()) && id.chars().all(sign))
+    };
+    let short = |value: &Value, most: usize| value.as_str().is_some_and(|text| length(text) <= most);
+    saved["version"].as_f64() == Some(1.0)
+        && (1..=50).contains(&groups.len())
+        && terms().count() <= 50
+        && terms().all(|term| {
+            let field = |field: &Value| field.as_str().is_some_and(id) && short(&term["type"], 40);
+            short(&term["value"], 2000) && term["exclude"].is_boolean() && term.get("field").is_none_or(field)
+        })
+        && terms().filter_map(|term| term["value"].as_str()).map(length).sum::<usize>() <= 2000
+}
+
+/// A typed search as it is saved: its fields named by identity.
+pub fn stabilize(query: &str, available: &[&Field]) -> Result<Value, Failure> {
+    let term = |term: Term| -> Result<Value, Failure> {
+        let mut saved = json!({});
+        if let Some(key) = &term.key {
+            let (id, kind) = field(key, available)?;
+            saved = json!({ "field": id, "type": kind });
+        }
+        saved["value"] = term.value.into();
+        saved["exclude"] = term.exclude.into();
+        Ok(saved)
+    };
+    let group = |group: Vec<Term>| group.into_iter().map(term).collect::<Result<Vec<_>, _>>();
+    let groups = parse(query)?.into_iter().map(group).collect::<Result<Vec<_>, _>>()?;
+    Ok(json!({ "version": 1, "groups": groups }))
 }
 
 /// A saved search: its fields are known by identity, whatever they are called now.
 pub fn restore(saved: &Value, available: &[&Field]) -> Result<Vec<Vec<Term>>, Failure> {
-    let saved = Saved::deserialize(saved).ok().filter(Saved::valid).ok_or("常用搜尋格式不合法")?;
+    let saved = if valid(saved) { Saved::deserialize(saved).ok() } else { None };
+    let saved = saved.ok_or("常用搜尋格式不合法")?;
     saved
         .groups
         .into_iter()

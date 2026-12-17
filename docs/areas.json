@@ -642,6 +642,7 @@
         "src/backend/library-cleanup*",
         "src/backend/files*",
         "rust/core/src/folder*",
+        "rust/core/src/records/*",
         "src/backend/maintenance*",
         "src/shared/model*",
         "src/ui/storage/ProblemsDialog*"
@@ -655,6 +656,7 @@
         "library.test.ts",
         "maintenance.test.ts",
         "model.test.ts",
+        "record-rules.test.ts",
         "remove-dir.test.ts"
       ]
     },
@@ -665,13 +667,16 @@
         "architecture/DATA_FORMAT.md#格式升級與相容規則"
       ],
       "code": [
-        "src/shared/upgrade*"
+        "src/shared/upgrade*",
+        "rust/core/src/format.rs",
+        "rust/core/src/records/upgrade.rs"
       ],
       "ui": [
         "shell-checks-ui"
       ],
       "tests": [
         "upgrade.test.ts",
+        "record-rules.test.ts",
         "model.test.ts",
         "compat.test.ts"
       ]
@@ -687,7 +692,6 @@
         "src/backend/backup*",
         "rust/core/src/backup*",
         "rust/core/src/settings/package.rs",
-        "rust/core/src/settings/format.rs",
         "src/backend/library-export*",
         "src/shared/backup*",
         "src/shared/project-export*",
@@ -751,6 +755,7 @@
         "rust/core/src/app_data.rs",
         "rust/core/src/files.rs",
         "rust/core/src/json.rs",
+        "rust/core/src/shape.rs",
         "src/backend/core.ts"
       ],
       "ui": [

@@ -21,7 +21,7 @@ use crate::folder::{exact, safe_path};
 use crate::host::Failure;
 use crate::json;
 use crate::search::locked;
-use crate::settings::format::{not_newer, Format};
+use crate::format::{not_newer, Format};
 use crate::sources::values::{length, trim};
 
 static FORMAT: Format = Format::new("網站金鑰", &[]);

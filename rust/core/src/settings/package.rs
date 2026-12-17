@@ -1,10 +1,10 @@
 // The settings package: the part of the settings that another computer may take over.
 use serde_json::{json, Map, Value};
 
-use super::format::{upgrade, PACKAGE, WORKSPACE};
-use super::valid::whole;
+use crate::format::{upgrade, PACKAGE, WORKSPACE};
 use crate::host::Failure;
 use crate::json;
+use crate::shape::whole;
 use crate::sources::values::length;
 
 type Object = Map<String, Value>;

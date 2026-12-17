@@ -4,15 +4,15 @@ use std::collections::HashSet;
 
 use serde_json::{Map, Value};
 
-use super::format::{not_newer, Format};
 use crate::folder::ends;
+use crate::format::{not_newer, Format};
 use crate::host::Failure;
+use crate::shape::{different, entries, is_key, key, one_of, text_up_to, whole, ANY, FOLDER_KINDS};
 use crate::sources::values::{length, trim};
 
 const LOCALES: [&str; 5] = ["zh-TW", "ja", "zh-CN", "en", "es"];
 const THEMES: [&str; 3] = ["dark", "glass", "paper"];
 const PLAY_ORDERS: [&str; 4] = ["stop", "next", "all", "one"];
-const FOLDER_KINDS: [&str; 5] = ["game", "book", "music", "video", "general"];
 const SEARCH_SOURCES: [&str; 9] =
     ["vndb", "musicbrainz", "anilist", "bangumi", "steam", "tmdb", "dlsite", "fanza", "nhentai"];
 const VIEWS: [&str; 3] = ["CARD", "TABLE", "TREE"];
@@ -20,10 +20,6 @@ const SCOPES: [&str; 2] = ["current", "descendants"];
 const MAX_PROJECTS: usize = 50_000;
 
 type Object = Map<String, Value>;
-
-fn one_of(value: &Value, known: &[&str]) -> bool {
-    value.as_str().is_some_and(|text| known.contains(&text))
-}
 
 pub fn locale(value: &Value) -> bool {
     one_of(value, &LOCALES)
@@ -35,15 +31,6 @@ pub fn theme(value: &Value) -> bool {
 
 pub fn play_order(value: &Value) -> bool {
     one_of(value, &PLAY_ORDERS)
-}
-
-pub fn folder_kind(value: &Value) -> bool {
-    one_of(value, &FOLDER_KINDS)
-}
-
-fn different(list: &[Value]) -> bool {
-    let mut seen = HashSet::new();
-    list.iter().all(|value| value.as_str().is_some_and(|text| seen.insert(text)))
 }
 
 fn known_list(value: &Value, known: &[&str], most: usize) -> bool {
@@ -61,24 +48,6 @@ pub fn languages(value: &Value) -> bool {
 pub fn search_sources(value: &Value) -> bool {
     known_list(value, &SEARCH_SOURCES, SEARCH_SOURCES.len())
 }
-
-/// The identity of a project, a group or a field.
-pub fn key(text: &str) -> bool {
-    (1..=100).contains(&text.len())
-        && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-        && !["__proto__", "constructor", "prototype"].contains(&text)
-}
-
-fn is_key(value: &Value) -> bool {
-    value.as_str().is_some_and(key)
-}
-
-/// A whole number between the two.
-pub fn whole(value: &Value, least: f64, most: f64) -> bool {
-    value.as_f64().is_some_and(|float| float.fract() == 0.0 && (least..=most).contains(&float))
-}
-
-const ANY: f64 = 9_007_199_254_740_991.0;
 
 pub fn group_name(value: &Value) -> Result<&str, Failure> {
     let name = value.as_str().unwrap_or("");
@@ -102,14 +71,6 @@ fn program(value: &Value, right: impl Fn(&str) -> bool) -> bool {
 // The value is missing, or it is right. JavaScript's undefined is a missing key; null is a value.
 fn may(object: &Object, key: &str, right: impl Fn(&Value) -> bool) -> bool {
     object.get(key).is_none_or(right)
-}
-
-fn entries(value: &Value, right: impl Fn(&str, &Value) -> bool) -> bool {
-    value.as_object().is_some_and(|object| object.iter().all(|(key, value)| right(key, value)))
-}
-
-fn text_up_to(value: &Value, most: usize) -> bool {
-    value.as_str().is_some_and(|text| length(text) <= most)
 }
 
 fn scroll(value: &Value) -> bool {

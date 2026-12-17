@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 
 use crate::{
-    app_data, backup, facts, foreign, game, game_extras, hidden, keys, mkv, scan, search, settings, sources, thumbnail, zip,
+    app_data, backup, facts, foreign, game, game_extras, hidden, keys, mkv, records, scan, search, settings, sources, thumbnail, zip,
 };
 
 pub enum Reply {
@@ -165,6 +165,8 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "sourcePreview" => sources::preview(args)?,
         "sourceSearch" => sources::search(args)?,
         "webPicture" => sources::picture(args)?,
+        // For the tests that hold the rules of the records here and in the window to the same answers.
+        "recordRules" => Reply::Json(records::rules(args)?),
         _ => return Ok(None),
     }))
 }

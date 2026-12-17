@@ -5,7 +5,7 @@ use std::io::{Error, ErrorKind};
 use std::path::PathBuf;
 
 use morph_core::app_data;
-use morph_core::settings::format::Format;
+use morph_core::format::Format;
 use morph_core::settings::Settings;
 use serde_json::{json, Value};
 

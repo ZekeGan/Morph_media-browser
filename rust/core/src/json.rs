@@ -4,11 +4,61 @@ use std::io::{Result, Write};
 
 use serde::Serialize;
 use serde_json::ser::{CompactFormatter, Formatter, PrettyFormatter};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 /// Half of a character pair ("\ud83d" alone, where a text was cut) is no valid text, but the rest is.
 pub fn parse(text: &str) -> serde_json::Result<Value> {
-    serde_json::from_str(text).or_else(|_| serde_json::from_str(&without_halves(text)))
+    let mut value = serde_json::from_str(text).or_else(|_| serde_json::from_str(&without_halves(text)))?;
+    as_script(&mut value);
+    Ok(value)
+}
+
+/// The largest whole number JavaScript counts exactly.
+const EXACT: f64 = 9_007_199_254_740_991.0;
+
+// JavaScript's one kind of number: 1.0 is 1, so that equal values compare equal here too.
+fn as_script(value: &mut Value) {
+    match value {
+        Value::Number(number) => {
+            let Some(float) = number.as_f64() else { return };
+            if number.is_f64() && float.fract() == 0.0 && float.abs() <= EXACT {
+                *value = (float as i64).into();
+            } else if !number.is_f64() && float.abs() > EXACT {
+                *value = float.into();
+            }
+        }
+        Value::Array(list) => list.iter_mut().for_each(as_script),
+        Value::Object(object) => {
+            object.values_mut().for_each(as_script);
+            number_keys_first(object);
+        }
+        _ => {}
+    }
+}
+
+// A key that is a whole number, as JavaScript takes it for a place in a list.
+fn place(key: &str) -> Option<u32> {
+    let plain = key == "0" || (!key.starts_with('0') && key.bytes().all(|byte| byte.is_ascii_digit()));
+    key.parse().ok().filter(|place| plain && *place < u32::MAX)
+}
+
+// JavaScript keeps such keys before all others, by size.
+fn number_keys_first(object: &mut Map<String, Value>) {
+    if object.keys().any(|key| place(key).is_some()) {
+        let mut members: Vec<_> = std::mem::take(object).into_iter().collect();
+        members.sort_by_key(|(key, _)| place(key).unwrap_or(u32::MAX));
+        object.extend(members);
+    }
+}
+
+fn in_order(value: &Value) -> bool {
+    match value {
+        Value::Array(list) => list.iter().all(in_order),
+        Value::Object(object) => {
+            object.keys().map(|key| place(key).unwrap_or(u32::MAX)).is_sorted() && object.values().all(in_order)
+        }
+        _ => true,
+    }
 }
 
 fn without_halves(text: &str) -> String {
@@ -45,6 +95,11 @@ pub fn pretty(value: &Value) -> String {
 }
 
 fn write(value: &Value, layout: impl Formatter) -> String {
+    if !in_order(value) {
+        let mut ordered = value.clone();
+        as_script(&mut ordered);
+        return write(&ordered, layout);
+    }
     let mut out = Vec::new();
     let mut writer = serde_json::Serializer::with_formatter(&mut out, Script(layout));
     value.serialize(&mut writer).expect("a JSON value can always be written");
@@ -126,6 +181,16 @@ mod tests {
         assert_eq!(half, serde_json::json!({ "a": "x\u{fffd}", "b": "\\ud83d", "c": "😀" }));
         assert!(parse("<html>").is_err());
         assert!(parse("\\").is_err());
+    }
+
+    #[test]
+    fn numbers_and_keys_are_kept_as_javascript_keeps_them() {
+        let value = parse(r#"{"b":1.0,"10":{"x":0,"2":1},"a":12345678901234567890,"9":2,"01":3}"#).unwrap();
+        assert_eq!(value["b"], serde_json::json!(1));
+        assert_eq!(compact(&value), r#"{"9":2,"10":{"2":1,"x":0},"b":1,"a":12345678901234567000,"01":3}"#);
+        let mut later = serde_json::json!({ "a": 1 });
+        later["5"] = 2.into();
+        assert_eq!(compact(&later), r#"{"5":2,"a":1}"#);
     }
 
     #[test]

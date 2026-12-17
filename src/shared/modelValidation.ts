@@ -1,5 +1,6 @@
 // Runtime validation for portable folder records, folder details, and project definitions.
 // Rejects malformed or newer-schema records before adoption or disk writes without mutating input.
+// The same rules are in rust/core/src/records/check.rs; tests/record-rules.test.ts compares the two.
 import { GROW_KINDS, MAX_GROW_ROWS } from './cardGrid'
 import { withOnlyCells } from './cellLists'
 import { documentFile, type FolderDetails } from './explorer'

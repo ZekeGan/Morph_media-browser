@@ -1,7 +1,6 @@
 // The settings of this computer (workspace-ui.json): the sidebar, how each project was last shown, the chosen programs and
 // play times (R-644). They are kept as the JSON they came as, so what this version does not know is written back unchanged.
 // Every change is made on a copy, checked whole (`valid`), written, and only then the settings in memory.
-pub mod format;
 mod package;
 mod valid;
 
@@ -14,11 +13,12 @@ use serde_json::{json, Map, Value};
 
 use crate::files;
 use crate::folder::{self, exact, gone, safe_path};
+use crate::format::{is_newer, upgrade, Format, WORKSPACE};
 use crate::host::{words, Failure};
 use crate::json;
 use crate::search::locked;
+use crate::shape::{folder_kind, key, whole};
 use crate::sources::values::utc_ms;
-use format::{is_newer, upgrade, Format, WORKSPACE};
 pub use package::MAX_BYTES;
 
 type Object = Map<String, Value>;
@@ -131,7 +131,7 @@ fn section_projects<'a>(ids: &[&'a str], prefs: &Object, section: &str) -> Vec<&
 // Every linked project has a place, also one that was linked just now.
 fn sync(next: &mut Object, ids: &[&str]) -> Result<(), Failure> {
     for id in ids {
-        if !valid::key(id) {
+        if !key(id) {
             return Err("專案身分不合法".into());
         }
         if next["projects"].get(*id).is_none() {
@@ -354,7 +354,7 @@ impl Settings {
     pub fn played(&mut self, folder: &str, started: f64, ended: f64) -> Result<(), Failure> {
         let seconds = ((ended - started) / 1000.0).floor();
         let (Some(last), true) = (utc_ms(ended), seconds >= 1.0) else { return Ok(()) };
-        if self.error.is_some() || !valid::key(folder) {
+        if self.error.is_some() || !key(folder) {
             return Ok(());
         }
         let mut next = self.prefs.clone();
@@ -490,7 +490,7 @@ impl Settings {
                 }
             }
             "searchSources" => {
-                if !valid::folder_kind(&command["kind"]) || !valid::search_sources(&command["value"]) {
+                if !folder_kind(&command["kind"]) || !valid::search_sources(&command["value"]) {
                     return Err("來源搜尋設定不合法".into());
                 }
                 let all = next.entry("searchSources").or_insert_with(|| json!({}));
@@ -582,7 +582,7 @@ impl Settings {
             }
             "layout" => {
                 if let Some(width) = command.get("sidebarWidth") {
-                    if !valid::whole(width, 200.0, 360.0) {
+                    if !whole(width, 200.0, 360.0) {
                         return Err("欄寬需為 200～360".into());
                     }
                     next.insert("sidebarWidth".into(), width.clone());

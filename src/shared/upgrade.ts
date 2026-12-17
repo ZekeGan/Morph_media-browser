@@ -5,6 +5,7 @@ import { fmt } from './message'
 // order (v1 -> v2 -> ...) right after reading; the upgraded value is written back only when that record is saved for
 // another reason. Data written by a newer app is never treated as damaged: it raises NewerFormatError, stays read-only
 // and is never restored over, cleaned or rewritten. Rules: docs/architecture/DATA_FORMAT.md#格式升級與相容規則.
+// The same steps are in rust/core/src/records/upgrade.rs; tests/record-rules.test.ts compares the two.
 export type FormatKind = 'folder' | 'details' | 'project'
 
 // The version this build writes. Bump one together with a step from the previous version, a fixture of the old
@@ -212,6 +213,13 @@ const factLines: Record<string, string[][]> = {
 // becomes only its first small component, over its whole box. New ids stay within the 100 characters an id may have.
 const MAX_LIST_CELLS = 50
 
+// A component whose place is not written in numbers (a file changed by hand) is left as it is: its old kind then fails
+// the check, and the file stays, instead of the component being lost or given a made-up size.
+const placed = (cell: Record<string, unknown>) => {
+  const grid = cell.grid
+  return plain(grid) && ['x', 'y', 'w', 'h'].every((side) => Number.isFinite(grid[side]))
+}
+
 function projectV3(value: Record<string, unknown>): Record<string, unknown> {
   const convert = (list: unknown) => {
     if (!Array.isArray(list)) return list
@@ -223,7 +231,7 @@ function projectV3(value: Record<string, unknown>): Record<string, unknown> {
       return next
     }
     const old = (cell: unknown): cell is Record<string, unknown> =>
-      plain(cell) && plain(cell.grid) && typeof cell.kind === 'string' && !!factLines[cell.kind]
+      plain(cell) && placed(cell) && typeof cell.kind === 'string' && !!factLines[cell.kind]
     const linesOf = (cell: Record<string, unknown>, whole: boolean) => {
       const { w, h } = cell.grid as { w: number; h: number }
       const lines = factLines[cell.kind as string].slice(0, whole ? 1 : Math.max(1, Math.min(h, 3)))
@@ -290,7 +298,7 @@ function projectV2(value: Record<string, unknown>): Record<string, unknown> {
       if (cell.kind === 'game-cover') {
         return [{ ...cell, kind: 'image', imageCover: true, imageFit: cell.imageFit ?? 'blur' }]
       }
-      if (cell.kind !== 'album-info' && cell.kind !== 'video-info') return [cell]
+      if ((cell.kind !== 'album-info' && cell.kind !== 'video-info') || !placed(cell)) return [cell]
       const { x, w } = cell.grid as { x: number; w: number }
       const facts = { ...cell, kind: cell.kind === 'album-info' ? 'album-facts' : 'video-facts' }
       if (!(w >= 2)) return [facts]

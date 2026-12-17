@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- The rules that check and update the records of folders and projects now exist in Rust code too, held to the same answers as the window; reading and writing moves over next. An old component whose size was damaged by hand is refused instead of lost (R-645).
 - A backup holds every linked project again: of several projects with Chinese or Japanese names, some were left out with "file already exists" (R-644).
 - The app settings, website keys and backups are kept, checked and written by Rust code. The files stay as they were and saved keys stay readable; a damaged settings or key file no longer shows parts of itself in an error (R-644).
 - Information from websites, the name search and pictures from an address are fetched and read by Rust code, with the same fixed hosts and limits. Pictures of Wikimedia and other sites that refuse unnamed programs can be fetched now, and more kinds of local network addresses are refused (R-643).
