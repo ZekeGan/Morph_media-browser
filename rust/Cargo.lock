@@ -2317,6 +2317,7 @@ dependencies = [
  "liblzma-sys",
  "libz-sys",
  "moxcms",
+ "serde",
  "serde_json",
  "uuid",
  "windows",

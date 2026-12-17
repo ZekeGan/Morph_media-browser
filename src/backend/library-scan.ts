@@ -1,14 +1,10 @@
 import { createHash } from 'node:crypto'
-import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { imageTypes } from '../shared/images'
-import { chapterNumbered, countFile, emptySample, pageNumbered } from '../shared/kind'
 import { fmt } from '../shared/message'
 import {
   type FolderRecord,
   type FolderRow,
-  isMetaDirName,
   type LinkedProject,
   type ScanProgress,
 } from '../shared/model'
@@ -28,10 +24,9 @@ import {
   safePath,
   within,
 } from './files'
-import { detectGame, GameProbeLimit, insideAppBundle } from './game-detection'
+import { GameProbeLimit, insideAppBundle, scanFolder } from './game-detection'
 import { hideDirectories } from './hidden'
 import type { Library } from './library'
-import { mediaTypes } from './media-files'
 
 export async function scan(ex: Library) {
   ex.cancelled = ex.ended
@@ -109,6 +104,7 @@ export async function scan(ex: Library) {
       const cacheKey = keyPath(dir)
       let boundary: FolderRow['boundary']
       let probeError = ''
+      let looked: Awaited<ReturnType<typeof scanFolder>> = {}
       try {
         await safePath(linked.root, dir)
         const existing = await readFolder(dir).catch((e) => {
@@ -116,16 +112,19 @@ export async function scan(ex: Library) {
           throw e
         })
         if (insideAppBundle(dir)) readonly = true
-        if (existing?.details?.boundary?.state !== 'not-game' || insideAppBundle(dir)) {
-          const saved = existing?.details?.boundary
-          const detected =
-            saved?.state === 'root'
-              ? saved
-              : ((await detectGame(dir, { sources: keyPath(dir) !== keyPath(linked.root) })) ??
-                saved)
-          if (detected) {
-            boundary = { ...detected, state: saved?.state === 'root' ? 'root' : 'candidate' }
-          }
+        const saved = existing?.details?.boundary
+        const judged = saved?.state !== 'not-game' || insideAppBundle(dir)
+        const detect = judged && saved?.state !== 'root'
+        // Asked together, so each folder is listed once. Without a game sign a saved boundary still stops here.
+        const list =
+          (!judged || !saved) && !insideAppBundle(dir) && (p.scanAll || depth < p.depth.level)
+        if (detect || list) {
+          const sources = keyPath(dir) !== keyPath(linked.root)
+          looked = await scanFolder(dir, { detect, sources, list })
+        }
+        const detected = judged ? (looked.found ?? saved) : undefined
+        if (detected) {
+          boundary = { ...detected, state: saved?.state === 'root' ? 'root' : 'candidate' }
         }
       } catch (e) {
         if (e instanceof GameProbeLimit) {
@@ -212,45 +211,20 @@ export async function scan(ex: Library) {
         return []
       }
       if ((!p.scanAll && depth >= p.depth.level) || ex.cancelled) return []
-      const children: ScanEntry[] = []
-      const contents = emptySample()
-      const pictures: string[] = []
-      const markdowns: string[] = []
-      try {
-        for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-          if (isMetaDirName(entry.name)) continue
-          if (entry.isFile()) {
-            // R-340: what the folder holds itself, by extension only (nothing is opened).
-            // The same kinds the folder listing gives, so both feed the same rules (src/shared/kind.ts).
-            const ext = path.extname(entry.name).toLowerCase()
-            // Subtitles are left out here as the opened folder's sample leaves them out, so both totals agree.
-            if (mediaTypes[ext]?.[0] === 'subtitle') continue
-            const isImage = !!imageTypes[ext.slice(1)]
-            countFile(contents, isImage ? 'image' : (mediaTypes[ext]?.[0] ?? 'other'), entry.name)
-            if (isImage) pictures.push(entry.name)
-            if (ext === '.md') markdowns.push(entry.name)
-            continue
-          }
-          if (entry.isSymbolicLink()) {
-            problems.push(fmt('{0}: 略過連結', path.join(dir, entry.name)))
-            continue
-          }
-          if (entry.isDirectory()) {
-            children.push({
-              dir: path.join(dir, entry.name),
-              depth: depth + 1,
-              readonly: readonly || !!boundary,
-            })
-          }
-        }
-        contents.pages = pageNumbered(pictures)
-        contents.chapters = chapterNumbered(markdowns)
-        row.contents = contents
-      } catch (e) {
-        problems.push(`${dir}: ${message(e)}`)
+      if (looked.unread) {
+        problems.push(`${dir}: ${looked.unread}`)
         progress.errors++
       }
-      return children
+      if (!looked.inside) return []
+      row.contents = looked.inside.contents
+      for (const name of looked.inside.links) {
+        problems.push(fmt('{0}: 略過連結', path.join(dir, name)))
+      }
+      return looked.inside.folders.map((name) => ({
+        dir: path.join(dir, name),
+        depth: depth + 1,
+        readonly,
+      }))
     }
     const pending: ScanEntry[] = [{ dir: linked.root, depth: 1 }]
     // Eight independent directories at most; complete in-flight writes on cancellation.
@@ -327,23 +301,25 @@ export async function visit(ex: Library, rowId: string) {
   if (row.error || row.duplicate) throw new Error(row.error ?? '記錄需要復原')
   row.record = record
   const saved = record.details?.boundary
-  if (saved?.state === 'not-game') row.boundary = undefined
-  else {
-    try {
-      const boundary =
-        saved?.state === 'root'
-          ? saved
-          : ((await detectGame(row.path, { sources: keyPath(row.path) !== keyPath(root) })) ??
-            saved)
-      row.boundary = boundary
-        ? { ...boundary, state: saved?.state === 'root' ? 'root' : 'candidate' }
-        : undefined
-    } catch (error) {
-      if (error instanceof GameProbeLimit) {
-        row.boundary = { state: 'candidate', engines: [], evidence: [error.message] }
-      } else throw error
+  const judged = saved?.state !== 'not-game'
+  let looked: Awaited<ReturnType<typeof scanFolder>> = {}
+  // Set only once the folder could be judged: after an error the row keeps the protection it had.
+  let boundary: FolderRow['boundary']
+  try {
+    const sources = keyPath(row.path) !== keyPath(root)
+    const detect = judged && saved?.state !== 'root'
+    if (detect || !judged) {
+      looked = await scanFolder(row.path, { detect, sources, list: !judged || !saved })
     }
+    const detected = judged ? (looked.found ?? saved) : undefined
+    if (detected) {
+      boundary = { ...detected, state: saved?.state === 'root' ? 'root' : 'candidate' }
+    }
+  } catch (error) {
+    if (!(error instanceof GameProbeLimit)) throw error
+    boundary = { state: 'candidate', engines: [], evidence: [error.message] }
   }
+  row.boundary = boundary
   if (row.boundary) {
     const beneath = (item: FolderRow) =>
       item.projectId === row.projectId &&
@@ -356,11 +332,9 @@ export async function visit(ex: Library, rowId: string) {
     return ex.snapshot()
   }
   const structure = ex.state.structure ?? ex.state.rows
-  for (const entry of await fs.readdir(row.path, { withFileTypes: true })) {
-    if (isMetaDirName(entry.name) || entry.isSymbolicLink() || !entry.isDirectory()) {
-      continue
-    }
-    const dir = path.join(row.path, entry.name)
+  if (looked.unread) throw new Error(looked.unread)
+  for (const name of looked.inside?.folders ?? []) {
+    const dir = path.join(row.path, name)
     if (structure.some((r) => r.projectId === row.projectId && keyPath(r.path) === keyPath(dir))) {
       continue
     }
@@ -385,7 +359,7 @@ export async function visit(ex: Library, rowId: string) {
         .digest('hex'),
       projectId: row.projectId,
       path: dir,
-      name: entry.name,
+      name,
       depth: row.depth + 1,
       record: childRecord,
       error: duplicate ? '重複 ID：請先處理副本' : error,

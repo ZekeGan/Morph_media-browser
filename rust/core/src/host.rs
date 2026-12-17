@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use serde_json::{json, Value};
 
-use crate::{foreign, mkv, thumbnail, zip};
+use crate::{foreign, game, game_extras, hidden, mkv, scan, thumbnail, zip};
 
 pub enum Reply {
     Json(Value),
@@ -75,7 +75,8 @@ pub fn answer(request: &Value, own: impl Fn(&str, &Value) -> Answer, send: &dyn 
     }
 }
 
-// The backend has checked every path and keeps the results; nothing here writes a file.
+// The backend has checked every path and keeps the results; nothing here writes a file, and the only change made is the
+// hidden attribute of record folders.
 fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, Failure> {
     Ok(Some(match op {
         "pictureThumbnail" => {
@@ -100,6 +101,16 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
             Reply::Json(Value::Null)
         }
         "mkvPictures" => Reply::Json(mkv::pictures(&path_arg(args, "path")?, args)?),
+        "detectGame" => Reply::Json(game::detect_game(&path_arg(args, "path")?, args["sources"] == true)?),
+        "scanFolder" => Reply::Json(scan::folder(&path_arg(args, "path")?, args)?),
+        "steamApp" => Reply::Json(json!(game_extras::steam_app(&path_arg(args, "path")?))),
+        "engineSave" => {
+            Reply::Json(game_extras::engine_save(&path_arg(args, "path")?, args, &path_arg(args, "home")?))
+        }
+        "bundledFiles" => Reply::Json(game_extras::bundled(&path_arg(args, "path")?)),
+        "localeProfiles" => Reply::Json(game_extras::locale_profiles(&path_arg(args, "path")?)),
+        "hiddenNames" => Reply::Json(hidden::names(&path_arg(args, "path")?)?),
+        "hideFolders" => Reply::Json(hidden::hide(args)),
         _ => return Ok(None),
     }))
 }

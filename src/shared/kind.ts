@@ -116,6 +116,8 @@ export function chapterNumbered(names: string[]): number {
   return first <= 1 && numbers.size * 5 >= (last - first + 1) * 4 ? best.length : 0
 }
 
+// The scan answers both questions in Rust (rust/core/src/file_names.rs): change the rules together, and the samples in
+// tests/fixtures/file-names.json.
 // R-479: do the pictures' file names read as the pages of one book? Returns how many do, or 0 when they are not
 // a book. Page names are plain numbers (any zero padding), p／page before the number, or one shared prefix with a
 // number counting up (Pixiv's id_p0, id_p1). Cover, credit and info files are left out of the count; gallery-site

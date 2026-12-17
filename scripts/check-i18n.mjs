@@ -86,7 +86,8 @@ for (const dir of ['src/ui', 'src/backend', 'src/shared']) {
 for (const entry of fs.readdirSync(path.join(root, 'rust/core/src'), { recursive: true })) {
   if (!entry.endsWith('.rs')) continue
   const file = path.join(root, 'rust/core/src', entry)
-  for (const [, text] of fs.readFileSync(file, 'utf8').matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) {
+  const source = fs.readFileSync(file, 'utf8').replace(/.*i18n-ignore.*/g, '')
+  for (const [, text] of source.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) {
     if (han.test(text) && !keys.has(squash(text))) {
       mainMessages.push({ file: slash(file), text: squash(text) })
     }

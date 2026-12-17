@@ -8,9 +8,11 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import test from 'node:test'
 
+import { coreOperation } from '../src/backend/core'
 import { Library } from '../src/backend/library'
 
-// R-628: the Node sidecar of the Tauri version, run alone; this test plays the Rust host on its stdin and stdout.
+// R-628: the Node sidecar of the Tauri version, run alone; this test plays the Rust host on its stdin and stdout. File work
+// (a scan needs it) goes to the real code; what needs a window is refused.
 const token = 'a'.repeat(32)
 const mediaToken = 'b'.repeat(32)
 const page = { origin: 'http://tauri.localhost', 'content-type': 'application/json' }
@@ -34,8 +36,14 @@ function sidecar(data: string) {
   const lines = createInterface(child.stdout)
   lines.on('line', (line) => {
     if (!line.startsWith('MORPH_HOST ')) return
-    const { id } = JSON.parse(line.slice(11))
-    child.stdin.write(JSON.stringify({ id, ok: false, error: 'not in this test' }) + '\n')
+    const { id, op, args } = JSON.parse(line.slice(11))
+    const answer = (message: object) => {
+      if (child.stdin.writable) child.stdin.write(JSON.stringify({ id, ...message }) + '\n')
+    }
+    coreOperation(op, args).then(
+      (value) => answer({ ok: true, value }),
+      (error: Error) => answer({ ok: false, error: error.message })
+    )
   })
   return { child, lines }
 }

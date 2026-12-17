@@ -129,7 +129,8 @@
       "code": [
         "src/ui/files/FileOverview*",
         "src/backend/explorer-overview*",
-        "src/backend/hidden*"
+        "src/backend/hidden*",
+        "rust/core/src/hidden*"
       ],
       "ui": [
         "file-overview-ui",
@@ -477,7 +478,8 @@
         "src/ui/game/useGameExtras*",
         "src/ui/game/playtime*",
         "src/backend/game-extras*",
-        "src/backend/renpy-save*",
+        "rust/core/src/game_extras*",
+        "rust/core/src/renpy*",
         "src/ui/game/game-actions.css",
         "src/shared/launchArgs*"
       ],
@@ -503,6 +505,9 @@
       "code": [
         "src/backend/game-detection*",
         "src/backend/library-scan*",
+        "rust/core/src/game.rs",
+        "rust/core/src/scan*",
+        "rust/core/src/file_names*",
         "src/ui/game/BoundaryFlag*"
       ],
       "ui": [
@@ -633,6 +638,7 @@
         "src/backend/library.ts",
         "src/backend/library-cleanup*",
         "src/backend/files*",
+        "rust/core/src/folder*",
         "src/backend/maintenance*",
         "src/shared/model*",
         "src/ui/storage/ProblemsDialog*"

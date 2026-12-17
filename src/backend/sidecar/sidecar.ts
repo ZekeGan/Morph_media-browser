@@ -170,10 +170,6 @@ const host: NativeHost = {
       },
     })
   },
-  hiddenAttributes: {
-    list: (directory) => hostOperation('hiddenNames', { path: directory }),
-    hide: (directories) => hostOperation('hideFolders', { paths: directories }),
-  },
   send(event, data) {
     // A window minimized after the close was asked for may be asleep, and its page has to close it.
     if (event !== 'window:closeWhenIdle') return emit(event, data)

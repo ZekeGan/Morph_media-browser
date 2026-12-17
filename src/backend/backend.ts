@@ -12,7 +12,6 @@ import { nativeText } from '../shared/native-messages'
 import { searchSources } from './sources/search'
 import { coreOperation } from './core'
 import { type DesktopOperations, Explorer } from './explorer'
-import { type HiddenAttributes, setHiddenAttributes, warmHiddenHelper } from './hidden'
 import { isExplorerRequest, isLibraryRequest, isWorkspaceCommand, ref } from './ipc-requests'
 import { type KeyCipher, KeyStore } from './keys'
 import { Library } from './library'
@@ -48,8 +47,6 @@ export interface NativeHost {
   decodeImage(url: string): Promise<Buffer>
   // The served bytes of a project asset (an image the user added).
   fileResponse(file: string, request: Request): Promise<globalThis.Response>
-  // Reads and sets the hidden attribute; a host without it leaves that to a PowerShell helper (R-632).
-  hiddenAttributes?: HiddenAttributes
   // Events for the page: library:progress, explorer:subtitleProgress, window:closeWhenIdle.
   send(channel: string, payload?: unknown): void
 }
@@ -116,9 +113,6 @@ export async function startBackend(
   const library = new Library(userData, (progress) => host.send('library:progress', progress))
   options.signal?.addEventListener('abort', () => library.end())
   let startupError = ''
-  // The first scan ends by hiding the record folders.
-  setHiddenAttributes(host.hiddenAttributes)
-  warmHiddenHelper()
   try {
     await library.init()
   } catch (error) {

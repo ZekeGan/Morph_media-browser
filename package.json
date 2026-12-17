@@ -37,7 +37,7 @@
     "preshot": "node scripts/clean-test-output.mjs --older-than 24 || exit 0",
     "shot": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/shot.ts",
     "shot:docs": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/docs-shots.ts",
-    "detect": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/detect.ts",
+    "detect": "cargo build --quiet --locked --manifest-path rust/Cargo.toml -p morph-core && node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/detect.ts",
     "check:packaged": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/check-packaged.ts",
     "check:sources": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs scripts/check-sources.ts",
     "compat:sample": "node --experimental-transform-types --import ./scripts/node-ts-hooks.mjs tests/support/make-compat-sample.ts",

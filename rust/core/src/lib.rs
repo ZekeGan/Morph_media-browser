@@ -1,12 +1,19 @@
 // C-155: what the Node backend hands over piece by piece: work on files and data that needs neither the window nor
 // Tauri, so its tests compile in seconds (`pnpm test:rust`). The window host (rust/src/native.rs) answers the
 // backend's requests through `host`; unit tests talk to the same code in the small program of main.rs.
+mod file_names;
+mod folder;
 mod foreign;
+mod game;
+mod game_extras;
+mod hidden;
 pub mod host;
 mod mkv;
 mod mkv_tracks;
 mod packed;
 mod picture_type;
+mod renpy;
+mod scan;
 pub mod thumbnail;
 mod zip;
 

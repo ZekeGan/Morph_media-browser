@@ -84,7 +84,7 @@ function main() {
       unconfirmed++
       continue
     }
-    const code = git('ls-files', 'src').filter((file) =>
+    const code = git('ls-files', 'src', 'rust/core/src').filter((file) =>
       owners.some((area) =>
         area.code.some((pattern) =>
           new RegExp(
@@ -126,8 +126,8 @@ function main() {
   const knownOutside = new Set([
     'autoOpenContent', // old workspace setting, documented as ignored
   ])
-  const codeText = git('ls-files', 'src', 'scripts', 'tests')
-    .filter((file) => /\.(ts|tsx|mjs|cjs|js)$/.test(file))
+  const codeText = git('ls-files', 'src', 'rust/core/src', 'scripts', 'tests')
+    .filter((file) => /\.(ts|tsx|mjs|cjs|js|rs)$/.test(file))
     .map(read)
     .join('\n')
   for (const file of [...docs.filter((f) => f !== 'docs/DECISIONS.md'), 'docs/WORK_ITEMS.md']) {
@@ -163,7 +163,7 @@ function main() {
 
   // 3d. Known limitations carry their areas and the date they were last confirmed, like spec cards (R-279).
   const areaCode = (ids) =>
-    git('ls-files', 'src').filter((file) =>
+    git('ls-files', 'src', 'rust/core/src').filter((file) =>
       areas
         .filter((area) => ids.includes(area.id))
         .some((area) =>

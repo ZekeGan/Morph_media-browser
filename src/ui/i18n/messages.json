@@ -8729,29 +8729,11 @@
     "ja": "。ROOT を手動で確認してください",
     "es": "; confirma la ROOT a mano"
   },
-  "隱藏屬性清單過大": {
-    "zh-CN": "隐藏属性清单过大",
-    "en": "The hidden-attribute list is too large",
-    "ja": "隠し属性の一覧が大きすぎます",
-    "es": "La lista de atributos ocultos es demasiado grande"
-  },
-  "無法讀取隱藏屬性": {
-    "zh-CN": "无法读取隐藏属性",
-    "en": "Couldn't read the hidden attribute",
-    "ja": "隠し属性を読み取れません",
-    "es": "No se pudo leer el atributo oculto"
-  },
   "讀取隱藏屬性逾時": {
     "zh-CN": "读取隐藏属性超时",
     "en": "Reading the hidden attribute timed out",
     "ja": "隠し属性の読み取りがタイムアウトしました",
     "es": "Se agotó el tiempo al leer el atributo oculto"
-  },
-  "隱藏屬性結果不合法": {
-    "zh-CN": "隐藏属性结果不合法",
-    "en": "The hidden-attribute result is invalid",
-    "ja": "隠し属性の結果が正しくありません",
-    "es": "El resultado del atributo oculto no es válido"
   },
   "設定隱藏屬性逾時": {
     "zh-CN": "设置隐藏属性超时",

@@ -67,7 +67,7 @@ type EngineSpec = {
   files: Record<string, string | Buffer>
 }
 
-// Covers all major game engine signatures supported in src/backend/game-detection.ts.
+// Covers all major game engine signatures supported in rust/core/src/game.rs.
 const ENGINE_SPECS: EngineSpec[] = [
   {
     label: 'Unity',

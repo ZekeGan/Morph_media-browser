@@ -1,19 +1,39 @@
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
+import { promisify } from 'node:util'
 
 import { browserRows } from '../src/shared/browse'
+import { imageTypes } from '../src/shared/images'
+import { chapterNumbered, countFile, emptySample, pageNumbered } from '../src/shared/kind'
 import { DATA_DIR } from '../src/shared/model'
 
 import { ensureFolder, exists, folderFile, readFolder, saveFolder } from '../src/backend/files'
-import { detectGame, GAME_PROBE_LIMITS } from '../src/backend/game-detection'
+import { detectGame, scanFolder } from '../src/backend/game-detection'
 import { Library } from '../src/backend/library'
+import { mediaTypes } from '../src/backend/media-files'
 
 const input = {
   name: 'Games',
   depth: { mode: 'through' as const, level: 1 },
   scanAll: true,
+}
+
+// Windows itself refuses to list the folder while `job` runs.
+async function unlisted(dir: string, job: () => Promise<void>) {
+  const system32 = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
+  const run = (name: string, args: string[]) =>
+    promisify(execFile)(path.join(system32, name), args, { windowsHide: true })
+  const { stdout } = await run('whoami.exe', ['/user', '/fo', 'csv', '/nh'])
+  const user = '*' + stdout.match(/S-1-[\d-]+/)![0]
+  await run('icacls.exe', [dir, '/deny', user + ':(RD)'])
+  try {
+    await job()
+  } finally {
+    await run('icacls.exe', [dir, '/remove:d', user])
+  }
 }
 
 async function fixture(t: { after: (callback: () => Promise<void>) => void }) {
@@ -276,18 +296,12 @@ test('NW.js and WOLF marker links and probe failures stop branches; cancellation
   assert.equal(await exists(path.join(nw, 'assets', DATA_DIR)), false)
   const denied = path.join(media, 'DeniedWolf')
   await files(denied, ['Renamed.exe', ...wolfMarkers])
-  const open = fs.opendir.bind(fs)
-  t.mock.method(fs, 'opendir', async (...args: Parameters<typeof fs.opendir>) => {
-    if (String(args[0]) === path.join(denied, 'Data/BasicData')) {
-      throw Object.assign(new Error('denied'), { code: 'EACCES' })
-    }
-    return open(...args)
+  await unlisted(path.join(denied, 'Data', 'BasicData'), async () => {
+    state = await lib.scan()
   })
-  state = await lib.scan()
   assert.ok(state.rows.find((row) => row.path === denied)!.error)
   assert.equal(await exists(folderFile(denied)), false)
   assert.equal(await exists(path.join(denied, 'Data', DATA_DIR)), false)
-  t.mock.restoreAll()
   const controlled = path.join(root, 'cancel-media')
   await fs.mkdir(controlled)
   const snapshots = new Map<string, Record<string, string>>()
@@ -843,7 +857,7 @@ test('probe limits, permission failure and junction markers fail closed without 
   const { root, media, lib, files } = await fixture(t)
   const game = path.join(media, 'Large')
   await files(game, ['Game.exe', 'renpy/runtime.bin'])
-  for (let i = 0; i < GAME_PROBE_LIMITS.directories + 2; i++) {
+  for (let i = 0; i < 64 + 2; i++) {
     await fs.mkdir(path.join(game, 'game', String(i)), { recursive: true })
   }
   await assert.rejects(detectGame(game), /判斷不完/)
@@ -856,15 +870,11 @@ test('probe limits, permission failure and junction markers fail closed without 
   assert.equal(await exists(path.join(game, 'game', DATA_DIR)), false)
   const denied = path.join(media, 'Denied')
   await files(denied, ['Game.exe', 'Game_Data/a.bin', 'UnityPlayer.dll'])
-  const open = fs.opendir.bind(fs)
-  t.mock.method(fs, 'opendir', async (...args: Parameters<typeof fs.opendir>) => {
-    if (String(args[0]) === denied) throw Object.assign(new Error('denied'), { code: 'EACCES' })
-    return open(...args)
+  await unlisted(denied, async () => {
+    state = await lib.scan()
   })
-  state = await lib.scan()
   assert.ok(state.rows.find((row) => row.path === denied)!.error)
   assert.equal(await exists(folderFile(denied)), false)
-  t.mock.restoreAll()
   const outside = path.join(root, 'outside')
   await fs.mkdir(outside)
   const linked = path.join(media, 'Linked')
@@ -1225,4 +1235,44 @@ test('R-463: a source-code folder inside a project is a tool candidate; a parent
     assert.ok(!state.rows.some((r) => r.name === inner), inner + ' is not scanned into')
   }
   assert.equal(await exists(path.join(media, 'Downloader', 'android', DATA_DIR)), false)
+})
+
+test('R-641: the scan counts files as the window does, and names that end in a dot stay their own folder', async (t) => {
+  const { media, files } = await fixture(t)
+  const types = [...Object.keys(mediaTypes), ...Object.keys(imageTypes).map((type) => '.' + type)]
+  const others = ['.cue', '.lrc', '.m3u', '.m3u8', '.log', '.exe', '.url']
+  const names = [...new Set([...types, ...others])].flatMap((type) => [
+    'a' + type,
+    'B' + type.toUpperCase(),
+  ])
+  names.push('1.jpg', '2.jpg', '3.jpg', 'ch1.md', 'ch2.md', '.png', '.md', 'none')
+  const counted = path.join(media, 'counted')
+  await files(counted, names)
+  await fs.mkdir(path.join(counted, 'Inner'))
+  await fs.mkdir(path.join(counted, DATA_DIR))
+  await fs.symlink(media, path.join(counted, 'Link'), 'junction')
+  const wanted = emptySample()
+  for (const name of names) {
+    const type = path.extname(name).toLowerCase()
+    const kind = imageTypes[type.slice(1)] ? 'image' : (mediaTypes[type]?.[0] ?? 'other')
+    if (kind !== 'subtitle') countFile(wanted, kind, name)
+  }
+  wanted.pages = pageNumbered(
+    names.filter((name) => imageTypes[path.extname(name).slice(1).toLowerCase()])
+  )
+  wanted.chapters = chapterNumbered(
+    names.filter((name) => path.extname(name).toLowerCase() === '.md')
+  )
+  const look = { detect: true, sources: false, list: true }
+  const { inside } = await scanFolder(counted, look)
+  assert.deepEqual(inside, { folders: ['Inner'], links: ['Link'], contents: wanted })
+
+  // Windows drops the dot from an ordinary path, so these two would be read as one.
+  const plain = path.join(media, 'Same')
+  const dotted = path.join(media, 'Same.')
+  await files(plain, ['one.jpg'])
+  await fs.mkdir(dotted)
+  assert.equal((await scanFolder(plain, look)).inside!.contents.total, 1)
+  assert.equal((await scanFolder(dotted, look)).inside!.contents.total, 0)
+  await fs.rmdir(dotted)
 })

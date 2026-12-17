@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Game detection, the look into each folder during a scan, save folder lookup and the hidden attribute are done by Rust code with the same rules and results; a scan is slightly faster (R-641).
 - A search source unticked right after opening the folder settings stays unticked while the saved choice is still being read (R-649).
 - Opening and leaving the same manga again right after leaving it keeps the second reading place, instead of reporting a version conflict and staying at the first (R-648).
 - ZIP / CBZ, EPUB, RAR / CBR, 7z / CB7 and the subtitles inside MKV / WebM videos are read by Rust code. Pages of a ZIP and subtitles arrive faster; RAR and 7z are read in a separate process with the lowest rights, so a damaged archive cannot take the window down (R-640).

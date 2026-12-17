@@ -8,14 +8,8 @@ import { validateDetails } from '../src/shared/model'
 
 import { type DesktopOperations, Explorer } from '../src/backend/explorer'
 import { readFolder, saveFolder } from '../src/backend/files'
-import {
-  bundledSuggestions,
-  engineSave,
-  engineSaveFolder,
-  storeUrl,
-} from '../src/backend/game-extras'
+import { bundledSuggestions, engineSave, storeUrl } from '../src/backend/game-extras'
 import { Library } from '../src/backend/library'
-import { RPYC_LIMIT } from '../src/backend/renpy-save'
 import { WorkspaceStore } from '../src/backend/workspace'
 
 const base = path.resolve('.test-output')
@@ -244,24 +238,24 @@ test('Unity and Ren’Py save folders are worked out only from plain names and o
   const renpy = path.join(root, 'RenPy')
   await fs.mkdir(path.join(unity, 'Game_Data'), { recursive: true })
   await fs.writeFile(path.join(unity, 'Game_Data', 'app.info'), 'Studio\nTitle')
-  assert.equal(await engineSaveFolder(unity, ['Unity'], home), undefined, 'not created yet')
+  assert.equal((await engineSave(unity, ['Unity'], home)).state, 'pending', 'not created yet')
   await fs.mkdir(path.join(home, 'AppData', 'LocalLow', 'Studio', 'Title'), { recursive: true })
-  assert.equal(
-    await engineSaveFolder(unity, ['Unity'], home),
-    path.join(home, 'AppData', 'LocalLow', 'Studio', 'Title')
-  )
+  assert.deepEqual(await engineSave(unity, ['Unity'], home), {
+    state: 'found',
+    folder: path.join(home, 'AppData', 'LocalLow', 'Studio', 'Title'),
+  })
   await fs.writeFile(path.join(unity, 'Game_Data', 'app.info'), '..\\..\\Windows\nTitle')
-  assert.equal(await engineSaveFolder(unity, ['Unity'], home), undefined, 'no path parts')
+  assert.equal((await engineSave(unity, ['Unity'], home)).state, 'unknown', 'no path parts')
   await fs.mkdir(path.join(renpy, 'game'), { recursive: true })
   await fs.writeFile(
     path.join(renpy, 'game', 'options.rpy'),
     'define config.save_directory = "Title-1234"\n'
   )
   await fs.mkdir(path.join(home, 'AppData', 'Roaming', 'RenPy', 'Title-1234'), { recursive: true })
-  assert.equal(
-    await engineSaveFolder(renpy, ['Ren’Py'], home),
-    path.join(home, 'AppData', 'Roaming', 'RenPy', 'Title-1234')
-  )
+  assert.deepEqual(await engineSave(renpy, ['Ren’Py'], home), {
+    state: 'found',
+    folder: path.join(home, 'AppData', 'Roaming', 'RenPy', 'Title-1234'),
+  })
 })
 
 test('Locale Emulator launches go through LEProc.exe and direct launches are timed (R-308, R-309)', async (t) => {
@@ -537,7 +531,7 @@ test('Ren’Py save names come from options.rpyc, loose or inside an .rpa, with 
   assert.deepEqual(await engineSave(loose, ['Ren’Py'], home), { state: 'unknown' })
   await fs.writeFile(path.join(loose, 'game', 'options.rpyc'), Buffer.from('RENPY RPC2 broken'))
   assert.deepEqual(await engineSave(loose, ['Ren’Py'], home), { state: 'unknown' })
-  await fs.writeFile(path.join(loose, 'game', 'options.rpyc'), Buffer.alloc(RPYC_LIMIT + 1))
+  await fs.writeFile(path.join(loose, 'game', 'options.rpyc'), Buffer.alloc(1024 * 1024 + 1))
   assert.deepEqual(await engineSave(loose, ['Ren’Py'], home), { state: 'unknown' })
   await fs.writeFile(
     path.join(packed, 'game', 'scripts.rpa'),

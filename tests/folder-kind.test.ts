@@ -554,3 +554,16 @@ test('R-623: Markdown numbered as chapters makes a book; notes and single files 
     false
   )
 })
+
+test('R-641: page and chapter names give the answers the Rust scan is held to', async () => {
+  const samples = JSON.parse(await fs.readFile('tests/fixtures/file-names.json', 'utf8')) as Record<
+    'pages' | 'chapters',
+    { names: string[]; count: number }[]
+  >
+  for (const { names, count } of samples.pages) {
+    assert.equal(pageNumbered(names), count, names.join())
+  }
+  for (const { names, count } of samples.chapters) {
+    assert.equal(chapterNumbered(names), count, names.join())
+  }
+})
