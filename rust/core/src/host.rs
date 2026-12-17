@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use serde_json::{json, Value};
 
-use crate::{foreign, game, game_extras, hidden, mkv, scan, thumbnail, zip};
+use crate::{facts, foreign, game, game_extras, hidden, mkv, scan, search, thumbnail, zip};
 
 pub enum Reply {
     Json(Value),
@@ -75,8 +75,16 @@ pub fn answer(request: &Value, own: impl Fn(&str, &Value) -> Answer, send: &dyn 
     }
 }
 
-// The backend has checked every path and keeps the results; nothing here writes a file, and the only change made is the
-// hidden attribute of record folders.
+// A local index, which can be thrown away and made anew: the only files written here.
+fn index_arg(args: &Value) -> Result<PathBuf, Failure> {
+    path_arg(args, "index").and_then(|path| match path.extension() {
+        Some(kind) if kind == "sqlite" => Ok(path),
+        _ => Err("invalid path".into()),
+    })
+}
+
+// The backend has checked every path and keeps the results. Nothing here writes a file of the collection; the only
+// change made to it is the hidden attribute of record folders.
 fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, Failure> {
     Ok(Some(match op {
         "pictureThumbnail" => {
@@ -111,6 +119,13 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "localeProfiles" => Reply::Json(game_extras::locale_profiles(&path_arg(args, "path")?)),
         "hiddenNames" => Reply::Json(hidden::names(&path_arg(args, "path")?)?),
         "hideFolders" => Reply::Json(hidden::hide(args)),
+        "searchOpen" => Reply::Json(json!(search::open(&index_arg(args)?)?)),
+        "searchSync" => Reply::Json(json!(search::sync(&index_arg(args)?, args)?)),
+        "search" => Reply::Json(search::search(&index_arg(args)?, args)?),
+        "searchClose" => Reply::Json(json!(search::close(&index_arg(args)?))),
+        "factsOpen" => Reply::Json(json!(facts::open(&index_arg(args)?, args)?)),
+        "facts" => Reply::Json(facts::read(&index_arg(args)?, &path_arg(args, "path")?)?),
+        "factsClose" => Reply::Json(json!(facts::close(&index_arg(args)?))),
         _ => return Ok(None),
     }))
 }

@@ -22,6 +22,7 @@ pub struct Entry {
     pub kind: Kind,
     /// Hidden or system, from the listing itself.
     pub hidden: bool,
+    pub size: u64,
 }
 
 /// The `\\?\` form. Without it Windows drops dots and spaces at the end of a name, which would be another folder, and
@@ -100,7 +101,7 @@ fn entry(found: std::fs::DirEntry) -> std::io::Result<Entry> {
         Kind::File
     };
     let name = found.file_name().to_string_lossy().into_owned();
-    Ok(Entry { name, kind, hidden: attributes & (HIDDEN | SYSTEM) != 0 })
+    Ok(Entry { name, kind, hidden: attributes & (HIDDEN | SYSTEM) != 0, size: meta.len() })
 }
 
 /// What is directly inside a folder, in the order Windows lists it.

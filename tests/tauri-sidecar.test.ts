@@ -48,6 +48,13 @@ function sidecar(data: string) {
   return { child, lines }
 }
 
+// The real host ends with its sidecar; here the indexes it opened are still held by this test's own.
+async function cleanUp(root: string, data: string) {
+  await coreOperation('searchClose', { index: path.join(data, 'search.sqlite') })
+  await coreOperation('factsClose', { index: path.join(data, 'media-facts.sqlite') })
+  await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+}
+
 async function start(data: string): Promise<Sidecar> {
   const { child, lines } = sidecar(data)
   return new Promise((resolve, reject) => {
@@ -84,8 +91,8 @@ function ask(port: number, url: string, headers: Record<string, string>, body?: 
 
 test('R-628: the sidecar answers only its own page, holds the data, and ends with its host', async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'morph-sidecar-'))
-  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const data = path.join(root, 'local')
+  t.after(() => cleanUp(root, data))
   const media = path.join(root, 'Library')
   await fs.mkdir(path.join(media, 'Work'), { recursive: true })
   const library = new Library(data, undefined, false)
@@ -160,8 +167,8 @@ test('R-628: the sidecar answers only its own page, holds the data, and ends wit
 
 test('R-633: closed during its first scan, the sidecar ends soon and lets go of the data', async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'morph-sidecar-'))
-  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const data = path.join(root, 'local')
+  t.after(() => cleanUp(root, data))
   const media = path.join(root, 'Library')
   await fs.mkdir(media)
   const library = new Library(data, undefined, false)
@@ -179,7 +186,11 @@ test('R-633: closed during its first scan, the sidecar ends soon and lets go of 
   }
   const { child } = sidecar(data)
   t.after(() => child.kill())
-  while (!(await written())) await new Promise((done) => setTimeout(done, 10))
+  const deadline = Date.now() + 30_000
+  while (!(await written())) {
+    assert.ok(Date.now() < deadline, 'the scan wrote no record')
+    await new Promise((done) => setTimeout(done, 10))
+  }
   const closed = Date.now()
   child.stdin.end()
   await once(child, 'exit')

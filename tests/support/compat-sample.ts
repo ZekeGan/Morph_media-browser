@@ -57,7 +57,7 @@ export async function buildCompatSample(dir: string) {
       kind: 'general',
     })
   } finally {
-    explorer.close()
+    await explorer.close()
   }
   const store = new WorkspaceStore(local, ['zh-TW'])
   await store.init()

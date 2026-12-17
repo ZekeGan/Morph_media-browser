@@ -179,7 +179,7 @@ test('the folderKind request stores or clears the manual kind and rejects unknow
   }
   const explorer = new Explorer(lib, local, desktop)
   t.after(async () => {
-    explorer.close()
+    await explorer.close()
     const target = await fs.realpath(root)
     if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
     await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
@@ -277,7 +277,7 @@ test('folderKinds sets the kind of several folders and reports the ones that fai
   }
   const explorer = new Explorer(lib, local, desktop)
   t.after(async () => {
-    explorer.close()
+    await explorer.close()
     const target = await fs.realpath(root)
     if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
     await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
@@ -378,7 +378,7 @@ test('R-457: a folder set as a tool is a protected ROOT that is not a game; choo
   }
   const explorer = new Explorer(lib, local, desktop)
   t.after(async () => {
-    explorer.close()
+    await explorer.close()
     const target = await fs.realpath(root)
     if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
     await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })

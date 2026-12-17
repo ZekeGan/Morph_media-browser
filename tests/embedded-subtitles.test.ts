@@ -98,9 +98,9 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
   const base = path.resolve('.test-output')
   await fs.mkdir(base, { recursive: true })
   const root = await fs.mkdtemp(path.join(base, 'embedded-subtitles-'))
-  const closers: (() => void)[] = []
+  const closers: (() => Promise<void>)[] = []
   t.after(async () => {
-    for (const close of closers) close()
+    for (const close of closers) await close()
     const target = await fs.realpath(root)
     if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
     await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })

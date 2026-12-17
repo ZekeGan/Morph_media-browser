@@ -1,11 +1,11 @@
 import { fmt } from './message'
 
+// What a search line means, for saved searches. The index reads the same lines itself (rust/core/src/query.rs); both
+// are held to tests/fixtures/search-queries.json.
 export interface Term {
   key?: string
   value: string
   exclude: boolean
-  fieldId?: string
-  expectedType?: string
 }
 
 export interface QueryField {
@@ -86,55 +86,6 @@ export function validStableQuery(value: unknown): value is StableQuery {
   )
 }
 
-export function restoreQuery(query: StableQuery, fields: QueryField[]): Term[][] {
-  if (!validStableQuery(query)) throw new Error('常用搜尋格式不合法')
-  return query.groups.map((group) =>
-    group.map((term) => {
-      if (!term.field) return { value: term.value, exclude: term.exclude }
-      if (['@name', '@path'].includes(term.field)) {
-        return {
-          key: term.field === '@name' ? 'name' : 'path',
-          fieldId: term.field,
-          expectedType: 'string',
-          value: term.value,
-          exclude: term.exclude,
-        }
-      }
-      const found = fields.filter((field) => field.attributeId === term.field)
-      if (!found.length || found.some((field) => field.type !== term.type)) {
-        throw new Error('常用搜尋的欄位已移除或格式改了，請重新確認條件')
-      }
-      const alias = found[0].key
-      const ambiguous = fields.some(
-        (field) =>
-          field.attributeId !== term.field &&
-          field.key.toLocaleLowerCase() === alias.toLocaleLowerCase()
-      )
-      return {
-        key: alias + (ambiguous ? '@' + term.field : ''),
-        fieldId: term.field,
-        expectedType: term.type,
-        value: term.value,
-        exclude: term.exclude,
-      }
-    })
-  )
-}
-
-export const queryText = (groups: Term[][]) =>
-  groups
-    .map((group) =>
-      group
-        .map(
-          (term) =>
-            (term.exclude ? '-' : '') +
-            (term.key ? JSON.stringify(term.key) + ':' : '') +
-            JSON.stringify(term.value)
-        )
-        .join(' ')
-    )
-    .join(' ~ ')
-
 export function parseQuery(source: string): Term[][] {
   if (typeof source !== 'string' || source.length > 2000) throw new Error('搜尋字串最多 2,000 字')
   const groups: Term[][] = [[]]
@@ -193,28 +144,4 @@ export function parseQuery(source: string): Term[][] {
   if (groups.length > 1 && !groups.at(-1)!.length) throw new Error('OR 後缺少條件')
   if (groups.flat().length > 50) throw new Error('一次最多 50 個條件')
   return groups
-}
-
-export const describeQuery = (groups: Term[][]) =>
-  groups
-    .map((g) =>
-      g
-        .map(
-          (t) => `${t.exclude ? 'NOT ' : ''}${t.key ? t.key + ':' : ''}${JSON.stringify(t.value)}`
-        )
-        .join(' AND ')
-    )
-    .join(' OR ') || '全部資料夾'
-
-export function normalizeValue(value: unknown, type: string) {
-  const raw = Array.isArray(value) ? value.join('\n') : value == null ? '' : String(value)
-  if (type === 'boolean') {
-    if (['是', 'はい', 'sí', 'yes', 'true'].includes(raw)) return 'true'
-    if (['否', 'いいえ', 'no', 'false'].includes(raw)) return 'false'
-  }
-  return (
-    ['datetime', 'date'].includes(type) && /^\d{8}$/.test(raw)
-      ? `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6)}`
-      : raw
-  ).toLocaleLowerCase()
 }

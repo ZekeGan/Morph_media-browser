@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { parseQuery, queryText, restoreQuery, stabilizeQuery } from '../src/shared/query'
+import { stabilizeQuery } from '../src/shared/query'
 import { defaultWorkspace } from '../src/shared/workspace'
 
 import { openArchive, readArchiveEntry } from '../src/backend/archive'
@@ -30,7 +30,7 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
     thumbnail: async () => tinyPng,
   })
   t.after(async () => {
-    explorer.close()
+    await explorer.close()
     assert.ok((await fs.realpath(root)).startsWith(base + path.sep))
     await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
@@ -498,41 +498,7 @@ test('saved queries keep field identities through alias changes and support numb
   const search = (await explorer.request({ action: 'search', query: 'score:>=-2', queryAst: ast }))
     .search!
   assert.equal(search.total, 1)
-  assert.match(search.resolvedQuery!, /rating/)
-  assert.deepEqual(
-    parseQuery(
-      queryText(
-        restoreQuery(
-          ast,
-          renamed.fieldBindings.map((field) => ({
-            key: field.alias,
-            type: field.type,
-            attributeId: field.attributeId,
-            projectId: project.projectId,
-          }))
-        )
-      )
-    ),
-    parseQuery('rating:>=-2')
-  )
-  assert.equal(
-    parseQuery(
-      queryText(
-        restoreQuery(ast, [
-          { key: 'rating', type: 'number', attributeId: 'score', projectId: project.projectId },
-          { key: 'rating', type: 'number', attributeId: 'other-score', projectId: 'foreign' },
-        ])
-      )
-    )[0][0].key,
-    'rating@score'
-  )
-  assert.throws(
-    () =>
-      restoreQuery(ast, [
-        { key: 'rating', type: 'string', attributeId: 'score', projectId: project.projectId },
-      ]),
-    /格式/
-  )
+  assert.equal(search.resolvedQuery, '"rating":">=-2"')
   row = lib.snapshot().rows[0]
   await explorer.request({
     action: 'attributes',

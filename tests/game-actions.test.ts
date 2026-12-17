@@ -67,7 +67,7 @@ test('game targets require explicit selection, preserve arguments and leave orig
   }
   const explorer = new Explorer(library, library.userData, desktop)
   t.after(async () => {
-    explorer.close()
+    await explorer.close()
     const target = await fs.realpath(root)
     assert.ok(target.startsWith(base + path.sep))
     await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
@@ -275,7 +275,7 @@ test('R-555: targetArgs updates launch args without re-picking and unbindTarget 
   }
   const explorer = new Explorer(library, library.userData, desktop)
   t.after(async () => {
-    explorer.close()
+    await explorer.close()
     const target = await fs.realpath(root)
     assert.ok(target.startsWith(base + path.sep))
     await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })

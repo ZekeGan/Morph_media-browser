@@ -634,6 +634,61 @@ impl Reader<'_> {
     }
 }
 
+/// A file's length in seconds and its tags (name and text). Only headers are walked; the sound itself is skipped.
+pub fn about(path: &Path) -> Result<(Option<f64>, Vec<(String, String)>), Failure> {
+    const ELEMENTS: usize = 100_000;
+    const MOST: u64 = 1024 * 1024;
+    let file = File::open(path)?;
+    let size = file.metadata()?.len();
+    let mut source = Source { file, size, buffer: Vec::new(), start: 0 };
+    let (mut at, mut end) = (0, size);
+    let (mut length, mut tags) = (None, Vec::new());
+    for _ in 0..ELEMENTS {
+        let Some(found) = source.header(at)?.filter(|_| at < end) else { break };
+        if found.id == id::SEGMENT {
+            (at, end) = (found.data, found.end(size));
+            continue;
+        }
+        // A part of unknown size can only be walked through, which is not worth it here.
+        let Some(whole) = found.size else { break };
+        at = found.data.saturating_add(whole);
+        if whole > MOST || !matches!(found.id, id::INFO | id::TAGS) {
+            continue;
+        }
+        let bytes = source.bytes(found.data, whole)?;
+        if found.id == id::INFO {
+            length = info_length(bytes)?;
+            continue;
+        }
+        for tag in children(bytes) {
+            let (kind, tag) = tag?;
+            for (_, simple) in children(tag).flatten().filter(|(part, _)| (kind, *part) == (id::TAG, id::SIMPLE_TAG)) {
+                let part = |wanted: u32| {
+                    let found = children(simple).flatten().find(|(kind, _)| *kind == wanted);
+                    found.map(|(_, text)| String::from_utf8_lossy(text).into_owned())
+                };
+                tags.extend(part(id::TAG_NAME).zip(part(id::TAG_STRING)));
+            }
+        }
+    }
+    Ok((length, tags))
+}
+
+fn info_length(bytes: &[u8]) -> Result<Option<f64>, Failure> {
+    let (mut scale, mut length) = (1_000_000, None);
+    for part in children(bytes) {
+        match part? {
+            (id::TIMECODE_SCALE, value) => scale = uint(value),
+            (id::DURATION, value) => {
+                let whole = value.try_into().map(f64::from_be_bytes);
+                length = whole.or_else(|_| value.try_into().map(|value| f64::from(f32::from_be_bytes(value)))).ok();
+            }
+            _ => {}
+        }
+    }
+    Ok(length.map(|length| length * scale as f64 / 1e9).filter(|length| length.is_finite() && *length > 0.0))
+}
+
 /// R-421: the packets of some picture cues, read from the places noted while the file was read and unpacked the way
 /// the track says. A place that no longer holds a packet (or lies outside the file) gives null for that cue.
 pub fn pictures(path: &Path, args: &Value) -> Result<Value, Failure> {

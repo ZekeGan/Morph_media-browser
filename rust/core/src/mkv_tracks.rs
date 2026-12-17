@@ -13,6 +13,7 @@ pub mod id {
     pub const SEGMENT: u32 = 0x18538067;
     pub const INFO: u32 = 0x1549a966;
     pub const TIMECODE_SCALE: u32 = 0x2ad7b1;
+    pub const DURATION: u32 = 0x4489;
     pub const TRACKS: u32 = 0x1654ae6b;
     pub const TRACK_ENTRY: u32 = 0xae;
     pub const TRACK_NUMBER: u32 = 0xd7;
@@ -51,6 +52,10 @@ pub mod id {
     pub const ATTACHMENTS: u32 = 0x1941a469;
     pub const CHAPTERS: u32 = 0x1043a770;
     pub const TAGS: u32 = 0x1254c367;
+    pub const TAG: u32 = 0x7373;
+    pub const SIMPLE_TAG: u32 = 0x67c8;
+    pub const TAG_NAME: u32 = 0x45a3;
+    pub const TAG_STRING: u32 = 0x4487;
     /// An element with one of these ids ends an unknown-size cluster.
     pub const TOP_LEVEL: [u32; 8] = [CLUSTER, INFO, TRACKS, SEEK_HEAD, CUES, ATTACHMENTS, CHAPTERS, TAGS];
 }

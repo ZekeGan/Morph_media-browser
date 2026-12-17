@@ -93,7 +93,7 @@ test('preset drafts keep unsaved copies independent, reject duplicate names, and
   assert.throws(() => removePreset(presetDraft(project)), /至少保留/)
 })
 test('new portable fields save through real library paths without changing schema or original media', async (t) => {
-  let close = () => {}
+  let close = async () => {}
   const root = await directory(t, () => close())
   const media = path.join(root, 'media')
   await fs.mkdir(media)

@@ -405,6 +405,8 @@
         "src/ui/cells/MediaInfoCell*",
         "src/ui/cells/folderFacts*",
         "src/backend/media-facts*",
+        "rust/core/src/facts*",
+        "rust/core/src/audio*",
         "src/ui/cells/GameExtraCell*",
         "src/ui/cells/panelContext*",
         "src/ui/cells/CellStyleEditor*",
@@ -453,12 +455,15 @@
         "src/ui/search/search-dialog.css",
         "src/shared/query*",
         "src/shared/search*",
-        "src/backend/search-index*"
+        "src/backend/search-index*",
+        "rust/core/src/search*",
+        "rust/core/src/query*"
       ],
       "ui": [
         "search-dialog-ui"
       ],
       "tests": [
+        "search-query.test.ts",
         "decided-media.test.ts",
         "explorer.test.ts"
       ]

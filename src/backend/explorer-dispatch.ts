@@ -150,12 +150,18 @@ export async function dispatchRequest(
       await ex.desktop.external(req.url)
       return {}
     case 'search':
-      ex.index.sync(ex.library.snapshot())
+      await ex.index.sync(ex.library.snapshot())
       return {
-        search: ex.index.search(req.query, req.projectId, req.offset, req.limit, req.queryAst),
+        search: await ex.index.search(
+          req.query,
+          req.projectId,
+          req.offset,
+          req.limit,
+          req.queryAst
+        ),
       }
     case 'rebuildIndex':
-      ex.index.sync(ex.library.snapshot(), true)
+      await ex.index.sync(ex.library.snapshot(), true)
       return { notice: { level: 'success', message: '索引已依資料夾資訊重建' } }
     case 'content':
       return { content: await ex.content(req.rowId, req.limit, req.cursor, req.sort) }
@@ -269,7 +275,7 @@ export async function dispatchRequest(
       }
       for (const item of req.rows) await ex.library.refreshRecord(item.rowId).catch(() => {})
       const snapshot = ex.library.snapshot()
-      ex.index.sync(snapshot)
+      ex.keepIndexed(snapshot)
       return {
         snapshot,
         notice: completionNotice(
@@ -348,7 +354,7 @@ export async function dispatchRequest(
         }
       }
       const snapshot = ex.library.snapshot()
-      ex.index.sync(snapshot)
+      ex.keepIndexed(snapshot)
       return {
         snapshot,
         notice: completionNotice(

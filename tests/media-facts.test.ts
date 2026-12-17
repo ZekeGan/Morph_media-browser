@@ -3,14 +3,21 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { lengthPause, MediaFacts } from '../src/backend/media-facts'
+import { MediaFacts } from '../src/backend/media-facts'
 
-// A silent mono WAV of the given length in seconds (44.1 kHz, 16 bit).
-function wav(seconds: number) {
+// A silent mono WAV of the given length in seconds (44.1 kHz, 16 bit), with tags such as IPRD (album).
+function wav(seconds: number, tags: Record<string, string> = {}) {
+  const chunk = (id: string, data: Buffer) => {
+    const size = Buffer.alloc(4)
+    size.writeUInt32LE(data.length)
+    return Buffer.concat([Buffer.from(id), size, data, Buffer.alloc(data.length % 2)])
+  }
+  const info = Object.entries(tags).map(([id, text]) => chunk(id, Buffer.from(text + '\0')))
+  const list = info.length ? chunk('LIST', Buffer.concat([Buffer.from('INFO'), ...info])) : ''
   const data = Buffer.alloc(44100 * 2 * seconds)
   const head = Buffer.alloc(44)
   head.write('RIFF')
-  head.writeUInt32LE(36 + data.length, 4)
+  head.writeUInt32LE(36 + data.length + list.length, 4)
   head.write('WAVEfmt ', 8)
   head.writeUInt32LE(16, 16)
   head.writeUInt16LE(1, 20)
@@ -21,15 +28,12 @@ function wav(seconds: number) {
   head.writeUInt16LE(16, 34)
   head.write('data', 36)
   head.writeUInt32LE(data.length, 40)
-  return Buffer.concat([head, data])
+  return Buffer.concat([head, data, Buffer.from(list)])
 }
 
 const open: MediaFacts[] = []
-// No real hidden files are created here (test 3 supplies its own hidden list); skipping the PowerShell
-// hidden-file helper avoids tripping antivirus behaviour checks alongside rapid file writes and DB renames (R-473).
-const noHidden = async () => new Set<string>()
-const opened = (path: string) => {
-  const facts = new MediaFacts(path, noHidden)
+const opened = (path: string, pause?: number) => {
+  const facts = new MediaFacts(path, pause)
   open.push(facts)
   return facts
 }
@@ -40,7 +44,7 @@ async function sandbox(t: { after: (fn: () => Promise<void>) => void }) {
   const root = await fs.mkdtemp(path.join(base, 'media-facts-'))
   t.after(async () => {
     // The index file is closed before its folder goes (Windows will not delete an open file).
-    while (open.length) open.pop()!.close()
+    while (open.length) await open.pop()!.close()
     const target = await fs.realpath(root)
     if (!target.startsWith(base + path.sep)) throw new Error('Unsafe test cleanup')
     await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
@@ -79,8 +83,8 @@ test('R-438: a folder card gets counts at once and the total length once every t
 
 test("R-455: a folder name is read without waiting for another folder's lengths", async (t) => {
   const root = await sandbox(t)
-  const facts = opened(path.join(root, 'local', 'media-facts.sqlite'))
   // A long album whose total length takes a while (each track read is slowed down here), then a second album.
+  const facts = opened(path.join(root, 'local', 'media-facts.sqlite'), 50)
   const long = path.join(root, 'Long')
   const next = path.join(root, 'Next')
   for (const folder of [long, next]) await fs.mkdir(folder)
@@ -88,10 +92,6 @@ test("R-455: a folder name is read without waiting for another folder's lengths"
     await fs.writeFile(path.join(long, String(n).padStart(3, '0') + '.wav'), wav(1))
   }
   await fs.writeFile(path.join(next, 'Track.wav'), wav(1))
-  lengthPause.ms = 50
-  t.after(() => {
-    lengthPause.ms = 0
-  })
   await facts.read(long)
   // The long album's lengths are being read now; the next folder's facts come back before they are done.
   const second = await facts.read(next)
@@ -101,24 +101,16 @@ test("R-455: a folder name is read without waiting for another folder's lengths"
   assert.ok(Math.abs((await facts.read(long)).duration! - 40) < 1, 'it was read through first')
 })
 
-test('R-455: a hidden file is not counted, and a damaged index is set aside and started again', async (t) => {
+test('R-455: a damaged index is set aside and started again', async (t) => {
   const root = await sandbox(t)
   const album = path.join(root, 'Album')
   const file = path.join(root, 'local', 'media-facts.sqlite')
   await fs.mkdir(album)
   await fs.writeFile(path.join(album, '01.wav'), wav(1))
-  await fs.writeFile(path.join(album, '02.wav'), wav(1))
-  // The folder's hidden-file list is given here instead of hiding a real file (a program that hides files is what
-  // antivirus behaviour checks look for).
-  {
-    const facts = new MediaFacts(file, async () => new Set(['02.wav']))
-    assert.equal((await facts.read(album)).audio, 1)
-    facts.close()
-  }
   await fs.mkdir(path.dirname(file), { recursive: true })
   await fs.writeFile(file, 'NOT A DATABASE'.repeat(400))
   const facts = opened(file)
-  assert.ok((await facts.read(album)).audio >= 1)
+  assert.equal((await facts.read(album)).audio, 1)
   assert.ok((await fs.readdir(path.dirname(file))).some((name) => name.endsWith('.sqlite.damaged')))
 })
 
@@ -144,4 +136,19 @@ test('R-438: the index is dropped for a folder whose files changed, and unreadab
   const after = await facts.read(broken)
   assert.equal(after.audio, 2)
   assert.equal(after.duration, undefined)
+})
+
+test('R-642: the album, artist and year are shown when the first tracks agree on them', async (t) => {
+  const root = await sandbox(t)
+  const album = path.join(root, 'Album')
+  await fs.mkdir(album)
+  const tags = { IPRD: '專輯', IART: 'Band', ICRD: '2019-05-06' }
+  await fs.writeFile(path.join(album, '1.wav'), wav(1, tags))
+  await fs.writeFile(path.join(album, '2.wav'), wav(1, { ...tags, IART: 'Guest' }))
+  // Named wrongly: its content counts.
+  await fs.writeFile(path.join(album, '3.mp3'), wav(1, tags))
+  // Not among the first three.
+  await fs.writeFile(path.join(album, '10.wav'), wav(1, { IPRD: 'Other' }))
+  const facts = opened(path.join(root, 'local', 'media-facts.sqlite'))
+  assert.deepEqual(await facts.read(album), { audio: 4, video: 0, album: '專輯', year: 2019 })
 })

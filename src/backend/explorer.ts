@@ -16,7 +16,7 @@ import { dateOrText, validFieldValue } from '../shared/fields'
 import type { KindSample } from '../shared/kind'
 import type { MediaSort } from '../shared/media'
 import { fmt } from '../shared/message'
-import { type Attribute, type FolderRecord, validateDetails } from '../shared/model'
+import { type Attribute, type FolderRecord, type Snapshot, validateDetails } from '../shared/model'
 import { sameData } from '../shared/sameData'
 import type { MetadataSourceId } from '../shared/sources'
 
@@ -189,7 +189,7 @@ export class Explorer {
     readonly desktop: DesktopOperations
   ) {
     this.index = new SearchIndex(path.join(root, 'search.sqlite'))
-    this.index.sync(library.snapshot())
+    this.keepIndexed(library.snapshot())
     this.facts = new MediaFacts(path.join(root, 'media-facts.sqlite'))
   }
 
@@ -213,12 +213,17 @@ export class Explorer {
   }
 
   // Both local indexes, on quit and when a test is done (Windows will not delete an open file).
-  close() {
+  async close() {
     if (this.closed) return
     this.closed = true
     this.warming?.abort()
-    this.index.close()
-    this.facts.close()
+    await Promise.all([this.index.close(), this.facts.close()])
+  }
+
+  // Beside the answer, which does not wait for it: every search brings the index up to date first, and says so when
+  // that fails.
+  keepIndexed(snapshot: Snapshot) {
+    void this.index.sync(snapshot).catch(() => {})
   }
 
   async record(rowId: string, revision: number) {
@@ -472,7 +477,7 @@ export class Explorer {
   }
 
   after(snapshot: ReturnType<Library['snapshot']>): ExplorerResponse {
-    this.index.sync(snapshot)
+    this.keepIndexed(snapshot)
     return { snapshot }
   }
 

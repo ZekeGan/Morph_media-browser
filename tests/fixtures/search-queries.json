@@ -1,0 +1,1474 @@
+{
+  "fields": [
+    {
+      "key": "Title",
+      "type": "string",
+      "attributeId": "title",
+      "projectId": "p1"
+    },
+    {
+      "key": "score",
+      "type": "number",
+      "attributeId": "score",
+      "projectId": "p1"
+    },
+    {
+      "key": "Rating",
+      "type": "number",
+      "attributeId": "r1",
+      "projectId": "p1"
+    },
+    {
+      "key": "rating",
+      "type": "string",
+      "attributeId": "r2",
+      "projectId": "p2"
+    },
+    {
+      "key": "title",
+      "type": "string",
+      "attributeId": "title",
+      "projectId": "p2"
+    },
+    {
+      "key": "mail@home",
+      "type": "url",
+      "attributeId": "mail",
+      "projectId": "p2"
+    },
+    {
+      "key": "發售日",
+      "type": "date",
+      "attributeId": "Day-1",
+      "projectId": "p2"
+    }
+  ],
+  "parse": [
+    {
+      "query": "",
+      "groups": [
+        []
+      ],
+      "described": "全部資料夾",
+      "text": ""
+    },
+    {
+      "query": "   ",
+      "groups": [
+        []
+      ],
+      "described": "全部資料夾",
+      "text": ""
+    },
+    {
+      "query": "a",
+      "groups": [
+        [
+          {
+            "value": "a",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"a\"",
+      "text": "\"a\""
+    },
+    {
+      "query": "遊戲 名稱",
+      "groups": [
+        [
+          {
+            "value": "遊戲",
+            "exclude": false
+          },
+          {
+            "value": "名稱",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"遊戲\" AND \"名稱\"",
+      "text": "\"遊戲\" \"名稱\""
+    },
+    {
+      "query": "name:遊戲",
+      "groups": [
+        [
+          {
+            "key": "name",
+            "value": "遊戲",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "name:\"遊戲\"",
+      "text": "\"name\":\"遊戲\""
+    },
+    {
+      "query": "Name:\"Two Words\"",
+      "groups": [
+        [
+          {
+            "key": "name",
+            "value": "two words",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "name:\"two words\"",
+      "text": "\"name\":\"two words\""
+    },
+    {
+      "query": "tag:a,b",
+      "groups": [
+        [
+          {
+            "key": "tag",
+            "value": "a",
+            "exclude": false
+          },
+          {
+            "key": "tag",
+            "value": "b",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "tag:\"a\" AND tag:\"b\"",
+      "text": "\"tag\":\"a\" \"tag\":\"b\""
+    },
+    {
+      "query": "tag:\"a,b\"",
+      "groups": [
+        [
+          {
+            "key": "tag",
+            "value": "a,b",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "tag:\"a,b\"",
+      "text": "\"tag\":\"a,b\""
+    },
+    {
+      "query": "-x",
+      "groups": [
+        [
+          {
+            "value": "x",
+            "exclude": true
+          }
+        ]
+      ],
+      "described": "NOT \"x\"",
+      "text": "-\"x\""
+    },
+    {
+      "query": "-tag:a,b",
+      "groups": [
+        [
+          {
+            "key": "tag",
+            "value": "a",
+            "exclude": true
+          },
+          {
+            "key": "tag",
+            "value": "b",
+            "exclude": true
+          }
+        ]
+      ],
+      "described": "NOT tag:\"a\" AND NOT tag:\"b\"",
+      "text": "-\"tag\":\"a\" -\"tag\":\"b\""
+    },
+    {
+      "query": "\"-literal\"",
+      "groups": [
+        [
+          {
+            "value": "-literal",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"-literal\"",
+      "text": "\"-literal\""
+    },
+    {
+      "query": "\\-literal",
+      "groups": [
+        [
+          {
+            "value": "-literal",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"-literal\"",
+      "text": "\"-literal\""
+    },
+    {
+      "query": "a\\:b",
+      "groups": [
+        [
+          {
+            "value": "a:b",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"a:b\"",
+      "text": "\"a:b\""
+    },
+    {
+      "query": "a\\,b",
+      "groups": [
+        [
+          {
+            "value": "a,b",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"a,b\"",
+      "text": "\"a,b\""
+    },
+    {
+      "query": "a\\~b",
+      "groups": [
+        [
+          {
+            "value": "a~b",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"a~b\"",
+      "text": "\"a~b\""
+    },
+    {
+      "query": "\"field:label\":a\\,b \"-literal\"",
+      "groups": [
+        [
+          {
+            "key": "field:label",
+            "value": "a,b",
+            "exclude": false
+          },
+          {
+            "value": "-literal",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "field:label:\"a,b\" AND \"-literal\"",
+      "text": "\"field:label\":\"a,b\" \"-literal\""
+    },
+    {
+      "query": "a ~ b",
+      "groups": [
+        [
+          {
+            "value": "a",
+            "exclude": false
+          }
+        ],
+        [
+          {
+            "value": "b",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"a\" OR \"b\"",
+      "text": "\"a\" ~ \"b\""
+    },
+    {
+      "query": "a~b",
+      "groups": [
+        [
+          {
+            "value": "a",
+            "exclude": false
+          }
+        ],
+        [
+          {
+            "value": "b",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"a\" OR \"b\"",
+      "text": "\"a\" ~ \"b\""
+    },
+    {
+      "query": "a b ~ -c d:e",
+      "groups": [
+        [
+          {
+            "value": "a",
+            "exclude": false
+          },
+          {
+            "value": "b",
+            "exclude": false
+          }
+        ],
+        [
+          {
+            "value": "c",
+            "exclude": true
+          },
+          {
+            "key": "d",
+            "value": "e",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"a\" AND \"b\" OR NOT \"c\" AND d:\"e\"",
+      "text": "\"a\" \"b\" ~ -\"c\" \"d\":\"e\""
+    },
+    {
+      "query": "~ a",
+      "error": "OR 前缺少條件"
+    },
+    {
+      "query": "a ~",
+      "error": "OR 後缺少條件"
+    },
+    {
+      "query": "a ~ ~ b",
+      "error": "OR 前缺少條件"
+    },
+    {
+      "query": "\"open",
+      "error": "引號或跳脫未完成"
+    },
+    {
+      "query": "end\\",
+      "error": "引號或跳脫未完成"
+    },
+    {
+      "query": ":x",
+      "error": "條件缺少欄位或值"
+    },
+    {
+      "query": "x:",
+      "error": "條件缺少欄位或值"
+    },
+    {
+      "query": "x:a,,b",
+      "error": "條件缺少欄位或值"
+    },
+    {
+      "query": "a:b:c",
+      "groups": [
+        [
+          {
+            "key": "a",
+            "value": "b:c",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "a:\"b:c\"",
+      "text": "\"a\":\"b:c\""
+    },
+    {
+      "query": "--x",
+      "groups": [
+        [
+          {
+            "value": "-x",
+            "exclude": true
+          }
+        ]
+      ],
+      "described": "NOT \"-x\"",
+      "text": "-\"-x\""
+    },
+    {
+      "query": "-",
+      "error": "條件缺少欄位或值"
+    },
+    {
+      "query": "İstanbul ΣΑΣ",
+      "groups": [
+        [
+          {
+            "value": "i̇stanbul",
+            "exclude": false
+          },
+          {
+            "value": "σας",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"i̇stanbul\" AND \"σας\"",
+      "text": "\"i̇stanbul\" \"σας\""
+    },
+    {
+      "query": "ＡＢＣ　全形",
+      "groups": [
+        [
+          {
+            "value": "ａｂｃ",
+            "exclude": false
+          },
+          {
+            "value": "全形",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"ａｂｃ\" AND \"全形\"",
+      "text": "\"ａｂｃ\" \"全形\""
+    },
+    {
+      "query": "ab",
+      "groups": [
+        [
+          {
+            "value": "ab",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"ab\"",
+      "text": "\"ab\""
+    },
+    {
+      "query": "a﻿b",
+      "groups": [
+        [
+          {
+            "value": "a",
+            "exclude": false
+          },
+          {
+            "value": "b",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"a\" AND \"b\"",
+      "text": "\"a\" \"b\""
+    },
+    {
+      "query": "\"quote\\\"inside\"",
+      "groups": [
+        [
+          {
+            "value": "quote\"inside",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"quote\\\"inside\"",
+      "text": "\"quote\\\"inside\""
+    },
+    {
+      "query": "\"tab\there\"",
+      "groups": [
+        [
+          {
+            "value": "tab\there",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"tab\\there\"",
+      "text": "\"tab\\there\""
+    },
+    {
+      "query": "score:>=4",
+      "groups": [
+        [
+          {
+            "key": "score",
+            "value": ">=4",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "score:\">=4\"",
+      "text": "\"score\":\">=4\""
+    },
+    {
+      "query": "date:<2025-01-01",
+      "groups": [
+        [
+          {
+            "key": "date",
+            "value": "<2025-01-01",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "date:\"<2025-01-01\"",
+      "text": "\"date\":\"<2025-01-01\""
+    },
+    {
+      "query": "😀 emoji:😀",
+      "groups": [
+        [
+          {
+            "value": "😀",
+            "exclude": false
+          },
+          {
+            "key": "emoji",
+            "value": "😀",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"😀\" AND emoji:\"😀\"",
+      "text": "\"😀\" \"emoji\":\"😀\""
+    },
+    {
+      "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "error": "搜尋字串最多 2,000 字"
+    },
+    {
+      "query": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "error": "搜尋字串最多 2,000 字"
+    },
+    {
+      "query": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23 t24 t25 t26 t27 t28 t29 t30 t31 t32 t33 t34 t35 t36 t37 t38 t39 t40 t41 t42 t43 t44 t45 t46 t47 t48 t49",
+      "groups": [
+        [
+          {
+            "value": "t0",
+            "exclude": false
+          },
+          {
+            "value": "t1",
+            "exclude": false
+          },
+          {
+            "value": "t2",
+            "exclude": false
+          },
+          {
+            "value": "t3",
+            "exclude": false
+          },
+          {
+            "value": "t4",
+            "exclude": false
+          },
+          {
+            "value": "t5",
+            "exclude": false
+          },
+          {
+            "value": "t6",
+            "exclude": false
+          },
+          {
+            "value": "t7",
+            "exclude": false
+          },
+          {
+            "value": "t8",
+            "exclude": false
+          },
+          {
+            "value": "t9",
+            "exclude": false
+          },
+          {
+            "value": "t10",
+            "exclude": false
+          },
+          {
+            "value": "t11",
+            "exclude": false
+          },
+          {
+            "value": "t12",
+            "exclude": false
+          },
+          {
+            "value": "t13",
+            "exclude": false
+          },
+          {
+            "value": "t14",
+            "exclude": false
+          },
+          {
+            "value": "t15",
+            "exclude": false
+          },
+          {
+            "value": "t16",
+            "exclude": false
+          },
+          {
+            "value": "t17",
+            "exclude": false
+          },
+          {
+            "value": "t18",
+            "exclude": false
+          },
+          {
+            "value": "t19",
+            "exclude": false
+          },
+          {
+            "value": "t20",
+            "exclude": false
+          },
+          {
+            "value": "t21",
+            "exclude": false
+          },
+          {
+            "value": "t22",
+            "exclude": false
+          },
+          {
+            "value": "t23",
+            "exclude": false
+          },
+          {
+            "value": "t24",
+            "exclude": false
+          },
+          {
+            "value": "t25",
+            "exclude": false
+          },
+          {
+            "value": "t26",
+            "exclude": false
+          },
+          {
+            "value": "t27",
+            "exclude": false
+          },
+          {
+            "value": "t28",
+            "exclude": false
+          },
+          {
+            "value": "t29",
+            "exclude": false
+          },
+          {
+            "value": "t30",
+            "exclude": false
+          },
+          {
+            "value": "t31",
+            "exclude": false
+          },
+          {
+            "value": "t32",
+            "exclude": false
+          },
+          {
+            "value": "t33",
+            "exclude": false
+          },
+          {
+            "value": "t34",
+            "exclude": false
+          },
+          {
+            "value": "t35",
+            "exclude": false
+          },
+          {
+            "value": "t36",
+            "exclude": false
+          },
+          {
+            "value": "t37",
+            "exclude": false
+          },
+          {
+            "value": "t38",
+            "exclude": false
+          },
+          {
+            "value": "t39",
+            "exclude": false
+          },
+          {
+            "value": "t40",
+            "exclude": false
+          },
+          {
+            "value": "t41",
+            "exclude": false
+          },
+          {
+            "value": "t42",
+            "exclude": false
+          },
+          {
+            "value": "t43",
+            "exclude": false
+          },
+          {
+            "value": "t44",
+            "exclude": false
+          },
+          {
+            "value": "t45",
+            "exclude": false
+          },
+          {
+            "value": "t46",
+            "exclude": false
+          },
+          {
+            "value": "t47",
+            "exclude": false
+          },
+          {
+            "value": "t48",
+            "exclude": false
+          },
+          {
+            "value": "t49",
+            "exclude": false
+          }
+        ]
+      ],
+      "described": "\"t0\" AND \"t1\" AND \"t2\" AND \"t3\" AND \"t4\" AND \"t5\" AND \"t6\" AND \"t7\" AND \"t8\" AND \"t9\" AND \"t10\" AND \"t11\" AND \"t12\" AND \"t13\" AND \"t14\" AND \"t15\" AND \"t16\" AND \"t17\" AND \"t18\" AND \"t19\" AND \"t20\" AND \"t21\" AND \"t22\" AND \"t23\" AND \"t24\" AND \"t25\" AND \"t26\" AND \"t27\" AND \"t28\" AND \"t29\" AND \"t30\" AND \"t31\" AND \"t32\" AND \"t33\" AND \"t34\" AND \"t35\" AND \"t36\" AND \"t37\" AND \"t38\" AND \"t39\" AND \"t40\" AND \"t41\" AND \"t42\" AND \"t43\" AND \"t44\" AND \"t45\" AND \"t46\" AND \"t47\" AND \"t48\" AND \"t49\"",
+      "text": "\"t0\" \"t1\" \"t2\" \"t3\" \"t4\" \"t5\" \"t6\" \"t7\" \"t8\" \"t9\" \"t10\" \"t11\" \"t12\" \"t13\" \"t14\" \"t15\" \"t16\" \"t17\" \"t18\" \"t19\" \"t20\" \"t21\" \"t22\" \"t23\" \"t24\" \"t25\" \"t26\" \"t27\" \"t28\" \"t29\" \"t30\" \"t31\" \"t32\" \"t33\" \"t34\" \"t35\" \"t36\" \"t37\" \"t38\" \"t39\" \"t40\" \"t41\" \"t42\" \"t43\" \"t44\" \"t45\" \"t46\" \"t47\" \"t48\" \"t49\""
+    },
+    {
+      "query": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23 t24 t25 t26 t27 t28 t29 t30 t31 t32 t33 t34 t35 t36 t37 t38 t39 t40 t41 t42 t43 t44 t45 t46 t47 t48 t49 t50",
+      "error": "一次最多 50 個條件"
+    }
+  ],
+  "keys": [
+    {
+      "key": "title",
+      "answer": {
+        "field": "title",
+        "type": "string"
+      }
+    },
+    {
+      "key": "score",
+      "answer": {
+        "field": "score",
+        "type": "number"
+      }
+    },
+    {
+      "key": "rating",
+      "answer": {
+        "error": "\u001e欄位「{0}」有多個身分；請使用提示中的 key@完整屬性ID\u001f[\"rating\"]\u001d"
+      }
+    },
+    {
+      "key": "rating@r1",
+      "answer": {
+        "field": "r1",
+        "type": "number"
+      }
+    },
+    {
+      "key": "rating@r2",
+      "answer": {
+        "field": "r2",
+        "type": "string"
+      }
+    },
+    {
+      "key": "rating@none",
+      "answer": {
+        "error": "\u001e找不到欄位「{0}」，可從欄位提示選擇\u001f[\"rating@none\"]\u001d"
+      }
+    },
+    {
+      "key": "mail@home",
+      "answer": {
+        "field": "mail",
+        "type": "url"
+      }
+    },
+    {
+      "key": "mail@home@mail",
+      "answer": {
+        "field": "mail",
+        "type": "url"
+      }
+    },
+    {
+      "key": "發售日",
+      "answer": {
+        "field": "Day-1",
+        "type": "date"
+      }
+    },
+    {
+      "key": "發售日@day-1",
+      "answer": {
+        "field": "Day-1",
+        "type": "date"
+      }
+    },
+    {
+      "key": "name",
+      "answer": {
+        "field": "@name",
+        "type": "string"
+      }
+    },
+    {
+      "key": "folder_name",
+      "answer": {
+        "field": "@name",
+        "type": "string"
+      }
+    },
+    {
+      "key": "path",
+      "answer": {
+        "field": "@path",
+        "type": "string"
+      }
+    },
+    {
+      "key": "name@x",
+      "answer": {
+        "error": "\u001e找不到欄位「{0}」，可從欄位提示選擇\u001f[\"name@x\"]\u001d"
+      }
+    },
+    {
+      "key": "missing",
+      "answer": {
+        "error": "\u001e找不到欄位「{0}」，可從欄位提示選擇\u001f[\"missing\"]\u001d"
+      }
+    }
+  ],
+  "saved": [
+    {
+      "saved": {
+        "version": 1,
+        "groups": [
+          [
+            {
+              "value": "A",
+              "exclude": false
+            }
+          ]
+        ]
+      },
+      "groups": [
+        [
+          {
+            "value": "A",
+            "exclude": false
+          }
+        ]
+      ]
+    },
+    {
+      "saved": {
+        "version": 1,
+        "groups": [
+          [
+            {
+              "value": "v",
+              "exclude": false,
+              "field": "@name",
+              "type": "string"
+            },
+            {
+              "value": "v",
+              "exclude": true,
+              "field": "@path",
+              "type": "string"
+            }
+          ]
+        ]
+      },
+      "groups": [
+        [
+          {
+            "key": "name",
+            "fieldId": "@name",
+            "expectedType": "string",
+            "value": "v",
+            "exclude": false
+          },
+          {
+            "key": "path",
+            "fieldId": "@path",
+            "expectedType": "string",
+            "value": "v",
+            "exclude": true
+          }
+        ]
+      ]
+    },
+    {
+      "saved": {
+        "version": 1,
+        "groups": [
+          [
+            {
+              "value": "v",
+              "exclude": false,
+              "field": "title",
+              "type": "string"
+            }
+          ],
+          [
+            {
+              "value": ">3",
+              "exclude": false,
+              "field": "r1",
+              "type": "number"
+            }
+          ]
+        ]
+      },
+      "groups": [
+        [
+          {
+            "key": "Title",
+            "fieldId": "title",
+            "expectedType": "string",
+            "value": "v",
+            "exclude": false
+          }
+        ],
+        [
+          {
+            "key": "Rating@r1",
+            "fieldId": "r1",
+            "expectedType": "number",
+            "value": ">3",
+            "exclude": false
+          }
+        ]
+      ]
+    },
+    {
+      "saved": {
+        "version": 1,
+        "groups": [
+          [
+            {
+              "value": "v",
+              "exclude": false,
+              "field": "Day-1",
+              "type": "date"
+            }
+          ]
+        ]
+      },
+      "groups": [
+        [
+          {
+            "key": "發售日",
+            "fieldId": "Day-1",
+            "expectedType": "date",
+            "value": "v",
+            "exclude": false
+          }
+        ]
+      ]
+    },
+    {
+      "saved": {
+        "version": 1,
+        "groups": [
+          [
+            {
+              "value": "v",
+              "exclude": false,
+              "field": "gone",
+              "type": "string"
+            }
+          ]
+        ]
+      },
+      "groups": {
+        "error": "常用搜尋的欄位已移除或格式改了，請重新確認條件"
+      }
+    },
+    {
+      "saved": {
+        "version": 1,
+        "groups": [
+          [
+            {
+              "value": "v",
+              "exclude": false,
+              "field": "score",
+              "type": "string"
+            }
+          ]
+        ]
+      },
+      "groups": {
+        "error": "常用搜尋的欄位已移除或格式改了，請重新確認條件"
+      }
+    },
+    {
+      "saved": {
+        "version": 1,
+        "groups": [
+          []
+        ]
+      },
+      "groups": [
+        []
+      ]
+    },
+    {
+      "saved": {
+        "version": 1,
+        "groups": []
+      },
+      "groups": {
+        "error": "常用搜尋格式不合法"
+      }
+    },
+    {
+      "saved": {
+        "version": 2,
+        "groups": [
+          [
+            {
+              "value": "v",
+              "exclude": false
+            }
+          ]
+        ]
+      },
+      "groups": {
+        "error": "常用搜尋格式不合法"
+      }
+    },
+    {
+      "saved": {
+        "version": 1,
+        "groups": [
+          [
+            {
+              "value": "v",
+              "exclude": false,
+              "field": "bad id",
+              "type": "string"
+            }
+          ]
+        ]
+      },
+      "groups": {
+        "error": "常用搜尋格式不合法"
+      }
+    },
+    {
+      "saved": {
+        "version": 1,
+        "groups": [
+          [
+            {
+              "value": "v",
+              "exclude": false,
+              "field": "title"
+            }
+          ]
+        ]
+      },
+      "groups": {
+        "error": "常用搜尋格式不合法"
+      }
+    },
+    {
+      "saved": {
+        "version": 1,
+        "groups": [
+          [
+            {
+              "value": 1,
+              "exclude": false
+            }
+          ]
+        ]
+      },
+      "groups": {
+        "error": "常用搜尋格式不合法"
+      }
+    },
+    {
+      "saved": {
+        "version": 1,
+        "groups": [
+          [
+            {
+              "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "exclude": false
+            },
+            {
+              "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "exclude": false
+            }
+          ]
+        ]
+      },
+      "groups": {
+        "error": "常用搜尋格式不合法"
+      }
+    },
+    {
+      "saved": {
+        "version": 1,
+        "groups": [
+          [
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            },
+            {
+              "value": "v",
+              "exclude": false
+            }
+          ]
+        ]
+      },
+      "groups": {
+        "error": "常用搜尋格式不合法"
+      }
+    }
+  ],
+  "values": [
+    {
+      "value": "Ä ΟΔΟΣ İ",
+      "type": "string",
+      "text": "ä οδος i̇"
+    },
+    {
+      "value": null,
+      "type": "string",
+      "text": ""
+    },
+    {
+      "value": [
+        "A",
+        "b C"
+      ],
+      "type": "tags",
+      "text": "a\nb c"
+    },
+    {
+      "value": [],
+      "type": "tags",
+      "text": ""
+    },
+    {
+      "value": 5,
+      "type": "number",
+      "text": "5"
+    },
+    {
+      "value": -0.5,
+      "type": "number",
+      "text": "-0.5"
+    },
+    {
+      "value": 1e+21,
+      "type": "number",
+      "text": "1e+21"
+    },
+    {
+      "value": 1.5e-7,
+      "type": "number",
+      "text": "1.5e-7"
+    },
+    {
+      "value": 123456789012,
+      "type": "number",
+      "text": "123456789012"
+    },
+    {
+      "value": 0.1,
+      "type": "number",
+      "text": "0.1"
+    },
+    {
+      "value": 100000000000000000000,
+      "type": "number",
+      "text": "100000000000000000000"
+    },
+    {
+      "value": true,
+      "type": "boolean",
+      "text": "true"
+    },
+    {
+      "value": "是",
+      "type": "boolean",
+      "text": "true"
+    },
+    {
+      "value": "はい",
+      "type": "boolean",
+      "text": "true"
+    },
+    {
+      "value": "sí",
+      "type": "boolean",
+      "text": "true"
+    },
+    {
+      "value": "否",
+      "type": "boolean",
+      "text": "false"
+    },
+    {
+      "value": "Yes",
+      "type": "boolean",
+      "text": "yes"
+    },
+    {
+      "value": "no",
+      "type": "boolean",
+      "text": "false"
+    },
+    {
+      "value": "是",
+      "type": "string",
+      "text": "是"
+    },
+    {
+      "value": "20250102",
+      "type": "date",
+      "text": "2025-01-02"
+    },
+    {
+      "value": "20250102",
+      "type": "datetime",
+      "text": "2025-01-02"
+    },
+    {
+      "value": "20250102",
+      "type": "string",
+      "text": "20250102"
+    },
+    {
+      "value": "2025-01-02T03:04",
+      "type": "datetime",
+      "text": "2025-01-02t03:04"
+    },
+    {
+      "value": "٢٠٢٥٠١٠٢",
+      "type": "date",
+      "text": "٢٠٢٥٠١٠٢"
+    }
+  ]
+}

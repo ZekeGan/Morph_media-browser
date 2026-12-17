@@ -242,7 +242,7 @@ test('R-587: legacy .media-viewer reads without writing and atomically migrates 
     assert.equal(await exists(path.join(media, LEGACY_DATA_DIR)), false)
     assert.equal(await exists(projectFile(media, currentProject.projectId)), true)
   } finally {
-    explorer.close()
+    await explorer.close()
   }
 })
 

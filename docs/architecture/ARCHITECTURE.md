@@ -67,7 +67,7 @@ flowchart LR
   A["adapter.js<br/>window.media · explorer · desktop"]
   S["Node sidecar · src/backend/sidecar<br/>startBackend"]
   H["Rust shell · rust<br/>window · dialogs · DPAPI"]
-  C["rust/core<br/>picture thumbnails · ZIP · MKV subtitles<br/>game detection · folder scan · hidden attribute"]
+  C["rust/core<br/>picture thumbnails · ZIP · MKV subtitles<br/>game detection · folder scan · hidden attribute<br/>search index · album facts (SQLite)"]
   X["second morph.exe<br/>libarchive: RAR · 7z"]
   R <--> A
   A <-->|"HTTP 127.0.0.1<br/>IPC token + Origin"| S
@@ -78,7 +78,7 @@ flowchart LR
   C <-->|"pipes"| X
 ```
 
-側車只聽 127.0.0.1，每個請求都檢查 Host；IPC 與事件需要每次啟動產生的 token 加上 Tauri 頁面的 Origin，媒體網址用另一個 token，嵌入檢視的檔案讀得到自己的網址也不能呼叫 IPC。對話框、開檔、加密與隱藏屬性只由側車經 stdin/stdout 向 Rust 提出，頁面沒有這些權限；設定隱藏只接受 `.morph`／`.media-viewer` 資料夾。遊戲辨識、每個資料夾的內容統計與隱藏屬性由 `rust/core` 讀取，全部唯讀，唯一的改動是隱藏屬性；掃描順序、邊界判斷與記錄寫入留在側車。
+側車只聽 127.0.0.1，每個請求都檢查 Host；IPC 與事件需要每次啟動產生的 token 加上 Tauri 頁面的 Origin，媒體網址用另一個 token，嵌入檢視的檔案讀得到自己的網址也不能呼叫 IPC。對話框、開檔、加密與隱藏屬性只由側車經 stdin/stdout 向 Rust 提出，頁面沒有這些權限；設定隱藏只接受 `.morph`／`.media-viewer` 資料夾。遊戲辨識、每個資料夾的內容統計與隱藏屬性由 `rust/core` 讀取，全部唯讀，唯一的改動是隱藏屬性；掃描順序、邊界判斷與記錄寫入留在側車。`rust/core` 只寫兩個可重建的本機索引（`search.sqlite`、`media-facts.sqlite`），路徑由側車指定且必須是 `.sqlite`。
 
 視窗先開，側車同時啟動：兩個 token 在啟動腳本裡（只給最上層頁面），連接埠等側車開始接聽後由頁面用 `sidecar_ports` 取得，在那之前所有呼叫都等待、內嵌頁框一律不能連網，畫面是 `StartScreen`。縮小約 30 秒後 WebView2 休眠（`rust/src/sleep.rs`），播放中不休眠；側車照常運作。資料在 `%APPDATA%\morph`，與舊的 Electron 版（0.44 以前）共用，以同一個 `lockfile` 互斥，不能同時開。
 
@@ -95,7 +95,8 @@ flowchart LR
 | 媒體／縮圖／字幕／遊戲動作 | [explorer](../../src/backend/explorer.ts) `Explorer` | attributes、request 協調；其餘函式在同層模組並由 `Explorer` 轉呼叫：[請求分派](../../src/backend/explorer-dispatch.ts)、[內容列表](../../src/backend/explorer-content.ts)、[串流與縮圖](../../src/backend/explorer-stream.ts)、[閒置時預產縮圖](../../src/backend/thumbnail-warm.ts)（R-505，畫面閒置時由 `warmThumbnails` 請求開始、任何輸入即停）、[圖片縮圖解碼](../../rust/core/src/thumbnail.rs)（R-639，Rust；由 `NativeHost.pictureThumbnail` 交給外殼）、[外部資料與圖片網址](../../src/backend/explorer-source.ts)、[檔案總覽](../../src/backend/explorer-overview.ts)、[圖片網址](../../src/backend/image-url.ts)（對外連線經 [pinned-fetch](../../src/backend/pinned-fetch.ts)：在連線當下查 DNS 並拒絕私有位址，R-334）、[媒體檔案分類](../../src/backend/media-files.ts)；另有 content/overview/stream/thumbnail、目標綁定與執行、外部資料套用 |
 | 遊戲辨識 | [game](../../rust/core/src/game.rs)、[scan](../../rust/core/src/scan.rs)（側車入口 [game-detection](../../src/backend/game-detection.ts)） | 有限探測、證據與 ROOT 邊界 |
 | 遊戲附加功能 | [game_extras](../../rust/core/src/game_extras.rs)、[renpy](../../rust/core/src/renpy.rs)（側車入口 [game-extras](../../src/backend/game-extras.ts)） | Steam App ID、商店網址、依引擎推算存檔資料夾、附帶程式與說明書建議（R-305～R-310），全部唯讀；由 `Explorer` 的 gameExtras／gameAvailability（R-409，卡片上多個遊戲的附加按鈕可用性，一次最多 60 筆、不偵測引擎）／runExtra 等請求呼叫。直接啟動的 EXE 結束時，main 把遊玩時間寫進 `WorkspaceStore`（本機設定，不進可攜記錄） |
-| 搜尋索引 | [search-index](../../src/backend/search-index.ts) `SearchIndex` | Node SQLite、Unicode 子字串 grams、分頁；可重建，非資料來源 |
+| 搜尋索引 | [search](../../rust/core/src/search.rs)、[query](../../rust/core/src/query.rs)（側車入口 [search-index](../../src/backend/search-index.ts) `SearchIndex`） | SQLite、Unicode 子字串 grams、查詢語法、分頁；可重建，非資料來源。側車決定每個資料夾有哪些可搜尋的值，只送有變的資料夾 |
+| 卡片的專輯與影片資料 | [facts](../../rust/core/src/facts.rs)、[audio](../../rust/core/src/audio.rs)（側車入口 [media-facts](../../src/backend/media-facts.ts)） | 音訊與影片數、標籤、總長度；可重建的 SQLite |
 | 本機 UI 設定 | [workspace](../../src/backend/workspace.ts) `WorkspaceStore` | 群組／排序／窗格／偏好，驗證、保存、尺寸正規化；settings-package／settings-file 處理允許清單、移轉預覽與備份復原 |
 | 外部來源 | [metadata](../../src/backend/metadata.ts) | [sources](../../src/shared/sources.ts) 分類註冊、metadata（E-Hentai、Steam）與 metadata-public（共用請求、主機檢查、封面）固定端點；[sources/](../../src/backend/sources/config.ts) 一站一個轉接器加共用來源設定；[metadata-common](../../src/backend/metadata-common.ts) 大小限制與錯誤分類、來源預覽與追溯 |
 | 契約與驗證 | [model](../../src/shared/model.ts)（R-369：只重新匯出 [modelTypes](../../src/shared/modelTypes.ts) 型別與上限、[modelValidation](../../src/shared/modelValidation.ts) 驗證、[modelCells](../../src/shared/modelCells.ts) 組件輔助）、[explorer](../../src/shared/explorer.ts)、[workspace](../../src/shared/workspace.ts) | 型別及寫入前的 runtime 驗證（validateProject、validateDetails 等）；IPC 入口的形狀檢查在 ipc-requests。修改 IPC 時型別、ipc-requests 與呼叫端一起改 |
@@ -126,6 +127,6 @@ flowchart LR
 | userData（`%APPDATA%\morph`）的 `poc-projects.json`、`workspace-ui.json` | 本機連結登錄與 UI 偏好 |
 | userData 的 `site-keys.json` | 網站金鑰（R-285），以作業系統保護加密，只有 main 解密；不進設定包與備份 |
 | userData 的 `workspace-backups/` | 套用或還原設定前的本機設定備份，供「回到還原之前」 |
-| userData 的 `search.sqlite`、`thumbnails/` | 可重建索引／快取；不得當可攜原值 |
+| userData 的 `search.sqlite`、`media-facts.sqlite`、`thumbnails/` | 可重建索引／快取；不得當可攜原值 |
 
 實體欄位以 shared 契約及讀寫程式為準，避免另寫一份易失同步的 schema。值的語意見 [資料模型](FOLDER_PROJECT_MODEL.md)，損壞／清理／遷移見 [儲存安全](STORAGE_OPTIONS.md)。來源資料變更後更新 snapshot／畫面及索引，不要求重開應用。

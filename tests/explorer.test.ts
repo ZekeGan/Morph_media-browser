@@ -38,7 +38,7 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
   }
   const explorer = new Explorer(lib, local, desktop)
   t.after(async () => {
-    explorer.close()
+    await explorer.close()
     const target = await fs.realpath(root)
     if (!target.startsWith(base + path.sep)) throw new Error('Unsafe cleanup')
     await fs.rm(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
@@ -299,10 +299,10 @@ test('SQLite supports Unicode substrings, comma AND, quotes, exclusion, OR, date
   assert.equal(seen.size, 3, 'three folders, each listed once')
   const rebuilt = new SearchIndex(path.join(path.dirname(explorer.index.file), 'rebuilt.sqlite'))
   try {
-    rebuilt.sync(lib.snapshot())
-    assert.equal(rebuilt.search('tag@tags:game').total, 1)
+    await rebuilt.sync(lib.snapshot())
+    assert.equal((await rebuilt.search('tag@tags:game')).total, 1)
   } finally {
-    rebuilt.close()
+    await rebuilt.close()
   }
 })
 test('searching a field also looks in the fallback fields its cells list, and nothing else', async (t) => {
@@ -454,47 +454,47 @@ test('search sync detects same-revision values, private overrides, aliases, path
       source: 'manual',
     },
   ]
-  index.sync(snapshot)
-  const original = index.search('title:original')
-  index.sync(snapshot)
-  assert.deepEqual(index.search('title:original'), original)
+  await index.sync(snapshot)
+  const original = await index.search('title:original')
+  await index.sync(snapshot)
+  assert.deepEqual(await index.search('title:original'), original)
 
   record.projectOverrides[project.projectId] = [
     { ...record.attributes[0], value: 'Private edition' },
   ]
-  index.sync(snapshot)
-  assert.equal(index.search('title:private').total, 1)
-  assert.equal(index.search('title:original').total, 0)
+  await index.sync(snapshot)
+  assert.equal((await index.search('title:private')).total, 1)
+  assert.equal((await index.search('title:original')).total, 0)
   record.attributes[0].value = 'Shared updated'
-  index.sync(snapshot)
-  assert.equal(index.search('title:updated').total, 0, 'private value still wins')
+  await index.sync(snapshot)
+  assert.equal((await index.search('title:updated')).total, 0, 'private value still wins')
   project.fieldBindings[0].alias = 'caption'
-  index.sync(snapshot)
-  assert.throws(() => index.search('title:private'), /找不到欄位/)
-  assert.deepEqual(index.search('caption:private').hits[0].matched, ['caption'])
+  await index.sync(snapshot)
+  await assert.rejects(index.search('title:private'), /找不到欄位/)
+  assert.deepEqual((await index.search('caption:private')).hits[0].matched, ['caption'])
   delete record.projectOverrides[project.projectId]
-  index.sync(snapshot)
-  assert.equal(index.search('caption:updated').total, 1)
+  await index.sync(snapshot)
+  assert.equal((await index.search('caption:updated')).total, 1)
 
   row.name = 'Renamed folder'
   row.path = path.join(media, 'relocated')
-  index.sync(snapshot)
-  assert.equal(index.search('name:renamed path:relocated').total, 1)
-  assert.equal(index.search('name:media').total, 0)
+  await index.sync(snapshot)
+  assert.equal((await index.search('name:renamed path:relocated')).total, 1)
+  assert.equal((await index.search('name:media')).total, 0)
   const other = structuredClone(snapshot.projects[0])
   other.projectId = 'other-project'
   other.project!.projectId = other.projectId
   snapshot.projects.push(other)
   row.projectId = other.projectId
-  index.sync(snapshot)
-  assert.equal(index.search('', project.projectId).total, 0)
-  assert.equal(index.search('', other.projectId).total, 1)
+  await index.sync(snapshot)
+  assert.equal((await index.search('', project.projectId)).total, 0)
+  assert.equal((await index.search('', other.projectId)).total, 1)
   snapshot.rows = []
-  index.sync(snapshot)
-  assert.equal(index.search('').total, 0)
+  await index.sync(snapshot)
+  assert.equal((await index.search('')).total, 0)
   snapshot.rows = [row]
-  index.sync(snapshot, true)
-  assert.equal(index.search('caption:updated').total, 1)
+  await index.sync(snapshot, true)
+  assert.equal((await index.search('caption:updated')).total, 1)
   assert.equal(record.revision, 1, 'same-revision edits must not leave stale results')
 })
 
@@ -729,12 +729,12 @@ test('1000-row SQLite warm substring benchmark includes one-character Chinese qu
       ],
     },
   }))
-  explorer.index.sync(s)
+  await explorer.index.sync(s)
   const samples: number[] = []
   const queries = ['遊', '000', 'name:"遊戲"', 'tag:中文,game', '-name:999', 'path:media']
   for (let i = 0; i < 30; i++) {
     const start = performance.now()
-    explorer.index.search(queries[i % queries.length], undefined, 0, 100)
+    await explorer.index.search(queries[i % queries.length], undefined, 0, 100)
     samples.push(performance.now() - start)
   }
   samples.sort((a, b) => a - b)

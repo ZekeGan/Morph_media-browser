@@ -143,7 +143,7 @@ async function searchPipeline(template: Snapshot, root: string, count: number) {
       request,
     }
   } finally {
-    explorer.close()
+    await explorer.close()
   }
 }
 
