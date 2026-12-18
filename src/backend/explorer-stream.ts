@@ -1,9 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { createReadStream } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { Readable } from 'node:stream'
 
 import type { AudioTags } from '../shared/album'
 import { mediaUrl } from '../shared/mediaUrl'
@@ -140,52 +138,71 @@ export async function stream(
     if (!/^(image|video|audio)\//.test(entry.mime) && entry.mime !== 'application/pdf') {
       return new globalThis.Response(null, { status: 415 })
     }
-    const size = entry.stat.size
+    // R-646: Rust reads the range asked for and gives the bytes a part at a time, as the page takes them.
+    const range = request.headers.get('range')
+    const { size, identity, status, start, end } = await coreOperation<{
+      size: number
+      identity: string
+      status: number
+      start: number
+      end: number
+    }>('fileRange', { path: entry.file, ...(range === null ? {} : { range }) })
+    if (status === 416) {
+      return new globalThis.Response(null, {
+        status,
+        headers: { 'Content-Range': `bytes */${size}` },
+      })
+    }
     const headers: Record<string, string> = {
       'Content-Type': entry.mime,
       'Accept-Ranges': 'bytes',
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
     }
-    const range = request.headers.get('range')
-    let start = 0
-    let end = size - 1
-    let status = 200
-    if (range) {
-      const m = /^bytes=(\d*)-(\d*)$/.exec(range)
-      if (!m || (!m[1] && !m[2])) {
-        return new globalThis.Response(null, {
-          status: 416,
-          headers: { 'Content-Range': `bytes */${size}` },
-        })
-      }
-      if (!m[1]) start = Math.max(0, size - Number(m[2]))
-      else start = Number(m[1])
-      if (m[2] && m[1]) end = Math.min(end, Number(m[2]))
-      if (
-        !Number.isSafeInteger(start) ||
-        !Number.isSafeInteger(end) ||
-        start > end ||
-        start >= size
-      ) {
-        return new globalThis.Response(null, {
-          status: 416,
-          headers: { 'Content-Range': `bytes */${size}` },
-        })
-      }
-      status = 206
-      headers['Content-Range'] = `bytes ${start}-${end}/${size}`
-    }
+    if (status === 206) headers['Content-Range'] = `bytes ${start}-${end}/${size}`
     headers['Content-Length'] = String(Math.max(0, end - start + 1))
     if (request.method === 'HEAD' || !size) {
       return new globalThis.Response(null, { status, headers })
     }
-    const stream = createReadStream(entry.file, { start, end })
-    request.signal.addEventListener('abort', () => stream.destroy(), { once: true })
-    return new globalThis.Response(Readable.toWeb(stream) as ReadableStream, { status, headers })
+    return new globalThis.Response(fileBytes(entry.file, identity, start, end, request.signal), {
+      status,
+      headers,
+    })
   } catch {
     return new globalThis.Response(null, { status: 404 })
   }
+}
+
+// Two parts are read ahead while the page takes the one before; a file that got shorter ends early, and another file
+// put in its place (another identity) ends the stream with an error.
+export const STREAM_PART = 1024 * 1024
+
+function fileBytes(
+  file: string,
+  identity: string,
+  start: number,
+  end: number,
+  signal: AbortSignal
+) {
+  let at = start
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        const length = Math.min(STREAM_PART, end + 1 - at)
+        if (length <= 0 || signal.aborted) return controller.close()
+        const bytes = await coreOperation<Buffer>('fileRead', {
+          path: file,
+          identity,
+          start: at,
+          length,
+        })
+        if (!bytes.length) return controller.close()
+        at += bytes.length
+        controller.enqueue(new Uint8Array(bytes))
+      },
+    },
+    { highWaterMark: 2 }
+  )
 }
 
 export async function archiveStream(

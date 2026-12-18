@@ -278,7 +278,9 @@ async function answer(req: http.IncomingMessage, res: http.ServerResponse) {
       res.on('close', () => abort.abort())
       const headers = new Headers()
       if (req.headers.range) headers.set('range', req.headers.range)
+      // HEAD too, so a file is not read for an answer without a body.
       const request = new Request(`http://media${url.pathname}${url.search}`, {
+        method: req.method,
         headers,
         signal: abort.signal,
       })

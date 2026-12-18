@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 
 use crate::{
-    app_data, audio, backup, content, facts, folder, foreign, game, game_extras, hidden, keys, library, mkv, novel, records, scan, search, settings, sources, thumbnail, zip,
+    app_data, audio, backup, content, facts, folder, foreign, game, game_extras, hidden, keys, library, mkv, novel, records, scan, search, settings, sources, stream, thumbnail, zip,
 };
 
 pub enum Reply {
@@ -126,6 +126,14 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
             Ok((kind, bytes)) => Reply::Both(json!({ "mime": kind }), bytes),
             Err(status) => Reply::Json(json!({ "status": status })),
         },
+        "fileRange" => Reply::Json(stream::range(&path_arg(args, "path")?, args["range"].as_str())?),
+        "fileRead" => {
+            let (start, length, identity) = (args["start"].as_u64(), args["length"].as_u64(), args["identity"].as_str());
+            let (Some(start), Some(length), Some(identity)) = (start, length, identity) else {
+                return Err("invalid range".into());
+            };
+            Reply::Bytes(stream::read(&path_arg(args, "path")?, start, length, identity)?)
+        }
         "zipIndex" => Reply::Json(zip::index(&path_arg(args, "path")?, args["texts"] == true)?),
         "novelRead" => Reply::Json(novel::read(&path_arg(args, "path")?)?),
         "zipEntry" => {

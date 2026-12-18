@@ -1,6 +1,6 @@
 # 影片播放器
 
-> 最後確認：2026-12-17（R-640）。只寫現行規則；選型與歷次取捨見 [決策索引](../DECISIONS.md)（C-83～C-85）。程式：`src/ui/video/VideoViewer.tsx`、`src/ui/video/VideoControls.tsx`、`src/ui/video/VideoSubtitleSettings.tsx`、`src/shared/subtitles.ts`；測試：`tests/video-player-ui.ts`。影片從媒體頁的大視窗（`MediaViewer`）或詳情面板的檔案預覽開啟，入口與佇列見 [媒體工作區](MEDIA_WORKSPACE.md#統一媒體工作區)。
+> 最後確認：2026-12-19（R-646）。只寫現行規則；選型與歷次取捨見 [決策索引](../DECISIONS.md)（C-83～C-85）。程式：`src/ui/video/VideoViewer.tsx`、`src/ui/video/VideoControls.tsx`、`src/ui/video/VideoSubtitleSettings.tsx`、`src/shared/subtitles.ts`；測試：`tests/video-player-ui.ts`。影片從媒體頁的大視窗（`MediaViewer`）或詳情面板的檔案預覽開啟，入口與佇列見 [媒體工作區](MEDIA_WORKSPACE.md#統一媒體工作區)。
 
 <a id="現行控制欄2026-10-28"></a>
 
@@ -48,7 +48,7 @@ YouTube 式控制列；「放大／縮小」只指進入／退出全螢幕，不
 | ASS／SSA、內嵌字幕、圖形字幕 | ASS／SSA 只取台詞與換行；MKV／WebM 的內嵌文字字幕與 VobSub 圖形字幕可選（見下方第 6 項）；PGS 等其他圖形字幕只列出並標示未支援 |
 | 多音軌 | 不支援；沒有解析能力時標示未支援，不顯示成「沒有字幕」 |
 
-- 原始媒體透過 側車的媒體網址 `file/<rowId>/<fileId>` 與 `Explorer.stream` 串流讀取（Range／206／416 與取消）；可攜資產用 `asset/`。只用受控資料夾／檔案識別，驗證實體路徑、junction／越界與 MIME，renderer 不能讀任意絕對路徑；大檔不經 IPC 轉 Base64。
+- 原始媒體透過 側車的媒體網址 `file/<rowId>/<fileId>` 與 `Explorer.stream` 串流讀取（Range／206／416 與取消；R-646 起由 Rust 解讀 Range、每次讀 1 MiB，頁面讀到才讀下一段）；可攜資產用 `asset/`。只用受控資料夾／檔案識別，驗證實體路徑、junction／越界與 MIME，renderer 不能讀任意絕對路徑；大檔不經 IPC 轉 Base64。
 - 縮圖等可重建資訊放本機快取，按需取得，不複製原片。
 - 檔案清單中，其他檔案（含 EXE／腳本）只顯示名稱、類型與大小，不提供執行動作。
 

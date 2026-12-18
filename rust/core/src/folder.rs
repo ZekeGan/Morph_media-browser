@@ -7,7 +7,7 @@ use crate::host::Failure;
 
 const HIDDEN: u32 = 0x2;
 const SYSTEM: u32 = 0x4;
-const REPARSE_POINT: u32 = 0x400;
+pub const REPARSE_POINT: u32 = 0x400;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {

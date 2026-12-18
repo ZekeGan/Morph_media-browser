@@ -9,7 +9,7 @@ import { parseQuery } from '../src/shared/query'
 import { parseSubtitles } from '../src/shared/subtitles'
 
 import type { DesktopOperations } from '../src/backend/explorer'
-import { THUMBNAIL_WORKERS } from '../src/backend/explorer-stream'
+import { STREAM_PART, THUMBNAIL_WORKERS } from '../src/backend/explorer-stream'
 import { exists, folderFile, readFolder } from '../src/backend/files'
 import { Library } from '../src/backend/library'
 import { SearchIndex } from '../src/backend/search-index'
@@ -487,6 +487,57 @@ test('search sync detects same-revision values, private overrides, aliases, path
   await index.sync(snapshot, true)
   assert.equal((await index.search('caption:updated')).total, 1)
   assert.equal(record.revision, 1, 'same-revision edits must not leave stale results')
+})
+
+test('R-646: a long file is sent a part at a time, and one that gets shorter ends early', async (t) => {
+  const { media, lib, explorer } = await fixture(t)
+  const bytes = Buffer.alloc(STREAM_PART * 2 + 5)
+  for (let i = 0; i < bytes.length; i++) bytes[i] = i % 251
+  const file = path.join(media, 'long.mp4')
+  await fs.writeFile(file, bytes)
+  const row = (await lib.create(media, { name: 'P', depth: { mode: 'through', level: 1 } })).rows[0]
+  const video = (await explorer.content(row.rowId)).entries.find((e) => e.name === 'long.mp4')!
+  const ask = (range: string) =>
+    explorer.stream(row.rowId, video.id, new Request(video.url, { headers: { Range: range } }))
+  let response = await ask('bytes=0-')
+  assert.equal(response.headers.get('content-length'), String(bytes.length))
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes)
+  response = await ask(`bytes=${STREAM_PART - 2}-${STREAM_PART + 1}`)
+  assert.deepEqual(
+    Buffer.from(await response.arrayBuffer()),
+    bytes.subarray(STREAM_PART - 2, STREAM_PART + 2),
+    'a range across two parts'
+  )
+  response = await ask('bytes=0-')
+  const reader = response.body!.getReader()
+  let read = (await reader.read()).value!.length
+  await fs.truncate(file, STREAM_PART + 10)
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    read += part.value.length
+  }
+  // The second part may have been read ahead before the cut.
+  assert.ok(read < bytes.length, `stops at the new end: ${read}`)
+  // Another file put in its place is not read on: the stream ends with an error, past the parts read ahead.
+  await fs.writeFile(file, Buffer.concat([bytes, bytes]))
+  response = await ask('bytes=0-')
+  const replaced = response.body!.getReader()
+  await replaced.read()
+  await fs.writeFile(file + '.new', Buffer.alloc(bytes.length * 2, 7))
+  await fs.rename(file + '.new', file)
+  const parts: Uint8Array[] = []
+  const ended = await (async () => {
+    for (let part = await replaced.read(); !part.done; part = await replaced.read()) {
+      parts.push(part.value)
+    }
+  })().then(
+    () => 'done',
+    () => 'error'
+  )
+  assert.equal(ended, 'error')
+  assert.ok(
+    parts.every((part) => part[0] !== 7),
+    'nothing of the other file'
+  )
 })
 
 test('range streaming, traversal rejection, subtitle import/cleanup and safe launch argument arrays', async (t) => {

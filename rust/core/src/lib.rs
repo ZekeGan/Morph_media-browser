@@ -31,6 +31,7 @@ mod search;
 pub mod settings;
 mod shape;
 pub mod sources;
+mod stream;
 pub mod thumbnail;
 mod zip;
 

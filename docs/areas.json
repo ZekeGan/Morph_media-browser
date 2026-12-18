@@ -180,7 +180,8 @@
         "src/backend/explorer-stream*",
         "src/backend/thumbnail-warm*",
         "rust/core/src/thumbnail*",
-        "rust/core/src/audio*"
+        "rust/core/src/audio*",
+        "rust/core/src/stream*"
       ],
       "ui": [
         "media-scope-ui",
