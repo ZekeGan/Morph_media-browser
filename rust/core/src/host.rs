@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 
 use crate::{
-    app_data, backup, content, facts, folder, foreign, game, game_extras, hidden, keys, library, mkv, novel, records, scan, search, settings, sources, thumbnail, zip,
+    app_data, audio, backup, content, facts, folder, foreign, game, game_extras, hidden, keys, library, mkv, novel, records, scan, search, settings, sources, thumbnail, zip,
 };
 
 pub enum Reply {
@@ -121,6 +121,11 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
             let edge = args["edge"].as_u64().filter(|edge| (16..=4096).contains(edge)).ok_or("invalid size")?;
             Reply::Bytes(thumbnail::thumbnail(&path_arg(args, "path")?, edge as u32)?)
         }
+        "audioTags" => Reply::Json(audio::tags(&path_arg(args, "path")?)),
+        "audioCover" => match audio::cover(&path_arg(args, "path")?) {
+            Ok((kind, bytes)) => Reply::Both(json!({ "mime": kind }), bytes),
+            Err(status) => Reply::Json(json!({ "status": status })),
+        },
         "zipIndex" => Reply::Json(zip::index(&path_arg(args, "path")?, args["texts"] == true)?),
         "novelRead" => Reply::Json(novel::read(&path_arg(args, "path")?)?),
         "zipEntry" => {

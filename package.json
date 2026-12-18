@@ -47,9 +47,6 @@
     "i18n": "node scripts/i18n.mjs",
     "prepare": "node scripts/setup-hooks.mjs"
   },
-  "dependencies": {
-    "music-metadata": "^13.0.2"
-  },
   "devDependencies": {
     "@dagrejs/dagre": "^3.1.4",
     "@mantine/core": "8.3.18",

@@ -658,6 +658,9 @@ pub fn about(path: &Path) -> Result<(Option<f64>, Vec<(String, String)>), Failur
         let bytes = source.bytes(found.data, whole)?;
         if found.id == id::INFO {
             length = info_length(bytes)?;
+            // The file's title is the track's, as a TITLE tag would be.
+            let title = children(bytes).flatten().find(|(kind, _)| *kind == id::TITLE);
+            tags.extend(title.map(|(_, text)| ("TITLE".to_string(), String::from_utf8_lossy(text).into_owned())));
             continue;
         }
         for tag in children(bytes) {

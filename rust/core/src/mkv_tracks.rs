@@ -14,6 +14,7 @@ pub mod id {
     pub const INFO: u32 = 0x1549a966;
     pub const TIMECODE_SCALE: u32 = 0x2ad7b1;
     pub const DURATION: u32 = 0x4489;
+    pub const TITLE: u32 = 0x7ba9;
     pub const TRACKS: u32 = 0x1654ae6b;
     pub const TRACK_ENTRY: u32 = 0xae;
     pub const TRACK_NUMBER: u32 = 0xd7;

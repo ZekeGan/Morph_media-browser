@@ -1,28 +1,89 @@
-// What an audio file says about itself: album, artist, year and, when asked, how long it is. Covers are not read.
+// What an audio file says about itself: title, album, artist, year, track and, when asked, how long it is; and its
+// cover (R-646).
 use std::fs::File;
 use std::io::{BufReader, Error, Read, Seek, SeekFrom};
 use std::path::Path;
 
 use lofty::config::ParseOptions;
-use lofty::file::{AudioFile, FileType, TaggedFileExt};
+use lofty::file::{AudioFile, FileType, TaggedFile, TaggedFileExt};
+use lofty::picture::PictureType;
 use lofty::probe::Probe;
 use lofty::tag::{ItemKey, Tag};
 use ogg_pager::Packets;
+use serde_json::{json, Map, Value};
 
 use crate::folder::{ends, exact};
 use crate::mkv;
+use crate::picture_type;
 
 #[derive(Clone, Default)]
 pub struct Audio {
+    pub title: Option<String>,
     pub album: Option<String>,
     pub artist: Option<String>,
     pub album_artist: Option<String>,
     pub year: Option<i64>,
+    pub track: Option<i64>,
+    pub disc: Option<i64>,
     /// In seconds.
     pub length: Option<f64>,
 }
 
 const MOST: u64 = 256 * 1024 * 1024;
+const LARGEST_COVER: usize = 8 * 1024 * 1024;
+
+/// The tags the album page shows (src/shared/album.ts AudioTags); a file that cannot be read has none.
+pub fn tags(path: &Path) -> Value {
+    let Ok(Ok(audio)) = std::panic::catch_unwind(|| read(path, true)) else { return json!({}) };
+    let mut tags = Map::new();
+    let mut put = |name: &str, value: Option<Value>| {
+        if let Some(value) = value {
+            tags.insert(name.into(), value);
+        }
+    };
+    put("title", audio.title.map(Value::from));
+    put("artist", audio.artist.map(Value::from));
+    put("albumArtist", audio.album_artist.map(Value::from));
+    put("album", audio.album.map(Value::from));
+    put("year", audio.year.map(Value::from));
+    put("track", audio.track.filter(|track| (1..=9999).contains(track)).map(Value::from));
+    put("disc", audio.disc.filter(|disc| (1..=99).contains(disc)).map(Value::from));
+    put("duration", audio.length.filter(|length| length.is_finite()).map(Value::from));
+    Value::Object(tags)
+}
+
+/// The cover inside an audio file: the front cover, or else its first picture, with its type by content. Otherwise the
+/// status the page is given: none (204), too large (413), not a picture shown here (415), not understood (422).
+pub fn cover(path: &Path) -> Result<(&'static str, Vec<u8>), u16> {
+    let path = exact(path);
+    let file = File::open(&path).map_err(|_| 422u16)?;
+    let meta = file.metadata().map_err(|_| 422u16)?;
+    if !meta.is_file() {
+        return Err(422);
+    }
+    if meta.len() > MOST {
+        return Err(413);
+    }
+    let options = ParseOptions::new().read_properties(false).read_cover_art(true);
+    let found = std::panic::catch_unwind(|| probe(file, &path, options)).map_err(|_| 422u16)?.ok_or(422u16)?;
+    let pictures: Vec<_> = found.tags().iter().flat_map(|tag| tag.pictures()).collect();
+    let front = pictures.iter().find(|picture| picture.pic_type() == PictureType::CoverFront);
+    let picture = front.or(pictures.first()).ok_or(204u16)?;
+    if picture.data().len() > LARGEST_COVER {
+        return Err(413);
+    }
+    let kind = picture_type::by_content(picture.data()).ok_or(415u16)?;
+    Ok((kind, picture.data().to_vec()))
+}
+
+fn probe(file: File, path: &Path, options: ParseOptions) -> Option<TaggedFile> {
+    let mut probe = Probe::new(BufReader::new(file)).options(options);
+    if let Some(kind) = FileType::from_path(path) {
+        probe = probe.set_file_type(kind);
+    }
+    // By its content first, as a file may be named wrongly.
+    probe.guess_file_type().ok()?.read().ok()
+}
 
 /// A file that is not understood says nothing; an error is the computer's (a locked file, a share that is gone).
 pub fn read(path: &Path, length: bool) -> Result<Audio, Error> {
@@ -42,15 +103,11 @@ pub fn read(path: &Path, length: bool) -> Result<Audio, Error> {
         return Ok(flac_in_ogg(&mut BufReader::new(file)).unwrap_or_default());
     }
     let options = ParseOptions::new().read_properties(length).read_cover_art(false);
-    let mut probe = Probe::new(BufReader::new(file)).options(options);
-    if let Some(kind) = FileType::from_path(&path) {
-        probe = probe.set_file_type(kind);
-    }
-    // By its content first, as a file may be named wrongly.
-    let Ok(found) = probe.guess_file_type()?.read() else { return Ok(Audio::default()) };
+    let Some(found) = probe(file, &path, options) else { return Ok(Audio::default()) };
     // The file's usual kind of tag first, then any other it has.
     let tags: Vec<&Tag> = found.primary_tag().into_iter().chain(found.tags()).collect();
     let text = |key: ItemKey| tags.iter().find_map(|tag| tag.get_string(key).and_then(tidy));
+    let number = |key: ItemKey| tags.iter().find_map(|tag| tag.get_string(key).and_then(first_number));
     let certain = match found.file_type() {
         _ if !length => false,
         // Only a guess from the first frame, as these files do not say how long they are.
@@ -59,12 +116,26 @@ pub fn read(path: &Path, length: bool) -> Result<Audio, Error> {
         _ => true,
     };
     Ok(Audio {
+        title: text(ItemKey::TrackTitle),
         album: text(ItemKey::AlbumTitle),
         artist: text(ItemKey::TrackArtist),
         album_artist: text(ItemKey::AlbumArtist),
         year: text(ItemKey::RecordingDate).or_else(|| text(ItemKey::Year)).and_then(|date| year(&date)),
+        track: number(ItemKey::TrackNumber),
+        disc: number(ItemKey::DiscNumber),
         length: certain.then(|| found.properties().duration().as_secs_f64()).filter(|length| *length > 0.0),
     })
+}
+
+// "3", "03" and "3/12" are the third: the number at the start, as JavaScript's parseInt reads it.
+fn first_number(text: &str) -> Option<i64> {
+    let text = text.trim_start();
+    let (sign, rest) = match text.strip_prefix('-') {
+        Some(rest) => (-1, rest),
+        None => (1, text.strip_prefix('+').unwrap_or(text)),
+    };
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).take(18).collect();
+    digits.parse::<i64>().ok().map(|number| sign * number)
 }
 
 // Where the sound of an MP3 file starts, after its tag.
@@ -181,10 +252,13 @@ fn named(length: Option<f64>, tags: &[(String, String)]) -> Audio {
         tags.iter().find(|(name, _)| named(name)).and_then(|(_, text)| tidy(text))
     };
     Audio {
+        title: text(&["TITLE"]),
         album: text(&["ALBUM"]),
         artist: text(&["ARTIST"]),
         album_artist: text(&["ALBUMARTIST", "ALBUM_ARTIST"]),
         year: text(&["DATE", "DATE_RELEASED", "YEAR"]).and_then(|date| year(&date)),
+        track: text(&["TRACKNUMBER", "PART_NUMBER"]).and_then(|track| first_number(&track)),
+        disc: text(&["DISCNUMBER", "DISC"]).and_then(|disc| first_number(&disc)),
         length,
     }
 }

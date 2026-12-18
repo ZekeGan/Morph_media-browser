@@ -1,4 +1,4 @@
-// The picture types the app shows, by extension and by content (as src/shared/images.ts).
+// The picture types the app shows, by extension (as src/shared/images.ts) and by content.
 
 /// The extension of the last part of a name, in lower case, without the dot.
 fn extension(name: &str) -> String {

@@ -179,7 +179,8 @@
         "src/backend/explorer-source*",
         "src/backend/explorer-stream*",
         "src/backend/thumbnail-warm*",
-        "rust/core/src/thumbnail*"
+        "rust/core/src/thumbnail*",
+        "rust/core/src/audio*"
       ],
       "ui": [
         "media-scope-ui",
@@ -192,6 +193,7 @@
         "media-workspace.test.ts",
         "explorer.test.ts",
         "album.test.ts",
+        "audio-tags.test.ts",
         "podcast.test.ts",
         "video-place.test.ts"
       ]
