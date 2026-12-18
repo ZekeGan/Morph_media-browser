@@ -28,6 +28,9 @@
 
 ## 已登記（未核定）
 
+- **R-659** 副檔名大寫的外部字幕（如 .ASS）無法匯入資料夾 ｜小｜一般｜無｜領域：video｜依賴：無
+  R-646 新舊比對時發現，舊版就有：拖入或選擇 .ASS 字幕後按「匯入」回「字幕記錄不合法」；小寫 .ass 正常。疑似記錄裡字幕名稱與副檔名的檢查不一致（rust/core/src/records/check.rs 的 subtitles 規則與 imports.rs 的 relativePath）；要先重現再找根因。
+
 - **R-658** 播放器的進度條顯示秒數（如 23.1234）而不是時間 ｜小｜一般｜無｜領域：media、video｜依賴：無
   使用者 2026-12-19 回報：縮小成迷你播放器後（音樂與影片都會），進度條上方顯示像 23.1234 這樣的數字，應顯示成 0:23 這種時間格式。原因：迷你播放器的進度條是 Mantine 的 Slider（src/ui/media/Playback.tsx 的 mini footer），沒給 label，預設就把原始秒數顯示在提示裡；改法是 label 用同一檔的 clock()。順便看 AudioViewer.tsx 的 Slider 有沒有同樣問題。大視窗的影片控制列（VideoControls.tsx）已是時間格式。
 
