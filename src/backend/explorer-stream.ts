@@ -1,7 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
 import os from 'node:os'
-import path from 'node:path'
 
 import type { AudioTags } from '../shared/album'
 import { mediaUrl } from '../shared/mediaUrl'
@@ -9,7 +6,6 @@ import { mediaUrl } from '../shared/mediaUrl'
 import { readArchiveEntry } from './archive'
 import { coreOperation } from './core'
 import type { Explorer } from './explorer'
-import { exists, safePath } from './files'
 import { THUMB_EDGE, thumbVersion } from './media-files'
 
 export async function audioCover(
@@ -71,25 +67,37 @@ export async function readAudioCover(
   }
 }
 
-// Where a file's thumbnail is kept: named by the file, its size and time, and the thumbnail size generation (so
-// thumbnails made at an older size are not reused). The folder is made if missing.
-export async function thumbCachePath(
+// What a kept thumbnail is named by: the file, its size and time, and what it is made at (the size generation, so
+// thumbnails made at an older size are not reused). Rust keeps them (R-646: rust/core/src/thumb_cache.rs).
+export interface ThumbKey {
+  file: string
+  size: number
+  modified: number
+  madeAt: string
+}
+
+export const thumbKey = (entry: {
+  file: string
+  mime: string
+  stat: { size: number; mtimeMs: number }
+}): ThumbKey => ({
+  file: entry.file,
+  size: entry.stat.size,
+  modified: entry.stat.mtimeMs,
+  madeAt: entry.mime.startsWith('video/') ? '480' : String(THUMB_EDGE),
+})
+
+// The kept thumbnail's name, and its bytes when there is one (reading it counts as using it); `peek` only asks
+// whether it is kept.
+export async function keptThumbnail(
   ex: Explorer,
-  entry: { file: string; mime: string; stat: { size: number; mtimeMs: number } }
-) {
-  const cache = path.join(ex.root, 'thumbnails')
-  await fs.mkdir(cache, { recursive: true })
-  const file = path.join(
-    cache,
-    createHash('sha256')
-      .update(
-        `${entry.file}/${entry.stat.size}/${entry.stat.mtimeMs}` +
-          (entry.mime.startsWith('video/') ? '/480' : '/' + THUMB_EDGE)
-      )
-      .digest('hex') + '.jpg'
-  )
-  await safePath(ex.root, file)
-  return file
+  key: ThumbKey,
+  peek = false
+): Promise<{ name: string; bytes?: Buffer; kept?: boolean }> {
+  const answer = await coreOperation<
+    { value: { name: string }; bytes: Buffer } | { name: string; kept?: boolean }
+  >('thumbRead', { root: ex.root, ...key, peek })
+  return 'bytes' in answer ? { name: answer.value.name, bytes: answer.bytes } : answer
 }
 
 export async function stream(
@@ -105,9 +113,8 @@ export async function stream(
       if (!/^(image|video)\//.test(entry.mime)) {
         return new globalThis.Response(null, { status: 415 })
       }
-      const file = await thumbCachePath(ex, entry)
       const bytes = await ex.thumbnail(
-        file,
+        thumbKey(entry),
         entry.file,
         entry.mime,
         entry.stat.size,
@@ -297,27 +304,19 @@ function pumpThumbnails(ex: Explorer) {
 
 export async function thumbnail(
   ex: Explorer,
-  cache: string,
+  key: ThumbKey,
   source: string,
   mime: string,
   size: number,
   signal: AbortSignal,
   url: string
 ) {
-  const jpeg = (b: Buffer) =>
-    b.length > 4 && b[0] === 255 && b[1] === 216 && b.at(-2) === 255 && b.at(-1) === 217
-  // Warm thumbnails never wait behind unrelated cold image decoding.
-  try {
-    const bytes = await fs.readFile(cache)
-    if (jpeg(bytes)) {
-      // R-502: a thumbnail in use counts as new, so trimming drops the ones not seen for longest.
-      const now = new Date()
-      void fs.utimes(cache, now, now).catch(() => {})
-      return bytes
-    }
-  } catch {}
+  // Warm thumbnails never wait behind unrelated cold image decoding. R-502: a thumbnail in use counts as new, so
+  // trimming drops the ones not seen for longest.
+  const kept = await keptThumbnail(ex, key)
+  if (kept.bytes) return kept.bytes
   if (signal.aborted) throw new Error('縮圖已取消')
-  const pending = ex.thumbnailJobs.get(cache)
+  const pending = ex.thumbnailJobs.get(kept.name)
   if (pending) {
     pending.signals.push(signal)
     return pending.promise
@@ -327,31 +326,27 @@ export async function thumbnail(
     ex,
     async () => {
       if (signals.every((signal) => signal.aborted)) throw new Error('縮圖已取消')
-      try {
-        const cached = await fs.readFile(cache)
-        if (jpeg(cached)) return cached
-      } catch {}
+      const made = await keptThumbnail(ex, key)
+      if (made.bytes) return made.bytes
       if (mime.startsWith('image/') && size > 100 * 1024 * 1024) {
         throw new Error('圖片過大，請直接檢視原圖')
       }
       const bytes = await ex.desktop.thumbnail(source, mime, url)
-      if (!jpeg(bytes)) throw new Error('縮圖解碼失敗')
-      const temp = cache + '.' + randomUUID() + '.tmp'
-      try {
-        await fs.writeFile(temp, bytes, { flag: 'wx' })
-        await fs.rename(temp, cache)
-      } finally {
-        await fs.unlink(temp).catch(() => {})
-      }
+      // Rust keeps it only when it is a whole JPEG, and says so otherwise (縮圖解碼失敗).
+      await coreOperation('thumbWrite', {
+        root: ex.root,
+        name: kept.name,
+        bytes: bytes.toString('base64'),
+      })
       return bytes
     },
     size
   )
-  ex.thumbnailJobs.set(cache, { promise: job, signals })
+  ex.thumbnailJobs.set(kept.name, { promise: job, signals })
   try {
     return await job
   } finally {
-    ex.thumbnailJobs.delete(cache)
+    ex.thumbnailJobs.delete(kept.name)
   }
 }
 
@@ -361,24 +356,9 @@ export const THUMB_CACHE_FILES = 20000
 export const THUMB_CACHE_BYTES = 1024 * 1024 * 1024
 
 export async function trimThumbnails(ex: Explorer) {
-  const cache = path.join(ex.root, 'thumbnails')
-  await safePath(ex.root, cache)
-  if (!(await exists(cache))) return
-  const files: { file: string; size: number; time: number }[] = []
-  for (const entry of await fs.readdir(cache, { withFileTypes: true })) {
-    if (entry.isFile() && !entry.isSymbolicLink() && /^[0-9a-f]{64}\.jpg$/.test(entry.name)) {
-      const file = path.join(cache, entry.name)
-      const stat = await fs.stat(file)
-      files.push({ file, size: stat.size, time: stat.mtimeMs })
-    }
-  }
-  let size = files.reduce((sum, f) => sum + f.size, 0)
-  let count = files.length
-  for (const f of files.sort((a, b) => a.time - b.time)) {
-    if (count <= THUMB_CACHE_FILES && size <= THUMB_CACHE_BYTES) break
-    await safePath(cache, f.file)
-    await fs.unlink(f.file)
-    size -= f.size
-    count--
-  }
+  await coreOperation('thumbTrim', {
+    root: ex.root,
+    files: THUMB_CACHE_FILES,
+    bytes: THUMB_CACHE_BYTES,
+  })
 }

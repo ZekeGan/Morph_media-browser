@@ -181,7 +181,8 @@
         "src/backend/thumbnail-warm*",
         "rust/core/src/thumbnail*",
         "rust/core/src/audio*",
-        "rust/core/src/stream*"
+        "rust/core/src/stream*",
+        "rust/core/src/thumb_cache*"
       ],
       "ui": [
         "media-scope-ui",

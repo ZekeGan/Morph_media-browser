@@ -296,14 +296,14 @@ export class Explorer {
   }
 
   async thumbnail(
-    cache: string,
+    key: streamFns.ThumbKey,
     source: string,
     mime: string,
     size: number,
     signal: AbortSignal,
     url: string
   ) {
-    return streamFns.thumbnail(this, cache, source, mime, size, signal, url)
+    return streamFns.thumbnail(this, key, source, mime, size, signal, url)
   }
 
   async trimThumbnails() {

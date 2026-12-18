@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Kept thumbnails are read, saved and trimmed by Rust code under the same names, so thumbnails made before are used as they are (R-646).
 - Videos, music, PDFs and pictures are read for the page by Rust code, a megabyte at a time as the page plays them; seeking and ranges answer as before (R-646).
 - The tags on the album page and the cover inside music files are read by Rust code; covers come about six times faster, and Chinese, Japanese and Korean tags in WAV files show whole instead of garbled. The music-metadata package is gone (R-646).
 - Text books (TXT, Markdown, EPUB) are read by Rust code with the same chapters and titles. A 32 MB text opens about four times faster; legacy encodings follow the WHATWG standard, so Hong Kong characters in Big5 and Windows Korean in EUC-KR show instead of � (R-646).

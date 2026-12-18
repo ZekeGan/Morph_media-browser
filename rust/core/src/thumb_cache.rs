@@ -1,0 +1,165 @@
+// R-646: the thumbnails kept in the app's folder (<root>/thumbnails), read, written and trimmed here; which thumbnail is
+// made next, and by whom, is still decided by the backend (src/backend/explorer-stream.ts).
+// A thumbnail is named by its file, the file's size and time, and what it was made at, so a changed file or a new size
+// makes a new one; the names are the same as the backend made before, so thumbnails already kept stay in use.
+use std::fs::{self, FileTimes, OpenOptions};
+use std::io::Write;
+use std::os::windows::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+use base64::engine::general_purpose::STANDARD as B64;
+use base64::Engine;
+use serde_json::{json, Value};
+
+use crate::folder::{exact, safe_path};
+use crate::host::{Failure, Reply};
+
+const FOLDER: &str = "thumbnails";
+
+// A JPEG starts with FF D8 and ends with FF D9: a thumbnail cut short by a crash is made again.
+fn jpeg(bytes: &[u8]) -> bool {
+    bytes.len() > 4 && bytes.starts_with(&[255, 216]) && bytes.ends_with(&[255, 217])
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// `<file>/<size>/<time>/<made at>`, as JavaScript writes the numbers.
+pub fn name(file: &str, size: u64, modified: f64, made_at: &str) -> String {
+    let key = format!("{file}/{size}/{modified}/{made_at}");
+    hex(ring::digest::digest(&ring::digest::SHA256, key.as_bytes()).as_ref())
+}
+
+fn named(name: &str) -> Result<&str, Failure> {
+    let valid = name.len() == 64 && name.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+    valid.then_some(name).ok_or_else(|| "invalid thumbnail".into())
+}
+
+// The thumbnail's place, after checking that no link is on the way from the app's folder.
+fn place(root: &Path, name: &str) -> Result<PathBuf, Failure> {
+    let below = Path::new(FOLDER).join(format!("{}.jpg", named(name)?));
+    safe_path(root, &below)?;
+    Ok(root.join(below))
+}
+
+/// The name of a file's thumbnail and, when it is kept, its bytes. A thumbnail read counts as used (R-502), unless
+/// `peek` only asks whether it is there.
+pub fn read(root: &Path, args: &Value) -> Result<Reply, Failure> {
+    let (Some(file), Some(size), Some(modified), Some(made_at)) =
+        (args["file"].as_str(), args["size"].as_u64(), args["modified"].as_f64(), args["madeAt"].as_str())
+    else {
+        return Err("invalid thumbnail".into());
+    };
+    let name = name(file, size, modified, made_at);
+    let path = place(root, &name)?;
+    let bytes = match fs::read(exact(&path)) {
+        Ok(bytes) if jpeg(&bytes) => bytes,
+        _ => return Ok(Reply::Json(json!({ "name": name }))),
+    };
+    if args["peek"] == true {
+        return Ok(Reply::Json(json!({ "name": name, "kept": true })));
+    }
+    // Only its times are changed, as Node's utimes did; not being able to (a read-only file) does not stop it from
+    // being shown.
+    const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+    let now = SystemTime::now();
+    if let Ok(kept) = OpenOptions::new().access_mode(FILE_WRITE_ATTRIBUTES).open(exact(&path)) {
+        let _ = kept.set_times(FileTimes::new().set_accessed(now).set_modified(now));
+    }
+    Ok(Reply::Both(json!({ "name": name }), bytes))
+}
+
+/// Keeps a thumbnail just made: written beside it under a name of its own, then put in its place, so a reader never
+/// sees half of one.
+pub fn write(root: &Path, args: &Value) -> Result<Value, Failure> {
+    let path = place(root, args["name"].as_str().unwrap_or(""))?;
+    let bytes = B64.decode(args["bytes"].as_str().unwrap_or("")).map_err(|_| "invalid thumbnail")?;
+    if !jpeg(&bytes) {
+        return Err("縮圖解碼失敗".into());
+    }
+    // The folder is made when the first thumbnail is kept (`place` checked that no link is on the way).
+    fs::create_dir_all(exact(&root.join(FOLDER)))?;
+    let temp = path.with_extension(format!("jpg.{}.tmp", uuid::Uuid::new_v4()));
+    let written = (|| {
+        let mut file = OpenOptions::new().write(true).create_new(true).open(exact(&temp))?;
+        file.write_all(&bytes)?;
+        drop(file);
+        fs::rename(exact(&temp), exact(&path))
+    })();
+    let _ = fs::remove_file(exact(&temp));
+    written?;
+    Ok(Value::Null)
+}
+
+/// Drops the thumbnails used longest ago until at most `files` of them and `bytes` in all are kept (R-502).
+pub fn trim(root: &Path, args: &Value) -> Result<Value, Failure> {
+    let (Some(most_files), Some(most_bytes)) = (args["files"].as_u64(), args["bytes"].as_u64()) else {
+        return Err("invalid limit".into());
+    };
+    safe_path(root, Path::new(FOLDER))?;
+    let folder = root.join(FOLDER);
+    let listed = match fs::read_dir(exact(&folder)) {
+        Ok(listed) => listed,
+        Err(error) if crate::folder::gone(&error) => return Ok(json!(0)),
+        Err(error) => return Err(error.into()),
+    };
+    let mut kept = Vec::new();
+    for entry in listed {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(stem) = name.strip_suffix(".jpg").filter(|stem| named(stem).is_ok()) else { continue };
+        let meta = entry.metadata()?;
+        if meta.is_file() && !meta.file_type().is_symlink() {
+            let used = meta.modified()?;
+            kept.push((used, meta.len(), stem.to_string()));
+        }
+    }
+    let (mut count, mut size) = (kept.len() as u64, kept.iter().map(|(_, bytes, _)| bytes).sum::<u64>());
+    kept.sort_by_key(|(used, _, _)| *used);
+    let mut dropped = 0;
+    for (_, bytes, name) in kept {
+        if count <= most_files && size <= most_bytes {
+            break;
+        }
+        // One already gone (removed by hand, or by another trim) is as good as removed.
+        match fs::remove_file(exact(&place(root, &name)?)) {
+            Err(error) if !crate::folder::gone(&error) => return Err(error.into()),
+            _ => {}
+        }
+        (count, size, dropped) = (count - 1, size - bytes, dropped + 1);
+    }
+    Ok(json!(dropped))
+}
+
+/// How many entries the folder holds (warming stops when it is full enough).
+pub fn count(root: &Path) -> Result<Value, Failure> {
+    safe_path(root, Path::new(FOLDER))?;
+    match fs::read_dir(exact(&root.join(FOLDER))) {
+        Ok(listed) => Ok(json!(listed.count())),
+        Err(error) if crate::folder::gone(&error) => Ok(json!(0)),
+        Err(error) => Err(error.into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_are_the_ones_the_backend_made() {
+        // Node: createHash('sha256').update('C:\\a\\b.jpg/1234/' + 1734512345678.1235 + '/640').digest('hex')
+        assert_eq!(
+            name(r"C:\a\b.jpg", 1234, 1734512345678.1235, "640"),
+            "adc519b8c61f25605ead1cc4c869b5524ddebac697fe3357473e8a24ea030521"
+        );
+        assert_eq!(
+            name(r"C:\a\b.jpg", 0, 1734512345000.0, "audio-cover/640"),
+            hex(ring::digest::digest(&ring::digest::SHA256, br"C:\a\b.jpg/0/1734512345000/audio-cover/640").as_ref()),
+            "a whole number has no .0, as in JavaScript"
+        );
+        assert!(named("../x").is_err());
+        assert!(named(&"A".repeat(64)).is_err());
+    }
+}

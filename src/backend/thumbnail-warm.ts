@@ -1,12 +1,9 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
-
 import { mediaUrl } from '../shared/mediaUrl'
 
+import { coreOperation } from './core'
 import type { Explorer } from './explorer'
 import { folderFiles, imageMime, serveFile } from './explorer-content'
-import { THUMB_CACHE_FILES, thumbCachePath } from './explorer-stream'
-import { exists } from './files'
+import { keptThumbnail, THUMB_CACHE_FILES, thumbKey } from './explorer-stream'
 
 // R-505: while the window is idle, the pictures of the folders it lists get their thumbnails made in the background,
 // so opening one of them shows its pictures at once. Only the first pictures of each folder, one thumbnail at a time,
@@ -47,9 +44,8 @@ async function foregroundIdle(ex: Explorer, signal: AbortSignal) {
 }
 
 async function warm(ex: Explorer, rowIds: string[], signal: AbortSignal) {
-  const cache = path.join(ex.root, 'thumbnails')
-  const kept = await fs.readdir(cache).catch(() => [])
-  if (kept.length >= WARM_CACHE_FULL) return
+  const kept = await coreOperation<number>('thumbCount', { root: ex.root }).catch(() => 0)
+  if (kept >= WARM_CACHE_FULL) return
   for (const rowId of rowIds) {
     // A folder done earlier in this session is not listed again when warming restarts after an interruption.
     if (signal.aborted) return
@@ -70,10 +66,11 @@ async function warm(ex: Explorer, rowIds: string[], signal: AbortSignal) {
       try {
         const id = await serveFile(ex, row, rowId, name, imageMime(name))
         const entry = await ex.file(rowId, id)
-        const thumb = await thumbCachePath(ex, entry)
-        if (await exists(thumb)) continue
+        const key = thumbKey(entry)
+        // Already kept: left as it is, so warming never makes it look recently used.
+        if ((await keptThumbnail(ex, key, true)).kept) continue
         await ex.thumbnail(
-          thumb,
+          key,
           entry.file,
           entry.mime,
           entry.stat.size,

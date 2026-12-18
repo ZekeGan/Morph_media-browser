@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 
 use crate::{
-    app_data, audio, backup, content, facts, folder, foreign, game, game_extras, hidden, keys, library, mkv, novel, records, scan, search, settings, sources, stream, thumbnail, zip,
+    app_data, audio, backup, content, facts, folder, foreign, game, game_extras, hidden, keys, library, mkv, novel, records, scan, search, settings, sources, stream, thumb_cache, thumbnail, zip,
 };
 
 pub enum Reply {
@@ -113,8 +113,8 @@ fn index_arg(args: &Value) -> Result<PathBuf, Failure> {
 }
 
 // Two things are written: the collection's records with their pictures, only by library/ (R-645), and the app's own files
-// (R-644): its settings and keys in the app's data folder, the backups there, and the copy of a backup in a folder the
-// user chose. For everything else the backend has checked the path and keeps the results.
+// (R-644): its settings and keys in the app's data folder, the backups there, the copy of a backup in a folder the
+// user chose, and the thumbnails kept there (R-646: only <root>/thumbnails/<64 hex>.jpg). For everything else the backend has checked the path and keeps the results.
 fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, Failure> {
     Ok(Some(match op {
         "pictureThumbnail" => {
@@ -134,6 +134,10 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
             };
             Reply::Bytes(stream::read(&path_arg(args, "path")?, start, length, identity)?)
         }
+        "thumbRead" => thumb_cache::read(&path_arg(args, "root")?, args)?,
+        "thumbWrite" => Reply::Json(thumb_cache::write(&path_arg(args, "root")?, args)?),
+        "thumbTrim" => Reply::Json(thumb_cache::trim(&path_arg(args, "root")?, args)?),
+        "thumbCount" => Reply::Json(thumb_cache::count(&path_arg(args, "root")?)?),
         "zipIndex" => Reply::Json(zip::index(&path_arg(args, "path")?, args["texts"] == true)?),
         "novelRead" => Reply::Json(novel::read(&path_arg(args, "path")?)?),
         "zipEntry" => {

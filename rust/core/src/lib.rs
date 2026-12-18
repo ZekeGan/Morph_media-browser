@@ -32,6 +32,7 @@ pub mod settings;
 mod shape;
 pub mod sources;
 mod stream;
+mod thumb_cache;
 pub mod thumbnail;
 mod zip;
 

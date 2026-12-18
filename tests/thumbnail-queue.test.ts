@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
+import { coreOperation } from '../src/backend/core'
 import type { Explorer } from '../src/backend/explorer'
 import { queueThumbnail, thumbnail, THUMBNAIL_WORKERS } from '../src/backend/explorer-stream'
 
@@ -37,7 +39,7 @@ test('thumbnails are made a few at a time, newest first, skipping cancelled ones
   const ask = (name: string, signal = new AbortController().signal) =>
     thumbnail(
       ex,
-      path.join(root, name + '.jpg'),
+      { file: path.join(root, name), size: 10, modified: 0, madeAt: '640' },
       name,
       'image/png',
       10,
@@ -60,6 +62,61 @@ test('thumbnails are made a few at a time, newest first, skipping cancelled ones
   // Made thumbnails are cached: asking again decodes nothing.
   await ask(names[0])
   assert.equal(started.length, names.length - 1)
+})
+
+// R-646: Rust keeps the thumbnails under the names the backend gave them before, so those already kept are used, and
+// trims the ones used longest ago.
+test('kept thumbnails keep their names, and the oldest are trimmed first', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'thumb-cache-'))
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
+  const cache = path.join(root, 'thumbnails')
+  await fs.mkdir(cache)
+  const file = path.join(root, '寫真 1.png')
+  const modified = 1734512345678.1235
+  const before = createHash('sha256').update(`${file}/2048/${modified}/640`).digest('hex')
+  await fs.writeFile(path.join(cache, before + '.jpg'), jpeg)
+  const old = new Date('2020-01-01')
+  await fs.utimes(path.join(cache, before + '.jpg'), old, old)
+  let made = 0
+  const ex = {
+    root,
+    thumbnailJobs: new Map(),
+    thumbnailQueue: [],
+    thumbnailActive: 0,
+    thumbnailBurst: { id: 0, at: -Infinity },
+    desktop: { thumbnail: async () => (made++, jpeg) },
+  } as unknown as Explorer
+  const key = { file, size: 2048, modified, madeAt: '640' }
+  const ask = (k: typeof key) =>
+    thumbnail(ex, k, file, 'image/png', 2048, new AbortController().signal, 'x')
+  assert.deepEqual(await ask(key), jpeg)
+  assert.equal(made, 0, 'the thumbnail kept before is used')
+  assert.ok(
+    (await fs.stat(path.join(cache, before + '.jpg'))).mtimeMs > old.getTime(),
+    'and counts as used now'
+  )
+  // Damaged ones are made again; anything else is never written.
+  const other = { ...key, madeAt: '480' }
+  assert.deepEqual(await ask(other), jpeg)
+  assert.equal(made, 1)
+  ;(ex as unknown as { desktop: { thumbnail: () => Promise<Buffer> } }).desktop.thumbnail =
+    async () => Buffer.from('not a picture')
+  await assert.rejects(ask({ ...key, size: 1 }), /縮圖解碼失敗/)
+  await assert.rejects(
+    coreOperation('thumbWrite', { root, name: '../x', bytes: jpeg.toString('base64') }),
+    /invalid thumbnail/
+  )
+  // Trimming: the least recently used go first, until the limits hold; other files stay.
+  await fs.writeFile(path.join(cache, 'notes.txt'), 'kept')
+  const names = (await fs.readdir(cache)).filter((name) => name.endsWith('.jpg'))
+  assert.equal(names.length, 2)
+  await fs.utimes(path.join(cache, before + '.jpg'), old, old)
+  assert.equal(await coreOperation('thumbTrim', { root, files: 1, bytes: 1 << 30 }), 1)
+  assert.deepEqual(
+    (await fs.readdir(cache)).sort(),
+    [...names.filter((name) => name !== before + '.jpg'), 'notes.txt'].sort()
+  )
+  assert.equal(await coreOperation('thumbCount', { root }), 2)
 })
 
 // R-519: a screen of pictures asked at once is made top to bottom (small files first), and a later burst (the

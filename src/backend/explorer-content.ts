@@ -9,6 +9,7 @@ import { mediaUrl } from '../shared/mediaUrl'
 
 import { coreOperation } from './core'
 import type { Explorer } from './explorer'
+import { keptThumbnail, type ThumbKey } from './explorer-stream'
 import { legacyMetaDir, resolveMetaDir, safePath } from './files'
 import { mediaTypes as types, THUMB_EDGE, thumbVersion } from './media-files'
 
@@ -159,31 +160,26 @@ export async function folderCover(
     const id = await serveFile(ex, row, rowId, track, types[path.extname(track).toLowerCase()][1])
     // R-455: the embedded cover as a small picture, kept with the other thumbnails, so a page of album cards does
     // not hold every full-size cover. Made from the track as it is now (its size and time are in the name).
-    const cache = path.join(ex.root, 'thumbnails')
-    const small = path.join(
-      cache,
-      createHash('sha256')
-        .update(
-          `${path.join(row.path, track)}/${stat.size}/${stat.mtimeMs}/audio-cover/${THUMB_EDGE}`
-        )
-        .digest('hex') + '.jpg'
-    )
-    await safePath(ex.root, small)
+    const key: ThumbKey = {
+      file: path.join(row.path, track),
+      size: stat.size,
+      modified: stat.mtimeMs,
+      madeAt: `audio-cover/${THUMB_EDGE}`,
+    }
     const jpeg = (bytes: Uint8Array) =>
       new globalThis.Response(new Uint8Array(bytes), {
         headers: { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' },
       })
     const full = wantsFull(request)
-    const cached = full ? undefined : await fs.readFile(small).catch(() => undefined)
-    if (cached?.length) return jpeg(cached)
+    const cached = full ? undefined : await keptThumbnail(ex, key).catch(() => undefined)
+    if (cached?.bytes) return jpeg(cached.bytes)
     const response = await ex.audioCover(rowId, id, request.signal)
     if (response.status === 200 && full) return response
     if (response.status === 200) {
       try {
-        await fs.mkdir(cache, { recursive: true })
         return jpeg(
           await ex.thumbnail(
-            small,
+            key,
             path.join(row.path, track),
             'image/jpeg',
             0,
