@@ -21,10 +21,10 @@ import {
   readFolder,
   saveFolder,
 } from '../src/backend/files'
-import { hiddenFileNames } from '../src/backend/hidden'
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
 import { rule } from './support/records'
+import { hiddenNames } from './support/workspace'
 
 const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -328,14 +328,14 @@ test('R-587: Windows hidden attribute (+H) is set on newly created and migrated 
   const lib = new Library(local, undefined, true)
   await lib.init()
   await lib.create(media, { name: 'Hidden', depth: { mode: 'through', level: 2 } })
-  assert.equal((await hiddenFileNames(child)).has(DATA_DIR), true)
+  assert.equal((await hiddenNames(child)).has(DATA_DIR), true)
 
   // Downgrade child to unhidden .media-viewer, then write -> migrated .morph gets +H.
   await fs.rename(path.join(child, DATA_DIR), path.join(child, LEGACY_DATA_DIR))
   const rec = await readFolder(child)
   await saveFolder(child, rec, rec.revision, { hide: true })
   assert.equal(await exists(path.join(child, DATA_DIR)), true)
-  assert.equal((await hiddenFileNames(child)).has(DATA_DIR), true)
+  assert.equal((await hiddenNames(child)).has(DATA_DIR), true)
 })
 
 test('R-587: cleanup, field maintenance, export and old .media-viewer backup import work seamlessly', async (t) => {

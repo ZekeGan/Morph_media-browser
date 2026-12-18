@@ -23,6 +23,7 @@ The application version is independent of portable record `schemaVersion`.
 ## Unreleased
 
 - Text books (TXT, Markdown, EPUB) are read by Rust code with the same chapters and titles. A 32 MB text opens about four times faster; legacy encodings follow the WHATWG standard, so Hong Kong characters in Big5 and Windows Korean in EUC-KR show instead of � (R-646).
+- Folder contents and the file overview are listed and sorted by Rust code in the same order. Sorting a large folder by size or date no longer reads every file first (5,000 files: 0.12 → 0.07 s), and a file whose size changed is sorted by its new size at once (R-646, R-504).
 - A copied folder given an ID of its own no longer stops its project from being exported, backed up, removed or losing a field until that folder is saved again; folders already in that state work too (R-655).
 - The records of folders and projects are read, checked and written by Rust code: scanning, saving, clean-up, removal, export and import. The files stay as they were. A change of many records that is cut off (the program ended by force, a power cut) is undone at the next start, with a notice of what was put back (R-645).
 - An old component whose size was damaged by hand is refused instead of lost (R-645).

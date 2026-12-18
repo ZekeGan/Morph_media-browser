@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 
 use crate::{
-    app_data, backup, facts, folder, foreign, game, game_extras, hidden, keys, library, mkv, novel, records, scan, search, settings, sources, thumbnail, zip,
+    app_data, backup, content, facts, folder, foreign, game, game_extras, hidden, keys, library, mkv, novel, records, scan, search, settings, sources, thumbnail, zip,
 };
 
 pub enum Reply {
@@ -149,6 +149,9 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "bundledFiles" => Reply::Json(game_extras::bundled(&path_arg(args, "path")?)),
         "localeProfiles" => Reply::Json(game_extras::locale_profiles(&path_arg(args, "path")?)),
         "hiddenNames" => Reply::Json(hidden::names(&path_arg(args, "path")?)?),
+        "folderContent" => Reply::Json(content::request(args)?),
+        "folderFiles" => Reply::Json(content::files(&path_arg(args, "path")?)?),
+        "overview" => Reply::Json(content::overview(args)?),
         "searchOpen" => Reply::Json(json!(search::open(&index_arg(args)?)?)),
         "searchSync" => Reply::Json(json!(library::sync_index(&index_arg(args)?, args)?)),
         "search" => Reply::Json(search::search(&index_arg(args)?, args)?),

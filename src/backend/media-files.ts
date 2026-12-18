@@ -2,9 +2,8 @@ import fs from 'node:fs/promises'
 
 import type { MediaEntry } from '../shared/explorer'
 
-// Record and attribute ids are short ASCII words; names sort the way people read numbered files.
+// Record and attribute ids are short ASCII words.
 export const key = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{1,100}$/.test(v)
-export const mediaNames = new Intl.Collator('zh-Hant', { numeric: true })
 // R-498: a picture thumbnail's longer side. Part of the thumbnail cache key and of the thumbnail URL's version, so
 // changing it makes every thumbnail again instead of reusing the smaller ones (disk and browser cache).
 export const THUMB_EDGE = 640

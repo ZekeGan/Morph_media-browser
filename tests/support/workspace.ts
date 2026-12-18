@@ -8,6 +8,7 @@ import path from 'node:path'
 
 import type { WorkspacePrefs } from '../../src/shared/workspace'
 
+import { coreOperation } from '../../src/backend/core'
 import { type DesktopOperations, Explorer } from '../../src/backend/explorer'
 import { Library } from '../../src/backend/library'
 import { testBase } from './test-base'
@@ -55,6 +56,10 @@ export function openExplorer(
   opened.get(root)!.push(explorer)
   return explorer
 }
+
+// The names directly in a folder that have the Hidden or System attribute (rust/core/src/hidden.rs).
+export const hiddenNames = async (dir: string) =>
+  new Set(await coreOperation<string[]>('hiddenNames', { path: path.resolve(dir) }))
 
 // A settings package as another computer would have exported it.
 export const settingsPackage = (prefs: Partial<WorkspacePrefs>) => ({

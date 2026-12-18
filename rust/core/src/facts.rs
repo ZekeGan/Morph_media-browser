@@ -348,7 +348,7 @@ mod tests {
 
     #[test]
     fn hidden_files_and_folders_are_not_counted() {
-        let entry = |name: &str, kind, hidden| Ok(Entry { name: name.into(), kind, hidden, size: 5 });
+        let entry = |name: &str, kind, hidden| Ok(Entry { name: name.into(), kind, hidden, size: 5, modified: 0.0 });
         let entries = [
             entry("01.MP3", Kind::File, false),
             entry("02.mp3", Kind::File, true),

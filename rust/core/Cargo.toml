@@ -13,6 +13,8 @@ bzip2-sys = { version = "0.1", features = ["static"] }
 crc32fast = "1"
 encoding_rs = "0.8.44"
 fast_image_resize = "6"
+icu_collator = "2.1"
+icu_locale_core = "2"
 flate2 = "1"
 image = { version = "0.25", default-features = false, features = ["gif", "png", "webp"] }
 jpeg-decoder = { version = "0.3", default-features = false }

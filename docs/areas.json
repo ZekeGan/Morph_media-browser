@@ -130,7 +130,6 @@
       "code": [
         "src/ui/files/FileOverview*",
         "src/backend/explorer-overview*",
-        "src/backend/hidden*",
         "rust/core/src/hidden*"
       ],
       "ui": [
@@ -176,6 +175,7 @@
         "src/backend/explorer.ts",
         "src/backend/explorer-dispatch*",
         "src/backend/explorer-content*",
+        "rust/core/src/content.rs",
         "src/backend/explorer-source*",
         "src/backend/explorer-stream*",
         "src/backend/thumbnail-warm*",

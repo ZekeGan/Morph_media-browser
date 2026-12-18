@@ -18,10 +18,9 @@ import type { FolderRow } from '../src/shared/model'
 import { defaultWorkspace } from '../src/shared/workspace'
 
 import { folderFile } from '../src/backend/files'
-import { hiddenFileNames } from '../src/backend/hidden'
 import { Library } from '../src/backend/library'
 import { WorkspaceStore } from '../src/backend/workspace'
-import { openExplorer, openLibrary, testFolder } from './support/workspace'
+import { hiddenNames, openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const entry = (
   id: string,
@@ -150,7 +149,7 @@ test('new media projects reopen without migration, enumerate audio and hidden fl
   }
   const reopened = new Library(local, undefined, false)
   await reopened.init()
-  assert.equal((await hiddenFileNames(media)).has('normal.ini'), false)
+  assert.equal((await hiddenNames(media)).has('normal.ini'), false)
   assert.deepEqual(await fs.readFile(folderFile(media)), before)
   for (const [name, bytes] of Object.entries(originals)) {
     assert.equal(await fs.readFile(path.join(media, name), 'utf8'), bytes)

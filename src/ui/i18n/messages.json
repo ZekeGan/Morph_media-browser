@@ -7985,12 +7985,6 @@
     "ja": "フォルダー内容のページが期限切れです。フォルダーを開き直してください",
     "es": "La página del contenido caducó; abre la carpeta de nuevo"
   },
-  "無法確認隱藏屬性：{0}": {
-    "zh-CN": "无法确认隐藏属性：{0}",
-    "en": "Couldn't check the hidden attribute: {0}",
-    "ja": "隠し属性を確認できません：{0}",
-    "es": "No se pudo comprobar el atributo oculto: {0}"
-  },
   "媒體超出直接內容範圍": {
     "zh-CN": "媒体超出直接内容范围",
     "en": "The media file is outside the folder's own content",
@@ -8710,12 +8704,6 @@
     "en": "; confirm the ROOT by hand",
     "ja": "。ROOT を手動で確認してください",
     "es": "; confirma la ROOT a mano"
-  },
-  "讀取隱藏屬性逾時": {
-    "zh-CN": "读取隐藏属性超时",
-    "en": "Reading the hidden attribute timed out",
-    "ja": "隠し属性の読み取りがタイムアウトしました",
-    "es": "Se agotó el tiempo al leer el atributo oculto"
   },
   "圖片網址不合法": {
     "zh-CN": "图片网址不合法",
@@ -12538,12 +12526,6 @@
     "en": "Invalid range for preparing thumbnails",
     "ja": "サムネイルの事前作成範囲が不正です",
     "es": "Rango no válido para preparar miniaturas"
-  },
-  "已改看其他資料夾，停止讀取": {
-    "zh-CN": "已改看其他文件夹，停止读取",
-    "en": "Another folder was opened; reading stopped",
-    "ja": "別のフォルダーを開いたため読み込みを中止しました",
-    "es": "Se abrió otra carpeta; se detuvo la lectura"
   },
   "類型與版面": {
     "zh-CN": "类型与版面",

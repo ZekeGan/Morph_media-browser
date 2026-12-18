@@ -3,6 +3,7 @@
 // backend's requests through `host`; unit tests talk to the same code in the small program of main.rs.
 pub mod app_data;
 mod audio;
+mod content;
 mod backup;
 mod facts;
 mod file_names;

@@ -96,7 +96,7 @@ impl Inside {
         }
     }
 
-    fn count(&mut self, name: &str) {
+    pub fn count(&mut self, name: &str) {
         // A name that only has a dot at its start has no extension.
         let typed = |types: &[&str]| name.rfind('.').is_some_and(|at| at > 0) && ends(name, types);
         // Subtitles are left out, as the opened folder's sample leaves them out, so both totals agree.

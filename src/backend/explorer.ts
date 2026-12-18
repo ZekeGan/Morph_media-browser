@@ -13,7 +13,6 @@ import {
   type OverviewResult,
 } from '../shared/explorer'
 import { dateOrText, validFieldValue } from '../shared/fields'
-import type { KindSample } from '../shared/kind'
 import type { MediaSort } from '../shared/media'
 import { fmt } from '../shared/message'
 import { type Attribute, type FolderRecord, validateDetails } from '../shared/model'
@@ -84,17 +83,6 @@ interface CachedArchive {
   index: ArchiveIndex
 }
 
-interface OverviewPageCache {
-  rootId: string
-  folderId: string
-  scope: string
-  folders: string[]
-  folder: number
-  contentCursor?: string
-  sort?: MediaSort
-  expires: number
-}
-
 interface ScopedFileEntry {
   rowId: string
   name: string
@@ -123,29 +111,12 @@ interface ThumbnailJobState {
   signals: AbortSignal[]
 }
 
-interface ContentPageCache {
-  rowId: string
-  path: string
-  folderId?: string
-  names: string[]
-  hidden: Set<string>
-  sample: KindSample
-  expires: number
-}
-
-interface FolderStatCache {
-  folderModified: number
-  expires: number
-  facts: Map<string, { size: number; modified: number }>
-}
-
 export class Explorer {
   readonly index: SearchIndex
   readonly facts: MediaFacts
 
   // Scoped media, archive, subtitle & external-preview caches (accessed by sibling explorer-*.ts modules)
   archives = new Map<string, CachedArchive>()
-  overviewPages = new Map<string, OverviewPageCache>()
   files = new Map<string, ScopedFileEntry>()
   externals = new Map<string, ExternalSubtitleEntry>()
   // R-412: subtitle tracks read from videos (a few kept in memory, the rest in the local cache) and the reads running.
@@ -169,15 +140,6 @@ export class Explorer {
   warming?: AbortController
   // Folders whose first pictures were all warmed in this session (not listed again on a restart).
   warmed = new Set<string>()
-
-  // Paged content & sorted stat caches (R-504)
-  contentPages = new Map<string, ContentPageCache>()
-  // R-504: the size/date read of the newest sorted first request per caller (right panel, overview); a newer one
-  // stops the older between groups of files.
-  statReads = new Map<'panel' | 'overview', { stopped: boolean }>()
-  // R-504: each folder's sizes and dates for a minute (while the folder's own time is unchanged), so switching back
-  // sorts at once. Only the names' sizes and times, a few folders at a time.
-  statCache = new Map<string, FolderStatCache>()
 
   private closed = false
 
@@ -286,10 +248,9 @@ export class Explorer {
     rowId: string,
     limit?: number,
     cursor?: string,
-    sort?: MediaSort,
-    caller: 'panel' | 'overview' = 'panel'
+    sort?: MediaSort
   ): Promise<ContentResult> {
-    return contentFns.content(this, rowId, limit, cursor, sort, caller)
+    return contentFns.content(this, rowId, limit, cursor, sort)
   }
 
   async file(rowId: string, id: string) {

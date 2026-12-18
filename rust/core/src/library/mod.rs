@@ -33,6 +33,8 @@ use crate::records::export::word;
 use crate::search::locked;
 
 pub use index::sync as sync_index;
+pub use record_files::digest;
+pub use state::Row;
 use state::{Linked, State};
 
 /// A project in the local list of linked ones. `value` is its entry as it is kept.
@@ -361,6 +363,30 @@ fn run(library: &Library, args: &Value, event: Event) -> Result<Value, Failure> 
         _ => Err("unknown request".into()),
     };
     done.map(|()| Value::Null)
+}
+
+/// The open collection, for what only looks at its folders (R-646: the folder listing and the overview).
+pub struct Reader(Arc<Library>);
+
+impl Reader {
+    pub fn open(args: &Value) -> Result<Self, Failure> {
+        opened(args).map(Reader)
+    }
+
+    /// A folder whose files may be listed and opened.
+    pub fn readable_row(&self, id: &str) -> Result<Arc<Row>, Failure> {
+        self.0.readable_row(id)
+    }
+
+    /// Every folder that was looked at.
+    pub fn structure(&self) -> Vec<Arc<Row>> {
+        self.0.state().structure.clone()
+    }
+}
+
+/// Where a folder keeps its own files: .morph, or the old one where that is all there is.
+pub fn used_dir(dir: &Path) -> Result<PathBuf, Failure> {
+    record_files::used_dir(dir)
 }
 
 /// The request "recordFile", for what the backend still does with a folder's record itself (R-646): read, save, migrate
