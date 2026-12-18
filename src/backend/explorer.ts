@@ -9,14 +9,9 @@ import {
   type ExplorerRequest,
   type ExplorerResponse,
   type MetadataPreview,
-  newDetails,
   type OverviewResult,
 } from '../shared/explorer'
-import { dateOrText, validFieldValue } from '../shared/fields'
 import type { MediaSort } from '../shared/media'
-import { fmt } from '../shared/message'
-import { type Attribute, type FolderRecord, validateDetails } from '../shared/model'
-import { sameData } from '../shared/sameData'
 import type { MetadataSourceId } from '../shared/sources'
 
 import { type ArchiveIndex, disposeArchive } from './archive'
@@ -27,14 +22,12 @@ import * as overviewFns from './explorer-overview'
 import * as sourceFns from './explorer-source'
 import type { ThumbnailJob } from './explorer-stream'
 import * as streamFns from './explorer-stream'
-import { readFolder, relPath, safePath, saveFolder, within } from './files'
 import type { KeyStore } from './keys'
 import type { Library } from './library'
 import { MediaFacts } from './media-facts'
-import { key, probeFile } from './media-files'
+import { probeFile } from './media-files'
 import type { EmbeddedTrack } from './mkv-subtitles'
 import { SearchIndex } from './search-index'
-import type { RemoteImage, SourceImage } from './sources'
 import { warmThumbnails } from './thumbnail-warm'
 
 export { probeFile }
@@ -96,16 +89,6 @@ interface ExternalSubtitleEntry {
   file: string
 }
 
-interface MetadataPreviewCache {
-  preview: MetadataPreview
-  cover?: { bytes: Buffer; mime: string; ext: string }
-  // R-449: the album's own cover (MusicBrainz), when the version's is the main one.
-  albumCover?: { bytes: Buffer; mime: string; ext: string }
-  // R-422: the source's downloaded pictures; the preview names them by position.
-  images?: SourceImage[]
-  expires: number
-}
-
 interface ThumbnailJobState {
   promise: Promise<Buffer>
   signals: AbortSignal[]
@@ -122,8 +105,6 @@ export class Explorer {
   // R-412: subtitle tracks read from videos (a few kept in memory, the rest in the local cache) and the reads running.
   embeddedSubtitles = new Map<string, EmbeddedTrack[]>()
   embeddedJobs = new Map<string, embeddedFns.EmbeddedJob>()
-  imagePreviews = new Map<string, RemoteImage & { expires: number }>()
-  previews = new Map<string, MetadataPreviewCache>()
 
   // Thumbnail queue, warm-up & audio-cover serialization
   thumbnailReads = 0
@@ -184,64 +165,6 @@ export class Explorer {
   // that fails.
   keepIndexed() {
     void this.index.sync(this.library).catch(() => {})
-  }
-
-  async record(rowId: string, revision: number) {
-    const row = await this.library.checkedRow(rowId, true)
-    const record = await readFolder(row.path)
-    if (record.revision !== revision) {
-      throw new Error('版本衝突；還沒保存的修改保留，重新載入後比較')
-    }
-    return { row, record }
-  }
-
-  async details(
-    rowId: string,
-    revision: number,
-    mutate: (details: NonNullable<FolderRecord['details']>, record: FolderRecord) => void
-  ) {
-    const { row, record } = await this.record(rowId, revision)
-    const before = structuredClone(record)
-    record.details ??= newDetails()
-    mutate(record.details, record)
-    validateDetails(record.details)
-    // R-474: a change that changes nothing (the reader saving the place it opened at) does not rewrite the
-    // folder's record or raise its revision.
-    if (!sameData(before, record)) {
-      await saveFolder(row.path, record, revision, { hide: this.library.hide })
-    }
-    return this.library.refreshRecord(rowId)
-  }
-
-  async targetPath(root: string, file: string, kind: 'exe' | 'game' | 'folder' | 'file') {
-    if (!path.isAbsolute(file) || file.includes('\0')) throw new Error('目標路徑不合法')
-    await safePath(path.parse(file).root, file)
-    const target = await fs.realpath(file)
-    const stat = await fs.stat(target)
-    if (
-      kind === 'folder'
-        ? !stat.isDirectory()
-        : !stat.isFile() ||
-          (kind === 'exe' && path.extname(target).toLowerCase() !== '.exe') ||
-          (kind === 'game' && !['.exe', '.swf'].includes(path.extname(target).toLowerCase()))
-    ) {
-      throw new Error('目標類型不符')
-    }
-    return {
-      path: within(root, target) ? relPath(root, target) : target,
-      relative: within(root, target),
-    }
-  }
-
-  async resolvedTarget(
-    root: string,
-    target: { path: string; relative: boolean },
-    kind: 'exe' | 'game' | 'folder' | 'file'
-  ) {
-    const file = target.relative ? path.join(root, target.path) : target.path
-    if (target.relative) await safePath(root, file)
-    await this.targetPath(root, file, kind)
-    return file
   }
 
   async content(
@@ -314,90 +237,6 @@ export class Explorer {
     warmThumbnails(this, rowIds)
   }
 
-  checkValue(a: Attribute, record: FolderRecord) {
-    if (!key(a.attributeId) || typeof a.key !== 'string' || a.key.length > 100) {
-      throw new Error('欄位身分不合法')
-    }
-    const valid = validFieldValue(a.type, a.value)
-    if (!valid) throw new Error(fmt('欄位 {0} 的值與格式 {1} 不符', a.key, a.type))
-    const old = record.attributes.find((v) => v.attributeId === a.attributeId)
-    if (old && old.type !== a.type && !dateOrText(old.type, a.type)) {
-      throw new Error('不能改變既有欄位的格式')
-    }
-  }
-
-  async attributes(rowId: string, revision: number, values: Attribute[], privateValues: boolean) {
-    if (
-      !Array.isArray(values) ||
-      values.length > 200 ||
-      typeof privateValues !== 'boolean' ||
-      new Set(values.map((v) => v.attributeId)).size !== values.length
-    ) {
-      throw new Error('欄位更新不合法')
-    }
-    const { row, record } = await this.record(rowId, revision)
-    const project = this.library
-      .snapshot()
-      .projects.find((p) => p.projectId === row.projectId)!.project!
-    const allowed = new Map([
-      ...project.fieldBindings.map((f) => [f.attributeId, { key: f.alias, type: f.type }] as const),
-      ...record.attributes.map((a) => [a.attributeId, a] as const),
-    ])
-    const target = privateValues
-      ? (record.projectOverrides[row.projectId] ?? [])
-      : record.attributes
-    for (const value of values) {
-      this.checkValue(value, record)
-      const binding = allowed.get(value.attributeId)
-      const defined = project.fieldBindings.find((f) => f.attributeId === value.attributeId)
-      // A value is saved with the type it already has, or with the project's type for the field: a field switched
-      // between text and date saves new values with its current type (R-240).
-      if (!binding || (binding.type !== value.type && defined?.type !== value.type)) {
-        throw new Error('欄位不存在或格式不符')
-      }
-      if (
-        value.type === 'enum' &&
-        !validFieldValue(
-          value.type,
-          value.value,
-          project.fieldBindings.find((field) => field.attributeId === value.attributeId)?.options
-        )
-      ) {
-        throw new Error('單選值不在選項內')
-      }
-      const old = target.find((a) => a.attributeId === value.attributeId)
-      if (old && old.type !== value.type && !dateOrText(old.type, value.type)) {
-        throw new Error('只在這個專案的值格式不符')
-      }
-      const a: Attribute = {
-        ...value,
-        key: binding.key ?? ('alias' in binding ? binding.alias : ''),
-        source: 'manual',
-      }
-      delete a.sourceRecord
-      // R-538: preserve the website import origin & original value when a shared imported field is manually edited,
-      // provided the original value still matches the attribute's current type (R-240 dateOrText switch safety).
-      if (!privateValues && old?.sourceRecord) {
-        if (old.source !== 'manual') {
-          if (validFieldValue(a.type, old.value)) {
-            a.sourceRecord = { ...old.sourceRecord, originalValue: old.value }
-          }
-        } else if (
-          Object.hasOwn(old.sourceRecord, 'originalValue') &&
-          validFieldValue(a.type, old.sourceRecord.originalValue)
-        ) {
-          a.sourceRecord = { ...old.sourceRecord }
-        }
-      }
-      const i = target.findIndex((a) => a.attributeId === value.attributeId)
-      if (i < 0) target.push(a)
-      else target[i] = a
-    }
-    if (privateValues) record.projectOverrides[row.projectId] = target
-    else record.attributes = target
-    await saveFolder(row.path, record, revision, { hide: this.library.hide })
-  }
-
   async droppedSubtitle(rowId: string, filePath: string) {
     return this.chooseSubtitle(rowId, filePath)
   }
@@ -449,7 +288,7 @@ export class Explorer {
   }
 
   async imageUrlPreview(url: string) {
-    return sourceFns.imageUrlPreview(this, url)
+    return sourceFns.imageUrlPreview(url)
   }
 
   async applyImageUrl(req: Extract<ExplorerRequest, { action: 'imageUrlApply' }>) {

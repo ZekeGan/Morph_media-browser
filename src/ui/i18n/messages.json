@@ -13696,5 +13696,53 @@
     "en": "These files cannot be restored right now; the next start will try again: {0}",
     "ja": "次のファイルは今は元に戻せません。次回の起動時にもう一度試します：{0}",
     "es": "Estos archivos no se pueden restaurar ahora; se volverá a intentar en el próximo inicio: {0}"
+  },
+  "字幕設定不合法": {
+    "zh-CN": "字幕设置不合法",
+    "en": "The subtitle settings are not valid",
+    "ja": "字幕の設定が正しくありません",
+    "es": "La configuración de subtítulos no es válida"
+  },
+  "播放位置不合法": {
+    "zh-CN": "播放位置不合法",
+    "en": "The playback position is not valid",
+    "ja": "再生位置が正しくありません",
+    "es": "La posición de reproducción no es válida"
+  },
+  "記錄格式不正確": {
+    "zh-CN": "记录格式不正确",
+    "en": "The record's format is not correct",
+    "ja": "記録の形式が正しくありません",
+    "es": "El formato del registro no es correcto"
+  },
+  "資料夾詳細資料格式不正確": {
+    "zh-CN": "文件夹详细资料格式不正确",
+    "en": "The folder's details are not in the right format",
+    "ja": "フォルダーの詳細情報の形式が正しくありません",
+    "es": "Los detalles de la carpeta no tienen el formato correcto"
+  },
+  "閱讀進度不合法": {
+    "zh-CN": "阅读进度不合法",
+    "en": "The reading progress is not valid",
+    "ja": "読書の進み具合が正しくありません",
+    "es": "El progreso de lectura no es válido"
+  },
+  "圖片格式未支援": {
+    "zh-CN": "图片格式不支持",
+    "en": "This picture format is not supported",
+    "ja": "この画像形式には対応していません",
+    "es": "Este formato de imagen no es compatible"
+  },
+  "字幕檔在讀取後被更換；請重新選擇": {
+    "zh-CN": "字幕文件在读取后被更换；请重新选择",
+    "en": "The subtitle file was replaced after it was read; choose it again",
+    "ja": "字幕ファイルが読み込み後に置き換えられました。もう一度選んでください",
+    "es": "El archivo de subtítulos se reemplazó después de leerlo; vuelve a elegirlo"
+  },
+  "字幕過大或不是檔案": {
+    "zh-CN": "字幕过大或不是文件",
+    "en": "The subtitle is too large or is not a file",
+    "ja": "字幕が大きすぎるか、ファイルではありません",
+    "es": "El subtítulo es demasiado grande o no es un archivo"
   }
 }

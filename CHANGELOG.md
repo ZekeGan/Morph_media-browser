@@ -22,6 +22,8 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Game buttons and the game page (what a button opens or starts, Steam, store and save-folder buttons, shortcuts and suggested files) and the programs chosen in the settings are checked by Rust code; paths with `..` or without a drive are now refused. Imports from websites and picture addresses, deleting pictures and copying a subtitle into a folder are written by Rust code; a subtitle file replaced after it was checked is no longer copied (R-646).
+- Changes of a folder's record made from the window — reading places, playback positions, folder types, game buttons and their launch settings, pictures of layout components and field values, also for many folders at once — are checked and written by Rust code; the records come out byte for byte as before (R-646).
 - UI tests: the runner starts the app once before the tests, so the slow first start after a build no longer fails the tests that run first; the two novel scrolling tests now fail only on the page's own stalls and freezes, not on a late wheel turn or a busy computer (R-654).
 - Kept thumbnails are read, saved and trimmed by Rust code under the same names, so thumbnails made before are used as they are (R-646).
 - Videos, music, PDFs and pictures are read for the page by Rust code, a megabyte at a time as the page plays them; seeking and ranges answer as before (R-646).

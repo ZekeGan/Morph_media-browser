@@ -258,3 +258,32 @@ pub fn valid_value(kind: &str, value: &Value) -> bool {
         _ => false,
     }
 }
+
+/// R-240: imported dates are stored as dates: the gallery's posting time with its time, release dates as the day the
+/// source wrote. A value that is not a full date stays text, and so does every value of a field switched to text.
+pub fn imported_value(value: &Value, field_type: Option<&str>) -> Value {
+    let wanted = match value["key"].as_str().unwrap_or("") {
+        "GALLERY_POSTED_UTC" => "datetime",
+        "RELEASE_DATE" | "EDITION_DATE" | "STORE_RELEASE_DATE" => "date",
+        _ => return value.clone(),
+    };
+    if value["type"] != "string" || field_type == Some("string") {
+        return value.clone();
+    }
+    let Some(text) = value["value"].as_str() else { return value.clone() };
+    let Some(parsed) = parse_date(text) else { return value.clone() };
+    let mut out = value.clone();
+    if wanted == "datetime" && field_type != Some("date") {
+        out["type"] = json!(if parsed.timed { "datetime" } else { "date" });
+        out["value"] = json!(parsed.value);
+        return out;
+    }
+    // A release date keeps the calendar day written at the source, not the day in this computer's time zone.
+    let written = text.len() >= 11
+        && text.as_bytes()[..10].iter().enumerate().all(|(at, b)| if at == 4 || at == 7 { *b == b'-' } else { b.is_ascii_digit() })
+        && matches!(text.as_bytes()[10], b'T' | b' ');
+    let day: String = if written { text.chars().take(10).collect() } else { parsed.value.chars().take(10).collect() };
+    out["type"] = json!("date");
+    out["value"] = json!(day);
+    out
+}

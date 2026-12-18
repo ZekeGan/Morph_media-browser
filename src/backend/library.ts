@@ -3,6 +3,7 @@
 // the window read.
 import path from 'node:path'
 
+import type { GameAvailability, GameExtras as GameExtrasInfo } from '../shared/explorer'
 import type {
   CleanupPreview,
   CleanupResult,
@@ -38,6 +39,17 @@ interface StateChange {
   problems?: string[]
   progress: ScanProgress
 }
+
+// The programs from the app settings that game buttons use (R-309 Locale Emulator, R-320 the Flash player).
+export interface GamePrograms {
+  localeEmulator?: string
+  flashPlayer?: string | boolean
+}
+
+// What a game button opens or starts: an address, a file or folder, or a program (played: the folder whose play time it
+// counts).
+export type Launch =
+  { external: string } | { open: string } | { launch: string; args: string[]; played?: string }
 
 interface Answer<T> {
   value?: T
@@ -217,6 +229,83 @@ export class Library {
 
   saveValues(rowId: string, revision: number, values: Record<string, string>) {
     return this.change('saveValues', { rowId, revision, values: JSON.stringify(values) })
+  }
+
+  // R-646: a change of one folder's record that the window asked for, checked and written by
+  // rust/core/src/library/edits.rs. `file`: the name of the file it is about, from the folder's file list.
+  edit(rowId: string, revision: number, request: object, file = '') {
+    return this.change('edit', { rowId, revision, request: JSON.stringify(request), file })
+  }
+
+  // A reading place, saved onto the record as it is now (R-648).
+  editNow(rowId: string, request: object, file = '') {
+    return this.change('editNow', { rowId, request: JSON.stringify(request), file })
+  }
+
+  // R-646: a website's values and pictures (a held preview's token), or a picture from an address, into a folder's
+  // record; a picture taken away; a subtitle file copied in (answers its id).
+  importSource(rowId: string, revision: number, request: object) {
+    return this.change('importSource', { rowId, revision, request: JSON.stringify(request) })
+  }
+
+  importPicture(rowId: string, revision: number, request: object) {
+    return this.change('importPicture', { rowId, revision, request: JSON.stringify(request) })
+  }
+
+  deleteImage(rowId: string, revision: number, assetId: unknown) {
+    return this.change('deleteImage', { rowId, revision, assetId: JSON.stringify(assetId ?? null) })
+  }
+
+  // `checked`: the SHA-256 of the bytes read and checked as a subtitle; Rust copies only those.
+  importSubtitle(rowId: string, file: string, checked: string) {
+    return this.ask<string>('importSubtitle', { rowId, file, checked })
+  }
+
+  // The same change of many folders: how many were saved, and for each that was not, its id and why.
+  editMany(request: object) {
+    return this.ask<{ saved: number; failed: [string, string][] }>('editMany', {
+      request: JSON.stringify(request),
+    })
+  }
+
+  // R-646: binds a game button or sets a game's save folder (rust/core/src/library/targets.rs). `chosen`: a path for each
+  // dialog shown so far; the answer is the next dialog to show, or nothing once it is written.
+  pick(rowId: string, revision: number, request: object, chosen: string[]) {
+    return this.ask<{ choose: 'exe' | 'game' | 'folder' | 'file'; at: string } | null>('pick', {
+      rowId,
+      revision,
+      request: JSON.stringify(request),
+      chosen: JSON.stringify(chosen),
+    })
+  }
+
+  addSuggestion(rowId: string, revision: number, name: unknown) {
+    return this.change('addSuggestion', { rowId, revision, name: JSON.stringify(name ?? null) })
+  }
+
+  // What a game button, or one of the game page's own buttons, opens or starts; nothing is run here.
+  launch(rowId: string, templateId: unknown, programs: GamePrograms) {
+    return this.ask<Launch>('launch', { rowId, templateId: String(templateId), ...programs })
+  }
+
+  extra(rowId: string, extra: unknown, steamReady: boolean, home: string) {
+    return this.ask<Launch>('extra', { rowId, extra: String(extra), steamReady, home })
+  }
+
+  extras(rowId: string, programs: GamePrograms & { steamReady: boolean }, home: string) {
+    return this.ask<GameExtrasInfo>('extras', { rowId, ...programs, home })
+  }
+
+  availability(rowIds: unknown, steamReady: boolean, home: string) {
+    return this.ask<Record<string, GameAvailability>>('availability', {
+      rowIds: JSON.stringify(Array.isArray(rowIds) ? rowIds : []),
+      steamReady,
+      home,
+    })
+  }
+
+  shortcuts(rowId: string) {
+    return this.ask<string[]>('shortcuts', { rowId })
   }
 
   addImage(rowId: string, revision: number, source: string, cellId?: string) {

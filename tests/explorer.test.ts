@@ -523,7 +523,17 @@ test('R-646: a long file is sent a part at a time, and one that gets shorter end
   const replaced = response.body!.getReader()
   await replaced.read()
   await fs.writeFile(file + '.new', Buffer.alloc(bytes.length * 2, 7))
-  await fs.rename(file + '.new', file)
+  // Windows refuses to rename over a file while a part of it is being read ahead; try again for a moment.
+  for (const until = Date.now() + 5000; ; await new Promise((done) => setTimeout(done, 20))) {
+    const moved = await fs.rename(file + '.new', file).then(
+      () => true,
+      (error: NodeJS.ErrnoException) => {
+        if (error.code !== 'EPERM' || Date.now() > until) throw error
+        return false
+      }
+    )
+    if (moved) break
+  }
   const parts: Uint8Array[] = []
   const ended = await (async () => {
     for (let part = await replaced.read(); !part.done; part = await replaced.read()) {

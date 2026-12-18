@@ -183,6 +183,10 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "libraryOpen" => Reply::Json(library::open(&path_arg(args, "path")?, args)),
         "library" => Reply::Json(library::request(args, event)?),
         "recordFile" => Reply::Json(library::record_file(&path_arg(args, "path")?, args)?),
+        // R-646: a program chosen for the app settings; a relative path is refused there with its own words.
+        "programPath" => {
+            Reply::Json(library::program(&PathBuf::from(args["path"].as_str().unwrap_or("")), args["kind"].as_str().unwrap_or(""))?)
+        }
         "backupStart" => Reply::Json(backup::start(&path_arg(args, "path")?, args)?),
         "backupFinish" => Reply::Json(backup::finish(&path_arg(args, "path")?, args)?),
         "backupOpen" => Reply::Json(backup::open(&path_arg(args, "path")?, args)?),
@@ -191,6 +195,9 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "backupDelete" => Reply::Json(json!(backup::delete(&path_arg(args, "path")?, args)?)),
         "backupExport" => Reply::Json(json!(backup::export(&path_arg(args, "path")?, args)?)),
         "sourcePreview" => sources::preview(args)?,
+        // R-646: the same, kept for the import that may follow.
+        "sourceHold" => library::hold_preview(args)?,
+        "pictureHold" => library::hold_picture(args)?,
         "sourceSearch" => sources::search(args)?,
         "webPicture" => sources::picture(args)?,
         // For the tests that hold the rules of the records here and in the window to the same answers.

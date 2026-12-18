@@ -106,6 +106,7 @@ pub fn rules(args: &Value) -> Result<Value, Failure> {
         }
         "valid" => json!(fields::valid_value(field, &value)),
         "readDate" => json!(fields::read_date(&value, field)),
+        "importedValue" => fields::imported_value(&value, Some(field).filter(|field| !field.is_empty())),
         "textAsDate" => json!(fields::text_as_date(&value, field)),
         "unifyTarget" => json!(fields::unify_target(array(&value).iter().filter_map(Value::as_str))),
         "dateOrText" => json!(fields::date_or_text(value.as_str().unwrap_or(""), field)),

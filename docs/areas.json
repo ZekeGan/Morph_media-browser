@@ -174,9 +174,11 @@
         "src/backend/media-files*",
         "src/backend/explorer.ts",
         "src/backend/explorer-dispatch*",
+        "rust/core/src/library/edits.rs",
         "src/backend/explorer-content*",
         "rust/core/src/content.rs",
         "src/backend/explorer-source*",
+        "rust/core/src/library/imports.rs",
         "src/backend/explorer-stream*",
         "src/backend/thumbnail-warm*",
         "rust/core/src/thumbnail*",
@@ -304,6 +306,7 @@
       ],
       "tests": [
         "embedded-subtitles.test.ts",
+        "subtitle-files.test.ts",
         "video-external.test.ts"
       ]
     },
@@ -486,7 +489,7 @@
         "src/ui/game/gameAvailability*",
         "src/ui/game/useGameExtras*",
         "src/ui/game/playtime*",
-        "src/backend/game-extras*",
+        "rust/core/src/library/targets.rs",
         "rust/core/src/game_extras*",
         "rust/core/src/renpy*",
         "src/ui/game/game-actions.css",

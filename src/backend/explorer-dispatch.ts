@@ -1,59 +1,25 @@
 // Runs one explorer:request from the renderer against an Explorer instance. main.ts validates
 // the IPC sender and request shape first (ipc-requests.ts); this module routes each action.
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 
-import {
-  documentFile,
-  type ExplorerRequest,
-  type ExplorerResponse,
-  type FolderFacts,
-  gameActionTemplates,
-  type GameAvailability,
-  gameExtras,
-  newDetails,
-} from '../shared/explorer'
+import { type ExplorerRequest, type ExplorerResponse, type FolderFacts } from '../shared/explorer'
 import { httpUrl } from '../shared/fields'
 import { KEY_REJECTED, keySite } from '../shared/keys'
-import { isFolderKind } from '../shared/kind'
-import { projectImageCells } from '../shared/layouts'
-import { isGameFolder } from '../shared/media'
 import { mediaUrl } from '../shared/mediaUrl'
 import { fmt } from '../shared/message'
-import {
-  type Attribute,
-  DATA_DIR,
-  type FolderRecord,
-  localeProfileId,
-  validateDetails,
-} from '../shared/model'
 import { completionNotice } from '../shared/notifications'
-import { metadataSources } from '../shared/sources'
 import { parseSubtitles } from '../shared/subtitles'
 import { externalPlayerArgs } from '../shared/videoPlayer'
 
 import { epubIndex, openArchive } from './archive'
+import { coreOperation } from './core'
 import * as embeddedFns from './embedded-subtitles'
 import { type Explorer, SUBTITLE_EXTENSIONS } from './explorer'
 import * as streamFns from './explorer-stream'
-import {
-  dropAdded,
-  migrateMetaDir,
-  readFolder,
-  resolveMetaDir,
-  safePath,
-  saveFolder,
-} from './files'
-import { detectGame } from './game-detection'
-import {
-  bundledSuggestions,
-  engineSave,
-  localeProfiles,
-  steamAppId,
-  store,
-  storeUrl,
-} from './game-extras'
+import type { Launch } from './library'
 import { probeFile } from './media-files'
 import { readNovel } from './novel'
 import { metadata, SourceError } from './sources'
@@ -139,18 +105,19 @@ export async function dispatchRequest(
       await ex.desktop.launch(player, externalPlayerArgs(player, entry.file, req.time))
       return {}
     }
-    case 'subtitleTrack': {
-      // R-432: the name and language are kept as text with size caps; the record check rejects anything else.
-      const name = req.name?.trim().slice(0, 200)
-      const language = req.language?.trim().slice(0, 35)
-      return ex.after(
-        await ex.details(req.rowId, req.revision, (d) => {
-          if (name || language) {
-            d.subtitleTrack = { ...(name ? { name } : {}), ...(language ? { language } : {}) }
-          } else delete d.subtitleTrack
-        })
-      )
-    }
+    // R-646: changes of one folder's record are checked and written by rust/core/src/library/edits.rs.
+    case 'subtitleTrack':
+    case 'attributes':
+    case 'restoreAttribute':
+    case 'removeSource':
+    case 'boundary':
+    case 'banner':
+    case 'actionVisible':
+    case 'targetLocale':
+    case 'targetArgs':
+    case 'unbindTarget':
+    case 'cellImage':
+      return ex.after(await ex.library.edit(req.rowId, req.revision, req))
     case 'openExternal':
       if (!httpUrl(req.url) || !ex.desktop.external) throw new Error('網址無法開啟')
       await ex.desktop.external(req.url)
@@ -171,601 +138,87 @@ export async function dispatchRequest(
       return { notice: { level: 'success', message: '索引已依資料夾資訊重建' } }
     case 'content':
       return { content: await ex.content(req.rowId, req.limit, req.cursor, req.sort) }
-    case 'attributes':
-      await ex.attributes(req.rowId, req.revision, req.values, req.private)
-      return ex.after(await ex.library.refreshRecord(req.rowId))
-    case 'restoreAttribute': {
-      // R-538: restore a manually overridden website-imported field back to its recorded source value.
-      const { row, record } = await ex.record(req.rowId, req.revision)
-      const index = record.attributes.findIndex((a) => a.attributeId === req.attributeId)
-      const old = index >= 0 ? record.attributes[index] : undefined
-      if (
-        !old ||
-        old.source !== 'manual' ||
-        !old.sourceRecord ||
-        !Object.hasOwn(old.sourceRecord, 'originalValue')
-      ) {
-        throw new Error('沒有可恢復的來源值')
-      }
-      const { originalValue, ...sourceRecord } = old.sourceRecord
-      const restored: Attribute = {
-        ...old,
-        value: originalValue,
-        source: sourceRecord.url.length <= 100 ? sourceRecord.url : sourceRecord.provider,
-        sourceRecord,
-      }
-      ex.checkValue(restored, record)
-      record.attributes[index] = restored
-      await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
-      return ex.after(await ex.library.refreshRecord(req.rowId))
-    }
-    case 'removeSource': {
-      // R-339 / R-538: only a known website's own fields (its id prefix), and only values not changed by hand;
-      // strip sourceRecord from kept manual overrides so removed source snapshots do not linger.
-      if (!metadataSources.some((source) => source.id === req.provider)) {
-        throw new Error('來源不存在')
-      }
-      const { row, record } = await ex.record(req.rowId, req.revision)
-      const prefix = req.provider + '-'
-      let changed = false
-      const kept: Attribute[] = []
-      for (const a of record.attributes) {
-        if (!a.attributeId.startsWith(prefix)) {
-          kept.push(a)
-        } else if (a.source === 'manual') {
-          if (a.sourceRecord) {
-            const { sourceRecord: _, ...rest } = a
-            kept.push(rest)
-            changed = true
-          } else {
-            kept.push(a)
-          }
-        } else {
-          changed = true
-        }
-      }
-      if (!changed) return ex.after(ex.library.snapshot())
-      record.attributes = kept
-      await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
-      return ex.after(await ex.library.refreshRecord(req.rowId))
-    }
-    case 'batch': {
-      if (
-        !Array.isArray(req.rows) ||
-        !req.rows.length ||
-        req.rows.length > 1000 ||
-        !['replace', 'add', 'remove'].includes(req.mode) ||
-        new Set(req.rows.map((r) => r.rowId)).size !== req.rows.length
-      ) {
-        throw new Error('批次範圍不合法')
-      }
-      const failed: string[] = []
-      let saved = 0
-      for (const item of req.rows) {
-        try {
-          const { row, record } = await ex.record(item.rowId, item.revision)
-          const p = ex.library
-            .snapshot()
-            .projects.find((p) => p.projectId === row.projectId)!.project!
-          const field = p.fieldBindings.find((f) => f.attributeId === req.attributeId)
-          if (!field) throw new Error('專案未配置欄位')
-          let value = req.value
-          if (field.type === 'tags' && req.mode !== 'replace') {
-            if (!Array.isArray(req.value)) throw new Error('標籤應為清單')
-            const old =
-              record.attributes.find((a) => a.attributeId === field.attributeId)?.value ?? []
-            if (!Array.isArray(old)) throw new Error('格式衝突')
-            value =
-              req.mode === 'add'
-                ? [...new Set([...old, ...req.value])]
-                : old.filter((v) => !(req.value as unknown[]).includes(v))
-          } else if (req.mode !== 'replace') throw new Error('只有標籤支援新增／移除')
-          await ex.attributes(
-            item.rowId,
-            item.revision,
-            [
-              {
-                attributeId: field.attributeId,
-                key: field.alias,
-                type: field.type,
-                value,
-                source: 'manual',
-              },
-            ],
-            false
-          )
-          saved++
-        } catch (e) {
-          failed.push(`${item.rowId}: ${String(e)}`)
-        }
-      }
-      for (const item of req.rows) await ex.library.refreshRecord(item.rowId).catch(() => {})
+    case 'batch':
+    case 'folderKinds': {
+      // Each folder keeps its own record: one that cannot be written is reported and the rest still change.
+      const { saved, failed } = await ex.library.editMany(req)
+      const failures = failed.map(([rowId, why]) => `${rowId}: Error: ${why}`)
+      const more = failures.length ? fmt('\n失敗（已成功項目保留）：\n') + failures.join('\n') : ''
       const snapshot = ex.library.snapshot()
       ex.keepIndexed()
       return {
         snapshot,
         notice: completionNotice(
           saved,
-          failed.length,
-          fmt(
-            '批次保存 {0} 筆{1}',
-            saved,
-            failed.length ? fmt('\n失敗（已成功項目保留）：\n') + failed.join('\n') : ''
-          )
+          failures.length,
+          req.action === 'batch'
+            ? fmt('批次保存 {0} 筆{1}', saved, more)
+            : fmt('已指定 {0} 個資料夾的類型{1}', saved, more)
         ),
       }
     }
-    case 'reading': {
-      // R-648: like the other reading places, saved onto the record as it is now. Leaving the reader twice in quick
-      // succession sends the second place before the window knows the revision the first one made.
-      const row = await ex.library.checkedRow(req.rowId, true)
-      const current = await readFolder(row.path)
-      return ex.after(
-        await ex.details(req.rowId, current.revision, (d) => {
-          d.reading = req.prefs
-        })
-      )
-    }
-    case 'folderKind': {
-      if (req.kind !== null && !isFolderKind(req.kind)) throw new Error('資料夾類型不合法')
-      // R-380: a folder made a game by hand is a game main folder too, so this one choice brings up the game page
-      // (it shows only for a main folder). It writes what "mark as game main folder" writes and keeps what
-      // detection found. Another type afterwards leaves the mark: "this is not a game folder" removes it. The
-      // batch request below only sets the type, so a wide selection cannot turn a whole shelf into main folders.
-      const detected =
-        req.kind === 'game' ? (await ex.library.checkedRow(req.rowId)).boundary : undefined
-      let marked = false
-      const snapshot = await ex.details(req.rowId, req.revision, (d) => {
-        if (req.kind === null) delete d.kind
-        else d.kind = req.kind
-        if (req.kind === 'game' && d.boundary?.state !== 'root') {
-          d.boundary = {
-            state: 'root',
-            engines: d.boundary?.engines ?? detected?.engines ?? [],
-            evidence: d.boundary?.evidence ?? detected?.evidence ?? ['使用者指定'],
-          }
-          marked = true
-        }
-        // R-457: a tool chosen as a game becomes a game (still the same protected ROOT).
-        if (req.kind === 'game' && d.boundary?.role === 'tool') delete d.boundary.role
-      })
+    case 'reading':
+      return ex.after(await ex.library.editNow(req.rowId, req))
+    case 'folderKind':
       return {
-        // A new main folder changes what the scan shows of it and inside it, as after the boundary request.
-        ...ex.after(marked ? await ex.library.scan() : snapshot),
+        ...ex.after(await ex.library.edit(req.rowId, req.revision, req)),
         notice: { level: 'success' as const, message: '已更新資料夾類型' },
       }
-    }
-    case 'folderKinds': {
-      if (req.kind !== null && !isFolderKind(req.kind)) throw new Error('資料夾類型不合法')
-      if (
-        !Array.isArray(req.rows) ||
-        !req.rows.length ||
-        req.rows.length > 1000 ||
-        new Set(req.rows.map((r) => r.rowId)).size !== req.rows.length
-      ) {
-        throw new Error('批次範圍不合法')
-      }
-      // Each folder keeps its own record: one that cannot be written is reported and the rest still change.
-      const failed: string[] = []
-      let saved = 0
-      for (const item of req.rows) {
-        try {
-          await ex.details(item.rowId, item.revision, (d) => {
-            if (req.kind === null) delete d.kind
-            else d.kind = req.kind
-          })
-          saved++
-        } catch (e) {
-          failed.push(`${item.rowId}: ${String(e)}`)
-        }
-      }
-      const snapshot = ex.library.snapshot()
-      ex.keepIndexed()
-      return {
-        snapshot,
-        notice: completionNotice(
-          saved,
-          failed.length,
-          fmt(
-            '已指定 {0} 個資料夾的類型{1}',
-            saved,
-            failed.length ? fmt('\n失敗（已成功項目保留）：\n') + failed.join('\n') : ''
-          )
-        ),
-      }
-    }
     case 'playback': {
       const f = await ex.file(req.rowId, req.fileId)
       if (!f.mime.startsWith('video/')) throw new Error('不是影片')
-      return ex.after(
-        await ex.details(req.rowId, req.revision, (d) => {
-          d.playback ??= {}
-          const p = d.playback[req.fileId] ?? { time: 0 }
-          p.time = req.time
-          if (req.subtitle !== undefined) p.subtitle = req.subtitle
-          if (req.settings) {
-            p.settings ??= {}
-            if (!req.subtitle) throw new Error('字幕來源未指定')
-            p.settings[req.subtitle] = req.settings
-          }
-          d.playback[req.fileId] = p
-        })
-      )
+      return ex.after(await ex.library.edit(req.rowId, req.revision, req))
     }
-    case 'boundary': {
-      if (
-        !['root', 'candidate', 'not-game'].includes(req.state) ||
-        (req.tool !== undefined && typeof req.tool !== 'boolean')
-      ) {
-        throw new Error('遊戲保護設定不正確')
+    // R-646: game buttons, their targets and the game page's own buttons are checked by rust/core/src/library/targets.rs.
+    // It names each dialog to show before it can go on, and what to open or start; that is done here.
+    case 'bindTarget':
+    case 'chooseSaveFolder': {
+      if (req.action === 'chooseSaveFolder' && req.clear) {
+        return ex.after(await ex.library.edit(req.rowId, req.revision, req))
       }
-      const detected = (await ex.library.checkedRow(req.rowId)).boundary
-      await ex.details(req.rowId, req.revision, (d) => {
-        d.boundary = {
-          state: req.state,
-          engines: d.boundary?.engines ?? detected?.engines ?? [],
-          evidence: d.boundary?.evidence ?? detected?.evidence ?? ['使用者指定'],
-          // R-457: only a ROOT can be a tool; confirming it as a game or not-game drops the role.
-          ...(req.state === 'root' && req.tool ? { role: 'tool' as const } : {}),
-        }
-      })
-      break
-    }
-    case 'banner':
-      return ex.after(
-        await ex.details(req.rowId, req.revision, (d, r) => {
-          if (!r.assets.some((a) => a.assetId === req.assetId)) {
-            throw new Error('圖片不屬於此資料夾')
-          }
-          d.bannerAssetId = req.assetId
-        })
-      )
-    case 'actionVisible': {
-      const row = await ex.library.checkedRow(req.rowId)
-      const project = ex.library
-        .snapshot()
-        .projects.find((p) => p.projectId === row.projectId)?.project
-      if (typeof req.visible !== 'boolean') throw new Error('任務版型不存在')
-      // R-315: the game page's own buttons are opt-in, kept as the list of extras shown.
-      const extra = gameExtras.find((name) => 'extra-' + name === req.templateId)
-      if (extra) {
-        return ex.after(
-          await ex.details(req.rowId, req.revision, (d) => {
-            const shown = new Set(d.shownExtras)
-            if (req.visible) shown.add(extra)
-            else shown.delete(extra)
-            if (shown.size) d.shownExtras = gameExtras.filter((name) => shown.has(name))
-            else delete d.shownExtras
-          })
-        )
+      const chosen: string[] = []
+      for (;;) {
+        const next = await ex.library.pick(req.rowId, req.revision, req, chosen)
+        if (!next) break
+        const file = await ex.desktop.choose(next.choose, next.at)
+        if (!file) return { cancelled: true }
+        chosen.push(file)
       }
-      if (!project || !gameActionTemplates(project).some((t) => t.id === req.templateId)) {
-        throw new Error('任務版型不存在')
-      }
-      return ex.after(
-        await ex.details(req.rowId, req.revision, (d) => {
-          const hidden = new Set(d.hiddenActions)
-          if (req.visible) hidden.delete(req.templateId)
-          else hidden.add(req.templateId)
-          if (hidden.size) d.hiddenActions = [...hidden]
-          else delete d.hiddenActions
-        })
-      )
-    }
-    case 'bindTarget': {
-      const { row, record } = await ex.record(req.rowId, req.revision)
-      const project = ex.library
-        .snapshot()
-        .projects.find((p) => p.projectId === row.projectId)?.project
-      const template = project && gameActionTemplates(project).find((t) => t.id === req.templateId)
-      if (!template) throw new Error('任務版型不存在')
-      if (
-        !Array.isArray(req.args) ||
-        req.args.length > 100 ||
-        !req.args.every(
-          (arg) => typeof arg === 'string' && arg.length <= 10000 && !arg.includes('\0')
-        ) ||
-        (['url', 'folder', 'shortcut', 'file'].includes(template.kind) && req.args.length) ||
-        (req.localeEmulator !== undefined && typeof req.localeEmulator !== 'boolean')
-      ) {
-        throw new Error('參數不合法')
-      }
-      let target: NonNullable<NonNullable<FolderRecord['details']>['targets']>[string]
-      if (template.kind === 'url') {
-        if (!httpUrl(req.url)) throw new Error('網址無法開啟')
-        target = { kind: 'url', path: req.url!, relative: false, args: [] }
-      } else if (template.kind === 'shortcut') {
-        // Picked from the folder's own list, never through a file dialog that may resolve the shortcut to its target.
-        const name = req.shortcut
-        if (
-          typeof name !== 'string' ||
-          !/^[^\\/]+\.(lnk|url)$/i.test(name) ||
-          name.includes('\0')
-        ) {
-          throw new Error('請選擇資料夾內的捷徑（.lnk／.url）')
-        }
-        await ex.targetPath(row.path, path.join(row.path, name), 'file')
-        target = { kind: 'shortcut', path: name, relative: true, args: [] }
-      } else {
-        const chosen = await ex.desktop.choose(
-          template.kind === 'file-app' ? 'exe' : template.kind === 'exe' ? 'game' : template.kind,
-          row.path
-        )
-        if (!chosen) return { cancelled: true }
-        const selected = await ex.targetPath(
-          row.path,
-          chosen,
-          template.kind === 'folder'
-            ? 'folder'
-            : template.kind === 'file'
-              ? 'file'
-              : template.kind === 'exe'
-                ? 'game'
-                : 'exe'
-        )
-        // A bundled document is opened from inside the game folder only (R-306).
-        if (template.kind === 'file' && (!selected.relative || !documentFile(selected.path))) {
-          throw new Error('請選擇遊戲資料夾內的說明文件（PDF、HTML、TXT、MD、RTF）')
-        }
-        if (template.kind === 'file-app') {
-          const file = await ex.desktop.choose('file', row.path)
-          if (!file) return { cancelled: true }
-          target = {
-            kind: template.kind,
-            ...(await ex.targetPath(row.path, file, 'file')),
-            args: req.args,
-            application: selected,
-          }
-        } else {
-          const existing =
-            record.details?.targets && Object.hasOwn(record.details.targets, template.id)
-              ? record.details.targets[template.id]
-              : undefined
-          const locale =
-            template.kind === 'exe'
-              ? req.localeEmulator !== undefined
-                ? req.localeEmulator
-                  ? true
-                  : undefined
-                : existing?.kind === 'exe'
-                  ? existing.localeEmulator
-                  : undefined
-              : undefined
-          target = {
-            kind: template.kind,
-            ...selected,
-            args: template.kind === 'file' ? [] : req.args,
-            ...(locale ? { localeEmulator: locale } : {}),
-          }
-        }
-      }
-      record.details ??= newDetails()
-      record.details.targets ??= {}
-      record.details.targets[template.id] = target
-      validateDetails(record.details)
-      await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
-      break
+      return ex.after(ex.library.snapshot())
     }
     case 'runTarget': {
-      const row = await ex.library.checkedRow(req.rowId)
-      const record = await readFolder(row.path)
-      const p = ex.library.snapshot().projects.find((p) => p.projectId === row.projectId)!.project!
-      const template = gameActionTemplates(p).find((t) => t.id === req.templateId)
-      const target = record.details?.targets?.[req.templateId]
-      if (!template || !target || template.kind !== target.kind) {
-        throw new Error('任務還沒設定；請重新指定')
-      }
-      if (target.kind === 'url') {
-        if (!httpUrl(target.path) || !ex.desktop.external) throw new Error('網址無法開啟')
-        await ex.desktop.external(target.path)
-      } else if (target.kind === 'shortcut') {
-        if (!/\.(lnk|url)$/i.test(target.path)) throw new Error('捷徑類型不符')
-        await ex.desktop.open(await ex.resolvedTarget(row.path, target, 'file'))
-      } else {
-        const file = await ex.resolvedTarget(
-          row.path,
-          target,
-          target.kind === 'folder' ? 'folder' : target.kind === 'exe' ? 'game' : 'file'
-        )
-        if (target.kind === 'file' && !documentFile(file)) throw new Error('目標類型不符')
-        if (target.kind === 'folder' || target.kind === 'file') await ex.desktop.open(file)
-        // The extension is read from the real file, the same one the type check looked at.
-        else if (target.kind === 'exe' && /\.swf$/i.test(await fs.realpath(file))) {
-          // R-320: an .swf game opens in the Flash player chosen in the app settings (never run by M:orph).
-          const player = ex.desktop.flashPlayer?.()
-          if (!player) throw new Error('尚未設定 Flash 播放器；請到應用程式設定指定')
-          const folderId = record.folderId
-          await ex.desktop.launch(player, [file, ...target.args], (started, ended) =>
-            ex.desktop.played?.(folderId, started, ended)
-          )
-        } else if (target.kind === 'exe' && target.localeEmulator) {
-          // R-309: LEProc.exe starts the game in the chosen locale and exits at once, so this session is not
-          // timed. R-319: a profile GUID runs with that profile, otherwise LE's default (Japanese).
-          const runner = ex.desktop.localeEmulator?.()
-          if (!runner) {
-            throw new Error('尚未設定 Locale Emulator（LEProc.exe）；請到應用程式設定指定')
-          }
-          const profile = localeProfileId(target.localeEmulator)
-            ? ['-runas', target.localeEmulator]
-            : ['-run']
-          await ex.desktop.launch(runner, [...profile, file, ...target.args])
-        } else if (target.kind === 'exe') {
-          const folderId = record.folderId
-          await ex.desktop.launch(file, target.args, (started, ended) =>
-            ex.desktop.played?.(folderId, started, ended)
-          )
-        } else {
-          if (!target.application) throw new Error('還沒選應用程式')
-          const application = await ex.resolvedTarget(row.path, target.application, 'exe')
-          await ex.desktop.launch(application, [...target.args, file])
-        }
-      }
+      const plan = await ex.library.launch(req.rowId, req.templateId, {
+        flashPlayer: ex.desktop.flashPlayer?.(),
+        localeEmulator: ex.desktop.localeEmulator?.(),
+      })
+      await carryOut(ex, plan)
       return { notice: { level: 'success', message: '已開啟指定目標' } }
     }
     case 'gameExtras': {
-      const row = await ex.library.checkedRow(req.rowId)
-      const record = await readFolder(row.path).catch(() => undefined)
-      const engines =
-        row.boundary?.engines ?? (await detectGame(row.path).catch(() => undefined))?.engines ?? []
-      const id = await steamAppId(row.path, record)
-      const user = record?.details?.saveFolder
-      const guess = user ? undefined : await engineSave(row.path, engines)
-      const bound = new Set(
-        Object.values(record?.details?.targets ?? {})
-          .filter((t) => t.relative)
-          .map((t) => t.path.toLowerCase())
-      )
-      return {
-        extras: {
-          ...(id ? { steamAppId: id } : {}),
+      const extras = await ex.library.extras(
+        req.rowId,
+        {
           steamReady: !!ex.desktop.protocolReady?.('steam'),
-          ...(store(record)
-            ? { storeUrl: store(record)!.url, storeSite: store(record)!.site }
-            : {}),
-          save: user
-            ? 'user'
-            : guess?.state === 'found'
-              ? 'engine'
-              : guess?.state === 'pending'
-                ? 'pending'
-                : 'none',
-          ...(guess && guess.state !== 'unknown' ? { saveEngine: engines.join('／') } : {}),
-          suggestions: (await bundledSuggestions(row.path)).filter(
-            (item) => !bound.has(item.name.toLowerCase())
-          ),
-          localeEmulator: !!ex.desktop.localeEmulator?.(),
-          localeProfiles: await localeProfiles(ex.desktop.localeEmulator?.()),
+          localeEmulator: ex.desktop.localeEmulator?.(),
           flashPlayer: !!ex.desktop.flashPlayer?.(),
         },
-      }
+        os.homedir()
+      )
+      return { extras }
     }
-    // R-409: whether the extra buttons of several games can be used, for the cards on screen. Read-only and light:
-    // no tools, profiles or engine detection beyond what the scan found; a folder that cannot be read is left out.
+    // R-409: whether the extra buttons of several games can be used, for the cards on screen.
     case 'gameAvailability': {
       const steamReady = !!ex.desktop.protocolReady?.('steam')
-      const out: Record<string, GameAvailability> = {}
-      for (const rowId of [...new Set(req.rowIds)]) {
-        const row = await ex.library.checkedRow(rowId).catch(() => undefined)
-        if (!row || !isGameFolder(row)) continue
-        const record = await readFolder(row.path).catch(() => undefined)
-        const id = await steamAppId(row.path, record)
-        const saved = record?.details?.saveFolder
-          ? undefined
-          : await engineSave(row.path, row.boundary?.engines ?? []).catch(() => undefined)
-        out[rowId] = {
-          steam: !id
-            ? { ok: false, reason: '沒有 Steam App ID' }
-            : steamReady
-              ? { ok: true }
-              : { ok: false, reason: '這台電腦沒有安裝 Steam' },
-          store: store(record)
-            ? { ok: true, site: store(record)!.site }
-            : { ok: false, reason: '沒有商店網址' },
-          save:
-            record?.details?.saveFolder || saved?.state === 'found'
-              ? { ok: true }
-              : saved?.state === 'pending'
-                ? { ok: false, reason: '還沒有存檔' }
-                : { ok: false, reason: '找不到存檔資料夾' },
-        }
-      }
-      return { availability: out }
+      return { availability: await ex.library.availability(req.rowIds, steamReady, os.homedir()) }
     }
     case 'runExtra': {
-      const row = await ex.library.checkedRow(req.rowId)
-      const record = await readFolder(row.path)
-      if (req.extra === 'steam') {
-        const id = await steamAppId(row.path, record)
-        if (!id) throw new Error('找不到這個遊戲的 Steam App ID')
-        if (!ex.desktop.protocolReady?.('steam') || !ex.desktop.external) {
-          throw new Error('這台電腦沒有安裝 Steam，無法用 Steam 啟動')
-        }
-        await ex.desktop.external('steam://run/' + id)
-        return {}
-      }
-      if (req.extra === 'store') {
-        const url = storeUrl(record)
-        if (!url || !ex.desktop.external) throw new Error('這個資料夾沒有商店網址')
-        await ex.desktop.external(url)
-        return {}
-      }
-      const user = record.details?.saveFolder
-      const guess = user
-        ? undefined
-        : await engineSave(
-            row.path,
-            row.boundary?.engines ??
-              (await detectGame(row.path).catch(() => undefined))?.engines ??
-              []
-          )
-      if (guess?.state === 'pending') {
-        throw new Error('還沒有存檔；遊戲存檔之後才會出現這個資料夾')
-      }
-      const folder = user
-        ? await ex.resolvedTarget(row.path, user, 'folder')
-        : guess?.state === 'found'
-          ? guess.folder
-          : undefined
-      if (!folder) throw new Error('找不到存檔資料夾；可以在遊戲操作裡自己指定')
-      await ex.desktop.open(folder)
+      if (req.extra === 'store' && !ex.desktop.external) throw new Error('這個資料夾沒有商店網址')
+      const steamReady = !!ex.desktop.protocolReady?.('steam') && !!ex.desktop.external
+      await carryOut(ex, await ex.library.extra(req.rowId, req.extra, steamReady, os.homedir()))
       return {}
     }
-    case 'chooseSaveFolder': {
-      if (req.clear) {
-        return ex.after(
-          await ex.details(req.rowId, req.revision, (d) => {
-            delete d.saveFolder
-          })
-        )
-      }
-      const row = await ex.library.checkedRow(req.rowId, true)
-      const chosen = await ex.desktop.choose('folder', row.path)
-      if (!chosen) return { cancelled: true }
-      const picked = await ex.targetPath(row.path, chosen, 'folder')
-      return ex.after(
-        await ex.details(req.rowId, req.revision, (d) => {
-          d.saveFolder = picked
-        })
-      )
-    }
-    case 'addSuggestion': {
-      const { row, record } = await ex.record(req.rowId, req.revision)
-      const suggestion = (await bundledSuggestions(row.path)).find((item) => item.name === req.name)
-      if (!suggestion) throw new Error('這個檔案不在建議清單裡')
-      const kind = suggestion.role === 'config' ? 'exe' : 'file'
-      const target = await ex.targetPath(
-        row.path,
-        path.join(row.path, suggestion.name),
-        kind === 'exe' ? 'exe' : 'file'
-      )
-      if (!target.relative) throw new Error('目標路徑不合法')
-      const link = ex.library.snapshot().projects.find((p) => p.projectId === row.projectId)
-      const project = link?.project
-      if (!project) throw new Error('專案尚未連結')
-      // Reuse a button of the same kind and name that this game has not used yet; otherwise add one.
-      const base = suggestion.role === 'config' ? '設定程式' : '說明書'
-      const templates = gameActionTemplates(project)
-      let template = templates.find(
-        (t) =>
-          t.kind === kind &&
-          (t.label === base || t.label.startsWith(base + ' ')) &&
-          !record.details?.targets?.[t.id]
-      )
-      if (!template) {
-        if (templates.length >= 30) throw new Error('遊戲操作按鈕已達上限（30 個）')
-        const used = new Set(templates.map((t) => t.label))
-        let label = base
-        for (let n = 2; used.has(label); n++) label = base + ' ' + n
-        template = { id: randomUUID(), label, kind, color: '#868e96' }
-        await ex.library.saveProject({ ...project, actionTemplates: [...templates, template] })
-      }
-      record.details ??= newDetails()
-      record.details.targets ??= {}
-      record.details.targets[template.id] = { kind, ...target, args: [] }
-      validateDetails(record.details)
-      await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
-      return ex.after(await ex.library.refreshRecord(req.rowId))
-    }
+    case 'addSuggestion':
+      return ex.after(await ex.library.addSuggestion(req.rowId, req.revision, req.name))
     case 'keyStatus':
       return { keys: (await ex.desktop.keyStore?.status()) ?? {} }
     case 'setKey': {
@@ -838,173 +291,21 @@ export async function dispatchRequest(
       }
       return { novel }
     }
-    case 'novelProgress': {
-      const file = await ex.file(req.rowId, req.fileId)
-      const row = await ex.library.checkedRow(req.rowId, true)
-      const current = await readFolder(row.path)
-      return ex.after(
-        await ex.details(req.rowId, current.revision, (d) => {
-          // Only the known fields are kept; anything else the window sent is dropped.
-          const p = req.progress
-          d.novels = {
-            ...d.novels,
-            [path.basename(file.file)]: {
-              chapter: p.chapter,
-              position: p.position,
-              percent: p.percent,
-              updated: p.updated,
-              ...(Array.isArray(p.bookmarks)
-                ? {
-                    bookmarks: p.bookmarks.map((b) => ({
-                      chapter: b?.chapter,
-                      position: b?.position,
-                      label: b?.label,
-                    })),
-                  }
-                : {}),
-            },
-          }
-        })
-      )
-    }
+    case 'novelProgress':
     case 'volumeProgress': {
+      // Saved onto the record as it is now, like the other reading places (R-648).
       const file = await ex.file(req.rowId, req.fileId)
-      const row = await ex.library.checkedRow(req.rowId, true)
-      const current = await readFolder(row.path)
-      if (!/\.(cbz|cbr|cb7|zip)$/i.test(file.file)) throw new Error('不是漫畫壓縮檔')
-      if (!Number.isInteger(req.page) || !Number.isInteger(req.total) || req.total < 1) {
-        throw new Error('閱讀頁碼不合法')
-      }
-      const page = Math.min(Math.max(req.page, 0), req.total - 1)
-      return ex.after(
-        await ex.details(req.rowId, current.revision, (d) => {
-          d.volumes = {
-            ...d.volumes,
-            [path.basename(file.file)]: {
-              page,
-              total: req.total,
-              updated: new Date().toISOString(),
-            },
-          }
-          // The settings are the folder's, shared by every archive in it; the page is this archive's own.
-          if (req.prefs) {
-            const { page: _page, mode: _mode, ...settings } = req.prefs
-            d.reading = {
-              ...settings,
-              ...(d.reading?.page !== undefined ? { page: d.reading.page } : {}),
-              ...(d.reading?.mode !== undefined ? { mode: d.reading.mode } : {}),
-            }
-          }
-        })
-      )
+      return ex.after(await ex.library.editNow(req.rowId, req, path.basename(file.file)))
     }
-    case 'targetLocale':
-      return ex.after(
-        await ex.details(req.rowId, req.revision, (d) => {
-          const target = d.targets?.[req.templateId]
-          if (target?.kind !== 'exe') throw new Error('只有 EXE 操作可以用日文語系啟動')
-          if (req.value === true) target.localeEmulator = true
-          else if (localeProfileId(req.value)) target.localeEmulator = req.value
-          else delete target.localeEmulator
-        })
-      )
-    case 'targetArgs': {
-      if (
-        !Array.isArray(req.args) ||
-        req.args.length > 100 ||
-        !req.args.every(
-          (arg) => typeof arg === 'string' && arg.length <= 10000 && !arg.includes('\0')
-        )
-      ) {
-        throw new Error('參數不合法')
-      }
-      return ex.after(
-        await ex.details(req.rowId, req.revision, (d) => {
-          const target =
-            d.targets && Object.hasOwn(d.targets, req.templateId)
-              ? d.targets[req.templateId]
-              : undefined
-          if (!target || !['exe', 'file-app'].includes(target.kind)) {
-            throw new Error('只有程式操作可以設定啟動參數')
-          }
-          target.args = req.args
-        })
-      )
-    }
-    case 'unbindTarget':
-      return ex.after(
-        await ex.details(req.rowId, req.revision, (d) => {
-          if (d.targets && Object.hasOwn(d.targets, req.templateId)) {
-            delete d.targets[req.templateId]
-            if (!Object.keys(d.targets).length) delete d.targets
-          }
-          if (d.hiddenActions) {
-            d.hiddenActions = d.hiddenActions.filter((id) => id !== req.templateId)
-            if (!d.hiddenActions.length) delete d.hiddenActions
-          }
-        })
-      )
-    case 'chooseLocaleEmulator': {
-      if (!ex.desktop.setLocaleEmulator) throw new Error('無法設定 Locale Emulator')
-      if (req.clear) {
-        await ex.desktop.setLocaleEmulator(undefined)
-        return {}
-      }
-      const chosen = await ex.desktop.choose('exe')
-      if (!chosen) return { cancelled: true }
-      if (!/^leproc\.exe$/i.test(path.basename(chosen))) {
-        throw new Error('請選擇 Locale Emulator 的 LEProc.exe')
-      }
-      const file = await fs.realpath(chosen)
-      if (!/^leproc\.exe$/i.test(path.basename(file)) || !(await fs.stat(file)).isFile()) {
-        throw new Error('請選擇 Locale Emulator 的 LEProc.exe')
-      }
-      await ex.desktop.setLocaleEmulator(file)
-      return { localeEmulator: file }
-    }
-    case 'chooseFlashPlayer': {
-      // R-320: picked in a main-process dialog; any .exe (Flash Player projector, Ruffle desktop).
-      if (!ex.desktop.setFlashPlayer) throw new Error('無法設定 Flash 播放器')
-      if (req.clear) {
-        await ex.desktop.setFlashPlayer(undefined)
-        return {}
-      }
-      const chosen = await ex.desktop.choose('exe')
-      if (!chosen) return { cancelled: true }
-      const file = await fs.realpath(chosen)
-      if (!/\.exe$/i.test(file) || !(await fs.stat(file)).isFile()) {
-        throw new Error('請選擇播放 Flash 的程式（.exe）')
-      }
-      await ex.desktop.setFlashPlayer(file)
-      return { flashPlayer: file }
-    }
-    case 'chooseVideoPlayer': {
-      // R-431: picked in a main-process dialog; any existing absolute .exe (PotPlayer, mpv, VLC…).
-      if (!ex.desktop.setVideoPlayer) throw new Error('無法設定外部影片播放器')
-      if (req.clear) {
-        await ex.desktop.setVideoPlayer(undefined)
-        return {}
-      }
-      const chosen = await ex.desktop.choose('exe')
-      if (!chosen) return { cancelled: true }
-      if (!path.isAbsolute(chosen)) throw new Error('請選擇播放影片的程式（.exe）')
-      const file = await fs.realpath(chosen)
-      if (!/\.exe$/i.test(file) || !(await fs.stat(file)).isFile()) {
-        throw new Error('請選擇播放影片的程式（.exe）')
-      }
-      await ex.desktop.setVideoPlayer(file)
-      return { videoPlayer: file }
-    }
-    case 'listShortcuts': {
-      const row = await ex.library.checkedRow(req.rowId)
-      const entries = await fs.readdir(row.path, { withFileTypes: true })
-      return {
-        shortcuts: entries
-          .filter((e) => e.isFile() && /\.(lnk|url)$/i.test(e.name))
-          .map((e) => e.name)
-          .sort((a, b) => a.localeCompare(b, 'zh-Hant', { numeric: true })),
-      }
-    }
+    // R-309, R-320, R-431: the programs of the app settings, picked in a dialog and checked by Rust.
+    case 'chooseLocaleEmulator':
+      return chooseProgram(ex, 'localeEmulator', req.clear)
+    case 'chooseFlashPlayer':
+      return chooseProgram(ex, 'flashPlayer', req.clear)
+    case 'chooseVideoPlayer':
+      return chooseProgram(ex, 'videoPlayer', req.clear)
+    case 'listShortcuts':
+      return { shortcuts: await ex.library.shortcuts(req.rowId) }
     case 'chooseSubtitle': {
       return ex.chooseSubtitle(req.rowId)
     }
@@ -1035,27 +336,13 @@ export async function dispatchRequest(
       const text = new TextDecoder(req.encoding ?? 'utf-8', { fatal: true }).decode(bytes)
       parseSubtitles(text)
       if (req.import && !portable) {
-        const row = await ex.library.checkedRow(req.rowId, true)
-        const r = await readFolder(row.path)
-        await migrateMetaDir(row.path, ex.library.hide)
-        const id = randomUUID()
-        const relativePath = `subtitles/${id}${path.extname(file).toLowerCase()}`
-        const target = path.join(row.path, DATA_DIR, relativePath)
-        await safePath(row.path, target)
-        await fs.mkdir(path.dirname(target), { recursive: true })
-        await fs.writeFile(target, bytes, { flag: 'wx' })
-        r.details ??= newDetails()
-        r.details.subtitles ??= []
-        r.details.subtitles.push({ id, name: path.basename(file), relativePath })
-        try {
-          await saveFolder(row.path, r, r.revision, { hide: ex.library.hide })
-        } catch (e) {
-          await dropAdded([target], e)
-          throw e
-        }
+        // R-646: Rust copies it into the folder's data and lists it in the record.
+        token = await ex.library.importSubtitle(
+          req.rowId,
+          file,
+          createHash('sha256').update(bytes).digest('hex')
+        )
         portable = true
-        token = id
-        await ex.library.scan()
         await ex.content(req.rowId)
       }
       return {
@@ -1063,59 +350,13 @@ export async function dispatchRequest(
         snapshot: ex.library.snapshot(),
       }
     }
-    case 'cellImage': {
-      const { row, record } = await ex.record(req.rowId, req.revision)
-      const project = ex.library
-        .snapshot()
-        .projects.find((p) => p.projectId === row.projectId)!.project!
-      const cell = projectImageCells(project).find((c) => c.cellId === req.cellId)
-      if (
-        !cell ||
-        (req.assetId !== null && !record.assets.some((a) => a.assetId === req.assetId))
-      ) {
-        throw new Error('圖片組件或圖片不存在')
-      }
-      record.details ??= newDetails()
-      record.details.cellImages ??= {}
-      if (req.assetId === null) delete record.details.cellImages[cell.attributeId ?? cell.cellId]
-      else record.details.cellImages[cell.attributeId ?? cell.cellId] = req.assetId
-      await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
-      break
-    }
-    case 'deleteImage': {
-      // One record write drops the asset and every reference to it; the file goes only after that write succeeds.
-      const { row, record } = await ex.record(req.rowId, req.revision)
-      const asset = record.assets.find((a) => a.assetId === req.assetId)
-      if (typeof req.assetId !== 'string' || !asset) throw new Error('圖片不存在')
-      const beforeMeta = await resolveMetaDir(row.path)
-      await safePath(row.path, path.join(beforeMeta, asset.relativePath))
-      record.assets = record.assets.filter((a) => a.assetId !== req.assetId)
-      const cellImages = record.details?.cellImages
-      if (cellImages) {
-        for (const [key, id] of Object.entries(cellImages)) {
-          if (id === req.assetId) delete cellImages[key]
-        }
-      }
-      if (record.details?.bannerAssetId === req.assetId) delete record.details.bannerAssetId
-      if (record.details) validateDetails(record.details)
-      await saveFolder(row.path, record, req.revision, { hide: ex.library.hide })
-      const file = path.join(row.path, DATA_DIR, asset.relativePath)
-      // Only a regular file inside this folder's own assets directory that no other entry shares.
-      if (!record.assets.some((a) => a.relativePath === asset.relativePath)) {
-        try {
-          await safePath(row.path, file)
-          if ((await fs.lstat(file)).isFile()) await fs.unlink(file)
-        } catch {
-          // The record is already consistent; a leftover or missing file is harmless.
-        }
-      }
-      break
-    }
+    case 'deleteImage':
+      // One record write drops the picture and every reference to it; the file goes only after that (R-646: in Rust).
+      return ex.after(await ex.library.deleteImage(req.rowId, req.revision, req.assetId))
     case 'imageUrlPreview':
       return { imagePreview: await ex.imageUrlPreview(req.url) }
     case 'imageUrlApply':
-      await ex.applyImageUrl(req)
-      break
+      return ex.after(await ex.applyImageUrl(req))
     case 'metadataPreview':
       return {
         preview: await ex.metadataPreview(req.source, req.provider, {
@@ -1124,10 +365,51 @@ export async function dispatchRequest(
         }),
       }
     case 'metadataApply':
-      await ex.applyMetadata(req)
-      break
+      return ex.after(await ex.applyMetadata(req))
     default:
       throw new Error('不支援的操作')
   }
   return ex.after(await ex.library.scan())
+}
+
+// Opens or starts what Rust worked out for a game button (R-646); a program started for a game counts its play time.
+async function carryOut(ex: Explorer, plan: Launch) {
+  if ('external' in plan) {
+    if (!ex.desktop.external) throw new Error('網址無法開啟')
+    await ex.desktop.external(plan.external)
+  } else if ('open' in plan) {
+    await ex.desktop.open(plan.open)
+  } else {
+    const played = plan.played
+    await ex.desktop.launch(
+      plan.launch,
+      plan.args,
+      played ? (started, ended) => ex.desktop.played?.(played, started, ended) : undefined
+    )
+  }
+}
+
+const programs = {
+  localeEmulator: { cannot: '無法設定 Locale Emulator', set: 'setLocaleEmulator' },
+  flashPlayer: { cannot: '無法設定 Flash 播放器', set: 'setFlashPlayer' },
+  videoPlayer: { cannot: '無法設定外部影片播放器', set: 'setVideoPlayer' },
+} as const
+
+// A program of the app settings, picked in a dialog and checked by Rust (rust/core/src/library/targets.rs); `clear` forgets it.
+async function chooseProgram(
+  ex: Explorer,
+  kind: keyof typeof programs,
+  clear: boolean | undefined
+): Promise<ExplorerResponse> {
+  const { cannot, set } = programs[kind]
+  if (!ex.desktop[set]) throw new Error(cannot)
+  if (clear) {
+    await ex.desktop[set]!(undefined)
+    return {}
+  }
+  const chosen = await ex.desktop.choose('exe')
+  if (!chosen) return { cancelled: true }
+  const file = await coreOperation<string>('programPath', { path: chosen, kind })
+  await ex.desktop[set]!(file)
+  return { [kind]: file }
 }

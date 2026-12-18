@@ -63,6 +63,7 @@ export interface SourceImage extends Picture {
 type Named = { mime: string; ext: string; size: number }
 type Answer = {
   value: {
+    token?: string
     preview: Omit<MetadataPreview, 'token'>
     cover?: Named
     albumCover?: Named
@@ -88,6 +89,8 @@ export async function metadata(
     // pick one by.
     release?: string | null
     trackCount?: number
+    // R-646: Rust keeps the preview under a token for the import that may follow.
+    hold?: boolean
   } = {}
 ) {
   if (typeof address !== 'string' || address.length > 2048) throw new Error('來源網址不合法')
@@ -96,7 +99,7 @@ export async function metadata(
   if (!provider || (expected && provider !== expected)) {
     throw new Error('來源網址與選定來源不符或未支援')
   }
-  const { value, bytes } = await ask<Answer>('sourcePreview', {
+  const { value, bytes } = await ask<Answer>(options.hold ? 'sourceHold' : 'sourcePreview', {
     source,
     provider,
     keys: (keySite(provider) && (await options.keyFor?.(provider))) || {},
@@ -116,7 +119,7 @@ export async function metadata(
   const images = value.images?.map(take) as SourceImage[] | undefined
   if (cover) preview.image = dataUrl(cover)
   if (albumCover) preview.albumImage = dataUrl(albumCover)
-  return { preview, cover, albumCover, images }
+  return { preview, cover, albumCover, images, token: value.token }
 }
 
 // R-418: candidates for a folder's name. `sources`: ask only these (a key-less TMDB or FANZA is still skipped).
@@ -141,15 +144,15 @@ export interface RemoteImage extends Picture {
   name: string
 }
 
-// Downloads a picture from an address the user typed: public hosts only, and the bytes must be a picture.
-export async function fetchImageUrl(url: string): Promise<RemoteImage> {
-  const { value, bytes } = await ask<{ value: Omit<RemoteImage, 'bytes'>; bytes: Buffer }>(
-    'webPicture',
-    { url }
-  )
+// Downloads a picture from an address the user typed: public hosts only, and the bytes must be a picture. `hold`: Rust
+// keeps it under a token for the import that may follow (R-646).
+export async function fetchImageUrl(
+  url: string,
+  hold = false
+): Promise<RemoteImage & { token?: string }> {
+  const { value, bytes } = await ask<{
+    value: Omit<RemoteImage, 'bytes'> & { token?: string }
+    bytes: Buffer
+  }>(hold ? 'pictureHold' : 'webPicture', { url })
   return { ...value, bytes }
 }
-
-// The file name an imported picture is saved under, e.g. "vndb-screenshot-2.jpg".
-export const sourceImageName = (provider: string, image: SourceImage) =>
-  `${provider}-${image.role}${image.n ? '-' + image.n : ''}.${image.ext}`

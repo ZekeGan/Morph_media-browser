@@ -114,7 +114,7 @@ test('game targets require explicit selection, preserve arguments and leave orig
       rowId: row().rowId,
       templateId: 'default-launch-game',
     }),
-    /ENOENT/
+    { code: 'ENOENT' }
   )
   assert.equal(calls.length, 1)
   await fs.rename(path.join(media, 'Moved.exe'), path.join(media, 'Game.exe'))

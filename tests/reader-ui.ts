@@ -332,6 +332,16 @@ try {
   await fit()
   await page.screenshot({ path: path.join(root, 'reader-fullscreen.png') })
   // R-558: immersive HUD opens on center click (never on left/bottom edge hover).
+  // The rail's opacity once its fade has ended, waiting at most three seconds.
+  const railOpacity = async (wanted: string) => {
+    const rail = reader().locator('.reader-rail')
+    let opacity = ''
+    for (const until = Date.now() + 3000; Date.now() < until; await page.waitForTimeout(50)) {
+      opacity = await rail.evaluate((node) => getComputedStyle(node).opacity)
+      if (opacity === wanted) return
+    }
+    assert.equal(opacity, wanted)
+  }
   const viewportSize =
     page.viewportSize() ?? (await page.evaluate(() => ({ width: innerWidth, height: innerHeight })))
   await page.mouse.move(4, viewportSize.height / 2)
@@ -343,26 +353,15 @@ try {
     '0'
   )
   await page.mouse.click(viewportSize.width / 2, viewportSize.height / 2)
-  await page.waitForTimeout(300)
-  assert.equal(
-    await reader()
-      .locator('.reader-rail')
-      .evaluate((rail) => getComputedStyle(rail).opacity),
-    '1'
-  )
+  // The rail fades; on a busy computer the fade can still be running after a fixed wait.
+  await railOpacity('1')
   await page.screenshot({ path: path.join(root, 'reader-rail.png') })
   await reader()
     .getByRole('navigation', { name: '閱讀工具', exact: true })
     .getByRole('button', { name: '重設縮放', exact: true })
     .click()
   await page.mouse.click(viewportSize.width / 2, viewportSize.height / 2)
-  await page.waitForTimeout(300)
-  assert.equal(
-    await reader()
-      .locator('.reader-rail')
-      .evaluate((rail) => getComputedStyle(rail).opacity),
-    '0'
-  )
+  await railOpacity('0')
   // R-269: the pointer hides after two seconds at rest and comes back on any movement.
   await page.waitForTimeout(2300)
   assert.equal(await reader().evaluate((node) => node.classList.contains('cursor-idle')), true)

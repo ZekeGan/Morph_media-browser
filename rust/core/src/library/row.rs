@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 use super::record_files::{migrate, next_revision, project_file, read_folder, read_project, save_folder,
     used_dir, FOLDER_FILE};
+use super::edits::inner;
 use super::state::Row;
 use super::{in_app_bundle, is_protected, token, Job, Library};
 use crate::files;
@@ -73,14 +74,6 @@ fn push(record: &mut Value, key: &str, item: Value) {
     if let Some(list) = record[key].as_array_mut() {
         list.push(item);
     }
-}
-
-/// The object a key holds; made when there is none.
-fn inner<'a>(record: &'a mut Value, key: &str, new: Value) -> &'a mut Value {
-    if record.get(key).is_none_or(Value::is_null) {
-        record[key] = new;
-    }
-    &mut record[key]
 }
 
 impl Job<'_> {
@@ -152,14 +145,15 @@ impl Job<'_> {
         let target = data.join(below.replace('/', "\\"));
         check(&row.path, &target)?;
         std::fs::create_dir_all(exact(&data.join("assets")))?;
-        files::write_new(&target, &bytes)?;
         let name = source.file_name().unwrap_or_default().to_string_lossy();
         let new = json!({ "assetId": asset, "relativePath": below, "originalName": name, "mediaType": media });
         push(&mut record, "assets", new);
         if let Some(place) = place {
-            let details = inner(&mut record, "details", json!({ "schemaVersion": 1 }));
-            inner(details, "cellImages", json!({}))[place] = json!(asset);
+            let details = inner(&mut record, "details", json!({ "schemaVersion": 1 }))?;
+            inner(details, "cellImages", json!({}))?[place] = json!(asset);
         }
+        // Written once the record is known to take it, so nothing is left behind when it does not.
+        files::write_new(&target, &bytes)?;
         save_folder(&row.path, record, revision, self.hide, true)
             .inspect_err(|_| drop(std::fs::remove_file(exact(&target))))?;
         self.scan();

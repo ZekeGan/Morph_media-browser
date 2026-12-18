@@ -177,7 +177,7 @@ test('shortcut actions are chosen from the folder, opened through the system and
   await fs.unlink(path.join(media, 'Game - Locale Emulator.lnk'))
   await assert.rejects(
     explorer.request({ action: 'runTarget', rowId: row().rowId, templateId: 'le' }),
-    /ENOENT/
+    { code: 'ENOENT' }
   )
   assert.equal(opened.length, 1)
 })

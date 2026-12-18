@@ -6,14 +6,22 @@ import zlib from 'node:zlib'
 
 import { validateDetails } from '../src/shared/model'
 
+import { coreOperation } from '../src/backend/core'
 import type { DesktopOperations } from '../src/backend/explorer'
 import { readFolder, saveFolder } from '../src/backend/files'
-import { bundledSuggestions, engineSave, storeUrl } from '../src/backend/game-extras'
 import { WorkspaceStore } from '../src/backend/workspace'
 import { testBase } from './support/test-base'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const base = testBase
+
+// Where an engine keeps saves (rust/core/src/game_extras.rs): found, pending (not made yet) or unknown.
+const engineSave = (root: string, engines: string[], home: string) =>
+  coreOperation<{ state: string; folder?: string }>('engineSave', {
+    path: path.resolve(root),
+    engines,
+    home,
+  })
 
 async function setup(
   t: { after: (fn: () => Promise<void>) => void },
@@ -82,13 +90,13 @@ test('bundled tools and manuals are suggested, installers are not, and adding on
     'readme.txt': 'x',
     'notes.txt': 'x',
   })
-  assert.deepEqual((await bundledSuggestions(media)).map((s) => s.name).sort(), [
+  const extras = (await explorer.request({ action: 'gameExtras', rowId: row().rowId })).extras!
+  assert.deepEqual(extras.suggestions.map((s) => s.name).sort(), [
     'config.exe',
     'manual.pdf',
     'readme.txt',
     '環境設定.exe',
   ])
-  const extras = (await explorer.request({ action: 'gameExtras', rowId: row().rowId })).extras!
   assert.equal(extras.suggestions.length, 4)
   await explorer.request({
     action: 'addSuggestion',
@@ -171,35 +179,32 @@ test('Steam launch, store page and save folder come from the game and its record
   await explorer.request({ action: 'runExtra', rowId: row().rowId, extra: 'save' })
   assert.deepEqual(calls.open, [path.join(media, 'www', 'save')])
   // A store address saved by an import becomes the store button; plain http and other schemes are ignored.
-  const record = await readFolder(media)
-  record.attributes.push(
-    {
-      attributeId: 'vndb-source_url',
-      key: 'SOURCE_URL',
-      type: 'string',
-      value: 'http://vndb.org/v17',
-      source: 'vndb',
-    },
-    {
-      attributeId: 'steam-store_url',
-      key: 'STORE_URL',
-      type: 'string',
-      value: 'https://store.steampowered.com/app/620/',
-      source: 'steam',
-    }
-  )
+  const gameExtras = async () =>
+    (await explorer.request({ action: 'gameExtras', rowId: row().rowId })).extras!
+  // R-316: a catalogue page (VNDB) is not a store, so alone it gives no store button.
+  let record = await readFolder(media)
+  record.attributes.push({
+    attributeId: 'vndb-source_url',
+    key: 'SOURCE_URL',
+    type: 'string',
+    value: 'http://vndb.org/v17',
+    source: 'vndb',
+  })
   await saveFolder(media, record, record.revision)
   await explorer.request({ action: 'visit', rowId: row().rowId })
-  assert.equal(storeUrl(await readFolder(media)), 'https://store.steampowered.com/app/620/')
-  // R-316: a catalogue page (VNDB) is not a store, so alone it gives no store button.
-  assert.equal(
-    storeUrl({ ...(await readFolder(media)), attributes: record.attributes.slice(0, 1) }),
-    undefined
-  )
-  assert.equal(
-    (await explorer.request({ action: 'gameExtras', rowId: row().rowId }))?.extras?.storeSite,
-    'Steam'
-  )
+  assert.equal((await gameExtras()).storeUrl, undefined)
+  record = await readFolder(media)
+  record.attributes.push({
+    attributeId: 'steam-store_url',
+    key: 'STORE_URL',
+    type: 'string',
+    value: 'https://store.steampowered.com/app/620/',
+    source: 'steam',
+  })
+  await saveFolder(media, record, record.revision)
+  await explorer.request({ action: 'visit', rowId: row().rowId })
+  assert.equal((await gameExtras()).storeUrl, 'https://store.steampowered.com/app/620/')
+  assert.equal((await gameExtras()).storeSite, 'Steam')
   await explorer.request({ action: 'runExtra', rowId: row().rowId, extra: 'store' })
   assert.equal(calls.external.at(-1), 'https://store.steampowered.com/app/620/')
   // A folder the user picks wins over the engine's guess and can be cleared again.

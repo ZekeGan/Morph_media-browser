@@ -94,3 +94,51 @@ test('saved images can be deleted: references cleared in one write, file removed
   assert.equal(await exists(file(spare)), false)
   assert.equal(await fs.readFile(path.join(media, 'Game A', 'cover.png'), 'utf8'), 'ORIGINAL')
 })
+
+// R-646: a record without picture cells, or without any settings, still lets a picture go (nothing is added to it).
+test('a picture is deleted from a record without cells or without settings', async (t) => {
+  const root = await testFolder(t, 'image-delete-plain')
+  const media = path.join(root, 'media')
+  await fs.mkdir(path.join(media, 'Work'), { recursive: true })
+  const lib = await openLibrary(root)
+  const explorer = openExplorer(root, lib)
+  await setNetwork((async () => new Response(new Uint8Array(png))) as typeof fetch)
+  await lib.create(media, { name: 'Works', depth: { mode: 'through', level: 2 } })
+  const rowOf = () => lib.snapshot().rows.find((r) => r.name === 'Work')!
+  const add = async (cover: boolean) => {
+    const { imagePreview } = await explorer.request({
+      action: 'imageUrlPreview',
+      url: 'https://img.example.test/a.png',
+    })
+    await explorer.request({
+      action: 'imageUrlApply',
+      rowId: rowOf().rowId,
+      revision: rowOf().record!.revision,
+      token: imagePreview!.token,
+      cover,
+    })
+    return (await readFolder(rowOf().path)).assets.at(-1)!.assetId
+  }
+  const del = (assetId: string) =>
+    explorer.request({
+      action: 'deleteImage',
+      rowId: rowOf().rowId,
+      revision: rowOf().record!.revision,
+      assetId,
+    })
+  // The banner picture of settings that have no cells.
+  await del(await add(true))
+  let record = await readFolder(rowOf().path)
+  assert.deepEqual(record.assets, [])
+  assert.deepEqual(record.details, { schemaVersion: 1 })
+  // A record with no settings at all.
+  const asset = await add(false)
+  record = await readFolder(rowOf().path)
+  delete record.details
+  await saveFolder(rowOf().path, record, record.revision)
+  await lib.scan()
+  await del(asset)
+  record = await readFolder(rowOf().path)
+  assert.deepEqual(record.assets, [])
+  assert.equal(record.details, undefined)
+})

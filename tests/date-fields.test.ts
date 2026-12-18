@@ -8,12 +8,12 @@ import { cellField, conditionMet } from '../src/shared/cells'
 import { parseDate, readDate } from '../src/shared/fields'
 import { type Cell, type FolderRow, type Project, validateProject } from '../src/shared/model'
 
-import { importedValue } from '../src/backend/explorer-source'
 import { folderFile, readFolder } from '../src/backend/files'
 import { dateConditionCount, switchDateToText, switchTextToDate } from '../src/ui/editor/fieldTypes'
 import { tinyPng } from './support/archive-fixture'
 import { modelProject } from './support/model-fixtures'
 import { setNetwork } from './support/network'
+import { rule } from './support/records'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 test('dates written as text are read when they name a full day, and nothing else is', () => {
@@ -50,21 +50,31 @@ test('dates written as text are read when they name a full day, and nothing else
   assert.equal(readDate(5, 'date'), undefined)
 })
 
-test('imported dates are stored as dates unless the field is text or the value is not a full day', () => {
+// The rule Rust applies to a website's dates on import (rust/core/src/records/fields.rs imported_value).
+const importedValue = <T extends { key: string; type: string; value: unknown }>(
+  value: T,
+  field?: string
+) => rule<T>('importedValue', value, field)
+
+test('imported dates are stored as dates unless the field is text or the value is not a full day', async () => {
   const release = { key: 'RELEASE_DATE', type: 'string', value: '12 Nov, 2020' }
-  assert.deepEqual(importedValue(release, undefined), {
+  assert.deepEqual(await importedValue(release, undefined), {
     ...release,
     type: 'date',
     value: '2020-11-12',
   })
-  assert.deepEqual(importedValue(release, 'date'), {
+  assert.deepEqual(await importedValue(release, 'date'), {
     ...release,
     type: 'date',
     value: '2020-11-12',
   })
-  assert.deepEqual(importedValue(release, 'string'), release, 'a field switched to text stays text')
+  assert.deepEqual(
+    await importedValue(release, 'string'),
+    release,
+    'a field switched to text stays text'
+  )
   const year = { key: 'RELEASE_DATE', type: 'string', value: '1999' }
-  assert.deepEqual(importedValue(year, undefined), year)
+  assert.deepEqual(await importedValue(year, undefined), year)
   // The calendar day written at the source, not shifted into this computer's zone: zones far enough apart that
   // one of them moves the day on any machine.
   for (const value of [
@@ -73,18 +83,18 @@ test('imported dates are stored as dates unless the field is text or the value i
     '2020-11-12T00:00:00+09:00',
   ]) {
     assert.equal(
-      importedValue({ key: 'RELEASE_DATE', type: 'string', value }, undefined).value,
+      (await importedValue({ key: 'RELEASE_DATE', type: 'string', value }, undefined)).value,
       '2020-11-12',
       value
     )
   }
-  const posted = importedValue(
+  const posted = await importedValue(
     { key: 'GALLERY_POSTED_UTC', type: 'string', value: '2020-11-12T03:04:05.000Z' },
     undefined
   )
   assert.equal(posted.type, 'datetime')
   const title = { key: 'TITLE', type: 'string', value: '2020-11-12' }
-  assert.deepEqual(importedValue(title, undefined), title, 'only date keys are converted')
+  assert.deepEqual(await importedValue(title, undefined), title, 'only date keys are converted')
 })
 
 const cell = (patch: Partial<Cell>): Cell => ({

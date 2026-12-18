@@ -5,8 +5,10 @@
 // The records are the data; nothing here is kept anywhere else. A record is never made by looking at a folder, only by a
 // scan, and nothing is written inside a game, through a link or over a record of a newer version.
 mod cleanup;
+mod edits;
 mod export;
 mod fields;
+mod imports;
 mod index;
 mod maintenance;
 mod project;
@@ -15,6 +17,7 @@ mod removal;
 mod row;
 mod scan;
 mod state;
+mod targets;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -323,6 +326,14 @@ fn run(library: &Library, args: &Value, event: Event) -> Result<Value, Failure> 
         "readableRow" => return library.readable_row(text("rowId")).map(|_| Value::Null),
         "asset" => return library.asset(text("rowId"), text("assetId")),
         "refresh" => return library.refresh(text("rowId")).map(|()| Value::Null),
+        // R-646: what game buttons open or start, and the game page's own buttons; nothing is written.
+        "launch" => return library.launch(text("rowId"), text("templateId"), args),
+        "extra" => return library.extra(text("rowId"), text("extra"), args["steamReady"] == true, &path_arg(args, "home")?),
+        "extras" => return library.extras(text("rowId"), args, &path_arg(args, "home")?),
+        "availability" => {
+            return Ok(library.availability(&value(args, "rowIds")?, args["steamReady"] == true, &path_arg(args, "home")?))
+        }
+        "shortcuts" => return library.shortcuts(text("rowId")),
         _ => {}
     }
     let only_scans = matches!(text("do"), "scan" | "start");
@@ -342,6 +353,16 @@ fn run(library: &Library, args: &Value, event: Event) -> Result<Value, Failure> 
         "unlink" => job.unlink(text("projectId")),
         "saveProject" => job.save_project(value(args, "project")?),
         "saveValues" => job.save_values(text("rowId"), revision(), &value(args, "values")?),
+        "edit" => job.edit(text("rowId"), revision(), &value(args, "request")?, text("file")),
+        "editNow" => job.edit_now(text("rowId"), &value(args, "request")?, text("file")),
+        "editMany" => return job.edit_many(&value(args, "request")?),
+        "pick" => return job.pick(text("rowId"), revision(), &value(args, "request")?, &value(args, "chosen")?),
+        // R-646: what a record gets from outside, and a picture taken away.
+        "importSource" => job.import_source(text("rowId"), revision(), &value(args, "request")?),
+        "importPicture" => job.import_picture(text("rowId"), revision(), &value(args, "request")?),
+        "deleteImage" => job.delete_image(text("rowId"), revision(), &value(args, "assetId")?),
+        "importSubtitle" => return job.import_subtitle(text("rowId"), &path_arg(args, "file")?, text("checked")),
+        "addSuggestion" => job.add_suggestion(text("rowId"), revision(), &value(args, "name")?),
         "addImage" => job.add_image(text("rowId"), revision(), &path_arg(args, "source")?, args["cellId"].as_str()),
         "resume" => job.resume(text("rowId")),
         "copyIdentity" => job.copy_identity(text("rowId")),
@@ -383,6 +404,9 @@ impl Reader {
         self.0.state().structure.clone()
     }
 }
+
+pub use imports::{hold_picture, hold_preview};
+pub use targets::program;
 
 /// Where a folder keeps its own files: .morph, or the old one where that is all there is.
 pub fn used_dir(dir: &Path) -> Result<PathBuf, Failure> {
