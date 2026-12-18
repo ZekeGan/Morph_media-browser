@@ -177,6 +177,18 @@ const execute = async (name, workerId = 0) => {
 
 const wallStart = Date.now()
 const tested = snapshot()
+// R-654: the first start after a build is slow; it happens here once instead of inside the tests that run first.
+if (files.length) {
+  const warm = await runTest({ args: ['tests/support/warm-up.ts'], limit: 90 })
+  if (warm.status === 0) console.log(plain(warm.output).trim().split('\n').at(-1))
+  else {
+    console.log(
+      'Starting the app once beforehand failed; the tests run anyway:\n' +
+        (warm.stuck ? `  ${warm.stuck}\n` : '') +
+        plain(warm.output).trim().split('\n').slice(-8).join('\n')
+    )
+  }
+}
 // Repeat mode: every run counts, nothing is retried, so the pass count shows how flaky a test really is.
 for (const name of repeat > 1 ? files : []) {
   const started = Date.now()

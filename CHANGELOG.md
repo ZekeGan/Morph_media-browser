@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- UI tests: the runner starts the app once before the tests, so the slow first start after a build no longer fails the tests that run first; the two novel scrolling tests now fail only on the page's own stalls and freezes, not on a late wheel turn or a busy computer (R-654).
 - Kept thumbnails are read, saved and trimmed by Rust code under the same names, so thumbnails made before are used as they are (R-646).
 - Videos, music, PDFs and pictures are read for the page by Rust code, a megabyte at a time as the page plays them; seeking and ranges answer as before (R-646).
 - The tags on the album page and the cover inside music files are read by Rust code; covers come about six times faster, and Chinese, Japanese and Korean tags in WAV files show whole instead of garbled. The music-metadata package is gone (R-646).

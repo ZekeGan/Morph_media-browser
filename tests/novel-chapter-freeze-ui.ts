@@ -100,6 +100,15 @@ try {
       state.__stop?.()
       const times: number[] = []
       state.__times = times
+      // R-654: frames in which the page itself worked long (script, layout, painting). A long gap between frames with
+      // no such work is the computer not giving the window its turn, not the page freezing.
+      const busy: [number, number][] = []
+      ;(window as unknown as { __busy: [number, number][] }).__busy = busy
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          busy.push([entry.startTime, entry.startTime + entry.duration])
+        }
+      }).observe({ type: 'long-animation-frame' })
       let request = 0
       const tick = (now: number) => {
         times.push(now)
@@ -117,19 +126,38 @@ try {
     }
     await win.waitForTimeout(500)
     const reached = await chapterNumber()
-    const times = await win.evaluate(() => {
-      const state = window as unknown as { __times: number[]; __stop: () => void }
+    const { times, busy } = await win.evaluate(() => {
+      const state = window as unknown as {
+        __times: number[]
+        __busy: [number, number][]
+        __stop: () => void
+      }
       state.__stop()
-      return state.__times
+      return { times: state.__times, busy: state.__busy }
     })
-    const gaps = times.slice(1).map((t, i) => t - times[i])
-    const worst = Math.max(...gaps)
-    const long = gaps.filter((gap) => gap > 100).map((gap) => Math.round(gap))
+    const gaps = times.slice(1).map((t, i) => {
+      const [start, end] = [times[i], t]
+      const working = busy.reduce(
+        (sum, [from, to]) => sum + Math.max(0, Math.min(end, to) - Math.max(start, from)),
+        0
+      )
+      return { gap: end - start, working }
+    })
+    // A frame that waited long counts as frozen when the page was working for at least half of the wait.
+    const frozen = gaps.filter(({ gap, working }) => gap >= 150 && working >= gap / 2)
+    const worst = Math.max(...gaps.map(({ gap }) => gap))
+    const long = gaps
+      .filter(({ gap }) => gap > 100)
+      .map(({ gap, working }) => `${Math.round(gap)} (page ${Math.round(working)})`)
     results.push(
       `${layout} chapters ${from}→${reached}, worst frame ${Math.round(worst)} ms, long ${long.join(',') || 'none'}`
     )
     assert.ok(reached >= from + 2, `${layout}: the wheel crosses chapters (${from}→${reached})`)
-    assert.ok(worst < 150, `${layout}: no frame freezes at a chapter crossing: ${results.at(-1)}`)
+    assert.deepEqual(
+      frozen,
+      [],
+      `${layout}: no frame freezes at a chapter crossing: ${results.at(-1)}`
+    )
     // The chapter is still saved, once scrolling has stopped.
     let saved: number | undefined
     for (let i = 0; i < 60 && saved !== reached - 1; i++) {

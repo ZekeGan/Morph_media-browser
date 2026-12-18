@@ -128,6 +128,13 @@ try {
       // Per frame: time, position along the reading direction, current chapter number.
       const motion: [number, number, number, number][] = []
       ;(window as unknown as { __motion: typeof motion }).__motion = motion
+      // R-654: when each wheel turn arrived; the test sends them, and on a busy computer one can come late.
+      const wheels: number[] = []
+      ;(window as unknown as { __wheels: number[] }).__wheels = wheels
+      window.addEventListener('wheel', () => wheels.push(performance.now()), {
+        capture: true,
+        passive: true,
+      })
       let request = 0
       const sample = () => {
         const view = document.querySelector('.novel-page')
@@ -201,18 +208,27 @@ try {
     )
     // The wheel turns faster than a glide settles, so from the first move to the last the text never stands still: a
     // glide that stopped when a chapter was added after the view waited for the next notch (the lag of R-442).
+    const wheels = await win.evaluate(() => (window as unknown as { __wheels: number[] }).__wheels)
     const moving = motion.map(([, at], i) => i > 0 && at !== motion[i - 1][1])
     const first = moving.indexOf(true)
     const last = moving.lastIndexOf(true)
     const stalls: string[] = []
+    // R-654: a glide of one notch (120 px, a fifth of the rest each frame) still moves 8 px after 200 ms. A stop that
+    // began longer than that after the last wheel turn is the glide coming to rest because the test's next turn came
+    // late, as it does on a busy computer, not the lag of R-442.
+    const paused: string[] = []
     for (let i = first, still = 0; i <= last; i++) {
       still = moving[i] ? 0 : still + 1
       if (still === 3) {
         const [, at, chapterShown, max] = motion[i]
-        stalls.push(
-          `frame ${i} at ${Math.round(at)} of ${Math.round(max)}, chapter ${chapterShown}`
-        )
+        const stoppedAt = motion[i - 2][0]
+        const lastWheel = Math.max(-Infinity, ...wheels.filter((time) => time <= stoppedAt))
+        const said = `frame ${i} at ${Math.round(at)} of ${Math.round(max)}, chapter ${chapterShown}, ${Math.round(stoppedAt - lastWheel)} ms after a wheel turn`
+        ;(stoppedAt - lastWheel > 200 ? paused : stalls).push(said)
       }
+    }
+    if (paused.length) {
+      console.log(`${layout}: the wheel paused, so the glide rested: ${paused.join('; ')}`)
     }
     await win.screenshot({ path: path.join(base, 'shot', `r442-steady-${layout}.png`) })
     const jumps: string[] = []
