@@ -64,7 +64,7 @@ async function warm(ex: Explorer, rowIds: string[], signal: AbortSignal) {
       await foregroundIdle(ex, signal)
       if (signal.aborted) return
       try {
-        const id = await serveFile(ex, row, rowId, name, imageMime(name))
+        const id = await serveFile(ex, rowId, name, imageMime(name))
         const entry = await ex.file(rowId, id)
         const key = thumbKey(entry)
         // Already kept: left as it is, so warming never makes it look recently used.

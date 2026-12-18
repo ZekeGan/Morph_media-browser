@@ -172,11 +172,13 @@
         "src/shared/album*",
         "src/shared/explorer*",
         "src/backend/media-files*",
+        "rust/core/src/probe.rs",
         "src/backend/explorer.ts",
         "src/backend/explorer-dispatch*",
         "rust/core/src/library/edits.rs",
         "src/backend/explorer-content*",
         "rust/core/src/content.rs",
+        "rust/core/src/library/served.rs",
         "src/backend/explorer-source*",
         "rust/core/src/library/imports.rs",
         "src/backend/explorer-stream*",
@@ -297,6 +299,7 @@
         "src/shared/subtitleTrack*",
         "src/backend/embedded-subtitles*",
         "src/backend/mkv-subtitles*",
+        "rust/core/src/subtitle_files.rs",
         "rust/core/src/mkv*"
       ],
       "ui": [

@@ -159,6 +159,8 @@ try {
   // R-406: image mode has no page-turn transition or reading-direction control.
   assert.equal(await button('翻頁過渡').count(), 0)
   assert.equal(await button('由右至左').count(), 0)
+  // Zoom acts on the page on screen; pressed before the picture has loaded (a busy computer), it does nothing.
+  await page.locator('.reader-frame-layer.is-active').waitFor()
   await button('放大').click()
   await page.waitForFunction(
     () => document.querySelector('.reader-zoom-value')?.textContent === '125%'

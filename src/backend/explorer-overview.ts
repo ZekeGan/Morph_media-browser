@@ -18,5 +18,5 @@ export async function overview(
     'overview',
     { store, ...asked }
   )
-  return { ...result, entries: result.entries.map((entry) => served(ex, entry.rowId, entry)) }
+  return { ...result, entries: result.entries.map((entry) => served(entry.rowId, entry)) }
 }

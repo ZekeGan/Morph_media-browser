@@ -16,6 +16,7 @@ mod record_files;
 mod removal;
 mod row;
 mod scan;
+mod served;
 mod state;
 mod targets;
 
@@ -93,6 +94,8 @@ struct Library {
     /// The state the backend was last told, to tell it only what is new after that.
     told: Mutex<Arc<State>>,
     work: Mutex<Work>,
+    /// R-646: the files the window may ask for by id, by "rowId/id".
+    served: Mutex<HashMap<String, served::Served>>,
 }
 
 type Event<'a> = &'a dyn Fn(Value);
@@ -271,6 +274,7 @@ pub fn open(user_data: &Path, args: &Value) -> Value {
         state: Mutex::default(),
         told: Mutex::default(),
         work: Mutex::default(),
+        served: Mutex::default(),
     };
     let store = token();
     locked(&OPEN).insert(store.clone(), Arc::new(library));
@@ -406,6 +410,7 @@ impl Reader {
 }
 
 pub use imports::{hold_picture, hold_preview};
+pub use served::{serve_file, served_file};
 pub use targets::program;
 
 /// Where a folder keeps its own files: .morph, or the old one where that is all there is.

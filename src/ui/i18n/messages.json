@@ -13744,5 +13744,11 @@
     "en": "The subtitle is too large or is not a file",
     "ja": "字幕が大きすぎるか、ファイルではありません",
     "es": "El subtítulo es demasiado grande o no es un archivo"
+  },
+  "快取名稱不合法": {
+    "zh-CN": "缓存名称不合法",
+    "en": "The cache name is not valid",
+    "ja": "キャッシュ名が正しくありません",
+    "es": "El nombre de la caché no es válido"
   }
 }

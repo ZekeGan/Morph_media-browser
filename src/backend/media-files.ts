@@ -1,6 +1,8 @@
-import fs from 'node:fs/promises'
+import path from 'node:path'
 
 import type { MediaEntry } from '../shared/explorer'
+
+import { coreOperation } from './core'
 
 // Record and attribute ids are short ASCII words.
 export const key = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{1,100}$/.test(v)
@@ -49,32 +51,12 @@ export const mediaTypes: Record<string, [MediaEntry['kind'], string]> = {
   '.ssa': ['subtitle', 'text/plain'],
 }
 
-// A file's real type from its first bytes; players report only "cannot decode", which hides disguised files.
-export async function probeFile(
-  file: string
-): Promise<'zip' | 'rar' | '7z' | 'gzip' | 'html' | 'empty' | 'media' | 'unknown'> {
-  const handle = await fs.open(file, 'r')
-  try {
-    const buffer = Buffer.alloc(16)
-    const { bytesRead } = await handle.read(buffer, 0, 16, 0)
-    if (bytesRead === 0) return 'empty'
-    const head = buffer.subarray(0, bytesRead)
-    if (head.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))) return 'zip'
-    if (head.subarray(0, 4).toString('latin1') === 'Rar!') return 'rar'
-    if (head.subarray(0, 6).equals(Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]))) return '7z'
-    if (head[0] === 0x1f && head[1] === 0x8b) return 'gzip'
-    if (/^\s*<(!doctype|html|\?xml)/i.test(head.toString('latin1'))) return 'html'
-    if (
-      head.subarray(4, 8).toString('latin1') === 'ftyp' ||
-      head.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])) ||
-      ['RIFF', 'OggS', 'FLV\x01', 'fLaC', 'ID3\x03', 'ID3\x04'].includes(
-        head.subarray(0, 4).toString('latin1')
-      )
-    ) {
-      return 'media'
+// A file's real type from its first bytes (R-646: read by Rust, rust/core/src/probe.rs); players report only
+// "cannot decode", which hides disguised files.
+export const probeFile = (file: string) =>
+  coreOperation<'zip' | 'rar' | '7z' | 'gzip' | 'html' | 'empty' | 'media' | 'unknown'>(
+    'probeFile',
+    {
+      path: path.resolve(file),
     }
-    return 'unknown'
-  } finally {
-    await handle.close()
-  }
-}
+  )

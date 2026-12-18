@@ -1,7 +1,5 @@
 // Main-process media, search-index, thumbnail, and metadata coordinator. Holds scoped caches and
 // delegates listing, streaming, source import, overview, and request routing to sibling modules.
-import { createHash } from 'node:crypto'
-import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import {
@@ -15,6 +13,7 @@ import type { MediaSort } from '../shared/media'
 import type { MetadataSourceId } from '../shared/sources'
 
 import { type ArchiveIndex, disposeArchive } from './archive'
+import { coreOperation } from './core'
 import type * as embeddedFns from './embedded-subtitles'
 import * as contentFns from './explorer-content'
 import { dispatchRequest } from './explorer-dispatch'
@@ -76,14 +75,6 @@ interface CachedArchive {
   index: ArchiveIndex
 }
 
-interface ScopedFileEntry {
-  rowId: string
-  name: string
-  file: string
-  mime: string
-  portable?: boolean
-}
-
 interface ExternalSubtitleEntry {
   rowId: string
   file: string
@@ -100,7 +91,6 @@ export class Explorer {
 
   // Scoped media, archive, subtitle & external-preview caches (accessed by sibling explorer-*.ts modules)
   archives = new Map<string, CachedArchive>()
-  files = new Map<string, ScopedFileEntry>()
   externals = new Map<string, ExternalSubtitleEntry>()
   // R-412: subtitle tracks read from videos (a few kept in memory, the rest in the local cache) and the reads running.
   embeddedSubtitles = new Map<string, EmbeddedTrack[]>()
@@ -248,17 +238,18 @@ export class Explorer {
     if (!path.isAbsolute(file) || !SUBTITLE_EXTENSIONS.includes(path.extname(file).toLowerCase())) {
       throw new Error('僅支援 SRT／VTT／ASS／SSA')
     }
-    const real = await fs.realpath(file)
-    const stat = await fs.stat(real)
-    if (!stat.isFile() || stat.size > 5 * 1024 * 1024) throw new Error('字幕需為 5MB 以內的文字檔')
-    const bytes = await fs.readFile(real)
-    const token = 'ext-' + createHash('sha256').update(bytes).digest('hex')
-    this.externals.set(`${rowId}/${token}`, { rowId, file: real })
+    // R-646: read by Rust (rust/core/src/subtitle_files.rs): where it really is, a token by its bytes, its text.
+    const chosen = await coreOperation<{ file: string; token: string; text: string }>(
+      'subtitleChosen',
+      { path: file }
+    )
+    const { token } = chosen
+    this.externals.set(`${rowId}/${token}`, { rowId, file: chosen.file })
     return {
       subtitle: {
         token,
-        name: path.basename(real),
-        text: new TextDecoder('utf-8').decode(bytes),
+        name: path.basename(chosen.file),
+        text: chosen.text,
         portable: false,
       },
     }

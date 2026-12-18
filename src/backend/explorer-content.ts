@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
@@ -10,23 +9,15 @@ import { mediaUrl } from '../shared/mediaUrl'
 import { coreOperation } from './core'
 import type { Explorer } from './explorer'
 import { keptThumbnail, type ThumbKey } from './explorer-stream'
-import { legacyMetaDir, resolveMetaDir, safePath } from './files'
 import { mediaTypes as types, THUMB_EDGE, thumbVersion } from './media-files'
 
 // A listed file as Rust gives it: where it is, besides what the window is told.
 export type ListedEntry = Omit<MediaEntry, 'url' | 'thumb'> & { file: string; portable?: true }
 
-// Gives listed files their addresses and makes them servable. A subtitle of the record is named by Rust as below the
-// data folder; it is checked again when it is opened (file below).
-export function served<T extends ListedEntry>(ex: Explorer, rowId: string, listed: T) {
-  const { file, portable, ...entry } = listed
-  ex.files.set(`${rowId}/${entry.id}`, {
-    rowId,
-    name: entry.name,
-    file: portable ? path.normalize(file) : file,
-    mime: entry.mime,
-    ...(portable ? { portable } : {}),
-  })
+// Gives listed files their addresses. Rust keeps what it listed as servable (rust/core/src/library/served.rs) and
+// checks a file again when it is opened (file below).
+export function served<T extends ListedEntry>(rowId: string, listed: T) {
+  const { file: _file, portable: _portable, ...entry } = listed
   return {
     ...entry,
     url: mediaUrl(`file/${rowId}/${entry.id}`),
@@ -55,53 +46,31 @@ export async function content(
     'folderContent',
     { store, rowId, limit, cursor, sort }
   )
-  return { ...result, entries: result.entries.map((entry) => served(ex, rowId, entry)) }
+  return { ...result, entries: result.entries.map((entry) => served(rowId, entry)) }
 }
 
+// A listed file as it is now (R-646: Rust checks it again: a subtitle must still be in the record, any other file
+// directly in the folder and not a link).
 export async function file(ex: Explorer, rowId: string, id: string) {
-  const row = await ex.library.readableRow(rowId)
-  const entry = ex.files.get(`${rowId}/${id}`)
-  if (!entry || entry.rowId !== rowId) throw new Error('媒體不存在或需重新載入')
-  let resolvedFile = entry.file
-  if (entry.portable) {
-    const meta = await resolveMetaDir(row.path)
-    const legacy = legacyMetaDir(row.path)
-    const matched = row.record?.details?.subtitles?.find(
-      (s) =>
-        path.join(meta, s.relativePath) === entry.file ||
-        path.join(legacy, s.relativePath) === entry.file
-    )
-    if (!matched) throw new Error('字幕不屬於此記錄')
-    resolvedFile = path.join(meta, matched.relativePath)
-    await safePath(row.path, resolvedFile)
-  } else {
-    await safePath(row.path, resolvedFile)
-    if (path.dirname(resolvedFile) !== row.path) {
-      throw new Error('媒體超出直接內容範圍')
-    }
-  }
-  const stat = await fs.stat(resolvedFile)
-  if (!stat.isFile()) throw new Error('不是檔案')
-  return { ...entry, file: resolvedFile, stat, row }
+  const store = await ex.library.opened()
+  return coreOperation<{
+    rowId: string
+    name: string
+    file: string
+    mime: string
+    portable?: true
+    stat: { size: number; mtimeMs: number }
+  }>('servedFile', { store, rowId, fileId: id })
 }
 
 // The files directly inside a folder, in reading order: not hidden, not links (Rust, R-646).
 export const folderFiles = (row: { path: string }) =>
   coreOperation<string[]>('folderFiles', { path: path.resolve(row.path) })
 
-// Makes a file inside the folder servable and returns its id (the same id the folder listing gives it).
-export async function serveFile(
-  ex: Explorer,
-  row: { path: string },
-  rowId: string,
-  name: string,
-  mime: string
-) {
-  const file = path.join(row.path, name)
-  const id = createHash('sha256').update(name).digest('hex')
-  await safePath(row.path, file)
-  ex.files.set(`${rowId}/${id}`, { rowId, name, file, mime })
-  return id
+// Makes a file directly inside the folder servable and returns its id (the same id the folder listing gives it).
+export async function serveFile(ex: Explorer, rowId: string, name: string, mime: string) {
+  const store = await ex.library.opened()
+  return coreOperation<string>('serveFile', { store, rowId, name, mime })
 }
 
 export const imageMime = (name: string) => imageTypes[path.extname(name).slice(1).toLowerCase()]
@@ -123,7 +92,7 @@ export async function nthImage(
   if (!name) return new globalThis.Response(null, { status: 404 })
   return ex.stream(
     rowId,
-    await serveFile(ex, row, rowId, name, imageMime(name)),
+    await serveFile(ex, rowId, name, imageMime(name)),
     request,
     !wantsFull(request)
   )
@@ -157,7 +126,7 @@ export async function folderCover(
   // A track gone since the listing: the next rule decides.
   const stat = track && (await fs.stat(path.join(row.path, track)).catch(() => undefined))
   if (track && stat) {
-    const id = await serveFile(ex, row, rowId, track, types[path.extname(track).toLowerCase()][1])
+    const id = await serveFile(ex, rowId, track, types[path.extname(track).toLowerCase()][1])
     // R-455: the embedded cover as a small picture, kept with the other thumbnails, so a page of album cards does
     // not hold every full-size cover. Made from the track as it is now (its size and time are in the name).
     const key: ThumbKey = {
@@ -197,7 +166,7 @@ export async function folderCover(
   const named = images.filter((name) => /^(cover|folder|front|artist)\.[^.]+$/i.test(name))
   const name = named.length === 1 ? named[0] : images[0]
   if (!name) return new globalThis.Response(null, { status: 404 })
-  const id = await serveFile(ex, row, rowId, name, imageMime(name))
+  const id = await serveFile(ex, rowId, name, imageMime(name))
   if (wantsFull(request)) return ex.stream(rowId, id, request)
   const small = await ex.stream(rowId, id, request, true)
   // A picture the thumbnail maker cannot read is served as it is.

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 
 use crate::{
-    app_data, audio, backup, content, facts, folder, foreign, game, game_extras, hidden, keys, library, mkv, novel, records, scan, search, settings, sources, stream, thumb_cache, thumbnail, zip,
+    app_data, audio, backup, content, facts, folder, foreign, game, game_extras, hidden, keys, library, mkv, novel, probe, records, scan, search, settings, sources, stream, subtitle_files, thumb_cache, thumbnail, zip,
 };
 
 pub enum Reply {
@@ -169,6 +169,23 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "folderContent" => Reply::Json(content::request(args)?),
         "folderFiles" => Reply::Json(content::files(&path_arg(args, "path")?)?),
         "overview" => Reply::Json(content::overview(args)?),
+        // R-646: a listed file as it is now, and one the backend picked itself; subtitle files; a file's real type.
+        "servedFile" => Reply::Json(library::served_file(args)?),
+        "serveFile" => Reply::Json(library::serve_file(args)?),
+        "subtitleChosen" => Reply::Json(subtitle_files::chosen(&path_arg(args, "path")?)?),
+        "subtitleText" => {
+            Reply::Json(subtitle_files::text(&path_arg(args, "path")?, args["encoding"].as_str().unwrap_or("utf-8"))?)
+        }
+        "subtitleCacheRead" => {
+            Reply::Json(subtitle_files::cache_read(&path_arg(args, "root")?, args["key"].as_str().unwrap_or(""))?)
+        }
+        "subtitleCacheWrite" => subtitle_files::cache_write(
+            &path_arg(args, "root")?,
+            args["key"].as_str().unwrap_or(""),
+            args["content"].as_str().unwrap_or(""),
+        )?,
+        "probeFile" => Reply::Json(json!(probe::probe(&path_arg(args, "path")?)?)),
+        "isFile" => Reply::Json(json!(probe::is_file(&PathBuf::from(args["path"].as_str().unwrap_or(""))))),
         "searchOpen" => Reply::Json(json!(search::open(&index_arg(args)?)?)),
         "searchSync" => Reply::Json(json!(library::sync_index(&index_arg(args)?, args)?)),
         "search" => Reply::Json(search::search(&index_arg(args)?, args)?),

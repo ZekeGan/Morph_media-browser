@@ -1,6 +1,6 @@
 # 外部資料預覽與匯入
 
-> 最後確認：2026-12-17（R-643）。從網站補充資料夾資訊的現行規則。程式：`src/shared/sources.ts`、`rust/core/src/sources/`（連線、各網站與網頁讀取）、`src/backend/sources.ts`（對應網址、取金鑰、錯誤文字）、`src/ui/metadata/FolderSourceImport.tsx`、`src/backend/explorer-source.ts`；測試：`tests/metadata.test.ts`、`tests/date-fields.test.ts`。
+> 最後確認：2026-12-19（R-643）。從網站補充資料夾資訊的現行規則。程式：`src/shared/sources.ts`、`rust/core/src/sources/`（連線、各網站與網頁讀取）、`src/backend/sources.ts`（對應網址、取金鑰、錯誤文字）、`src/ui/metadata/FolderSourceImport.tsx`、`src/backend/explorer-source.ts`（預覽給畫面）、`rust/core/src/library/imports.rs`（預覽保留與寫入記錄，R-646）；測試：`tests/metadata.test.ts`、`tests/date-fields.test.ts`。
 
 已接入的來源以 `src/shared/sources.ts` 為準（目前：E-Hentai、ExHentai、Hitomi.la、nhentai、Bangumi、AniList、DLsite、Steam、VNDB、itch.io、MusicBrainz、Open Library、Pixiv、Wikimedia Commons、Wikidata、MangaDex、Kitsu、MangaUpdates、小説家になろう、Apple Music、Deezer、Danbooru、Google Books、BOOTH、カクヨム；需要使用者金鑰的 TMDB、SteamGridDB、FANZA／DMM；以及任何 HTTPS 網頁（Web））。此頁持有來源流程與人工值保護；程式入口：[sources](../../rust/core/src/sources/mod.rs)、[Explorer](../../src/backend/explorer.ts) 的 metadataPreview／applyMetadata。
 

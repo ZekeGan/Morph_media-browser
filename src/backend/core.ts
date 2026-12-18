@@ -54,7 +54,13 @@ export class HostLine {
     const id = randomUUID()
     return new Promise<T>((resolve, reject) => {
       this.waiting.set(id, { resolve: resolve as (value: unknown) => void, reject, onEvent })
-      this.write(`MORPH_HOST ${JSON.stringify({ id, op, args })}\n`)
+      // U+2028 and U+2029 (they may be in a name) are written escaped, so a reader that splits lines at them too
+      // still gets one line; the JSON says the same.
+      const message = JSON.stringify({ id, op, args }).replace(
+        /[\u2028\u2029]/g,
+        (mark) => '\\u' + mark.charCodeAt(0).toString(16)
+      )
+      this.write(`MORPH_HOST ${message}\n`)
     })
   }
 

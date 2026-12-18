@@ -79,7 +79,7 @@ fn media_type(name: &str) -> (&'static str, &'static str) {
 }
 
 /// A file's id in the addresses: the same for the same name.
-fn id_of(name: &str) -> String {
+pub fn id_of(name: &str) -> String {
     library::digest(name.as_bytes())
 }
 
@@ -240,6 +240,8 @@ fn content(
             }));
         }
     }
+    // R-646: what was listed may be asked for by its id (checked again then).
+    entries.iter().for_each(|entry| reader.serve_listed(id, entry));
     let mut answer = json!({ "entries": entries, "notices": notices, "sample": sample });
     if limit.is_some() {
         answer["total"] = json!(names.len() + subtitles.len());

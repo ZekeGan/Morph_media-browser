@@ -1,7 +1,6 @@
 // Runs one explorer:request from the renderer against an Explorer instance. main.ts validates
 // the IPC sender and request shape first (ipc-requests.ts); this module routes each action.
-import { createHash, randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -93,12 +92,7 @@ export async function dispatchRequest(
         await ex.desktop.open(entry.file)
         return {}
       }
-      if (
-        !(await fs.stat(player).then(
-          (s) => s.isFile(),
-          () => false
-        ))
-      ) {
+      if (!(await coreOperation<boolean>('isFile', { path: player }))) {
         throw new Error('找不到外部播放器；請到應用程式設定重新指定')
       }
       // The position is only passed on when it is a sane number (an invalid one starts from the beginning).
@@ -331,17 +325,15 @@ export async function dispatchRequest(
         if (!external || external.rowId !== req.rowId) throw new Error('外部字幕未授權')
         file = external.file
       }
-      if ((await fs.stat(file)).size > 5 * 1024 * 1024) throw new Error('字幕過大')
-      const bytes = await fs.readFile(file)
-      const text = new TextDecoder(req.encoding ?? 'utf-8', { fatal: true }).decode(bytes)
+      // R-646: read and decoded by Rust; `checked` names these bytes, so a copy into the folder takes only them.
+      const { text, checked } = await coreOperation<{ text: string; checked: string }>(
+        'subtitleText',
+        { path: file, encoding: req.encoding ?? 'utf-8' }
+      )
       parseSubtitles(text)
       if (req.import && !portable) {
         // R-646: Rust copies it into the folder's data and lists it in the record.
-        token = await ex.library.importSubtitle(
-          req.rowId,
-          file,
-          createHash('sha256').update(bytes).digest('hex')
-        )
+        token = await ex.library.importSubtitle(req.rowId, file, checked)
         portable = true
         await ex.content(req.rowId)
       }

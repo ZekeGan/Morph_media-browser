@@ -1,10 +1,9 @@
-import { createHash, randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import { createHash } from 'node:crypto'
 
 import type { EmbeddedSubtitleInfo, ExplorerResponse } from '../shared/explorer'
 import { cuesToSrt } from '../shared/subtitles'
 
+import { coreOperation } from './core'
 import type { Explorer } from './explorer'
 import {
   CANCELLED,
@@ -22,8 +21,6 @@ import {
 // R-425: version 3 leaves out pieces of effects and marks tracks cut at the limits; a read that failed for good is
 // kept too ({ error }), so the same file is not read again only to fail again.
 const CACHE_VERSION = 3
-const CACHE_FILES = 80
-const CACHE_BYTES = 32 * 1024 * 1024
 const KEPT = 6
 // What the reader allows for picture cues across all tracks.
 const PICTURES_TOTAL = 200_000
@@ -77,21 +74,6 @@ const valid = (value: unknown): value is EmbeddedTrack[] =>
           )))
   )
 
-async function trim(dir: string) {
-  const names = (await fs.readdir(dir)).filter((name) => /^[0-9a-f]{64}\.json$/.test(name))
-  const files = await Promise.all(
-    names.map(async (name) => ({ name, stat: await fs.stat(path.join(dir, name)) }))
-  )
-  files.sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs)
-  let bytes = 0
-  for (const [index, file] of files.entries()) {
-    bytes += file.stat.size
-    if (index >= CACHE_FILES || bytes > CACHE_BYTES) {
-      await fs.unlink(path.join(dir, file.name)).catch(() => {})
-    }
-  }
-}
-
 // R-417: a read in progress. The track list is known first (ready) and its cue arrays fill while the file is read;
 // focus is the playback time the window asked for last, read first.
 export interface EmbeddedJob {
@@ -112,15 +94,17 @@ const lasting = (error: unknown) =>
   error.message !== CANCELLED &&
   error.message !== TIMED_OUT
 
+// R-646: the cache files are read, written and trimmed by Rust (rust/core/src/subtitle_files.rs, which holds the
+// limits); what they say is checked here.
 async function cached(
-  cache: string,
+  root: string,
+  key: string,
   size: number,
   mtimeMs: number
 ): Promise<EmbeddedTrack[] | { error: string } | undefined> {
   try {
-    const stat = await fs.stat(cache)
-    if (stat.isFile() && stat.size <= CACHE_BYTES) {
-      const saved = JSON.parse(await fs.readFile(cache, 'utf8'))
+    {
+      const saved = await coreOperation<any>('subtitleCacheRead', { root, key })
       if (saved?.version === CACHE_VERSION && saved.size === size && saved.mtimeMs === mtimeMs) {
         if (typeof saved.error === 'string' && saved.error.length <= 200) {
           return { error: saved.error }
@@ -134,13 +118,13 @@ async function cached(
   return undefined
 }
 
-async function save(dir: string, cache: string, content: object) {
+async function save(root: string, key: string, content: object) {
   try {
-    await fs.mkdir(dir, { recursive: true })
-    const temporary = cache + '.' + randomUUID() + '.tmp'
-    await fs.writeFile(temporary, JSON.stringify({ version: CACHE_VERSION, ...content }))
-    await fs.rename(temporary, cache)
-    await trim(dir)
+    await coreOperation('subtitleCacheWrite', {
+      root,
+      key,
+      content: JSON.stringify({ version: CACHE_VERSION, ...content }),
+    })
   } catch {
     // The cache only saves time; failing to write it is not an error.
   }
@@ -165,8 +149,6 @@ async function embeddedJob(
   const running = ex.embeddedJobs.get(key)
   // A read that was stopped (another video opened) but has not noticed yet is not handed back; it starts again.
   if (running && !running.controller.signal.aborted) return { job: running, file: found.file }
-  const dir = path.join(ex.root, 'subtitle-cache')
-  const cache = path.join(dir, key + '.json')
   // R-425: the reads of other videos stop; reading two films at once on one disk slows both and the playback.
   for (const other of ex.embeddedJobs.values()) other.controller.abort()
   let listed: (tracks: EmbeddedTrack[]) => void = () => {}
@@ -178,7 +160,7 @@ async function embeddedJob(
   }
   const stamp = { size: found.stat.size, mtimeMs: found.stat.mtimeMs }
   job.done = (async () => {
-    const saved = await cached(cache, found.stat.size, found.stat.mtimeMs)
+    const saved = await cached(ex.root, key, found.stat.size, found.stat.mtimeMs)
     if (saved && 'error' in saved) throw new Error(saved.error)
     if (saved) {
       listed(saved)
@@ -197,10 +179,10 @@ async function embeddedJob(
       })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      if (lasting(error)) await save(dir, cache, { ...stamp, error: message.slice(0, 200) })
+      if (lasting(error)) await save(ex.root, key, { ...stamp, error: message.slice(0, 200) })
       throw error
     }
-    await save(dir, cache, { ...stamp, tracks })
+    await save(ex.root, key, { ...stamp, tracks })
     return tracks
   })()
   // A read that fails before the track list is known fails the early answer too.
