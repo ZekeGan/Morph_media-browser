@@ -256,7 +256,8 @@
         "src/ui/novel/*",
         "src/ui/common/readerInput*",
         "src/backend/novel*",
-        "src/shared/novel*"
+        "src/shared/novel*",
+        "rust/core/src/novel.rs"
       ],
       "ui": [
         "novel-ui",

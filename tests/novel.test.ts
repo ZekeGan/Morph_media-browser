@@ -8,35 +8,13 @@ import { validateDetails } from '../src/shared/model'
 import { bookPercent, latestNovel, packagePath, rubyPieces } from '../src/shared/novel'
 
 import { readFolder } from '../src/backend/files'
-import { decodeText, isbnOf, readNovel, splitChapters } from '../src/backend/novel'
+import { readNovel } from '../src/backend/novel'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { readDamaged } from './support/damage'
 import { testBase } from './support/test-base'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
-test('text books decode UTF-8, byte-order marks and Shift_JIS', () => {
-  assert.equal(decodeText(Buffer.from('第一章　始まり\n本文', 'utf8')).encoding, 'utf-8')
-  const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('こんにちは', 'utf16le')])
-  assert.deepEqual(decodeText(utf16), { text: 'こんにちは', encoding: 'utf-16le' })
-  // 「こんにちは、世界。」 in Shift_JIS.
-  const sjis = Buffer.from([
-    0x82, 0xb1, 0x82, 0xf1, 0x82, 0xc9, 0x82, 0xbf, 0x82, 0xcd, 0x81, 0x41, 0x90, 0xa2, 0x8a, 0x45,
-    0x81, 0x42,
-  ])
-  assert.deepEqual(decodeText(sjis), { text: 'こんにちは、世界。', encoding: 'shift_jis' })
-})
-
-test('chapters are cut at heading lines; a long text without headings is cut into parts', () => {
-  const chapters = splitChapters(
-    '前書き\n\n第一章　出会い\n本文一\n\n第2話 再会\n本文二\nChapter 3\n本文三\n第一章は良い章だった。'
-  )
-  assert.deepEqual(
-    chapters.map((c) => c.title),
-    ['', '第一章　出会い', '第2話 再会', 'Chapter 3']
-  )
-  assert.match(chapters[3].text, /第一章は良い章だった/, 'a sentence is not a heading')
-  const long = splitChapters(('あ'.repeat(80) + '\n\n').repeat(1000))
-  assert.ok(long.length >= 3 && long.every((c) => c.text.length <= 25000))
-})
+// Decoding, chapter headings and ISBNs are tested in rust/core/src/novel.rs (R-646).
 
 test('web-novel ruby, package paths and book progress', () => {
   assert.deepEqual(rubyPieces('彼は｜魔法使い《ウィザード》と漢字《かんじ》を'), [
@@ -122,9 +100,6 @@ test('an EPUB is read from its package, navigation and spine; scripts stay text 
   assert.equal(book.title, 'Test & Book')
   // R-390: the identifier that is an ISBN, as digits; the UUID is skipped.
   assert.equal(book.isbn, '9784061234567')
-  assert.equal(isbnOf('ISBN 4-06-123456-X'), '406123456X')
-  assert.equal(isbnOf('urn:uuid:5e1f'), undefined)
-  assert.equal(isbnOf('12345'), undefined)
   assert.deepEqual(
     book.chapters.map((c) => [c.title, c.path]),
     [
@@ -203,5 +178,40 @@ test('R-623: a Markdown chapter is named by its first heading, or left unnamed w
   assert.deepEqual(
     (await readNovel(plain, () => '')).chapters.map((c) => c.title),
     ['']
+  )
+})
+
+test('damaged text books and EPUBs give an answer or an error, never a hang (R-646)', async (t) => {
+  const root = await testFolder(t, 'novel-damaged')
+  const text = (name: string, value: string) => ({ name, bytes: Buffer.from(value) })
+  const epub = path.join(root, 'book.epub')
+  await fs.writeFile(
+    epub,
+    zipFixture([
+      { name: 'mimetype', bytes: Buffer.from('application/epub+zip'), method: 0 },
+      text('META-INF/container.xml', '<container><rootfile full-path="OPS/book.opf"/></container>'),
+      text(
+        'OPS/book.opf',
+        '<package><metadata><dc:title>壊れる本</dc:title></metadata><manifest>' +
+          '<item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/>' +
+          '<item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/>' +
+          '<item id="img" href="a.png" properties="cover-image" media-type="image/png"/>' +
+          '</manifest><spine><itemref idref="c1"/></spine></package>'
+      ),
+      text('OPS/nav.xhtml', '<html><body><a href="c1.xhtml">第一章</a></body></html>'),
+      text('OPS/c1.xhtml', '<html><body><p>本文</p></body></html>'),
+      { name: 'OPS/a.png', bytes: tinyPng },
+    ])
+  )
+  const txt = path.join(root, 'story.txt')
+  // 「第一章 吾輩は猫である。」 and more in Shift_JIS, so a damaged copy goes through the encoding guess.
+  await fs.writeFile(
+    txt,
+    Buffer.from('91e688ea8fcd0a8ce1946382cd944c82c582a082e98142'.repeat(40), 'hex')
+  )
+  const md = path.join(root, 'notes.md')
+  await fs.writeFile(md, '# 見出し\n本文\n'.repeat(50))
+  await readDamaged([epub, txt, md], path.join(root, 'bad'), { copies: 120 }, (file) =>
+    readNovel(file, () => '')
   )
 })

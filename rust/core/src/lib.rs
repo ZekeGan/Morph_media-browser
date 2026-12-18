@@ -19,6 +19,7 @@ mod keys;
 pub mod library;
 mod mkv;
 mod mkv_tracks;
+mod novel;
 mod packed;
 mod picture_type;
 mod query;

@@ -19,8 +19,10 @@ export interface ArchiveIndex {
 }
 
 // Page order: the way people read numbered files.
+export const pageOrder = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
+
 function sorted(index: ArchiveIndex): ArchiveIndex {
-  index.images.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+  index.images.sort((a, b) => pageOrder(a.name, b.name))
   return index
 }
 
