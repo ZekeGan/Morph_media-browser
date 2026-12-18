@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 use super::maintenance::{apply, shown, Change, Managed, BACKUPS};
 use super::project::{defined_fields, resolved, same_text, unresolved};
-use super::record_files::{self as records, backup, exists, fingerprint, folder_file, next_revision, project_file,
+use super::record_files::{self as records, backup, exists, is_copy_backup, fingerprint, folder_file, next_revision, project_file,
     read_folder, read_project};
 use super::removal::absent_backups;
 use super::state::{Linked, State};
@@ -320,12 +320,18 @@ impl Job<'_> {
             check(dir, &kept)?;
             let managed = Managed::new(dir, &kept)?;
             let old = stable(&managed, || records::folder_at(&kept))?;
-            if old["folderId"] != record["folderId"] {
+            let copied = old["folderId"] != record["folderId"];
+            if copied && !is_copy_backup(&record, &old) {
                 return Err("資料夾備份身分不符".into());
             }
             removal.guards.push(managed.clone());
-            let next = strip(old.clone());
-            if !same_text(&next, &old) {
+            let mut next = strip(old.clone());
+            let stripped = !same_text(&next, &old);
+            // A copy's backup written again gets the new id, or it no longer passes once the record has moved on.
+            if copied {
+                next["folderId"] = record["folderId"].clone();
+            }
+            if stripped || (copied && changed) {
                 removal.changes.push(Change { file: managed, value: Some(next), stop_scan: false });
                 removal.backups += 1;
                 changed = true;

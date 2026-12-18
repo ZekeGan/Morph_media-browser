@@ -524,6 +524,53 @@ test('duplicate IDs block writes until explicit copy resolution', async (t) => {
   assert.equal(s.rows.filter((r) => r.duplicate).length, 0)
 })
 
+test('a copy given its own ID does not block full removal or field removal (R-655)', async (t) => {
+  const { p1, lib } = await fixture(t)
+  let s = await createTextProject(lib, p1)
+  const projectId = s.projects[0].project!.projectId
+  const attributeId = s.projects[0].project!.fieldBindings[0].attributeId
+  const a = s.rows.find((r) => r.name === 'A')!
+  await lib.saveValues(a.rowId, a.record!.revision, { [attributeId]: 'title' })
+  const copy = path.join(p1, 'copy')
+  await fs.cp(path.join(p1, 'A'), copy, { recursive: true })
+  s = await lib.scan()
+  s = await lib.copyIdentity(s.rows.find((r) => r.name === 'copy')!.rowId)
+  const read = async (file: string) => JSON.parse(await fs.readFile(file, 'utf8'))
+  const main = await read(folderFile(copy))
+  assert.equal((await read(`${folderFile(copy)}.bak`)).folderId, main.folderId)
+  await lib.previewFullRemoval(projectId)
+  await lib.previewDeleteField(projectId, attributeId)
+
+  // Copies given an ID before R-655 kept the old one in the backup.
+  const old = (await read(folderFile(path.join(p1, 'A')))).folderId
+  await fs.writeFile(
+    `${folderFile(copy)}.bak`,
+    JSON.stringify({ ...main, folderId: old, revision: main.revision - 1 })
+  )
+  await lib.scan()
+  await lib.previewFullRemoval(projectId)
+  await lib.previewDeleteField(projectId, attributeId)
+
+  // A backup that is more than that is still another folder's.
+  await fs.writeFile(
+    `${folderFile(copy)}.bak`,
+    JSON.stringify({ ...main, folderId: old, revision: main.revision - 2 })
+  )
+  await lib.scan()
+  await assert.rejects(lib.previewFullRemoval(projectId), /身分不符/)
+  await assert.rejects(lib.previewDeleteField(projectId, attributeId), /身分不符/)
+
+  // Removing a field puts the new id in such a backup, so the folder does not get stuck again.
+  await fs.writeFile(
+    `${folderFile(copy)}.bak`,
+    JSON.stringify({ ...main, folderId: old, revision: main.revision - 1 })
+  )
+  await lib.scan()
+  await lib.deleteField((await lib.previewDeleteField(projectId, attributeId)).token)
+  assert.equal((await read(`${folderFile(copy)}.bak`)).folderId, main.folderId)
+  await lib.previewFullRemoval(projectId)
+})
+
 test('foreign metadata and junctions are not followed or overwritten', async (t) => {
   const { root, p1, lib } = await fixture(t)
   const foreign = path.join(p1, 'A', DATA_DIR)

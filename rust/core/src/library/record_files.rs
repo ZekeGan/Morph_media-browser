@@ -139,6 +139,15 @@ pub fn next_revision(record: &mut Value) -> f64 {
     old
 }
 
+/// A backup left by giving a copied folder an id of its own before R-655: the record one save earlier, the old id
+/// being all that differs.
+pub fn is_copy_backup(record: &Value, backup: &Value) -> bool {
+    let mut before = backup.clone();
+    before["folderId"] = record["folderId"].clone();
+    next_revision(&mut before);
+    before == *record
+}
+
 const DENIED: i32 = 5;
 const NOT_EMPTY: i32 = 145;
 

@@ -207,6 +207,9 @@ impl Job<'_> {
         record["folderId"] = json!(token());
         let revision = next_revision(&mut record);
         files::save(&file, &record, Some(revision))?;
+        // Once more, so the backup has the new id too (R-655).
+        let revision = next_revision(&mut record);
+        files::save(&file, &record, Some(revision))?;
         self.scan();
         Ok(())
     }

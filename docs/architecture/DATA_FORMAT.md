@@ -1,6 +1,6 @@
 # 資料格式參考
 
-> 最後確認：2026-12-18（R-645）。可攜記錄與應用程式資料的格式；型別以 `src/shared/model.ts`、`src/shared/workspace.ts` 為準，升級在 `rust/core/src/records/upgrade.rs`（規則見[下面](#格式升級與相容規則)），各格式的版本在 `rust/core/src/format.rs`。
+> 最後確認：2026-12-18（R-655）。可攜記錄與應用程式資料的格式；型別以 `src/shared/model.ts`、`src/shared/workspace.ts` 為準，升級在 `rust/core/src/records/upgrade.rs`（規則見[下面](#格式升級與相容規則)），各格式的版本在 `rust/core/src/format.rs`。
 
 M:orph 的資料以**可攜的 JSON 記錄**為準，SQLite 搜尋索引只是可重建的副本。此頁列出各檔案的位置與欄位，讓其他工具或貢獻者能讀懂；設計理由見 [資料模型](FOLDER_PROJECT_MODEL.md) 與 [儲存安全](STORAGE_OPTIONS.md)，型別定義的原始碼是 [src/shared/model.ts](../../src/shared/model.ts)、[src/shared/explorer.ts](../../src/shared/explorer.ts)、[src/shared/workspace.ts](../../src/shared/workspace.ts)，驗證在同檔的 `validate*` 函式。
 
@@ -133,7 +133,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 ## 讀寫與相容規則
 
 - **驗證**：讀取時逐欄驗證，不合法的記錄不會被採用，也不會被默默改寫。
-- **原子寫入與備份**：先寫暫存檔，再取代原檔，並保留 `.bak`；損毀時只在身分相符時用備份復原。
+- **原子寫入與備份**：先寫暫存檔，再取代原檔，並保留 `.bak`；損毀時只在身分相符時用備份復原。替副本分配新 ID 時 `.bak` 也換成新 ID；舊版留下的 `.bak` 若只差舊 ID、且正好是前一版，匯出、備份、移除與刪除欄位視為同一資料夾，刪除欄位時順便換成新 ID。
 - **版本衝突**：`revision` 不符的寫入一律拒絕，保留使用者草稿。
 - **未知資料保留**：程式不認得的檔案與資料夾不會被清理；清理只移除 M:orph 自己建立的受管資料，並先預覽。
 - **遊戲保護**：遊戲根目錄可以有自己的記錄，內部不建立記錄、不修改原始檔。

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::record_files::{self as records, definition, digest, exists, fingerprint, known_fingerprint, FOLDER_FILE};
+use super::record_files::{self as records, definition, digest, exists, fingerprint, is_copy_backup, known_fingerprint, FOLDER_FILE};
 use crate::files;
 use crate::folder::{self, check, exact, key, within, Kind};
 use crate::format::is_newer;
@@ -173,7 +173,7 @@ impl Tree {
             return Ok(false);
         };
         let id = first["folderId"].clone();
-        if found.iter().any(|record| record["folderId"] != id) {
+        if found.iter().any(|record| record["folderId"] != id && !is_copy_backup(first, record)) {
             return Err(sentence("{0}: 主記錄與備份身分不符", &shown(data)));
         }
         let projects = data.join("projects");
