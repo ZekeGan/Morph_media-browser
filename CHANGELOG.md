@@ -22,6 +22,10 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- The progress bar of the mini player shows the time as 0:23 instead of raw seconds such as 23.1234 (R-658).
+- ASS and SSA subtitles (any case of extension, such as .ASS) can be imported into a folder; before, importing one said the subtitle record was invalid. Older versions treat a folder with such a subtitle as invalid (R-659).
+- Simplified Chinese text books in GBK open as Chinese instead of garbled Korean (R-656).
+
 - Which files the page may open, subtitle files (chosen, dropped or in the folder) and the cache of subtitles read from videos are checked and read by Rust code, with the same encodings and limits as before; R-646 is complete apart from the parts that move with the sidecar in R-647 (R-646).
 - Game buttons and the game page (what a button opens or starts, Steam, store and save-folder buttons, shortcuts and suggested files) and the programs chosen in the settings are checked by Rust code; paths with `..` or without a drive are now refused. Imports from websites and picture addresses, deleting pictures and copying a subtitle into a folder are written by Rust code; a subtitle file replaced after it was checked is no longer copied (R-646).
 - Changes of a folder's record made from the window — reading places, playback positions, folder types, game buttons and their launch settings, pictures of layout components and field values, also for many folders at once — are checked and written by Rust code; the records come out byte for byte as before (R-646).

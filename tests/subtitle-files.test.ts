@@ -62,3 +62,71 @@ test('subtitles are decoded by their label, strictly, and a file changed after r
   assert.equal(copied.subtitle!.portable, true)
   assert.equal((await readFolder(work)).details!.subtitles!.length, 1)
 })
+
+// R-659: every subtitle kind the picker offers can be copied in, whatever the case of its extension.
+test('subtitles of every kind and extension case can be imported', async (t) => {
+  const root = await testFolder(t, 'subtitle-import-kinds')
+  const media = path.join(root, 'media')
+  const work = path.join(media, 'Work')
+  const outside = path.join(root, 'outside')
+  await fs.mkdir(work, { recursive: true })
+  await fs.mkdir(outside)
+  const ass =
+    '[Script Info]\nScriptType: v4.00+\n\n[Events]\n' +
+    'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n' +
+    'Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,hi\n'
+  const vtt = 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nhi\n'
+  const files = {
+    'a.srt': srt,
+    'b.SRT': srt,
+    'c.vtt': vtt,
+    'd.ass': ass,
+    'e.ASS': ass,
+    'f.Ssa': ass,
+  }
+  for (const [name, text] of Object.entries(files)) {
+    await fs.writeFile(path.join(outside, name), text)
+  }
+  const lib = await openLibrary(root)
+  const chosen: string[] = []
+  const explorer = openExplorer(root, lib, { choose: async () => chosen.shift() })
+  await lib.create(media, { name: 'P', depth: { mode: 'through', level: 2 } })
+  const row = () => lib.snapshot().rows.find((r) => r.name === 'Work')!
+  for (const name of Object.keys(files)) {
+    chosen.push(path.join(outside, name))
+    const picked = await explorer.request({ action: 'chooseSubtitle', rowId: row().rowId })
+    const copied = await explorer
+      .request({
+        action: 'subtitle',
+        rowId: row().rowId,
+        externalToken: picked.subtitle!.token,
+        import: true,
+      })
+      .catch((error: Error) => assert.fail(`${name}: ${error.message}`))
+    assert.equal(copied.subtitle!.portable, true, name)
+  }
+  const listed = (await readFolder(work)).details!.subtitles!
+  assert.deepEqual(
+    listed.map((one) => one.name),
+    Object.keys(files)
+  )
+  for (const one of listed) {
+    assert.equal(
+      one.relativePath,
+      one.relativePath.toLowerCase(),
+      'stored with a lower case extension'
+    )
+    await fs.access(path.join(work, '.morph', one.relativePath))
+  }
+  // Copied in, each is read back from the folder's data as the video's subtitle.
+  const entries = (await explorer.content(row().rowId)).entries
+  for (const one of listed) {
+    const entry = entries.find((item) => item.id === one.id)!
+    const read = await explorer.request({
+      action: 'subtitle',
+      rowId: row().rowId,
+      fileId: entry.id,
+    })
+    assert.equal(read.subtitle!.text, files[one.name as keyof typeof files], one.name)
+  }
+})

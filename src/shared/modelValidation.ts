@@ -730,7 +730,7 @@ export function validateDetails(details: unknown): asserts details is FolderDeta
           isValidId(subtitle.id) &&
           isBoundedText(subtitle.name, 255) &&
           isSafeRelativePath(subtitle.relativePath) &&
-          /^subtitles\/[\w-]+\.(srt|vtt)$/.test(subtitle.relativePath)
+          /^subtitles\/[\w-]+\.(srt|vtt|ass|ssa)$/.test(subtitle.relativePath)
       ))
   ) {
     throw new Error('字幕記錄不合法')

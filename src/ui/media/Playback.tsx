@@ -636,6 +636,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     max={state.duration || 1}
                     value={state.time}
                     disabled={!state.duration}
+                    label={clock}
                     onChange={(value) => {
                       const node = media()
                       if (node) node.currentTime = value

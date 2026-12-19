@@ -39,7 +39,7 @@ pub fn picture(name: &str) -> bool {
 }
 
 pub fn subtitle(name: &str) -> bool {
-    name.split_once('.').is_some_and(|(name, kind)| word(name) && ["srt", "vtt"].contains(&kind))
+    name.split_once('.').is_some_and(|(name, kind)| word(name) && ["srt", "vtt", "ass", "ssa"].contains(&kind))
 }
 
 /// What a path of an export is. Every one must stay inside a data folder and name a file the app itself makes.

@@ -70,8 +70,11 @@ pub fn decode_text(bytes: &[u8]) -> (String, &'static str) {
         let hangul = count(|c| ('\u{ac00}'..='\u{d7af}').contains(&c));
         let cjk = count(|c| ('\u{4e00}'..='\u{9fff}').contains(&c));
         let japanese = name == "shift_jis" || name == "euc-jp";
-        let score =
-            -bad * 50 + if japanese { kana * 2 } else { 0 } + if name == "euc-kr" { hangul * 2 } else { 0 } + cjk;
+        // R-656: GBK's common characters read as Hangul in EUC-KR, and its other ones as Hanja. Korean books use
+        // Hanja seldom, so read as Korean they count against it; otherwise Simplified Chinese came out as Korean.
+        let score = -bad * 50
+            + if japanese { kana * 2 } else { 0 }
+            + if name == "euc-kr" { hangul * 2 - cjk * 2 } else { cjk };
         if score > best.2 {
             best = (encoding, name, score);
         }
@@ -612,6 +615,37 @@ mod tests {
             0x82, 0xb1, 0x82, 0xf1, 0x82, 0xc9, 0x82, 0xbf, 0x82, 0xcd, 0x81, 0x41, 0x90, 0xa2, 0x8a, 0x45, 0x81, 0x42,
         ];
         assert_eq!(decode_text(&sjis), ("こんにちは、世界。".to_owned(), "shift_jis")); // i18n-ignore: sample text
+    }
+
+    // R-656: books in each East Asian encoding are read in their own; GBK used to be taken for EUC-KR.
+    #[test]
+    fn tells_the_east_asian_encodings_apart() {
+        let simplified = [
+            "第一章 回家\n天色渐渐暗了下来，他一个人走在回家的路上。街边的小店已经开始点灯，空气里有饭菜的香味。", // i18n-ignore: sample text
+            "她说：“我们明天一起去学校吧，老师说要开会。”我点了点头，心里却在想昨天发生的事情。", // i18n-ignore: sample text
+            "这本书讲的是一个少年离开家乡，在大城市里努力工作，最后找到自己梦想的故事。", // i18n-ignore: sample text
+            "公司今年的收入比去年增加了不少，但是成本也在上升，所以大家都觉得压力很大。", // i18n-ignore: sample text
+            // Without the characters EUC-KR cannot read (上, 生, 少…), which alone used to keep it from Korean.
+            "天渐渐暗了下来，他一个人走在回家的路。街边的小店已经开始点灯，空气里有饭菜的香味。她说我们明天一起去学校吧，老师说要开会。", // i18n-ignore: sample text
+            "这本书讲的是一个年离开家乡，在大城市里努力工作，最后找到自己梦想的故事。公司今年的收入比去年增加了不，但是成本也在。", // i18n-ignore: sample text
+        ];
+        let traditional = "第一章 回家\n天色漸漸暗了下來，他一個人走在回家的路上。街邊的小店已經開始點燈。"; // i18n-ignore: sample text
+        let japanese = "第一章　帰り道\n空はだんだん暗くなって、彼は一人で家への道を歩いていた。店の灯りがともり始めた。"; // i18n-ignore: sample text
+        let korean = "제1장 집으로\n하늘이 점점 어두워지고, 그는 혼자서 집으로 가는 길을 걷고 있었다. 가게에 불이 켜지기 시작했다."; // i18n-ignore: sample text
+        let guess = |text: &str, encoding: &'static Encoding| {
+            let bytes = encoding.encode(text).0;
+            let (read, name) = decode_text(&bytes);
+            assert_eq!(read, text, "{name}");
+            name
+        };
+        for text in simplified {
+            assert_eq!(guess(text, GBK), "gbk", "{text}");
+        }
+        assert_eq!(guess(traditional, BIG5), "big5");
+        assert_eq!(guess(japanese, SHIFT_JIS), "shift_jis");
+        assert_eq!(guess(japanese, EUC_JP), "euc-jp");
+        assert_eq!(guess(korean, EUC_KR), "euc-kr");
+        assert_eq!(guess(&format!("{korean} 서울(漢陽)의 학교(學校)에 갔다."), EUC_KR), "euc-kr", "a little Hanja"); // i18n-ignore: sample text
     }
 
     #[test]

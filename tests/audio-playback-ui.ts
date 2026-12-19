@@ -494,6 +494,13 @@ try {
       rect = await page.locator('.playback-mini').boundingBox()
       assert.ok(rect && rect.x + rect.width <= 800 && rect.y + rect.height <= 600)
       await page.screenshot({ path: path.join(root, 'mini.png') })
+      await page.locator('.playback-mini footer .mantine-Slider-thumb').hover()
+      await page.locator('.playback-mini footer .mantine-Slider-label').waitFor({ timeout: 3_000 })
+      assert.match(
+        (await page.locator('.playback-mini footer .mantine-Slider-label').textContent()) ?? '',
+        /^\d+:\d{2}$/,
+        'mini player progress label shows a clock, not raw seconds'
+      )
       await page.getByRole('button', { name: '返回播放佇列', exact: true }).click()
       await resizeApp(app, { width: 1280, height: 850 })
     }

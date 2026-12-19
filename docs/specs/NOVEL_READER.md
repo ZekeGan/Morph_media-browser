@@ -1,6 +1,6 @@
 # 小說閱讀器
 
-> 最後確認：2026-12-18（R-646）。文字書（TXT、EPUB）的閱讀規則。程式：`src/ui/novel/NovelReader.tsx`、`src/ui/novel/NovelContent.tsx`、`src/backend/novel.ts`、`src/shared/novel.ts`；測試：`tests/novel.test.ts`、`tests/novel-ui.ts`。圖片漫畫的閱讀器見 [MANGA_VIEWER_DESIGN](MANGA_VIEWER_DESIGN.md)。
+> 最後確認：2026-12-19（R-656）。文字書（TXT、EPUB）的閱讀規則。程式：`src/ui/novel/NovelReader.tsx`、`src/ui/novel/NovelContent.tsx`、`src/backend/novel.ts`、`src/shared/novel.ts`；測試：`tests/novel.test.ts`、`tests/novel-ui.ts`。圖片漫畫的閱讀器見 [MANGA_VIEWER_DESIGN](MANGA_VIEWER_DESIGN.md)。
 
 ## 範圍與分類
 
@@ -10,7 +10,7 @@
 
 ## 讀取（main）
 
-- **TXT**：有 BOM 照 BOM；能以 UTF-8 完整解碼就用 UTF-8；否則在 Shift_JIS、GBK、Big5、EUC-JP、EUC-KR 中挑替換字元最少、假名或漢字最合理的（EUC-KR 與 Big5 只算基本的雙位元組碼，日文才不會被當成韓文）；選定後依 WHATWG 編碼標準解碼，包括 Windows 的韓文擴充與香港字。超過 32 MB 不開。章節依單獨成行的標題切開（`第一章`、`第12話`、`Chapter 3`、`プロローグ`、`序章`、`番外編`…，最長 50 字）；沒有標題的長文每約兩萬字切一段，章名顯示「第 N 部分」。
+- **TXT**：有 BOM 照 BOM；能以 UTF-8 完整解碼就用 UTF-8；否則在 Shift_JIS、GBK、Big5、EUC-JP、EUC-KR 中挑替換字元最少、假名或漢字最合理的（EUC-KR 與 Big5 只算基本的雙位元組碼，日文才不會被當成韓文；讀成 EUC-KR 時出現的漢字算反證，因為韓文書很少用漢字，簡體中文 GBK 才不會被當成韓文，R-656）；選定後依 WHATWG 編碼標準解碼，包括 Windows 的韓文擴充與香港字。超過 32 MB 不開。章節依單獨成行的標題切開（`第一章`、`第12話`、`Chapter 3`、`プロローグ`、`序章`、`番外編`…，最長 50 字）；沒有標題的長文每約兩萬字切一段，章名顯示「第 N 部分」。
 - **EPUB**：沿用唯讀 ZIP 讀取（不支援加密、ZIP64，路徑不得離開封包）。依 `container.xml` → 套件檔的 spine 排章節，章名取 EPUB 3 導覽文件或 EPUB 2 NCX。圖片經既有的壓縮檔圖片串流提供，只限封包內的圖片。
 - 章節內容交給畫面時是文字；畫面用 DOMParser 解析後只重建允許的文字元素（段落、標題、強調、ルビ、清單、表格、圖片等），連結變成一般文字，`script`、`style`、表單、影音等整段丟棄，不把 HTML 字串直接插進頁面。
 
