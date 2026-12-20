@@ -1,6 +1,7 @@
 // R-660: test client for rust/core (morph-core.exe). Talks directly to the compiled Rust binary over stdin/stdout.
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import fs from 'node:fs'
 import path from 'node:path'
 import type { Readable } from 'node:stream'
 
@@ -137,10 +138,31 @@ export function setCoreOperation(ask: CoreOperation) {
   operation = ask
 }
 
+function coreBinary(): string {
+  const candidates = [
+    path.resolve('rust/target/debug/morph-core.exe'),
+    path.resolve('rust/target/release/morph-core.exe'),
+  ]
+  let best = candidates[0]
+  let bestMtime = 0
+  for (const file of candidates) {
+    try {
+      const mtime = fs.statSync(file).mtimeMs
+      if (mtime > bestMtime) {
+        bestMtime = mtime
+        best = file
+      }
+    } catch {
+      // ignore missing build profile
+    }
+  }
+  return best
+}
+
 export function coreWithoutWindow(
   other?: (message: Record<string, unknown>) => void
 ): CoreOperation {
-  const child = spawn(path.resolve('rust/target/debug/morph-core.exe'), {
+  const child = spawn(coreBinary(), {
     stdio: ['pipe', 'pipe', 'inherit'],
     windowsHide: true,
   })

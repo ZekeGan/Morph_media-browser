@@ -111,6 +111,40 @@ if (inputs.some((path) => newestMtime(path) > newestMtime(exe))) {
   console.log(`Built in ${Math.round((Date.now() - started) / 1000)}s.`)
 }
 
+// UI test data setup talks to morph-core.exe directly (R-660); ensure a current binary exists (release reuses tauri:build).
+const coreInputs = ['rust/core', 'rust/Cargo.toml', 'rust/Cargo.lock']
+const coreReady = Math.max(
+  newestMtime('rust/target/debug/morph-core.exe'),
+  newestMtime('rust/target/release/morph-core.exe')
+)
+if (coreInputs.some((input) => newestMtime(input) > coreReady)) {
+  const coreBuild = spawnSync(
+    'cargo',
+    [
+      'build',
+      '--release',
+      '--locked',
+      '--manifest-path',
+      'rust/Cargo.toml',
+      '-p',
+      'morph-core',
+      '--bin',
+      'morph-core',
+    ],
+    { encoding: 'utf8' }
+  )
+  if (coreBuild.status !== 0) {
+    console.log(
+      plain((coreBuild.stdout ?? '') + (coreBuild.stderr ?? ''))
+        .split('\n')
+        .slice(-60)
+        .join('\n')
+    )
+    console.log('morph-core build failed; UI tests not run.')
+    process.exit(1)
+  }
+}
+
 const args = process.argv.slice(2)
 const verbose = args.includes('--verbose')
 const repeatAt = args.indexOf('--repeat')
