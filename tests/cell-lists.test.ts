@@ -10,10 +10,11 @@ import {
 } from '../src/shared/cellLists'
 import { createGroup, dissolveGroup } from '../src/shared/fieldGroups'
 import { projectImageCells } from '../src/shared/layouts'
-import { type Cell, type Project, validateProject } from '../src/shared/model'
+import { type Cell, type Project } from '../src/shared/model'
 
 import { switchTextType } from '../src/ui/editor/fieldTypes'
 import { modelProject } from './support/model-fixtures'
+import { validateProject } from './support/modelValidation'
 import { readRecord, withoutField } from './support/records'
 
 // R-368: every routine that must reach every list of layout components goes through src/shared/cellLists. The fixture

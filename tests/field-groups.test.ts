@@ -15,9 +15,10 @@ import {
   reorderGroup,
   setGroupSource,
 } from '../src/shared/fieldGroups'
-import { type Cell, type FolderRow, type Project, validateProject } from '../src/shared/model'
+import { type Cell, type FolderRow, type Project } from '../src/shared/model'
 
 import { modelProject } from './support/model-fixtures'
+import { validateProject } from './support/modelValidation'
 import { readRecord, withoutField } from './support/records'
 
 const style = { textColor: '#ffffff', backgroundColor: 'transparent' }

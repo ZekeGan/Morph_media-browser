@@ -1,6 +1,6 @@
 # 資料格式參考
 
-> 最後確認：2026-12-20（R-659）。可攜記錄與應用程式資料的格式；型別以 `src/shared/model.ts`、`src/shared/workspace.ts` 為準，升級在 `rust/core/src/records/upgrade.rs`（規則見[下面](#格式升級與相容規則)），各格式的版本在 `rust/core/src/format.rs`。
+> 最後確認：2026-12-21（R-659）。可攜記錄與應用程式資料的格式；型別以 `src/shared/model.ts`、`src/shared/workspace.ts` 為準，升級在 `rust/core/src/records/upgrade.rs`（規則見[下面](#格式升級與相容規則)），各格式的版本在 `rust/core/src/format.rs`。
 
 M:orph 的資料以**可攜的 JSON 記錄**為準，SQLite 搜尋索引只是可重建的副本。此頁列出各檔案的位置與欄位，讓其他工具或貢獻者能讀懂；設計理由見 [資料模型](FOLDER_PROJECT_MODEL.md) 與 [儲存安全](STORAGE_OPTIONS.md)，型別定義的原始碼是 [src/shared/model.ts](../../src/shared/model.ts)、[src/shared/explorer.ts](../../src/shared/explorer.ts)、[src/shared/workspace.ts](../../src/shared/workspace.ts)，驗證在同檔的 `validate*` 函式。
 
@@ -143,7 +143,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 
 使用者的目標：資料結構在版本之間改變時，使用者不必做任何多餘操作，`%APPDATA%` 與資料夾裡的私有資料都自動轉換。階段與承諾範圍見 [RELEASING](RELEASING.md#階段)：Alpha 不承諾相容，**Beta 起必須符合本節**。決策見 [DECISIONS C-119](../DECISIONS.md#c-119版本階段打-tag-與資料自動升級2026-11-04)。
 
-> 實作：版本與升級步驟在 `rust/core/src/format.rs` 與 `rust/core/src/records/upgrade.rs`，檢查在同一個資料夾；已有的步驟列在[下面](#已有的升級步驟)。資料夾與專案記錄（含 `.bak`）一律經 `rust/core/src/library/record_files.rs` 讀取，讀到就已是最新格式，新增讀取路徑不必自己呼叫升級；較新版本回報「來自較新版本的 M:orph」。畫面編輯專案與資料夾內容設定時用 `src/shared/modelValidation.ts` 先檢查一次（只認得目前版本，版本號在 `src/shared/upgrade.ts`），**這兩種檢查有改時兩邊要一起改**；`tests/record-rules.test.ts` 用同一份測試資料與隨機改壞的記錄比對，規則有改時用 `RECORD_COPIES=100000` 多比一些。測試在 `tests/upgrade.test.ts`：用 `tests/fixtures` 的舊格式樣本走真正的升級步驟。
+> 實作：版本與升級步驟在 `rust/core/src/format.rs` 與 `rust/core/src/records/upgrade.rs`，檢查在同一個資料夾（`rust/core/src/records/check.rs`）；已有的步驟列在[下面](#已有的升級步驟)。資料夾與專案記錄（含 `.bak`）一律經 `rust/core/src/library/record_files.rs` 讀取，讀到就已是最新格式，新增讀取路徑不必自己呼叫升級；較新版本回報「來自較新版本的 M:orph」。測試側對照驗證在 `tests/support/modelValidation.ts`（版本號在 `src/shared/upgrade.ts`），規則有改時可透過 `tests/record-rules.test.ts`（必要時設 `RECORD_COPIES=100000`）比對 Rust 與測試對照表。測試在 `tests/upgrade.test.ts`：用 `tests/fixtures` 的舊格式樣本走真正的升級步驟。
 
 **什麼時候要升 `schemaVersion`**
 

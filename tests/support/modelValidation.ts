@@ -1,11 +1,11 @@
 // Runtime validation for portable folder records, folder details, and project definitions.
 // Rejects malformed or newer-schema records before adoption or disk writes without mutating input.
 // The same rules are in rust/core/src/records/check.rs; tests/record-rules.test.ts compares the two.
-import { GROW_KINDS, MAX_GROW_ROWS } from './cardGrid'
-import { withOnlyCells } from './cellLists'
-import { documentFile, type FolderDetails } from './explorer'
-import { compatibleFieldTypes, httpUrl, validFieldValue } from './fields'
-import { isFolderKind } from './kind'
+import { GROW_KINDS, MAX_GROW_ROWS } from '../../src/shared/cardGrid'
+import { withOnlyCells } from '../../src/shared/cellLists'
+import { documentFile, type FolderDetails } from '../../src/shared/explorer'
+import { compatibleFieldTypes, httpUrl, validFieldValue } from '../../src/shared/fields'
+import { isFolderKind } from '../../src/shared/kind'
 import {
   cellConditions,
   MAX_FALLBACKS,
@@ -13,9 +13,9 @@ import {
   MAX_MORE_CONDITIONS,
   MAX_TEXT_RULES,
   type Project,
-} from './modelTypes'
-import { validStableQuery } from './query'
-import { checkNotNewer, FORMAT_VERSION } from './upgrade'
+} from '../../src/shared/modelTypes'
+import { validStableQuery } from '../../src/shared/query'
+import { checkNotNewer, FORMAT_VERSION } from '../../src/shared/upgrade'
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 const TARGET_KINDS = ['exe', 'folder', 'file-app', 'url', 'shortcut', 'file']
@@ -80,7 +80,7 @@ const isPlainObject = (value: unknown): value is Record<string, any> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
 
 // R-319: a Locale Emulator profile GUID (the only form passed to LEProc.exe -runas).
-export const localeProfileId = (value: unknown): value is string =>
+const localeProfileId = (value: unknown): value is string =>
   typeof value === 'string' &&
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(value)
 

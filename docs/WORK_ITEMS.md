@@ -13,6 +13,9 @@
 
 ## 待查收
 
+- **R-667** 遷移債清理與 Rust 巨檔解耦：拆開 explorer_dispatch 與 media_server，清除 src/shared 冗餘規則 ｜中｜安全邊界｜無｜領域：core、media、storage｜依賴：無
+  驗收：1. 啟動後瀏覽資料夾、搜尋、遊戲啟動與影片/字幕播放行為與重構前完全一致 2. 獨立安全邊界審查與 Rust 68/68 + TS 493/493 單元測試全數通過
+
 - **R-657** 音樂專輯的右側檢視：曲名先顯示檔名再閃成曲名、少數專輯沒有總長度、曲數先顯示上一張的 ｜中｜一般｜無｜領域：media｜依賴：無
   驗收：1. 點音樂專輯時曲名不再先閃檔名再跳成曲名，重開近期專輯立即顯示 2. 原本缺總長度的無 Xing VBR MP3 或裸 AAC 專輯可顯示總長度 3. 超過 96 首的大型專輯一開始即顯示正確總曲數（不再先顯示 93 首再跳成 102 首）
 
@@ -22,9 +25,6 @@
 ## 進行中
 
 ## 已核定（未做）
-
-- **R-667** 遷移債清理與 Rust 巨檔解耦：拆開 explorer_dispatch 與 media_server，清除 src/shared 冗餘規則 ｜中｜安全邊界｜無｜領域：core、media、storage｜依賴：無
-  排在 R-666 與 R-634 之前，讓前後端邊界乾淨後再動啟動與畫面。不改對外契約與行為：將 rust/core/src/explorer_dispatch.rs（1,395 行）按領域拆出、rust/core/src/media_server.rs（1,479 行）拆為 HTTP／縮圖佇列／預熱器，並清掉 src/shared/（含 modelValidation.ts 等）已移交 Rust 後前端不再使用的重複規則與無用測試橋接；安全邊界改動提交前獨立審查。
 
 - **R-666** 啟動流程解耦：首頁與設定先開，全量掃描改背景非同步 ｜中｜資料寫入｜無｜領域：core、storage｜依賴：無
   目前 backend_ready 會等 job.start() 同步跑完所有專案磁碟掃描與 settings::open；改為先讀 poc-projects.json 與設定即放行首頁，掃描改背景非同步並沿用 library:progress 通知。預估 302 資料夾首次啟動 1.9→1.0～1.2 秒，大收藏啟動快 50% 以上；需維持 Library 寫入序列化並核對啟動相關 UI 測試契約。

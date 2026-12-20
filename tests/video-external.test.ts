@@ -4,13 +4,12 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import type { EmbeddedSubtitleInfo } from '../src/shared/explorer'
-import { validateDetails } from '../src/shared/modelValidation'
 import { chooseSubtitleTrack, trackPreference } from '../src/shared/subtitleTrack'
-import { externalPlayerArgs, externalPlayerKind } from '../src/shared/videoPlayer'
 
 import type { DesktopOperations } from './support/explorer'
 import { readFolder } from './support/files'
 import { isExplorerRequest } from './support/ipc'
+import { validateDetails } from './support/modelValidation'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const track = (
@@ -23,41 +22,7 @@ const track = (
   ...patch,
 })
 
-// R-431: the launcher's argument array.
-test('PotPlayer gets /seek=HH:MM:SS after the file, mpv gets --start=<seconds> before it, others only the file', () => {
-  const file = 'D:\\Videos\\Show 01.mkv'
-  assert.deepEqual(
-    externalPlayerArgs('C:\\Program Files\\DAUM\\PotPlayer\\PotPlayerMini64.exe', file, 3725.9),
-    [file, '/seek=01:02:05']
-  )
-  assert.deepEqual(externalPlayerArgs('C:\\p\\PotPlayerMini.exe', file, 65), [
-    file,
-    '/seek=00:01:05',
-  ])
-  assert.deepEqual(externalPlayerArgs('C:\\p\\potplayer.exe', file, 5), [file, '/seek=00:00:05'])
-  assert.deepEqual(externalPlayerArgs('C:\\tools\\mpv\\mpv.exe', file, 90.5), [
-    '--start=90.5',
-    file,
-  ])
-  assert.deepEqual(externalPlayerArgs('C:\\Program Files\\VLC\\vlc.exe', file, 90), [file])
-  assert.deepEqual(externalPlayerArgs('C:\\tools\\mpv\\mpvnet.exe', file, 90), [file])
-  assert.equal(externalPlayerKind('D:\\x\\PotPlayerMini64.exe'), 'potplayer')
-  assert.equal(externalPlayerKind('D:\\x\\mpv.exe'), 'mpv')
-  assert.equal(externalPlayerKind('D:\\x\\mpv.exe.bat'), 'other')
-})
-
-test('a position that is not a sane positive number is left out, and nothing is ever joined into a shell string', () => {
-  const file = 'D:\\Videos\\a & b "c".mkv'
-  for (const time of [undefined, 0, -1, NaN, Infinity, 1e9, '30' as unknown as number]) {
-    for (const program of ['C:\\p\\PotPlayerMini64.exe', 'C:\\p\\mpv.exe']) {
-      assert.deepEqual(externalPlayerArgs(program, file, time), [file])
-    }
-  }
-  // The file stays one untouched element however odd its name.
-  assert.equal(externalPlayerArgs('C:\\p\\mpv.exe', file, 10)[1], file)
-})
-
-// R-432: track matching.
+// R-432: track matching. (External player arg-array rules live and are unit-tested in rust/core/src/explorer_dispatch/game.rs.)
 test('the track of the same name is chosen first, then the same language, then (nothing remembered) the default', () => {
   const tracks = [
     track(1, { language: 'jpn', name: 'Full', default: true }),

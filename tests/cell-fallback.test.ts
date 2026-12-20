@@ -9,16 +9,11 @@ import {
   rowCells,
   samplePreviewRow,
 } from '../src/shared/layouts'
-import {
-  type Cell,
-  fieldValue,
-  type FolderRow,
-  type Project,
-  validateProject,
-} from '../src/shared/model'
+import { type Cell, fieldValue, type FolderRow, type Project } from '../src/shared/model'
 
 import { fieldSource, fieldSourceGroups, rowFieldAttributes } from '../src/ui/editor/fieldSources'
 import { modelProject } from './support/model-fixtures'
+import { validateProject } from './support/modelValidation'
 import { cellsWithoutField } from './support/records'
 
 const row = (values: Record<string, unknown>): FolderRow =>

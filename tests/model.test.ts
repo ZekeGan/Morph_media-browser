@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { type Project, validateDetails, validateProject } from '../src/shared/model'
+import { type Project } from '../src/shared/model'
 import { isNewerFormat, NewerFormatError } from '../src/shared/upgrade'
 
 import { modelDetails, modelFolder, modelProject } from './support/model-fixtures'
+import { validateDetails, validateProject } from './support/modelValidation'
 import { readRecord, rule } from './support/records'
 
 const reject = (check: (value: unknown) => void, value: unknown, message: string) => {

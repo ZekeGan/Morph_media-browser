@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { fieldTypes } from '../src/shared/fields'
-import { type Cell, type Project, validateProject } from '../src/shared/model'
+import { type Cell, type Project } from '../src/shared/model'
 
 import { orderedFieldSourceGroups } from '../src/ui/editor/fieldSources'
 import {
@@ -14,6 +14,7 @@ import {
 } from '../src/ui/editor/fieldTypes'
 import { t as tr } from '../src/ui/i18n'
 import { modelProject } from './support/model-fixtures'
+import { validateProject } from './support/modelValidation'
 
 const style = { textColor: '#ffffff', backgroundColor: 'transparent' }
 const cell = (patch: Partial<Cell>): Cell => ({

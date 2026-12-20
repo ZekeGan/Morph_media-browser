@@ -4,12 +4,12 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { detectFolderKind, sampleOf } from '../src/shared/kind'
-import { validateDetails } from '../src/shared/model'
 import { bookPercent, latestNovel, packagePath, rubyPieces } from '../src/shared/novel'
 
 import { tinyPng, zipFixture } from './support/archive-fixture'
 import { readDamaged } from './support/damage'
 import { readFolder } from './support/files'
+import { validateDetails } from './support/modelValidation'
 import { readNovel } from './support/rust-core'
 import { testBase } from './support/test-base'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { type Cell, validateProject } from '../src/shared/model'
+import { type Cell } from '../src/shared/model'
 
 import { modelProject } from './support/model-fixtures'
+import { validateProject } from './support/modelValidation'
 
 // R-511: the banner, logo and icon choices are gone, but a project saved with one still opens (shown as the cover).
 test('an older image component set to an imported banner, logo or icon still validates', () => {

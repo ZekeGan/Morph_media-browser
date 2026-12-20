@@ -170,7 +170,7 @@
         "src/shared/album*",
         "src/shared/explorer*",
         "rust/core/src/probe.rs",
-        "rust/core/src/explorer_dispatch.rs",
+        "rust/core/src/explorer_dispatch/*",
         "rust/core/src/library/edits.rs",
         "rust/core/src/content.rs",
         "rust/core/src/library/served.rs",
@@ -178,7 +178,7 @@
         "rust/core/src/thumbnail*",
         "rust/core/src/audio*",
         "rust/core/src/stream*",
-        "rust/core/src/media_server.rs",
+        "rust/core/src/media_server/*",
         "rust/core/src/thumb_cache*"
       ],
       "ui": [
@@ -208,7 +208,6 @@
       "code": [
         "src/ui/gallery/Gallery*",
         "src/shared/gallery*",
-        "src/shared/images*",
         "rust/core/src/thumbnail*"
       ],
       "ui": [
@@ -287,7 +286,6 @@
         "src/ui/video/video-player.css",
         "src/shared/subtitles*",
         "src/shared/vobsub*",
-        "src/shared/videoPlayer*",
         "src/shared/subtitleTrack*",
         "rust/core/src/subtitle_files.rs",
         "rust/core/src/subtitles_text.rs",
@@ -688,7 +686,6 @@
         "rust/core/src/settings/package.rs",
         "rust/core/src/library/export.rs",
         "src/shared/backup*",
-        "src/shared/project-export*",
         "src/ui/settings/ApplicationSettings*"
       ],
       "ui": [

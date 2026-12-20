@@ -16,9 +16,31 @@ import type {
   ScanProgress,
   Snapshot,
 } from '../../src/shared/model'
-import type { ProjectExportResult, ProjectImportPreview } from '../../src/shared/project-export'
 
 import { coreError, coreOperation } from './core'
+
+export interface ProjectExportResult {
+  dir: string
+  files: number
+  skipped: number
+}
+
+export interface ProjectImportPreview {
+  token: string
+  bundle: string
+  projectName: string
+  root: string
+  folders: number
+  files: number
+  added: number
+  same: number
+  conflicts: number
+  missingFolders: number
+  protectedSkipped: number
+  fromVersion: number
+  warnings: string[]
+  blocker?: string
+}
 
 export interface ProjectImportResult {
   written: number

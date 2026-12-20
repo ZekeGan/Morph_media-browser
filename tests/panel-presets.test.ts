@@ -9,9 +9,10 @@ import {
   panelEditorProject,
   selectPreset,
 } from '../src/shared/layouts'
-import { type Cell, type FolderRow, type Project, validateProject } from '../src/shared/model'
+import { type Cell, type FolderRow, type Project } from '../src/shared/model'
 
 import { modelProject } from './support/model-fixtures'
+import { validateProject } from './support/modelValidation'
 import { withoutField } from './support/records'
 
 // R-409: the right-panel layouts (book templates before), edited with the editor's layout tools.

@@ -22,6 +22,17 @@ export const THUMB_EDGE = 640
 export const STREAM_PART = 1024 * 1024
 export const THUMBNAIL_WORKERS = Math.max(2, Math.min(4, Math.floor(os.cpus().length / 2)))
 
+export const imageTypes: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  bmp: 'image/bmp',
+  avif: 'image/avif',
+  ico: 'image/x-icon',
+}
+
 export const mediaTypes: Record<string, [MediaEntry['kind'], string]> = {
   '.mp3': ['audio', 'audio/mpeg'],
   '.m4a': ['audio', 'audio/mp4'],

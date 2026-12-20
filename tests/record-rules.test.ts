@@ -7,11 +7,12 @@ import { test } from 'node:test'
 
 import { dateOrText, readDate, validFieldValue } from '../src/shared/fields'
 import { projectImageCells } from '../src/shared/layouts'
-import { type Project, validateDetails, validateProject } from '../src/shared/model'
+import { type Project } from '../src/shared/model'
 import { stabilizeQuery } from '../src/shared/query'
 
 import { coreOperation } from './support/core'
 import { randomOf } from './support/damage'
+import { validateDetails, validateProject } from './support/modelValidation'
 
 // More of them when the rules change: RECORD_COPIES=200000.
 const COPIES = Number(process.env.RECORD_COPIES ?? 4000)

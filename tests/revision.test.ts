@@ -5,10 +5,11 @@ import { test } from 'node:test'
 
 import { browserRows, folderBreadcrumbs, maxBrowseDepth } from '../src/shared/browse'
 import { editorFields, saveCardPreset } from '../src/shared/layouts'
-import { DATA_DIR, validateProject } from '../src/shared/model'
+import { DATA_DIR } from '../src/shared/model'
 
 import { ensureFolder, exists, folderFile, projectFile } from './support/files'
 import { Library } from './support/library'
+import { validateProject } from './support/modelValidation'
 import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
 

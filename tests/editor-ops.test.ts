@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { type Cell, validateProject } from '../src/shared/model'
+import { type Cell } from '../src/shared/model'
 import { FORMAT_VERSION } from '../src/shared/upgrade'
 
 import { bleedStyle, cellColors } from '../src/ui/cells/cellStyle'
 import { buildStarterCells, duplicateCell, removeCell } from '../src/ui/editor/editorOps'
+import { validateProject } from './support/modelValidation'
 
 const style = { textColor: '#e4e6e8', backgroundColor: 'transparent' }
 const mk = (

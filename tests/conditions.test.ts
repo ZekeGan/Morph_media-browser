@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { cellVisible, ruleText } from '../src/shared/cells'
-import { type Cell, type FolderRow, type Project, validateProject } from '../src/shared/model'
+import { type Cell, type FolderRow, type Project } from '../src/shared/model'
 
 import { modelProject } from './support/model-fixtures'
+import { validateProject } from './support/modelValidation'
 import { cellsWithoutField } from './support/records'
 
 // Display conditions with several parts, relative dates, and layout text chosen by rules (R-239).

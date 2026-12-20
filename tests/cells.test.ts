@@ -4,12 +4,13 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { cellVisible, copyableValue, numericDisplay } from '../src/shared/cells'
-import { type Cell, type FolderRow, validateProject } from '../src/shared/model'
+import { type Cell, type FolderRow } from '../src/shared/model'
 
 import { localDragPosition } from '../src/ui/editor/editorDrag'
 import { folderFile } from './support/files'
 import { Library } from './support/library'
 import { modelFolder, modelProject } from './support/model-fixtures'
+import { validateProject } from './support/modelValidation'
 import { withoutField } from './support/records'
 import { testFolder } from './support/workspace'
 

@@ -165,7 +165,7 @@ fn first_number(text: &str) -> Option<i64> {
 }
 
 // Advance past zero or more leading ID3v2 tags (including optional ID3v2.4 footers).
-fn skip_id3v2(file: &mut File) -> Result<u64, Error> {
+fn skip_id3v2(file: &mut (impl Read + Seek)) -> Result<u64, Error> {
     let mut offset = 0u64;
     for _ in 0..8 {
         file.seek(SeekFrom::Start(offset))?;
@@ -281,7 +281,7 @@ fn mpeg_frame(bytes: &[u8]) -> Option<MpegFrame> {
 }
 
 // Fill a rolling buffer from `file` until it holds at least `want` unread bytes (or EOF).
-fn refill(file: &mut File, buf: &mut Vec<u8>, pos: &mut usize, want: usize, eof: &mut bool) {
+fn refill(file: &mut impl Read, buf: &mut Vec<u8>, pos: &mut usize, want: usize, eof: &mut bool) {
     if buf.len().saturating_sub(*pos) >= want || *eof {
         return;
     }
@@ -315,11 +315,15 @@ fn mp3_duration(path: &Path, file_len: u64) -> Option<f64> {
         return None;
     }
     let mut file = File::open(path).ok()?;
-    skip_id3v2(&mut file).ok()?;
+    mp3_duration_from(&mut file)
+}
+
+fn mp3_duration_from(file: &mut (impl Read + Seek)) -> Option<f64> {
+    skip_id3v2(file).ok()?;
     let mut buf = Vec::with_capacity(64 * 1024);
     let mut pos = 0usize;
     let mut eof = false;
-    refill(&mut file, &mut buf, &mut pos, 256 * 1024, &mut eof);
+    refill(file, &mut buf, &mut pos, 256 * 1024, &mut eof);
 
     // Find the first confirmed frame sync (two consecutive matching frames, or one exact frame to EOF).
     let scan_limit = buf.len().min(256 * 1024);
@@ -346,7 +350,7 @@ fn mp3_duration(path: &Path, file_len: u64) -> Option<f64> {
     let mut frames = 0usize;
     let mut is_first = true;
     loop {
-        refill(&mut file, &mut buf, &mut pos, 8192, &mut eof);
+        refill(file, &mut buf, &mut pos, 8192, &mut eof);
         let rem = &buf[pos..];
         if rem.len() < 4 || is_trailing_tag(rem) {
             break;
@@ -416,11 +420,15 @@ fn aac_duration(path: &Path, file_len: u64) -> Option<f64> {
         return None;
     }
     let mut file = File::open(path).ok()?;
-    skip_id3v2(&mut file).ok()?;
+    aac_duration_from(&mut file)
+}
+
+fn aac_duration_from(file: &mut (impl Read + Seek)) -> Option<f64> {
+    skip_id3v2(file).ok()?;
     let mut buf = Vec::with_capacity(64 * 1024);
     let mut pos = 0usize;
     let mut eof = false;
-    refill(&mut file, &mut buf, &mut pos, 256 * 1024, &mut eof);
+    refill(file, &mut buf, &mut pos, 256 * 1024, &mut eof);
 
     let scan_limit = buf.len().min(256 * 1024);
     let mut locked_rate: Option<usize> = None;
@@ -445,7 +453,7 @@ fn aac_duration(path: &Path, file_len: u64) -> Option<f64> {
     let mut total_seconds = 0.0f64;
     let mut frames = 0usize;
     loop {
-        refill(&mut file, &mut buf, &mut pos, 16 * 1024, &mut eof);
+        refill(file, &mut buf, &mut pos, 16 * 1024, &mut eof);
         let rem = &buf[pos..];
         if rem.len() < 7 || is_trailing_tag(rem) {
             break;
@@ -607,9 +615,6 @@ mod tests {
 
     #[test]
     fn vbr_mp3_without_xing_and_stacked_id3_get_exact_duration() {
-        let dir = std::env::temp_dir().join(format!("morph-audio-test-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let file = dir.join("vbr-no-xing.mp3");
         // 40 frames at 44.1 kHz (1152 samples each) = 46080 / 44100 ≈ 1.0449 s,
         // preceded by two stacked ID3v2 tags (one with a footer) and followed by an ID3v1 tag.
         let mut bytes = id3v2(64, true);
@@ -617,40 +622,27 @@ mod tests {
         bytes.extend_from_slice(&mp3(&[[9; 20], [5; 20]].concat()));
         bytes.extend_from_slice(b"TAG");
         bytes.extend_from_slice(&[0u8; 125]);
-        std::fs::write(&file, &bytes).unwrap();
-        let got = read(&file, true).unwrap().length.expect("vbr mp3 should get exact duration");
+        let got = mp3_duration_from(&mut std::io::Cursor::new(&bytes))
+            .expect("vbr mp3 should get exact duration");
         let expected = (40.0 * 1152.0) / 44100.0;
         assert!((got - expected).abs() < 0.005, "got {got}, expected {expected}");
-        let _ = std::fs::remove_file(&file);
     }
 
     #[test]
     fn raw_adts_aac_with_id3_gets_exact_duration() {
-        let dir = std::env::temp_dir().join(format!("morph-audio-test-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let file = dir.join("raw.aac");
         // 50 ADTS frames at 44.1 kHz (1024 samples each) = 51200 / 44100 ≈ 1.161 s.
         let mut bytes = id3v2(32, false);
         let lengths: Vec<usize> = (0..50).map(|i| 120 + (i % 5) * 17).collect();
         bytes.extend_from_slice(&adts(&lengths));
-        std::fs::write(&file, &bytes).unwrap();
-        let got = read(&file, true).unwrap().length.expect("raw adts aac should get exact duration");
+        let got = aac_duration_from(&mut std::io::Cursor::new(&bytes))
+            .expect("raw adts aac should get exact duration");
         let expected = (50.0 * 1024.0) / 44100.0;
         assert!((got - expected).abs() < 0.005, "got {got}, expected {expected}");
-        let _ = std::fs::remove_file(&file);
     }
 
     #[test]
     fn corrupt_audio_returns_no_duration() {
-        let dir = std::env::temp_dir().join(format!("morph-audio-test-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let bad_mp3 = dir.join("junk.mp3");
-        let bad_aac = dir.join("junk.aac");
-        std::fs::write(&bad_mp3, b"not an mp3 at all").unwrap();
-        std::fs::write(&bad_aac, b"not an aac at all").unwrap();
-        assert_eq!(read(&bad_mp3, true).unwrap().length, None);
-        assert_eq!(read(&bad_aac, true).unwrap().length, None);
-        let _ = std::fs::remove_file(&bad_mp3);
-        let _ = std::fs::remove_file(&bad_aac);
+        assert_eq!(mp3_duration_from(&mut std::io::Cursor::new(b"not an mp3 at all")), None);
+        assert_eq!(aac_duration_from(&mut std::io::Cursor::new(b"not an aac at all")), None);
     }
 }

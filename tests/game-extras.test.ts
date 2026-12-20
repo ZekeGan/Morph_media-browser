@@ -4,11 +4,10 @@ import path from 'node:path'
 import { test } from 'node:test'
 import zlib from 'node:zlib'
 
-import { validateDetails } from '../src/shared/model'
-
 import { coreOperation } from './support/core'
 import type { DesktopOperations } from './support/explorer'
 import { readFolder, saveFolder } from './support/files'
+import { validateDetails } from './support/modelValidation'
 import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'

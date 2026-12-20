@@ -1,12 +1,12 @@
 # ZIP／CBZ 與 PDF 唯讀觀看
 
-> 最後確認：2026-12-20（R-664）。ZIP／CBZ、RAR／7z、PDF 與 Markdown 檢視的現行規則；TXT／EPUB 文字書由同一個入口轉給 [小說閱讀器](NOVEL_READER.md)。程式：`src/ui/documents/DocumentViewer.tsx`、`src/ui/documents/MarkdownDocument.tsx`、`rust/core/src/zip.rs`、`rust/core/src/foreign.rs`、`rust/core/src/explorer_dispatch.rs`。
+> 最後確認：2026-12-20（R-664）。ZIP／CBZ、RAR／7z、PDF 與 Markdown 檢視的現行規則；TXT／EPUB 文字書由同一個入口轉給 [小說閱讀器](NOVEL_READER.md)。程式：`src/ui/documents/DocumentViewer.tsx`、`src/ui/documents/MarkdownDocument.tsx`、`rust/core/src/zip.rs`、`rust/core/src/foreign.rs`、`rust/core/src/explorer_dispatch/mod.rs`。
 
 入口為資料夾內容的書架（每本一列，附閱讀進度與「開始閱讀／繼續閱讀」，R-338），或中央「檔案」總覽選取後檔案頁的主要按鈕（R-337）。不修改原始文件、不解壓到媒體目錄、不為壓縮檔內部建立可攜記錄。
 
 ## ZIP／CBZ
 
-`rust/core/src/zip.rs`（R-640，由 `rust/core/src/explorer_dispatch.rs` 呼叫）以隨機存取讀 ZIP central directory，將支援的圖片自然排序後交給既有漫畫閱讀器。頁面透過受控的 `archive/` 媒體網址（由 Rust 媒體伺服器提供）讀取；每次核對原檔路徑、大小、修改時間、local header、檔名、解壓大小、CRC 與影像簽名。只解析資料，不執行壓縮檔或遠端程式碼。
+`rust/core/src/zip.rs`（R-640，由 `rust/core/src/explorer_dispatch/mod.rs` 呼叫）以隨機存取讀 ZIP central directory，將支援的圖片自然排序後交給既有漫畫閱讀器。頁面透過受控的 `archive/` 媒體網址（由 Rust 媒體伺服器提供）讀取；每次核對原檔路徑、大小、修改時間、local header、檔名、解壓大小、CRC 與影像簽名。只解析資料，不執行壓縮檔或遠端程式碼。
 
 - 支援 store／deflate 及現有圖片解碼種類；內部資料夾作為頁面路徑，不向檔案系統解壓。
 - 拒絕加密、不支援壓縮法、分卷、ZIP64、損壞／截斷目錄、重複路徑、符號連結、不安全相對路徑及超限圖片。目錄最多 20,000 項／8 MiB，單張解壓上限 64 MiB，另限制壓縮比例與總宣告大小。具體值以程式碼為準。

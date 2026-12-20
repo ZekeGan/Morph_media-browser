@@ -1,6 +1,6 @@
 # 影片播放器
 
-> 最後確認：2026-12-20（R-664）。只寫現行規則；選型與歷次取捨見 [決策索引](../DECISIONS.md)（C-83～C-85）。程式：`src/ui/video/VideoViewer.tsx`、`src/ui/video/VideoControls.tsx`、`src/ui/video/VideoSubtitleSettings.tsx`、`src/shared/subtitles.ts`；測試：`tests/video-player-ui.ts`。影片從媒體頁的大視窗（`MediaViewer`）或詳情面板的檔案預覽開啟，入口與佇列見 [媒體工作區](MEDIA_WORKSPACE.md#統一媒體工作區)。
+> 最後確認：2026-12-21（R-664）。只寫現行規則；選型與歷次取捨見 [決策索引](../DECISIONS.md)（C-83～C-85）。程式：`src/ui/video/VideoViewer.tsx`、`src/ui/video/VideoControls.tsx`、`src/ui/video/VideoSubtitleSettings.tsx`、`src/shared/subtitles.ts`；測試：`tests/video-player-ui.ts`。影片從媒體頁的大視窗（`MediaViewer`）或詳情面板的檔案預覽開啟，入口與佇列見 [媒體工作區](MEDIA_WORKSPACE.md#統一媒體工作區)。
 
 <a id="現行控制欄2026-10-28"></a>
 
@@ -48,7 +48,7 @@ YouTube 式控制列；「放大／縮小」只指進入／退出全螢幕，不
 | ASS／SSA、內嵌字幕、圖形字幕 | ASS／SSA 只取台詞與換行；MKV／WebM 的內嵌文字字幕與 VobSub 圖形字幕可選（見下方第 6 項）；PGS 等其他圖形字幕只列出並標示未支援 |
 | 多音軌 | 不支援；沒有解析能力時標示未支援，不顯示成「沒有字幕」 |
 
-- 原始媒體透過 Rust 媒體伺服器的網址 `file/<rowId>/<fileId>` 串流讀取（`rust/core/src/media_server.rs`、`rust/core/src/stream.rs`，Range／206／416 與取消，每次讀 1 MiB，頁面讀到才讀下一段）；可攜資產用 `asset/`。只用受控資料夾／檔案識別，驗證實體路徑、junction／越界與 MIME，renderer 不能讀任意絕對路徑；大檔不經 IPC 轉 Base64。
+- 原始媒體透過 Rust 媒體伺服器的網址 `file/<rowId>/<fileId>` 串流讀取（`rust/core/src/media_server/mod.rs`、`rust/core/src/stream.rs`，Range／206／416 與取消，每次讀 1 MiB，頁面讀到才讀下一段）；可攜資產用 `asset/`。只用受控資料夾／檔案識別，驗證實體路徑、junction／越界與 MIME，renderer 不能讀任意絕對路徑；大檔不經 IPC 轉 Base64。
 - 縮圖等可重建資訊放本機快取，按需取得，不複製原片。
 - 檔案清單中，其他檔案（含 EXE／腳本）只顯示名稱、類型與大小，不提供執行動作。
 
@@ -79,7 +79,7 @@ YouTube 式控制列；「放大／縮小」只指進入／退出全螢幕，不
 
 ## 外部播放器
 
-控制列常駐「用外部播放器開啟」（R-431；有畫面沒聲音的 AC3／DTS、HEVC 等不算播放失敗，所以不能只靠失敗說明裡的按鈕）。按下送 `openExternalPlayer`（只有 `rowId`、`fileId`、目前位置秒數），檔案由主程序從該資料夾的檔案表取得，只限影音檔；視窗不送程式路徑或檔案路徑。程式來自應用程式設定的「外部影片播放器」（本機 `workspace-ui.json` 的 `videoPlayer`，不進可攜記錄與設定匯出）：路徑由主程序的檔案對話框選取，須是存在的絕對 `.exe` 檔；沒設定時用系統預設程式開啟（`shell.openPath`）；設定的程式已不存在時報錯，不退回預設。程式以參數陣列啟動，不經 shell。檔名是 `PotPlayer*.exe` 時多帶 `/seek=HH:MM:SS`，是 `mpv.exe` 時帶 `--start=<秒>`，其他程式只帶檔案；位置不是有限的正數就略過、從頭開始。啟動成功後內建播放器暫停。純函式在 `src/shared/videoPlayer.ts`。
+控制列常駐「用外部播放器開啟」（R-431；有畫面沒聲音的 AC3／DTS、HEVC 等不算播放失敗，所以不能只靠失敗說明裡的按鈕）。按下送 `openExternalPlayer`（只有 `rowId`、`fileId`、目前位置秒數），檔案由主程序從該資料夾的檔案表取得，只限影音檔；視窗不送程式路徑或檔案路徑。程式來自應用程式設定的「外部影片播放器」（本機 `workspace-ui.json` 的 `videoPlayer`，不進可攜記錄與設定匯出）：路徑由主程序的檔案對話框選取，須是存在的絕對 `.exe` 檔；沒設定時用系統預設程式開啟（`shell.openPath`）；設定的程式已不存在時報錯，不退回預設。程式以參數陣列啟動，不經 shell。檔名是 `PotPlayer*.exe` 時多帶 `/seek=HH:MM:SS`，是 `mpv.exe` 時帶 `--start=<秒>`，其他程式只帶檔案；位置不是有限的正數就略過、從頭開始。啟動成功後內建播放器暫停。純函式在 `rust/core/src/explorer_dispatch/game.rs`。
 
 ## 播放失敗說明
 

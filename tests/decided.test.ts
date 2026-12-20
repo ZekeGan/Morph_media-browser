@@ -14,11 +14,12 @@ import {
   syncPresetDraft,
 } from '../src/shared/layouts'
 import { systemLocale } from '../src/shared/locales'
-import { fieldValue, validateProject } from '../src/shared/model'
+import { fieldValue } from '../src/shared/model'
 import { defaultWorkspace } from '../src/shared/workspace'
 
 import { readFolder } from './support/files'
 import { modelProject } from './support/model-fixtures'
+import { validateProject } from './support/modelValidation'
 import { WorkspaceStore } from './support/settings'
 import { openExplorer, openLibrary, settingsPackage, testFolder } from './support/workspace'
 
