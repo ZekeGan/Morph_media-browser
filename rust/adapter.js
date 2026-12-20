@@ -73,6 +73,7 @@
     const link = URL.createObjectURL(blob)
     let width = 0
     let height = 0
+    let bitmap
     try {
       const image = new Image()
       image.src = link
@@ -81,17 +82,18 @@
       })
       width = image.naturalWidth
       height = image.naturalHeight
+      if (!width || !height) throw new Error('undecodable')
+      if (width * height > 100000000) throw new Error('圖片尺寸過大')
+      const scale = Math.min(1, edge / Math.max(width, height))
+      // Pass the already EXIF-oriented HTMLImageElement (not raw blob) so rotated images are never squashed.
+      bitmap = await createImageBitmap(image, {
+        resizeWidth: Math.max(1, Math.round(width * scale)),
+        resizeHeight: Math.max(1, Math.round(height * scale)),
+        resizeQuality: 'high',
+      })
     } finally {
       URL.revokeObjectURL(link)
     }
-    if (!width || !height) throw new Error('undecodable')
-    if (width * height > 100000000) throw new Error('圖片尺寸過大')
-    const scale = Math.min(1, edge / Math.max(width, height))
-    const bitmap = await createImageBitmap(blob, {
-      resizeWidth: Math.max(1, Math.round(width * scale)),
-      resizeHeight: Math.max(1, Math.round(height * scale)),
-      resizeQuality: 'high',
-    })
     try {
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
       canvas.getContext('2d').drawImage(bitmap, 0, 0)

@@ -78,6 +78,67 @@ interface CachedImage {
   priority: 'high' | 'low'
 }
 
+// R-670: draws the instant thumbnail placeholder using the exact same spreadGeometry math and viewport origin as the
+// active Frame so transitioning from low-res thumbnail to HD never shifts, clips, or distorts aspect ratio.
+function LoadingThumb({
+  entry,
+  knownSize,
+  fit,
+  box,
+  zoom,
+}: {
+  entry: MediaEntry
+  knownSize?: ImageSize
+  fit: 'height' | 'width'
+  box: ImageSize
+  zoom: number
+}) {
+  const ref = useRef<HTMLImageElement | null>(null)
+  const wanted = useRef(entry.thumb ?? '')
+  wanted.current = entry.thumb ?? ''
+  const [measured, setMeasured] = useState<ImageSize | undefined>(knownSize)
+  const record = useCallback((node: HTMLImageElement) => {
+    if (node.naturalWidth > 0) {
+      setMeasured((prev) =>
+        prev && prev.width === node.naturalWidth && prev.height === node.naturalHeight
+          ? prev
+          : { width: node.naturalWidth, height: node.naturalHeight }
+      )
+    }
+  }, [])
+  const bind = useCallback(
+    (node: HTMLImageElement | null) => {
+      const previous = ref.current
+      ref.current = node
+      if (previous && previous !== node) releaseImageNode(previous)
+      if (node) {
+        if (wanted.current && !node.getAttribute('src')) node.src = wanted.current
+        if (node.complete && node.naturalWidth > 0) record(node)
+      }
+    },
+    [record]
+  )
+  const size = knownSize ?? measured
+  const geo = size ? spreadGeometry([size], fit, box, zoom) : undefined
+  const left = geo ? Math.max(0, (box.width - geo.width) / 2) : 0
+  const top = geo ? Math.max(0, (box.height - geo.height) / 2) : 0
+  return (
+    <img
+      ref={bind}
+      className="reader-loading-thumb"
+      src={entry.thumb}
+      alt={entry.name}
+      draggable={false}
+      style={
+        geo
+          ? { left, top, width: geo.width, height: geo.height }
+          : { left: 0, top: 0, width: 1, height: 1, opacity: 0 }
+      }
+      onLoad={(event) => record(event.currentTarget)}
+    />
+  )
+}
+
 // R-634: detaches decoded image bitmaps as soon as a reader frame or peek unmounts (StrictMode-safe re-attach).
 function ReaderImg({
   src,
@@ -1710,23 +1771,30 @@ export function Reader({
                 <div
                   className="reader-loading"
                   style={{
+                    left: viewport.current?.scrollLeft ?? 0,
+                    top: viewport.current?.scrollTop ?? 0,
                     width: box.width,
                     height: box.height,
                     ...(pendingThumb ? { zIndex: 3, background: 'var(--viewer-bg)' } : {}),
                   }}
                 >
-                  {(pendingThumb ?? images[page])?.thumb ? (
-                    <img
-                      className={'reader-loading-thumb fit-' + fit}
-                      src={(pendingThumb ?? images[page])!.thumb}
-                      alt={(pendingThumb ?? images[page])!.name}
-                      draggable={false}
-                    />
-                  ) : images.length ? (
-                    tr('載入圖片…')
-                  ) : (
-                    tr('沒有圖片')
-                  )}
+                  {(() => {
+                    const thumbEntry =
+                      pendingThumb ?? (group.length === 1 ? images[page] : undefined)
+                    if (thumbEntry?.thumb) {
+                      return (
+                        <LoadingThumb
+                          key={mediaIdentity(thumbEntry)}
+                          entry={thumbEntry}
+                          knownSize={sizes.current.get(thumbEntry.url)}
+                          fit={fit}
+                          box={box}
+                          zoom={zoom}
+                        />
+                      )
+                    }
+                    return images.length ? tr('載入圖片…') : tr('沒有圖片')
+                  })()}
                 </div>
               )}
             </div>
