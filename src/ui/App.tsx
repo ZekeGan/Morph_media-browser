@@ -585,8 +585,6 @@ export function App() {
                 {tr('取消掃描')}
               </Button>
             </>
-          ) : showSlowBusy ? (
-            busyMessage
           ) : null
         }
       />
@@ -632,7 +630,9 @@ export function App() {
                   snapshot.progress.errors
                 )
               : isBusy
-                ? tr('處理中…')
+                ? showSlowBusy
+                  ? busyMessage
+                  : tr('處理中…')
                 : unsaved
                   ? tr('尚未保存')
                   : tr('就緒')
