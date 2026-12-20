@@ -15,6 +15,7 @@ use serde_json::{json, Map, Value};
 use crate::folder::{ends, exact};
 use crate::mkv;
 use crate::picture_type;
+use crate::stream;
 
 #[derive(Clone, Default)]
 pub struct Audio {
@@ -55,8 +56,8 @@ pub fn tags(path: &Path) -> Value {
 /// The cover inside an audio file: the front cover, or else its first picture, with its type by content. Otherwise the
 /// status the page is given: none (204), too large (413), not a picture shown here (415), not understood (422).
 pub fn cover(path: &Path) -> Result<(&'static str, Vec<u8>), u16> {
+    let file = stream::open_safe(path).map_err(|_| 422u16)?;
     let path = exact(path);
-    let file = File::open(&path).map_err(|_| 422u16)?;
     let meta = file.metadata().map_err(|_| 422u16)?;
     if !meta.is_file() {
         return Err(422);

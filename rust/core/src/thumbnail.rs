@@ -1,9 +1,10 @@
 // R-639: picture thumbnails. Everything is decoded by Rust code: a damaged or hostile picture ends in an error, not in
 // foreign memory. What is refused here (AVIF, BMP, ICO, CMYK, damaged files) the window's own decoder tries instead.
-use std::fs::File;
 use std::io::{Cursor, Read};
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
+
+use crate::stream;
 
 use fast_image_resize::images::Image;
 use fast_image_resize::{PixelType, Resizer};
@@ -45,21 +46,33 @@ struct Picture {
 /// the first frame of an animation, transparency on black.
 pub fn thumbnail(file: &Path, edge: u32) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    File::open(file).map_err(text)?.take(MAX_BYTES + 1).read_to_end(&mut bytes).map_err(text)?;
+    stream::open_safe(file)
+        .map_err(|e| e.message)?
+        .take(MAX_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(text)?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err("the file is too large".into());
+    }
+    thumbnail_bytes(&bytes, edge)
+}
+
+/// Same as `thumbnail`, from bytes already in memory (e.g. an audio file's embedded cover).
+pub fn thumbnail_bytes(bytes: &[u8], edge: u32) -> Result<Vec<u8>> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err("the file is too large".into());
     }
     // The header decides, not the name.
-    let picture = match image::guess_format(&bytes).map_err(text)? {
-        ImageFormat::Jpeg => jpeg(&bytes, edge)?,
+    let picture = match image::guess_format(bytes).map_err(text)? {
+        ImageFormat::Jpeg => jpeg(bytes, edge)?,
         ImageFormat::Png => {
-            let decoder = PngDecoder::with_limits(Cursor::new(&bytes), limit(MAX_PNG_BYTES)).map_err(text)?;
+            let decoder = PngDecoder::with_limits(Cursor::new(bytes), limit(MAX_PNG_BYTES)).map_err(text)?;
             other(decoder, edge, 1, false)?
         }
-        ImageFormat::Gif => other(GifDecoder::new(Cursor::new(&bytes)).map_err(text)?, edge, 1, false)?,
+        ImageFormat::Gif => other(GifDecoder::new(Cursor::new(bytes)).map_err(text)?, edge, 1, false)?,
         ImageFormat::WebP => {
-            check_webp(bytes.get(12..).unwrap_or_default(), &mut None)?;
-            let decoder = WebPDecoder::new(Cursor::new(&bytes)).map_err(text)?;
+            check_webp(bytes.get(12..).unwrap_or_default(), &mut None, false)?;
+            let decoder = WebPDecoder::new(Cursor::new(bytes)).map_err(text)?;
             // Besides the result it holds the frame, the canvas of an animation or the transparency.
             other(decoder, edge, 3, bytes.len() > LARGE_WEBP_FILE)?
         }
@@ -107,7 +120,7 @@ fn check_size(width: u32, height: u32, large: bool) -> Result<Option<MutexGuard<
 }
 
 /// The decoder trusts the sizes a WebP declares: a chunk must be inside the file, and a frame inside its canvas.
-fn check_webp(mut chunks: &[u8], canvas: &mut Option<(u32, u32)>) -> Result<()> {
+fn check_webp(mut chunks: &[u8], canvas: &mut Option<(u32, u32)>, nested: bool) -> Result<()> {
     let word = |bytes: &[u8], at: usize| {
         bytes.get(at..at + 4).map(|four| u32::from_le_bytes([four[0], four[1], four[2], four[3]]))
     };
@@ -125,7 +138,10 @@ fn check_webp(mut chunks: &[u8], canvas: &mut Option<(u32, u32)>) -> Result<()> 
             b"VP8 " => word(body, 6).map(|sides| (sides & 0x3fff, (sides >> 16) & 0x3fff)),
             b"VP8L" => word(body, 1).map(|sides| ((sides & 0x3fff) + 1, ((sides >> 14) & 0x3fff) + 1)),
             b"ANMF" => {
-                check_webp(body.get(16..).unwrap_or_default(), canvas)?;
+                if nested {
+                    return Err("a WebP animation frame is nested".into());
+                }
+                check_webp(body.get(16..).unwrap_or_default(), canvas, true)?;
                 None
             }
             _ => None,

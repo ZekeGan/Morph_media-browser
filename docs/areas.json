@@ -187,6 +187,7 @@
         "rust/core/src/thumbnail*",
         "rust/core/src/audio*",
         "rust/core/src/stream*",
+        "rust/core/src/media_server.rs",
         "rust/core/src/thumb_cache*"
       ],
       "ui": [

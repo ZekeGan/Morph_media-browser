@@ -281,6 +281,10 @@ async function answer(req: http.IncomingMessage, res: http.ServerResponse) {
     if (req.method === 'OPTIONS') return res.end()
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     if (url.pathname.startsWith(mediaPrefix)) {
+      if (process.env.MORPH_MEDIA_BASE) {
+        res.statusCode = 403
+        return res.end()
+      }
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.statusCode = 405
         return res.end()
@@ -361,8 +365,8 @@ for (let i = 0; i < 3; i++) {
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   ports.push((server.address() as AddressInfo).port)
 }
-// R-627: addresses the backend hands out point at this server.
-setMediaUrlBase(`http://127.0.0.1:${ports[0]}${mediaPrefix}`)
+// R-627: addresses the backend hands out point at this server (or Rust's media server since R-662).
+setMediaUrlBase(process.env.MORPH_MEDIA_BASE || `http://127.0.0.1:${ports[0]}${mediaPrefix}`)
 process.on('exit', () => backend.close())
 // UI tests keep the start screen on view by putting this file there.
 while (testData && !stopping && existsSync(path.join(userData, 'hold-start'))) {

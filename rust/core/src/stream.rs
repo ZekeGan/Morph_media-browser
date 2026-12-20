@@ -22,13 +22,19 @@ const SAFE: f64 = 9_007_199_254_740_991.0;
 // The file is opened again for every part, so a link put in its place is refused (the link itself is opened, not what
 // it points to), and its identity (its disk and its number there) says it is still the file the backend checked. A file
 // still being written keeps its identity, so it plays on as it grows.
-fn opened(path: &Path) -> Result<(File, String), Failure> {
+/// Opens a regular file without following reparse points/symlinks.
+pub fn open_safe(path: &Path) -> Result<File, Failure> {
     const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
     let file = OpenOptions::new().read(true).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT).open(exact(path))?;
     let meta = file.metadata()?;
     if !meta.is_file() || meta.file_attributes() & REPARSE_POINT != 0 {
         return Err("不是檔案".into());
     }
+    Ok(file)
+}
+
+fn opened(path: &Path) -> Result<(File, String), Failure> {
+    let file = open_safe(path)?;
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: the handle is open for as long as `file` lives, and `info` is written by the call alone.
     unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }
@@ -43,7 +49,10 @@ pub fn range(path: &Path, header: Option<&str>) -> Result<Value, Failure> {
     let (file, identity) = opened(path)?;
     let size = file.metadata()?.len();
     let mut answer = match header.map(|header| wanted(size, header)) {
-        None => json!({ "status": 200, "start": 0, "end": size as f64 - 1.0 }),
+        None => {
+            let end: i64 = if size == 0 { -1 } else { i64::try_from(size - 1).unwrap_or(i64::MAX) };
+            json!({ "status": 200, "start": 0, "end": end })
+        }
         Some(Some((start, end))) => json!({ "status": 206, "start": start, "end": end }),
         Some(None) => json!({ "status": 416 }),
     };

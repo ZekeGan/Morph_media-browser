@@ -16,10 +16,23 @@ use crate::folder::{exact, safe_path};
 use crate::host::{Failure, Reply};
 
 const FOLDER: &str = "thumbnails";
+const MAX_THUMB_BYTES: usize = 8 * 1024 * 1024;
 
 // A JPEG starts with FF D8 and ends with FF D9: a thumbnail cut short by a crash is made again.
 fn jpeg(bytes: &[u8]) -> bool {
-    bytes.len() > 4 && bytes.starts_with(&[255, 216]) && bytes.ends_with(&[255, 217])
+    bytes.len() > 4 && bytes.len() <= MAX_THUMB_BYTES && bytes.starts_with(&[255, 216]) && bytes.ends_with(&[255, 217])
+}
+
+/// Strictly decodes base64 thumbnail bytes with size cap (used by Tauri page_decode_reply).
+pub fn decode_base64_jpeg(input: &str) -> Result<Vec<u8>, Failure> {
+    if input.len() > (MAX_THUMB_BYTES / 3 + 2) * 4 {
+        return Err("縮圖解碼失敗".into());
+    }
+    let bytes = B64.decode(input).map_err(|_| Failure::from("縮圖解碼失敗"))?;
+    if !jpeg(&bytes) {
+        return Err("縮圖解碼失敗".into());
+    }
+    Ok(bytes)
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -71,25 +84,30 @@ pub fn read(root: &Path, args: &Value) -> Result<Reply, Failure> {
     Ok(Reply::Both(json!({ "name": name }), bytes))
 }
 
-/// Keeps a thumbnail just made: written beside it under a name of its own, then put in its place, so a reader never
-/// sees half of one.
-pub fn write(root: &Path, args: &Value) -> Result<Value, Failure> {
-    let path = place(root, args["name"].as_str().unwrap_or(""))?;
-    let bytes = B64.decode(args["bytes"].as_str().unwrap_or("")).map_err(|_| "invalid thumbnail")?;
-    if !jpeg(&bytes) {
+/// Keeps a thumbnail just made from raw JPEG bytes (used directly by Rust media_server).
+pub fn write_bytes(root: &Path, name: &str, bytes: &[u8]) -> Result<(), Failure> {
+    let path = place(root, name)?;
+    if !jpeg(bytes) {
         return Err("縮圖解碼失敗".into());
     }
-    // The folder is made when the first thumbnail is kept (`place` checked that no link is on the way).
     fs::create_dir_all(exact(&root.join(FOLDER)))?;
     let temp = path.with_extension(format!("jpg.{}.tmp", uuid::Uuid::new_v4()));
     let written = (|| {
         let mut file = OpenOptions::new().write(true).create_new(true).open(exact(&temp))?;
-        file.write_all(&bytes)?;
+        file.write_all(bytes)?;
         drop(file);
         fs::rename(exact(&temp), exact(&path))
     })();
     let _ = fs::remove_file(exact(&temp));
     written?;
+    Ok(())
+}
+
+/// Keeps a thumbnail just made: written beside it under a name of its own, then put in its place, so a reader never
+/// sees half of one.
+pub fn write(root: &Path, args: &Value) -> Result<Value, Failure> {
+    let bytes = B64.decode(args["bytes"].as_str().unwrap_or("")).map_err(|_| "invalid thumbnail")?;
+    write_bytes(root, args["name"].as_str().unwrap_or(""), &bytes)?;
     Ok(Value::Null)
 }
 
@@ -110,9 +128,17 @@ pub fn trim(root: &Path, args: &Value) -> Result<Value, Failure> {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
         let Some(stem) = name.strip_suffix(".jpg").filter(|stem| named(stem).is_ok()) else { continue };
-        let meta = entry.metadata()?;
+        let meta = match entry.metadata() {
+            Ok(meta) => meta,
+            Err(error) if crate::folder::gone(&error) => continue,
+            Err(error) => return Err(error.into()),
+        };
         if meta.is_file() && !meta.file_type().is_symlink() {
-            let used = meta.modified()?;
+            let used = match meta.modified() {
+                Ok(used) => used,
+                Err(error) if crate::folder::gone(&error) => continue,
+                Err(error) => return Err(error.into()),
+            };
             kept.push((used, meta.len(), stem.to_string()));
         }
     }

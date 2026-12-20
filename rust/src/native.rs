@@ -5,12 +5,14 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{ChildStdin, Command, Stdio};
+use std::sync::mpsc;
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use morph_core::explorer_dispatch::{ExplorerDispatcher, ExplorerHost};
 use morph_core::host::{answer, request, Answer, Failure, Reply};
 use morph_core::library_dispatch::{ActivityTracker, LibraryDispatcher, LibraryHost};
+use morph_core::media_server::MediaHost;
 use morph_core::native_text::text as native_text;
 use morph_core::sources::net;
 use morph_core::thumbnail;
@@ -54,6 +56,12 @@ impl AppBackend {
 
     pub fn media_base(&self) -> String {
         self.media_base.lock().unwrap().clone()
+    }
+
+    pub fn store_pair(&self) -> Option<(String, PathBuf)> {
+        let store = self.library_store.lock().unwrap().clone()?;
+        let dir = self.user_data.lock().unwrap().clone()?;
+        Some((store, dir))
     }
 
     pub fn set_startup_error(&self, error: String) {
@@ -337,6 +345,70 @@ impl ExplorerHost for TauriExplorerHost {
 
     fn on_subtitle_progress(&self, progress: Value) {
         let _ = self.app.emit_to("main", "explorer:subtitleProgress", progress);
+    }
+}
+
+/// R-662: page-side image decoding fallback (AVIF/BMP/ICO) over Tauri events instead of sidecar SSE.
+const MAX_PAGE_DECODE: usize = 64;
+static PAGE_DECODE: LazyLock<Mutex<HashMap<String, mpsc::Sender<Result<Vec<u8>, Failure>>>>> =
+    LazyLock::new(Mutex::default);
+
+pub fn clear_page_decode() {
+    let mut map = PAGE_DECODE.lock().unwrap_or_else(|e| e.into_inner());
+    for (_, tx) in map.drain() {
+        let _ = tx.send(Err("視窗已關閉".into()));
+    }
+}
+
+pub fn page_decode_reply(id: &str, value: Option<&str>, error: Option<&str>) {
+    let sender = PAGE_DECODE.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+    if let Some(tx) = sender {
+        let result = if let Some(err) = error.filter(|e| !e.is_empty()) {
+            Err(Failure::from(err))
+        } else if let Some(b64) = value {
+            morph_core::thumb_cache::decode_base64_jpeg(b64)
+        } else {
+            Err("縮圖解碼失敗".into())
+        };
+        let _ = tx.send(result);
+    }
+}
+
+pub struct TauriMediaHost {
+    pub app: AppHandle,
+}
+
+impl MediaHost for TauriMediaHost {
+    fn video_thumbnail(&self, file: &Path) -> Result<Vec<u8>, Failure> {
+        let (width, height, bgra) = windows_native::shell_thumbnail(file, 480)?;
+        Ok(thumbnail::jpeg_from_bgra(&bgra, width as u32, height as u32)?)
+    }
+
+    fn decode_image(&self, url: &str, edge: u32) -> Result<Vec<u8>, Failure> {
+        let id = uuid::Uuid::new_v4().to_string();
+        let (tx, rx) = mpsc::channel();
+        {
+            let mut map = PAGE_DECODE.lock().unwrap_or_else(|e| e.into_inner());
+            if map.len() >= MAX_PAGE_DECODE {
+                return Err("圖片解碼器尚未就緒".into());
+            }
+            map.insert(id.clone(), tx);
+        }
+        if self
+            .app
+            .emit_to("main", "page:decodeImage", json!({ "id": id, "url": url, "edge": edge }))
+            .is_err()
+        {
+            PAGE_DECODE.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+            return Err("圖片解碼器尚未就緒".into());
+        }
+        match rx.recv_timeout(Duration::from_secs(30)) {
+            Ok(result) => result,
+            Err(_) => {
+                PAGE_DECODE.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+                Err("縮圖解碼失敗".into())
+            }
+        }
     }
 }
 
@@ -683,61 +755,104 @@ pub mod windows_native {
     use windows::Win32::Foundation::SIZE;
     use windows::Win32::Graphics::Gdi::{
         DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
-        BI_RGB, DIB_RGB_COLORS, HGDIOBJ,
+        BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ,
     };
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Shell::{
         IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_THUMBNAILONLY,
     };
 
+    const MAX_THUMB_SIDE: i32 = 4096;
+
+    struct ComGuard(bool);
+    impl Drop for ComGuard {
+        fn drop(&mut self) {
+            if self.0 {
+                unsafe { CoUninitialize() };
+            }
+        }
+    }
+
+    struct BitmapGuard(HBITMAP);
+    impl Drop for BitmapGuard {
+        fn drop(&mut self) {
+            unsafe {
+                let _ = DeleteObject(HGDIOBJ(self.0 .0));
+            }
+        }
+    }
+
+    struct DcGuard(HDC);
+    impl Drop for DcGuard {
+        fn drop(&mut self) {
+            if !self.0.is_invalid() {
+                unsafe {
+                    let _ = ReleaseDC(None, self.0);
+                }
+            }
+        }
+    }
+
     // The shell's thumbnail (what Explorer shows), fitted in edge x edge; never the file type's icon.
     pub fn shell_thumbnail(file: &Path, edge: i32) -> Result<(i32, i32, Vec<u8>), String> {
+        // Re-verify the target is a regular non-reparse-point file before handing it to the Windows shell.
+        morph_core::stream::open_safe(file).map_err(|_| "無影片縮圖".to_string())?;
         unsafe {
-            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-            let result = (|| {
-                let factory: IShellItemImageFactory =
-                    SHCreateItemFromParsingName(&HSTRING::from(file.as_os_str()), None)
-                        .map_err(|e| e.to_string())?;
-                let bitmap = factory
+            let com_hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let _com = ComGuard(com_hr.is_ok());
+            let factory: IShellItemImageFactory =
+                SHCreateItemFromParsingName(&HSTRING::from(file.as_os_str()), None)
+                    .map_err(|e| e.to_string())?;
+            let bitmap = BitmapGuard(
+                factory
                     .GetImage(SIZE { cx: edge, cy: edge }, SIIGBF_THUMBNAILONLY)
-                    .map_err(|_| "無影片縮圖".to_string())?;
-                let mut info = BITMAP::default();
-                GetObjectW(
-                    HGDIOBJ(bitmap.0),
-                    std::mem::size_of::<BITMAP>() as i32,
-                    Some(&mut info as *mut _ as *mut _),
-                );
-                let (width, height) = (info.bmWidth, info.bmHeight);
-                let mut header = BITMAPINFO::default();
-                header.bmiHeader = BITMAPINFOHEADER {
-                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-                    biWidth: width,
-                    biHeight: -height,
-                    biPlanes: 1,
-                    biBitCount: 32,
-                    biCompression: BI_RGB.0,
-                    ..Default::default()
-                };
-                let mut pixels = vec![0u8; (width * height * 4) as usize];
-                let dc = GetDC(None);
-                let lines = GetDIBits(
-                    dc,
-                    bitmap,
-                    0,
-                    height as u32,
-                    Some(pixels.as_mut_ptr() as *mut _),
-                    &mut header,
-                    DIB_RGB_COLORS,
-                );
-                ReleaseDC(None, dc);
-                let _ = DeleteObject(HGDIOBJ(bitmap.0));
-                if lines == 0 || width <= 0 || height <= 0 {
-                    return Err("無影片縮圖".to_string());
-                }
-                Ok((width, height, pixels))
-            })();
-            CoUninitialize();
-            result
+                    .map_err(|_| "無影片縮圖".to_string())?,
+            );
+            let mut info = BITMAP::default();
+            let got = GetObjectW(
+                HGDIOBJ(bitmap.0 .0),
+                std::mem::size_of::<BITMAP>() as i32,
+                Some(&mut info as *mut _ as *mut _),
+            );
+            if got == 0 {
+                return Err("無影片縮圖".to_string());
+            }
+            let (width, height) = (info.bmWidth, info.bmHeight);
+            if width <= 0 || height <= 0 || width > MAX_THUMB_SIDE || height > MAX_THUMB_SIDE {
+                return Err("無影片縮圖".to_string());
+            }
+            let byte_len = (width as usize)
+                .checked_mul(height as usize)
+                .and_then(|n| n.checked_mul(4))
+                .ok_or_else(|| "無影片縮圖".to_string())?;
+            let mut header = BITMAPINFO::default();
+            header.bmiHeader = BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: width,
+                biHeight: -height,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            };
+            let mut pixels = vec![0u8; byte_len];
+            let dc = DcGuard(GetDC(None));
+            if dc.0.is_invalid() {
+                return Err("無影片縮圖".to_string());
+            }
+            let lines = GetDIBits(
+                dc.0,
+                bitmap.0,
+                0,
+                height as u32,
+                Some(pixels.as_mut_ptr() as *mut _),
+                &mut header,
+                DIB_RGB_COLORS,
+            );
+            if lines == 0 {
+                return Err("無影片縮圖".to_string());
+            }
+            Ok((width, height, pixels))
         }
     }
 }

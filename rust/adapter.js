@@ -4,10 +4,19 @@
 // the sidecar still starts (R-633), so its ports come later and every call waits for them.
 ;(() => {
   if (window.top !== window) return
-  const { token, mediaToken, test } = window.__MORPH_SIDECAR__
+  const { token, mediaToken, mediaPort, decodePort, test } = window.__MORPH_SIDECAR__
   delete window.__MORPH_SIDECAR__
-  // One port each for media, channels and control (src/backend/sidecar/sidecar.ts): none can use up another's connections.
-  let media, channels, control
+  // R-662: media and decode ports are served directly by Rust from startup; channels and control stay on sidecar until R-664.
+  const media = `http://127.0.0.1:${mediaPort}`
+  const decodeOrigin = `http://127.0.0.1:${decodePort}`
+  const mediaBase = `${media}/m/${mediaToken}/`
+  Object.defineProperty(window, '__MORPH_MEDIA_BASE__', {
+    value: mediaBase,
+    writable: false,
+    configurable: false,
+    enumerable: true,
+  })
+  let channels, control
   const tauri = () => window.__TAURI__
   const invoke = (command, args) => tauri().core.invoke(command, args)
   async function invokeCommand(command, args) {
@@ -29,14 +38,14 @@
 
   const loaded = new Promise((done) => window.addEventListener('DOMContentLoaded', done))
   const ready = loaded
-    .then(() => invoke('sidecar_ports'))
-    .then((ports) => {
-      ;[media, channels, control] = ports.map((port) => `http://127.0.0.1:${port}`)
-      // R-627: the app makes every media address through src/shared/mediaUrl.ts, which reads this base; it has nothing
-      // to show before the first answer.
-      window.__MORPH_MEDIA_BASE__ = `${media}/m/${mediaToken}/`
+    .then(() => {
       limitFrames()
-      listen()
+      listenTauri()
+      return invoke('sidecar_ports')
+    })
+    .then((ports) => {
+      ;[, channels, control] = ports.map((port) => `http://127.0.0.1:${port}`)
+      listenSidecar()
     })
 
   async function call(channel, ...args) {
@@ -63,9 +72,11 @@
   // The window decoder : the picture at url as JPEG, at most edge on its
   // longer side, never enlarged.
   async function decodeImage({ url, edge }) {
-    if (typeof url !== 'string' || !url.startsWith(window.__MORPH_MEDIA_BASE__)) throw new Error('invalid')
+    if (typeof url !== 'string' || !url.startsWith(mediaBase)) throw new Error('invalid')
+    const rest = url.slice(mediaBase.length)
+    if (!rest.startsWith('file/') && !rest.startsWith('audio-cover/')) throw new Error('invalid')
     // A thumbnail is waiting for this; the media port may be full of such thumbnails.
-    const response = await fetch(control + url.slice(media.length))
+    const response = await fetch(decodeOrigin + url.slice(media.length))
     if (!response.ok) throw new Error('找不到圖片來源')
     const blob = await response.blob()
     const link = URL.createObjectURL(blob)
@@ -102,10 +113,24 @@
     }
   }
 
-  function listen() {
+  function listenTauri() {
     for (const name of ['library:progress', 'explorer:subtitleProgress', 'window:closeWhenIdle']) {
       void tauri().event.listen(name, (event) => fire(name, event.payload))
     }
+    void tauri().event.listen('page:decodeImage', async (event) => {
+      const { id, url, edge } = event.payload
+      let value = null
+      let error = null
+      try {
+        value = await decodeImage({ url, edge })
+      } catch (err) {
+        error = String(err?.message ?? err)
+      }
+      await invoke('page_decode_reply', { id, value, error }).catch(() => {})
+    })
+  }
+
+  function listenSidecar() {
     const events = new EventSource(`${control}/events?t=${token}`)
     for (const name of ['library:progress', 'explorer:subtitleProgress', 'window:closeWhenIdle']) {
       events.addEventListener(name, (event) => fire(name, JSON.parse(event.data)))

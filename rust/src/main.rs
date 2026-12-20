@@ -90,7 +90,7 @@ fn system_languages() -> String {
 }
 
 /// Starts Node; the window opens meanwhile (R-633), and the page waits for the ports (sidecar_ports).
-fn start_sidecar(app: &tauri::App, token: &str, media_token: &str) -> Result<Sidecar, String> {
+fn start_sidecar(app: &tauri::App, token: &str, media_token: &str, media_base: &str) -> Result<Sidecar, String> {
     let (node, script) = sidecar_command(app);
     let mut command = Command::new(node);
     command
@@ -101,6 +101,7 @@ fn start_sidecar(app: &tauri::App, token: &str, media_token: &str) -> Result<Sid
         .env_remove("MORPH_DEV_URL")
         .env("MORPH_TOKEN", token)
         .env("MORPH_MEDIA_TOKEN", media_token)
+        .env("MORPH_MEDIA_BASE", media_base)
         .env("MORPH_VERSION", app.package_info().version.to_string())
         .env("MORPH_LANGUAGES", system_languages())
         .stdin(Stdio::piped())
@@ -120,7 +121,6 @@ fn start_sidecar(app: &tauri::App, token: &str, media_token: &str) -> Result<Sid
     let ending = Arc::new(AtomicBool::new(false));
     let (ready, ports) = watch::channel(None);
     let (handle, replies, expected) = (app.handle().clone(), stdin.clone(), ending.clone());
-    let media_token_owned = media_token.to_string();
     std::thread::spawn(move || {
         let mut problem = "背景程序啟動失敗，M:orph 會關閉。";
         for line in lines.map_while(Result::ok) {
@@ -128,9 +128,6 @@ fn start_sidecar(app: &tauri::App, token: &str, media_token: &str) -> Result<Sid
                 let ports: Vec<u16> = list.split_whitespace().filter_map(|port| port.parse().ok()).collect();
                 if ports.len() == 3 {
                     problem = "背景程序意外停止，M:orph 會關閉。請重新開啟。";
-                    handle
-                        .state::<native::AppBackend>()
-                        .set_media_base(format!("http://127.0.0.1:{}/m/{media_token_owned}/", ports[0]));
                     ready.send_replace(Some(ports));
                 }
             } else if line.starts_with("MORPH_SIDECAR_ERROR in-use") {
@@ -302,6 +299,19 @@ async fn explorer_subtitle_drop(
     .map_err(|err| err.to_string())?
 }
 
+/// R-662: receives the page's decoded thumbnail JPEG for AVIF/BMP/ICO fallback.
+#[tauri::command]
+fn page_decode_reply(
+    window: tauri::WebviewWindow,
+    id: String,
+    value: Option<String>,
+    error: Option<String>,
+) -> Result<(), String> {
+    verify_main_window(&window)?;
+    native::page_decode_reply(&id, value.as_deref(), error.as_deref());
+    Ok(())
+}
+
 /// UI test helper: sets host dialog/fetch overrides and returns the recorded host calls (MEDIA_VIEWER_TEST_DATA only).
 #[tauri::command]
 fn test_host(
@@ -375,13 +385,13 @@ fn listen_for_drops(window: &tauri::WebviewWindow, replies: native::Replies, dev
     });
 }
 
-/// A frame (the PDF viewer) may show the app's own media and nothing else from the web, this computer or a file;
-/// nothing at all before the media port is known.
+/// A frame (the PDF viewer) may show the app's own media and nothing else from the web, this computer or a file.
 #[cfg(windows)]
-fn keep_frames_local(window: &tauri::WebviewWindow, ports: watch::Receiver<Option<Vec<u16>>>, media_token: String) {
+fn keep_frames_local(window: &tauri::WebviewWindow, media_port: u16, media_token: String) {
     use webview2_com::{take_pwstr, NavigationStartingEventHandler};
     use windows::core::PWSTR;
 
+    let media = format!("http://127.0.0.1:{media_port}/m/{media_token}/");
     let _ = window.with_webview(move |webview| unsafe {
         let Ok(core) = webview.controller().CoreWebView2() else { return };
         let handler = NavigationStartingEventHandler::create(Box::new(move |_, args| {
@@ -390,8 +400,7 @@ fn keep_frames_local(window: &tauri::WebviewWindow, ports: watch::Receiver<Optio
             args.Uri(&mut uri)?;
             let uri = take_pwstr(uri);
             let scheme = uri.split(':').next().unwrap_or("").to_ascii_lowercase();
-            let media = ports.borrow().as_ref().map(|ports| format!("http://127.0.0.1:{}/m/{media_token}/", ports[0]));
-            let own = media.is_some_and(|media| uri.starts_with(&media));
+            let own = uri.starts_with(&media);
             if ["http", "https", "file", "ftp"].contains(&scheme.as_str()) && !own {
                 args.SetCancel(true)?;
             }
@@ -522,12 +531,34 @@ fn main() {
             library_request,
             explorer_request,
             explorer_subtitle_drop,
+            page_decode_reply,
             test_host
         ])
         .setup(move |app| {
             let token = uuid::Uuid::new_v4().simple().to_string();
             let media_token = uuid::Uuid::new_v4().simple().to_string();
-            let sidecar = match start_sidecar(app, &token, &media_token) {
+            let dev = app.config().build.dev_url.clone().filter(|_| cfg!(debug_assertions));
+            let mut allowed_origins = vec!["http://tauri.localhost".to_string()];
+            if let Some(dev_url) = &dev {
+                allowed_origins.push(dev_url.origin().ascii_serialization());
+            }
+            let app_for_media = app.handle().clone();
+            let store_provider = Arc::new(move || app_for_media.state::<native::AppBackend>().store_pair());
+            let media_host = Arc::new(native::TauriMediaHost { app: app.handle().clone() });
+            let media_server = morph_core::media_server::MediaServer::start(
+                media_token.clone(),
+                allowed_origins,
+                store_provider,
+                media_host,
+            )
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.message))?;
+            let media_port = media_server.media_port();
+            let decode_port = media_server.decode_port();
+            let media_base = media_server.media_base();
+            app.state::<native::AppBackend>().set_media_base(media_base.clone());
+            app.manage(media_server);
+
+            let sidecar = match start_sidecar(app, &token, &media_token, &media_base) {
                 Ok(started) => started,
                 Err(error) => {
                     app.dialog()
@@ -538,15 +569,14 @@ fn main() {
                     std::process::exit(1);
                 }
             };
-            let (replies, ports) = (sidecar.stdin.clone(), sidecar.ports.clone());
+            let replies = sidecar.stdin.clone();
             app.manage(sidecar);
 
             // WebView2 runs this in frames too; a frame must not see the tokens.
             let script = format!(
-                "if(window.top===window)window.__MORPH_SIDECAR__={{token:'{token}',mediaToken:'{media_token}',test:{test}}};\n{ADAPTER}",
+                "if(window.top===window)window.__MORPH_SIDECAR__={{token:'{token}',mediaToken:'{media_token}',mediaPort:{media_port},decodePort:{decode_port},test:{test}}};\n{ADAPTER}",
                 test = test_data.is_some()
             );
-            let dev = app.config().build.dev_url.clone().filter(|_| cfg!(debug_assertions));
             let dev_for_drops = dev.clone();
             let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("M:orph")
@@ -601,7 +631,7 @@ fn main() {
             #[cfg(windows)]
             {
                 listen_for_drops(&window, replies, dev_for_drops);
-                keep_frames_local(&window, ports, media_token);
+                keep_frames_local(&window, media_port, media_token);
                 reload_after_crash(&window);
             }
             Ok(())
@@ -610,6 +640,9 @@ fn main() {
             #[cfg(windows)]
             if let WindowEvent::Resized(_) = event {
                 sleep::window_resized(window);
+            }
+            if let WindowEvent::Destroyed = event {
+                native::clear_page_decode();
             }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let closing = window.state::<Mutex<Closing>>();
@@ -643,7 +676,9 @@ fn main() {
                 // The records are written in this very program. The sidecar lives until that is done: it keeps the data
                 // locked, so that no other M:orph starts in between.
                 morph_core::library::finish(Duration::from_secs(60));
+                native::clear_page_decode();
                 app.state::<native::AppBackend>().close();
+                app.state::<morph_core::media_server::MediaServer>().stop();
                 let child = sidecar.child.lock().unwrap().take();
                 if let Some(mut child) = child {
                     // Closing stdin ends the sidecar once its writes are done. One that needs longer is left to finish
