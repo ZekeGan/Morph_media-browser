@@ -640,7 +640,8 @@
         "rust/core/src/folder*",
         "rust/core/src/records/*",
         "src/shared/model*",
-        "src/ui/storage/ProblemsDialog*"
+        "src/ui/storage/ProblemsDialog*",
+        "src/ui/storage/problemCounts*"
       ],
       "ui": [
         "@smoke",

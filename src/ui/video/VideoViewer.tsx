@@ -138,6 +138,7 @@ export function VideoViewer({
   const speed = useRef(rate)
   const filesLive = useRef(videos)
   const currentFile = useRef<string | undefined>(undefined)
+  const previousFile = useRef<string | undefined>(fileId ?? videos[0]?.id)
   const wantedUrl = useRef<string | undefined>(undefined)
 
   const file = videos.find((entry) => entry.id === fileId) ?? videos[0]
@@ -706,6 +707,11 @@ export function VideoViewer({
   }, [time, pictures, settings.offset])
 
   useEffect(() => {
+    if (previousFile.current === file?.id) {
+      showControls()
+      return
+    }
+    previousFile.current = file?.id
     setResumed(undefined)
     partialTrack.current = undefined
     pictureTrack.current = undefined
@@ -714,6 +720,7 @@ export function VideoViewer({
     setSubtitle(undefined)
     setCues([])
     setError('')
+    setFailure(undefined)
     setTime(0)
     setDuration(0)
     setBuffered(0)
@@ -733,12 +740,20 @@ export function VideoViewer({
 
   useEffect(() => {
     const node = video.current
-    if (!node || !audio.ready) return
+    if (!node) return
+    // R-665: when VideoViewer mounts via React.lazy/Suspense, a local media error can arrive before effects run.
+    if (node.error) {
+      reportDecodeFailure()
+      return
+    }
+    if (!audio.ready) return
 
     node.volume = audio.volume
     node.muted = audio.muted
 
-    if (pendingStart.current && node.readyState >= 1) void playSelected(node)
+    if ((pendingStart.current || (wantsPlayback.current && node.paused)) && node.readyState >= 1) {
+      void playSelected(node)
+    }
   }, [audio.ready, file?.id])
 
   useEffect(() => {

@@ -26,23 +26,37 @@ import type { CleanupPreview, Project, Request, Response } from '../shared/model
 import type { Notice } from '../shared/notifications'
 
 import type { CardLayoutTarget } from './browse/BrowseToolbar'
-import { BrowseWorkspace } from './browse/BrowseWorkspace'
 import { RefreshContext } from './browse/refresh'
 import { usePlayback } from './media/Playback'
 import { describeError } from './notices/errors'
 import { Toasts } from './notices/Toasts'
-import { ApplicationSettings } from './settings/ApplicationSettings'
-import { ProjectSettings } from './settings/ProjectSettings'
-import { CreateProjectDialog } from './shell/CreateProjectDialog'
 import { DesktopShell } from './shell/DesktopShell'
-import { pendingCount, problemCount, ProblemsDialog } from './storage/ProblemsDialog'
+import { pendingCount, problemCount } from './storage/problemCounts'
 import { t as tr, useLocale } from './i18n'
 import { useCreateProject } from './useCreateProject'
 import { useDrafts } from './useDrafts'
 import { useSnapshot } from './useSnapshot'
 
-// R-503: the layout editor (with its grid library) is loaded the first time it opens, not at start.
+// R-503 / R-665: load heavy editors, workspace browser, settings, and dialogs on first open, not at startup.
+const loadBrowseWorkspace = () => import('./browse/BrowseWorkspace')
+const BrowseWorkspace = lazy(() =>
+  loadBrowseWorkspace().then((module) => ({ default: module.BrowseWorkspace }))
+)
 const Editor = lazy(() => import('./editor/Editor').then((module) => ({ default: module.Editor })))
+const ApplicationSettings = lazy(() =>
+  import('./settings/ApplicationSettings').then((module) => ({
+    default: module.ApplicationSettings,
+  }))
+)
+const ProjectSettings = lazy(() =>
+  import('./settings/ProjectSettings').then((module) => ({ default: module.ProjectSettings }))
+)
+const CreateProjectDialog = lazy(() =>
+  import('./shell/CreateProjectDialog').then((module) => ({ default: module.CreateProjectDialog }))
+)
+const ProblemsDialog = lazy(() =>
+  import('./storage/ProblemsDialog').then((module) => ({ default: module.ProblemsDialog }))
+)
 
 type LibraryRequestFn = (request: Request) => Promise<Response | undefined>
 
@@ -214,6 +228,17 @@ export function App() {
     requestLibrary({ action: 'snapshot' })
     return window.media.onProgress(takeProgress)
   }, [requestLibrary])
+
+  // R-665: warm BrowseWorkspace after the home screen paints so opening a project stays instant.
+  useEffect(() => {
+    const warm = () => void loadBrowseWorkspace()
+    if (typeof requestIdleCallback === 'function') {
+      const id = requestIdleCallback(warm, { timeout: 2000 })
+      return () => cancelIdleCallback(id)
+    }
+    const timer = setTimeout(warm, 500)
+    return () => clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     if (
@@ -646,44 +671,46 @@ export function App() {
               />
             </Suspense>
           ) : selectedProject && !selectedLink?.error ? (
-            <BrowseWorkspace
-              toolbarTarget={toolbarTarget}
-              key={selectedProject.projectId}
-              project={selectedProject}
-              root={selectedLink!.root}
-              rows={projectRows}
-              sharedFolders={sharedFolders}
-              structure={projectStructure}
-              selected={selectedRowId}
-              onSelect={selectDetailRow}
-              onClose={closeDetailRow}
-              busy={isBusy}
-              act={requestLibrary}
-              run={requestExplorer}
-              onDirty={setDetailDirty}
-              onOverlay={setHasBrowseOverlay}
-              notify={notifyError}
-              edit={(category, preset, rowId, createFor) => {
-                if (
-                  !detailDirty ||
-                  window.confirm(tr('還有沒保存的修改，要放棄並去編輯版面嗎？'))
-                ) {
-                  setEditorSession(
-                    createFor
-                      ? {
-                          category,
-                          previewRowId: rowId,
-                          createFor,
-                          createId: crypto.randomUUID(),
-                          createName: createPresetName(selectedProject, createFor),
-                        }
-                      : { category, preset, previewRowId: rowId }
-                  )
-                }
-              }}
-              resume={resumeProjectId === selectedProject.projectId}
-              onResumed={() => setResumeProjectId(undefined)}
-            />
+            <Suspense fallback={<p className="muted">{tr('載入內容…')}</p>}>
+              <BrowseWorkspace
+                toolbarTarget={toolbarTarget}
+                key={selectedProject.projectId}
+                project={selectedProject}
+                root={selectedLink!.root}
+                rows={projectRows}
+                sharedFolders={sharedFolders}
+                structure={projectStructure}
+                selected={selectedRowId}
+                onSelect={selectDetailRow}
+                onClose={closeDetailRow}
+                busy={isBusy}
+                act={requestLibrary}
+                run={requestExplorer}
+                onDirty={setDetailDirty}
+                onOverlay={setHasBrowseOverlay}
+                notify={notifyError}
+                edit={(category, preset, rowId, createFor) => {
+                  if (
+                    !detailDirty ||
+                    window.confirm(tr('還有沒保存的修改，要放棄並去編輯版面嗎？'))
+                  ) {
+                    setEditorSession(
+                      createFor
+                        ? {
+                            category,
+                            previewRowId: rowId,
+                            createFor,
+                            createId: crypto.randomUUID(),
+                            createName: createPresetName(selectedProject, createFor),
+                          }
+                        : { category, preset, previewRowId: rowId }
+                    )
+                  }
+                }}
+                resume={resumeProjectId === selectedProject.projectId}
+                onResumed={() => setResumeProjectId(undefined)}
+              />
+            </Suspense>
           ) : (
             <div className="empty">
               <h1>{tr('專案暫不可用')}</h1>
@@ -730,63 +757,71 @@ export function App() {
           )}
         </DesktopShell>
       </RefreshContext.Provider>
-      <CreateProjectDialog
-        opened={isCreateDialogOpen}
-        busy={isBusy}
-        {...createProject.fields}
-        act={requestLibrary}
-        link={async (rootToken) => {
-          const existingIds = new Set(snapshot.projects.map((link) => link.projectId))
-          const result = await requestLibrary({ action: 'link', rootToken })
-          if (!result || result.cancelled) return
-          setIsCreateDialogOpen(false)
-          const addedLink =
-            result.snapshot.projects.find((link) => !existingIds.has(link.projectId)) ??
-            result.snapshot.projects.at(-1)
-          if (addedLink) openProject(addedLink.projectId, undefined, true)
-        }}
-        close={() => {
-          if (
-            !isBusy &&
-            (createProject.empty || window.confirm(tr('取消新增專案？目前還沒建立任何東西。')))
-          ) {
-            setIsCreateDialogOpen(false)
-          }
-        }}
-        create={async () => {
-          const { input, rootChoice, group } = createProject.fields
-          const result = await requestLibrary({
-            action: 'create',
-            input,
-            rootToken: rootChoice!.token,
-          })
-          if (result && !result.cancelled) {
-            const createdProjectId = result.snapshot.projects.at(-1)?.projectId
-            if (createdProjectId) {
-              if (group) {
-                try {
-                  await window.desktop.updateWorkspace({
-                    action: 'moveProject',
-                    projectId: createdProjectId,
-                    groupId: group,
-                  })
-                } catch (error) {
-                  notifyError(tr('專案已建立，但群組保存失敗：') + String(error))
+      {isCreateDialogOpen && (
+        <Suspense fallback={null}>
+          <CreateProjectDialog
+            opened={isCreateDialogOpen}
+            busy={isBusy}
+            {...createProject.fields}
+            act={requestLibrary}
+            link={async (rootToken) => {
+              const existingIds = new Set(snapshot.projects.map((link) => link.projectId))
+              const result = await requestLibrary({ action: 'link', rootToken })
+              if (!result || result.cancelled) return
+              setIsCreateDialogOpen(false)
+              const addedLink =
+                result.snapshot.projects.find((link) => !existingIds.has(link.projectId)) ??
+                result.snapshot.projects.at(-1)
+              if (addedLink) openProject(addedLink.projectId, undefined, true)
+            }}
+            close={() => {
+              if (
+                !isBusy &&
+                (createProject.empty || window.confirm(tr('取消新增專案？目前還沒建立任何東西。')))
+              ) {
+                setIsCreateDialogOpen(false)
+              }
+            }}
+            create={async () => {
+              const { input, rootChoice, group } = createProject.fields
+              const result = await requestLibrary({
+                action: 'create',
+                input,
+                rootToken: rootChoice!.token,
+              })
+              if (result && !result.cancelled) {
+                const createdProjectId = result.snapshot.projects.at(-1)?.projectId
+                if (createdProjectId) {
+                  if (group) {
+                    try {
+                      await window.desktop.updateWorkspace({
+                        action: 'moveProject',
+                        projectId: createdProjectId,
+                        groupId: group,
+                      })
+                    } catch (error) {
+                      notifyError(tr('專案已建立，但群組保存失敗：') + String(error))
+                    }
+                  }
+                  openProject(createdProjectId, undefined, true)
                 }
               }
-              openProject(createdProjectId, undefined, true)
-            }
-          }
-        }}
-      />
-      <ApplicationSettings
-        opened={isAppSettingsOpen}
-        close={() => setIsAppSettingsOpen(false)}
-        onDirty={setAppearanceDirty}
-        act={requestLibrary}
-        busy={isBusy}
-        start={appSettingsStart}
-      />
+            }}
+          />
+        </Suspense>
+      )}
+      {isAppSettingsOpen && (
+        <Suspense fallback={null}>
+          <ApplicationSettings
+            opened={isAppSettingsOpen}
+            close={() => setIsAppSettingsOpen(false)}
+            onDirty={setAppearanceDirty}
+            act={requestLibrary}
+            busy={isBusy}
+            start={appSettingsStart}
+          />
+        </Suspense>
+      )}
       <Modal
         opened={!!projectSettingsDraft}
         onClose={() => {
@@ -801,46 +836,52 @@ export function App() {
         size="md"
       >
         {projectSettingsDraft && (
-          <ProjectSettings
-            key={projectSettingsDraft.projectId}
-            project={projectSettingsDraft}
-            root={savedProjectForDraft?.root ?? ''}
-            stats={{
-              rootRowId: (snapshot.structure ?? snapshot.rows).find(
-                (r) => r.projectId === projectSettingsDraft.projectId && r.depth === 1
-              )?.rowId,
-              folders: snapshot.rows.filter(
-                (r) => r.projectId === projectSettingsDraft.projectId && !r.stopped && !!r.record
-              ).length,
-              excluded: projectSettingsDraft.excludedRelativePaths.length,
-              fields: projectSettingsDraft.fieldBindings.length,
-            }}
-            busy={isBusy}
-            dirty={isProjectSettingsDirty}
-            change={setProjectSettingsDraft}
-            act={requestLibrary}
-            close={() => setProjectSettingsDraft(undefined)}
-            saved={savedProjectForDraft?.project ?? projectSettingsDraft}
-          />
+          <Suspense fallback={null}>
+            <ProjectSettings
+              key={projectSettingsDraft.projectId}
+              project={projectSettingsDraft}
+              root={savedProjectForDraft?.root ?? ''}
+              stats={{
+                rootRowId: (snapshot.structure ?? snapshot.rows).find(
+                  (r) => r.projectId === projectSettingsDraft.projectId && r.depth === 1
+                )?.rowId,
+                folders: snapshot.rows.filter(
+                  (r) => r.projectId === projectSettingsDraft.projectId && !r.stopped && !!r.record
+                ).length,
+                excluded: projectSettingsDraft.excludedRelativePaths.length,
+                fields: projectSettingsDraft.fieldBindings.length,
+              }}
+              busy={isBusy}
+              dirty={isProjectSettingsDirty}
+              change={setProjectSettingsDraft}
+              act={requestLibrary}
+              close={() => setProjectSettingsDraft(undefined)}
+              saved={savedProjectForDraft?.project ?? projectSettingsDraft}
+            />
+          </Suspense>
         )}
       </Modal>
-      <ProblemsDialog
-        opened={isProblemsOpen}
-        initialFilter={problemsView ?? 'all'}
-        close={() => setProblemsView(null)}
-        snapshot={snapshot}
-        busy={isBusy}
-        act={requestLibrary}
-        run={requestExplorer}
-        relink={() => {
-          setProblemsView(null)
-          void beginCreateProject()
-        }}
-        openFolder={(row) => {
-          setProblemsView(null)
-          openProject(row.projectId, row.rowId)
-        }}
-      />
+      {isProblemsOpen && (
+        <Suspense fallback={null}>
+          <ProblemsDialog
+            opened={isProblemsOpen}
+            initialFilter={problemsView ?? 'all'}
+            close={() => setProblemsView(null)}
+            snapshot={snapshot}
+            busy={isBusy}
+            act={requestLibrary}
+            run={requestExplorer}
+            relink={() => {
+              setProblemsView(null)
+              void beginCreateProject()
+            }}
+            openFolder={(row) => {
+              setProblemsView(null)
+              openProject(row.projectId, row.rowId)
+            }}
+          />
+        </Suspense>
+      )}
       <Modal
         opened={!!cleanupPreview}
         onClose={() => setCleanupPreview(undefined)}

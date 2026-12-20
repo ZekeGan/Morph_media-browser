@@ -1,7 +1,9 @@
 import { ActionIcon, Button, FocusTrap, Slider, Tabs } from '@mantine/core'
 import {
   createContext,
+  lazy,
   type ReactNode,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -19,14 +21,19 @@ import type { FolderRow, Project } from '../../shared/model'
 import { ViewToggle } from '../browse/ViewToggle'
 import { Icon } from '../common/icons'
 import { t as tr, useLocale } from '../i18n'
-import { VideoViewer } from '../video/VideoViewer'
-import { AudioViewer } from './AudioViewer'
 import { FileMenu } from './FileMenu'
 import { MediaThumb } from './MediaThumb'
 import { PlayOrderButton, usePlayOrder } from './playOrder'
 import { episodePlace, isPodcast, podcastFolder, saveEpisodePlace } from './podcast'
 
 import './media-workspace.css'
+
+const VideoViewer = lazy(() =>
+  import('../video/VideoViewer').then((module) => ({ default: module.VideoViewer }))
+)
+const AudioViewer = lazy(() =>
+  import('./AudioViewer').then((module) => ({ default: module.AudioViewer }))
+)
 
 type Source = { row: FolderRow; project: Project; entries: MediaEntry[] }
 type Item = Source & { id: string; file: MediaEntry }
@@ -433,39 +440,45 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     }
                   }}
                 >
-                  {current.file.kind === 'audio' ? (
-                    <AudioViewer
-                      key={current.id}
-                      background
-                      file={current.file}
-                      cover={
-                        cover ? mediaUrl(`asset/${current.row.rowId}/${cover.assetId}`) : undefined
-                      }
-                      covers={current.entries.filter((file) => file.kind === 'image')}
-                      previous={index > 0 ? () => step(-1) : undefined}
-                      next={index >= 0 && index < items.length - 1 ? () => step(1) : undefined}
-                      first={index > 0 ? () => void select(items[0]) : undefined}
-                      startAt={resumeAt}
-                    />
-                  ) : (
-                    <VideoViewer
-                      key={current.id}
-                      background
-                      row={current.row}
-                      entries={[
-                        current.file,
-                        ...current.entries.filter((file) => file.kind === 'subtitle'),
-                      ]}
-                      run={(request) => window.explorer.request(request)}
-                      busy={false}
-                      autoplay
-                      autoNext={false}
-                      changeAutoNext={async () => false}
-                      changeAutoplay={async () => false}
-                      initialFileId={current.file.id}
-                      hideStrip
-                    />
-                  )}
+                  <Suspense
+                    fallback={<div className="media-viewer-loading">{tr('載入播放器…')}</div>}
+                  >
+                    {current.file.kind === 'audio' ? (
+                      <AudioViewer
+                        key={current.id}
+                        background
+                        file={current.file}
+                        cover={
+                          cover
+                            ? mediaUrl(`asset/${current.row.rowId}/${cover.assetId}`)
+                            : undefined
+                        }
+                        covers={current.entries.filter((file) => file.kind === 'image')}
+                        previous={index > 0 ? () => step(-1) : undefined}
+                        next={index >= 0 && index < items.length - 1 ? () => step(1) : undefined}
+                        first={index > 0 ? () => void select(items[0]) : undefined}
+                        startAt={resumeAt}
+                      />
+                    ) : (
+                      <VideoViewer
+                        key={current.id}
+                        background
+                        row={current.row}
+                        entries={[
+                          current.file,
+                          ...current.entries.filter((file) => file.kind === 'subtitle'),
+                        ]}
+                        run={(request) => window.explorer.request(request)}
+                        busy={false}
+                        autoplay
+                        autoNext={false}
+                        changeAutoNext={async () => false}
+                        changeAutoplay={async () => false}
+                        initialFileId={current.file.id}
+                        hideStrip
+                      />
+                    )}
+                  </Suspense>
                 </div>
                 {!mini && (
                   <aside

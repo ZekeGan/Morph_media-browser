@@ -10,7 +10,16 @@ import {
   Text,
   TextInput,
 } from '@mantine/core'
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import type { FolderRow, LinkedProject, Snapshot } from '../../shared/model'
 import {
@@ -28,8 +37,11 @@ import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { usePlayback } from '../media/Playback'
 import { describeError } from '../notices/errors'
-import { SearchDialog } from '../search/SearchDialog'
 import { WindowControls } from './WindowControls'
+
+const SearchDialog = lazy(() =>
+  import('../search/SearchDialog').then((module) => ({ default: module.SearchDialog }))
+)
 
 interface Props {
   projects: LinkedProject[]
@@ -73,6 +85,10 @@ export function DesktopShell(props: Props) {
   const [form, setForm] = useState<{ id?: string; original: string }>()
   const [name, setName] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
+  const [hasOpenedSearch, setHasOpenedSearch] = useState(false)
+  useEffect(() => {
+    if (searchOpen) setHasOpenedSearch(true)
+  }, [searchOpen])
   const [dragging, setDragging] = useState<{ kind: 'project' | 'group'; id: string }>()
   // dragover can arrive before React re-renders with the new state; the ref is set at once, so a quick drag is
   // never refused (which would silently cancel the drop).
@@ -978,15 +994,19 @@ export function DesktopShell(props: Props) {
           </Stack>
         </form>
       </Modal>
-      <SearchDialog
-        opened={searchOpen}
-        close={() => setSearchOpen(false)}
-        selected={selected}
-        projects={projects}
-        onSelect={props.onSelect}
-        onSnapshot={props.onSnapshot}
-        dirty={props.dirty}
-      />
+      {(searchOpen || hasOpenedSearch) && (
+        <Suspense fallback={null}>
+          <SearchDialog
+            opened={searchOpen}
+            close={() => setSearchOpen(false)}
+            selected={selected}
+            projects={projects}
+            onSelect={props.onSelect}
+            onSnapshot={props.onSnapshot}
+            dirty={props.dirty}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

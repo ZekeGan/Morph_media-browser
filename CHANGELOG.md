@@ -22,6 +22,8 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Reduced the initial frontend entry bundle by 41.4% (`1.25 MB → 0.72 MB`, total startup JS `~2.3 MB → 1.17 MB`) by lazy-loading settings, dialogs, search, the browse workspace (preloaded while idle on the home screen), and the video/audio viewers; also fixed the React Suspense/StrictMode race in `VideoViewer` that previously broke broken-video error notices and autoplay under lazy loading (R-665).
+
 - Removed the entire Node sidecar (`src/backend/`), bundled `node.exe`, and `LICENSE-node.txt` from the repository and Windows packages; M:orph now ships as a pure Tauri + Rust backend executable (NSIS installer 25.0 → 6.55 MiB, portable zip 36.3 → 8.42 MiB, unpacked folder 98.8 → 22.65 MiB; idle home memory 402/137 → 307/105 MB, cold startup 6.5 → 1.9 s) (R-664).
 - Application startup (`appData` resolution, Windows exclusive `lockfile` with 15×200 ms retry and symlink checks), workspace settings (`workspace:read`/`workspace:update`), window close coordination and native dialogs (`window:close`), and idle background thumbnail warming (`warmThumbnails`) now run directly inside the Rust shell with zero Node sidecar spawned at runtime (R-663).
 - The local HTTP/1.1 media server (dual loopback `media_port` and `decode_port`, Range streaming, burst/small-first deduplicated thumbnail queue with client-abort cancellation, folder covers, audio covers, archive entries, assets, and WebView page-decode fallback over Tauri events) now runs directly inside Rust (`media_server.rs`), bypassing the Node sidecar for all media traffic (R-662).
