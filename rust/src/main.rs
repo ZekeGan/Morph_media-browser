@@ -120,6 +120,7 @@ fn start_sidecar(app: &tauri::App, token: &str, media_token: &str) -> Result<Sid
     let ending = Arc::new(AtomicBool::new(false));
     let (ready, ports) = watch::channel(None);
     let (handle, replies, expected) = (app.handle().clone(), stdin.clone(), ending.clone());
+    let media_token_owned = media_token.to_string();
     std::thread::spawn(move || {
         let mut problem = "背景程序啟動失敗，M:orph 會關閉。";
         for line in lines.map_while(Result::ok) {
@@ -127,6 +128,9 @@ fn start_sidecar(app: &tauri::App, token: &str, media_token: &str) -> Result<Sid
                 let ports: Vec<u16> = list.split_whitespace().filter_map(|port| port.parse().ok()).collect();
                 if ports.len() == 3 {
                     problem = "背景程序意外停止，M:orph 會關閉。請重新開啟。";
+                    handle
+                        .state::<native::AppBackend>()
+                        .set_media_base(format!("http://127.0.0.1:{}/m/{media_token_owned}/", ports[0]));
                     ready.send_replace(Some(ports));
                 }
             } else if line.starts_with("MORPH_SIDECAR_ERROR in-use") {
@@ -225,6 +229,79 @@ async fn library_request(
     .map_err(|err| err.to_string())?
 }
 
+/// R-661: answers `explorer:request` directly from the Rust shell without going through the Node sidecar.
+#[tauri::command]
+async fn explorer_request(
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+    backend: tauri::State<'_, native::AppBackend>,
+    request: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    verify_main_window(&window)?;
+    let (explorer, settings_store, media_base) = backend.explorer()?;
+    let host = Arc::new(native::TauriExplorerHost {
+        app: app.clone(),
+        settings_store,
+        media_base,
+    });
+    tokio::task::spawn_blocking(move || {
+        let on_idle = || {
+            #[cfg(windows)]
+            if let Some(win) = app.get_webview_window("main") {
+                sleep::wake(&win);
+            }
+            let _ = app.emit_to("main", "window:closeWhenIdle", serde_json::Value::Null);
+        };
+        explorer
+            .dispatch(&request, host, &on_idle)
+            .map_err(|failure| failure.message)
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+/// R-661: answers `explorer:subtitleDrop` using the OS path handed directly to Rust by WebView2.
+#[tauri::command]
+async fn explorer_subtitle_drop(
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+    backend: tauri::State<'_, native::AppBackend>,
+    row_id: String,
+    drop_id: String,
+) -> Result<serde_json::Value, String> {
+    verify_main_window(&window)?;
+    if drop_id.is_empty()
+        || drop_id.len() > 64
+        || !drop_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    {
+        return Err("需由檔案總管拖入實際字幕檔".to_string());
+    }
+    let (explorer, settings_store, media_base) = backend.explorer()?;
+    let host = native::TauriExplorerHost {
+        app: app.clone(),
+        settings_store,
+        media_base,
+    };
+    tokio::task::spawn_blocking(move || {
+        let file = native::take_drop(&drop_id);
+        if file.is_empty() {
+            return Err("需由檔案總管拖入實際字幕檔".to_string());
+        }
+        let on_idle = || {
+            #[cfg(windows)]
+            if let Some(win) = app.get_webview_window("main") {
+                sleep::wake(&win);
+            }
+            let _ = app.emit_to("main", "window:closeWhenIdle", serde_json::Value::Null);
+        };
+        explorer
+            .dropped_subtitle(&row_id, &file, &host, &on_idle)
+            .map_err(|failure| failure.message)
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
 /// UI test helper: sets host dialog/fetch overrides and returns the recorded host calls (MEDIA_VIEWER_TEST_DATA only).
 #[tauri::command]
 fn test_host(
@@ -245,7 +322,7 @@ fn trusted_page(url: &tauri::Url, dev: Option<&tauri::Url>) -> bool {
 /// Dropped files: the page posts `morph-drop:<id>` with the File; WebView2 gives it here with its path, which goes
 /// to the sidecar only. The page never sees or names a path.
 #[cfg(windows)]
-fn listen_for_drops(window: &tauri::WebviewWindow, replies: native::Replies) {
+fn listen_for_drops(window: &tauri::WebviewWindow, replies: native::Replies, dev: Option<tauri::Url>) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs2,
     };
@@ -256,13 +333,22 @@ fn listen_for_drops(window: &tauri::WebviewWindow, replies: native::Replies) {
         let Ok(core) = webview.controller().CoreWebView2() else { return };
         let handler = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
             let Some(args) = args else { return Ok(()) };
+            let mut source = PWSTR::null();
+            if args.Source(&mut source).is_err() {
+                return Ok(());
+            }
+            let source = take_pwstr(source);
+            let Ok(source_url) = tauri::Url::parse(&source) else { return Ok(()) };
+            if !trusted_page(&source_url, dev.as_ref()) {
+                return Ok(());
+            }
             let mut message = PWSTR::null();
             if args.TryGetWebMessageAsString(&mut message).is_err() {
                 return Ok(());
             }
             let message = take_pwstr(message);
             let Some(id) = message.strip_prefix("morph-drop:") else { return Ok(()) };
-            if id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
                 return Ok(());
             }
             let mut path = String::new();
@@ -280,6 +366,7 @@ fn listen_for_drops(window: &tauri::WebviewWindow, replies: native::Replies) {
                     }
                 }
             }
+            native::remember_drop(id.to_string(), path.clone());
             native::send(&replies, &serde_json::json!({ "drop": id, "path": path }));
             Ok(())
         }));
@@ -433,6 +520,8 @@ fn main() {
             close_window,
             sidecar_ports,
             library_request,
+            explorer_request,
+            explorer_subtitle_drop,
             test_host
         ])
         .setup(move |app| {
@@ -458,6 +547,7 @@ fn main() {
                 test = test_data.is_some()
             );
             let dev = app.config().build.dev_url.clone().filter(|_| cfg!(debug_assertions));
+            let dev_for_drops = dev.clone();
             let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("M:orph")
                 .inner_size(1280.0, 850.0)
@@ -510,7 +600,7 @@ fn main() {
             }
             #[cfg(windows)]
             {
-                listen_for_drops(&window, replies);
+                listen_for_drops(&window, replies, dev_for_drops);
                 keep_frames_local(&window, ports, media_token);
                 reload_after_crash(&window);
             }
@@ -553,6 +643,7 @@ fn main() {
                 // The records are written in this very program. The sidecar lives until that is done: it keeps the data
                 // locked, so that no other M:orph starts in between.
                 morph_core::library::finish(Duration::from_secs(60));
+                app.state::<native::AppBackend>().close();
                 let child = sidecar.child.lock().unwrap().take();
                 if let Some(mut child) = child {
                     // Closing stdin ends the sidecar once its writes are done. One that needs longer is left to finish

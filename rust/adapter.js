@@ -103,7 +103,7 @@
   }
 
   function listen() {
-    for (const name of ['library:progress', 'window:closeWhenIdle']) {
+    for (const name of ['library:progress', 'explorer:subtitleProgress', 'window:closeWhenIdle']) {
       void tauri().event.listen(name, (event) => fire(name, event.payload))
     }
     const events = new EventSource(`${control}/events?t=${token}`)
@@ -183,9 +183,17 @@
     onProgress: (callback) => on('library:progress', callback),
   }
   window.explorer = {
-    request: (request) => call('explorer:request', request),
+    request: async (request) => {
+      await ready
+      // Idle thumbnail warming moves to Rust in R-663; keep forwarding it to sidecar until then.
+      if (request?.action === 'warmThumbnails') return call('explorer:request', request)
+      return invokeCommand('explorer_request', { request })
+    },
     onSubtitleProgress: (callback) => on('explorer:subtitleProgress', callback),
-    dropSubtitle: async (rowId, file) => call('explorer:subtitleDrop', rowId, handOver(file)),
+    dropSubtitle: async (rowId, file) => {
+      await ready
+      return invokeCommand('explorer_subtitle_drop', { rowId, dropId: handOver(file) })
+    },
   }
   window.desktop = {
     // The mouse's back and forward buttons reach the page as buttons 3 and 4.

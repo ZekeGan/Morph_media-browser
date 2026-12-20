@@ -220,8 +220,23 @@ export async function archiveStream(
   number: string
 ): Promise<globalThis.Response> {
   try {
-    const file = await ex.file(rowId, fileId)
     const cached = ex.archives.get(token)
+    if (!cached) {
+      // R-661: archives opened by Rust explorer_request live in morph_core until R-662 moves streaming to Rust.
+      const store = await ex.library.opened()
+      const { value, bytes } = await coreOperation<{ value: { mime: string }; bytes: Buffer }>(
+        'archiveRead',
+        { store, rowId, fileId, token, number }
+      )
+      return new globalThis.Response(new Uint8Array(bytes), {
+        headers: {
+          'Content-Type': value.mime,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      })
+    }
+    const file = await ex.file(rowId, fileId)
     const index = cached?.index
     if (
       ![

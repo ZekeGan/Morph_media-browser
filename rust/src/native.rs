@@ -4,38 +4,56 @@
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::ChildStdin;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::process::{ChildStdin, Command, Stdio};
+use std::sync::{Arc, Condvar, LazyLock, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use morph_core::explorer_dispatch::{ExplorerDispatcher, ExplorerHost};
 use morph_core::host::{answer, request, Answer, Failure, Reply};
-use morph_core::library_dispatch::{LibraryDispatcher, LibraryHost};
+use morph_core::library_dispatch::{ActivityTracker, LibraryDispatcher, LibraryHost};
+use morph_core::native_text::text as native_text;
 use morph_core::sources::net;
 use morph_core::thumbnail;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
 pub type Replies = Arc<Mutex<Option<ChildStdin>>>;
 
-/// R-660: shared backend state in the Tauri shell, initialized as soon as the collection & settings open.
+/// R-660 / R-661: shared backend state in the Tauri shell, initialized as soon as the collection & settings open.
 #[derive(Default)]
 pub struct AppBackend {
+    user_data: Mutex<Option<PathBuf>>,
     library_store: Mutex<Option<String>>,
     settings_store: Mutex<Option<String>>,
+    media_base: Mutex<String>,
     startup_error: Mutex<Option<String>>,
     recovered: Mutex<Vec<String>>,
+    activity: Arc<ActivityTracker>,
     dispatcher: Mutex<Option<Arc<LibraryDispatcher>>>,
+    explorer: Mutex<Option<Arc<ExplorerDispatcher>>>,
 }
 
 impl AppBackend {
-    pub fn set_library_store(&self, store: String) {
+    pub fn set_library_store(&self, store: String, user_data: Option<PathBuf>) {
         *self.library_store.lock().unwrap() = Some(store);
+        if let Some(dir) = user_data {
+            *self.user_data.lock().unwrap() = Some(dir);
+        }
     }
 
     pub fn set_settings_store(&self, store: String) {
         *self.settings_store.lock().unwrap() = Some(store);
+    }
+
+    pub fn set_media_base(&self, base: String) {
+        *self.media_base.lock().unwrap() = base;
+    }
+
+    pub fn media_base(&self) -> String {
+        self.media_base.lock().unwrap().clone()
     }
 
     pub fn set_startup_error(&self, error: String) {
@@ -69,7 +87,7 @@ impl AppBackend {
             .unwrap()
             .clone()
             .ok_or_else(|| "後端尚未就緒".to_string())?;
-        let dispatcher = Arc::new(LibraryDispatcher::new(lib, settings));
+        let dispatcher = Arc::new(LibraryDispatcher::with_activity(lib, settings, self.activity.clone()));
         if let Some(err) = self.startup_error.lock().unwrap().clone() {
             dispatcher.set_startup_error(err);
         }
@@ -81,11 +99,244 @@ impl AppBackend {
         Ok(dispatcher)
     }
 
-    pub fn close_request(&self) -> &'static str {
-        match self.dispatcher.lock().unwrap().as_ref() {
-            Some(dispatcher) => dispatcher.close_request(),
-            None => "close",
+    pub fn explorer(&self) -> Result<(Arc<ExplorerDispatcher>, String, String), String> {
+        let settings = self
+            .settings_store
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| "後端尚未就緒".to_string())?;
+        let media_base = self.media_base();
+        let mut slot = self.explorer.lock().unwrap();
+        if let Some(existing) = slot.as_ref() {
+            return Ok((existing.clone(), settings, media_base));
         }
+        let lib = self
+            .library_store
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| "後端尚未就緒".to_string())?;
+        let user_data = self
+            .user_data
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| "後端尚未就緒".to_string())?;
+        let explorer = ExplorerDispatcher::new(lib, settings.clone(), user_data, self.activity.clone());
+        *slot = Some(explorer.clone());
+        Ok((explorer, settings, media_base))
+    }
+
+    pub fn close_request(&self) -> &'static str {
+        let lib = self.library_store.lock().unwrap().clone().unwrap_or_default();
+        self.activity.close_request(&lib)
+    }
+
+    pub fn close(&self) {
+        if let Some(explorer) = self.explorer.lock().unwrap().as_ref() {
+            explorer.close();
+        }
+    }
+}
+
+/// Dropped files from WebView2 (rust/src/main.rs listen_for_drops): path never goes to the renderer.
+struct DropStore {
+    entries: Mutex<HashMap<String, (String, Instant)>>,
+    cond: Condvar,
+}
+
+static DROPS: LazyLock<DropStore> = LazyLock::new(|| DropStore {
+    entries: Mutex::new(HashMap::new()),
+    cond: Condvar::new(),
+});
+
+pub fn remember_drop(id: String, path: String) {
+    let now = Instant::now();
+    let mut map = DROPS.entries.lock().unwrap();
+    map.retain(|_, (_, at)| now.duration_since(*at) < Duration::from_secs(10));
+    while map.len() >= 64 {
+        let Some(oldest) = map.iter().min_by_key(|(_, (_, at))| *at).map(|(k, _)| k.clone()) else {
+            break;
+        };
+        map.remove(&oldest);
+    }
+    map.insert(id, (path, now));
+    DROPS.cond.notify_all();
+}
+
+pub fn take_drop(id: &str) -> String {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut map = DROPS.entries.lock().unwrap();
+    loop {
+        if let Some((path, _)) = map.remove(id) {
+            return path;
+        }
+        let Some(left) = deadline.checked_duration_since(Instant::now()) else {
+            return String::new();
+        };
+        let (next, waited) = DROPS.cond.wait_timeout(map, left).unwrap();
+        map = next;
+        if waited.timed_out() {
+            return map.remove(id).map(|(p, _)| p).unwrap_or_default();
+        }
+    }
+}
+
+static PROTOCOLS: LazyLock<Mutex<HashMap<String, (bool, Instant)>>> = LazyLock::new(Mutex::default);
+
+fn protocol_ready(scheme: &str) -> bool {
+    let valid = !scheme.is_empty()
+        && scheme.as_bytes()[0].is_ascii_alphabetic()
+        && scheme
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'.' | b'-'));
+    if !valid {
+        return false;
+    }
+    let now = Instant::now();
+    if let Some(&(ready, checked)) = PROTOCOLS.lock().unwrap().get(scheme) {
+        if now.duration_since(checked) < Duration::from_secs(10) {
+            return ready;
+        }
+    }
+    let reg_exe = std::env::var_os("SystemRoot")
+        .map(|root| PathBuf::from(root).join("System32").join("reg.exe"))
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows\System32\reg.exe"));
+    let mut cmd = Command::new(reg_exe);
+    cmd.args(["query", &format!("HKCR\\{scheme}"), "/v", "URL Protocol"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let ready = match cmd.spawn() {
+        Ok(mut child) => {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                match child.try_wait() {
+                    Ok(Some(status)) => break status.success(),
+                    Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(20)),
+                    _ => {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        break false;
+                    }
+                }
+            }
+        }
+        Err(_) => false,
+    };
+    PROTOCOLS.lock().unwrap().insert(scheme.to_string(), (ready, now));
+    ready
+}
+
+fn now_ms() -> f64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as f64
+}
+
+pub struct TauriExplorerHost {
+    pub app: AppHandle,
+    pub settings_store: String,
+    pub media_base: String,
+}
+
+impl ExplorerHost for TauriExplorerHost {
+    fn version(&self) -> String {
+        self.app.package_info().version.to_string()
+    }
+
+    fn locale(&self) -> String {
+        morph_core::settings::locale(&self.settings_store)
+    }
+
+    fn media_base(&self) -> String {
+        self.media_base.clone()
+    }
+
+    fn home_dir(&self) -> PathBuf {
+        std::env::var_os("USERPROFILE")
+            .or_else(|| std::env::var_os("HOME"))
+            .map(PathBuf::from)
+            .unwrap_or_default()
+    }
+
+    fn choose(&self, kind: &str, initial_path: Option<&str>) -> Result<Option<String>, Failure> {
+        let mut args = serde_json::Map::new();
+        if let Some(p) = initial_path.filter(|s| !s.is_empty()) {
+            args.insert("defaultPath".into(), json!(p));
+        }
+        if kind == "folder" {
+            let val = run(&self.app, "chooseFolder", &Value::Object(args))?;
+            return Ok(val.as_str().map(String::from));
+        }
+        if kind != "file" {
+            let loc = self.locale();
+            let name = native_text(if kind == "subtitle" { "字幕" } else { "程式" }, &loc);
+            let exts: &[&str] = match kind {
+                "game" => &["exe", "swf"],
+                "exe" => &["exe"],
+                _ => &["srt", "vtt", "ass", "ssa"],
+            };
+            args.insert("filters".into(), json!([{ "name": name, "extensions": exts }]));
+        }
+        let val = run(&self.app, "chooseFile", &Value::Object(args))?;
+        Ok(val.as_str().map(String::from))
+    }
+
+    fn open_path(&self, file: &str) -> Result<String, Failure> {
+        let val = run(&self.app, "openPath", &json!({ "path": file }))?;
+        Ok(val.as_str().unwrap_or("").to_string())
+    }
+
+    fn reveal(&self, file: &str) -> Result<(), Failure> {
+        if let Err(err) = run(&self.app, "reveal", &json!({ "path": file })) {
+            eprintln!("reveal error: {err}");
+        }
+        Ok(())
+    }
+
+    fn open_external(&self, url: &str) -> Result<(), Failure> {
+        run(&self.app, "openUrl", &json!({ "url": url }))?;
+        Ok(())
+    }
+
+    fn launch(
+        &self,
+        file: &str,
+        args: &[String],
+        played_folder: Option<String>,
+        settings_store: String,
+    ) -> Result<(), Failure> {
+        let mut cmd = Command::new(file);
+        cmd.args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        if let Some(parent) = Path::new(file).parent() {
+            cmd.current_dir(parent);
+        }
+        let mut child = cmd.spawn().map_err(|e| Failure::from(e.to_string()))?;
+        if let Some(folder_id) = played_folder {
+            let started = now_ms();
+            std::thread::spawn(move || {
+                if child.wait().is_ok() {
+                    morph_core::settings::record_play(&settings_store, &folder_id, started, now_ms());
+                }
+            });
+        }
+        Ok(())
+    }
+
+    fn protocol_ready(&self, scheme: &str) -> bool {
+        protocol_ready(scheme)
+    }
+
+    fn on_subtitle_progress(&self, progress: Value) {
+        let _ = self.app.emit_to("main", "explorer:subtitleProgress", progress);
     }
 }
 
@@ -215,7 +466,7 @@ impl LibraryHost for TauriLibraryHost {
     }
 }
 
-fn observe_backend(app: &AppHandle, op: &str, sub_do: &str, message: &Value) {
+fn observe_backend(app: &AppHandle, op: &str, sub_do: &str, req_path: Option<&PathBuf>, message: &Value) {
     if message["ok"] != true {
         return;
     }
@@ -223,7 +474,7 @@ fn observe_backend(app: &AppHandle, op: &str, sub_do: &str, message: &Value) {
     match op {
         "libraryOpen" => {
             if let Some(store) = message["value"].as_str() {
-                backend.set_library_store(store.to_string());
+                backend.set_library_store(store.to_string(), req_path.cloned());
             }
         }
         "settingsOpen" => {
@@ -266,6 +517,7 @@ pub fn handle_line(app: &AppHandle, replies: &Replies, line: &str) {
     let (id, unanswered) = (request["id"].clone(), replies.clone());
     let op_name = request["op"].as_str().unwrap_or("").to_string();
     let do_name = request["args"]["do"].as_str().unwrap_or("").to_string();
+    let req_path = request["args"]["path"].as_str().map(PathBuf::from);
     // Dialogs block until answered; every operation gets its own thread so the others keep going.
     let started = std::thread::Builder::new().spawn(move || {
         let own = |op: &str, args: &Value| match op {
@@ -281,7 +533,7 @@ pub fn handle_line(app: &AppHandle, replies: &Replies, line: &str) {
             _ => run(&app, op, args).map(Reply::Json).map_err(Into::into),
         };
         answer(&request, own, &|message, bytes| {
-            observe_backend(&app, &op_name, &do_name, message);
+            observe_backend(&app, &op_name, &do_name, req_path.as_ref(), message);
             send_with(&replies, message, bytes);
         });
     });

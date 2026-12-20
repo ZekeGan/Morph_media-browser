@@ -2,7 +2,7 @@
 // library:request branch of src/backend/backend.ts).
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Map, Value};
@@ -42,27 +42,22 @@ struct Activity {
     close_when_idle: bool,
 }
 
-pub struct LibraryDispatcher {
-    library_store: String,
-    settings_store: String,
-    startup_error: Mutex<Option<String>>,
-    recovered: Mutex<Vec<String>>,
-    root_choices: Mutex<VecDeque<RootChoice>>,
-    // Serializes library requests (except cancelScan and startup/recovered snapshot fast-paths), matching library.run().
-    queue: Mutex<()>,
-    activity: Mutex<Activity>,
+/// Shared busy/scan counter for `window:close` across both LibraryDispatcher and ExplorerDispatcher (R-618).
+#[derive(Default)]
+pub struct ActivityTracker {
+    state: Mutex<Activity>,
 }
 
-struct CountGuard<'a> {
-    dispatcher: &'a LibraryDispatcher,
+pub struct ActivityGuard<'a> {
+    tracker: &'a ActivityTracker,
     is_scan: bool,
     on_idle: &'a dyn Fn(),
 }
 
-impl Drop for CountGuard<'_> {
+impl Drop for ActivityGuard<'_> {
     fn drop(&mut self) {
         let notify = {
-            let mut activity = locked(&self.dispatcher.activity);
+            let mut activity = locked(&self.tracker.state);
             if self.is_scan {
                 activity.pending_scans = activity.pending_scans.saturating_sub(1);
             }
@@ -73,6 +68,55 @@ impl Drop for CountGuard<'_> {
             (self.on_idle)();
         }
     }
+}
+
+impl ActivityTracker {
+    pub fn enter<'a>(&'a self, is_scan: bool, on_idle: &'a dyn Fn()) -> Option<ActivityGuard<'a>> {
+        let mut activity = locked(&self.state);
+        if is_scan && activity.close_when_idle {
+            return None;
+        }
+        activity.pending_requests += 1;
+        if is_scan {
+            activity.pending_scans += 1;
+        }
+        Some(ActivityGuard { tracker: self, is_scan, on_idle })
+    }
+
+    pub fn is_closing(&self) -> bool {
+        locked(&self.state).close_when_idle
+    }
+
+    pub fn close_request(&self, library_store: &str) -> &'static str {
+        let mut activity = locked(&self.state);
+        if activity.pending_requests == 0 {
+            activity.close_when_idle = false;
+            return "close";
+        }
+        if activity.close_when_idle {
+            return "wait";
+        }
+        if activity.pending_scans > 0 {
+            activity.close_when_idle = true;
+            drop(activity);
+            if let Ok(lib) = library::get(library_store) {
+                lib.cancel_scan();
+            }
+            return "wait";
+        }
+        "busy"
+    }
+}
+
+pub struct LibraryDispatcher {
+    library_store: String,
+    settings_store: String,
+    startup_error: Mutex<Option<String>>,
+    recovered: Mutex<Vec<String>>,
+    root_choices: Mutex<VecDeque<RootChoice>>,
+    // Serializes library requests (except cancelScan and startup/recovered snapshot fast-paths), matching library.run().
+    queue: Mutex<()>,
+    activity: Arc<ActivityTracker>,
 }
 
 fn str_arg<'a>(request: &'a Value, key: &str) -> &'a str {
@@ -131,6 +175,14 @@ pub fn copyable_value(value: Option<&Value>) -> Option<String> {
 
 impl LibraryDispatcher {
     pub fn new(library_store: String, settings_store: String) -> Self {
+        Self::with_activity(library_store, settings_store, Arc::new(ActivityTracker::default()))
+    }
+
+    pub fn with_activity(
+        library_store: String,
+        settings_store: String,
+        activity: Arc<ActivityTracker>,
+    ) -> Self {
         Self {
             library_store,
             settings_store,
@@ -138,8 +190,12 @@ impl LibraryDispatcher {
             recovered: Mutex::new(Vec::new()),
             root_choices: Mutex::new(VecDeque::new()),
             queue: Mutex::new(()),
-            activity: Mutex::default(),
+            activity,
         }
+    }
+
+    pub fn activity(&self) -> Arc<ActivityTracker> {
+        self.activity.clone()
     }
 
     pub fn library_store(&self) -> &str {
@@ -160,23 +216,7 @@ impl LibraryDispatcher {
 
     /// R-618: mirrors Backend::closeRequest() for requests running directly in Rust.
     pub fn close_request(&self) -> &'static str {
-        let mut activity = locked(&self.activity);
-        if activity.pending_requests == 0 {
-            activity.close_when_idle = false;
-            return "close";
-        }
-        if activity.close_when_idle {
-            return "wait";
-        }
-        if activity.pending_scans > 0 {
-            activity.close_when_idle = true;
-            drop(activity);
-            if let Ok(lib) = library::get(&self.library_store) {
-                lib.cancel_scan();
-            }
-            return "wait";
-        }
-        "busy"
+        self.activity.close_request(&self.library_store)
     }
 
     fn remember_choice(&self, path: String) -> (String, String) {
@@ -252,20 +292,12 @@ impl LibraryDispatcher {
             }
         }
         let is_scan = action == "scan";
-        {
-            let mut activity = locked(&self.activity);
-            if is_scan && activity.close_when_idle {
-                return Ok(json!({ "snapshot": lib.snapshot() }));
-            }
-            activity.pending_requests += 1;
-            if is_scan {
-                activity.pending_scans += 1;
-            }
-        }
-        let _guard = CountGuard { dispatcher: self, is_scan, on_idle };
+        let Some(_guard) = self.activity.enter(is_scan, on_idle) else {
+            return Ok(json!({ "snapshot": lib.snapshot() }));
+        };
 
         let _lock = locked(&self.queue);
-        if is_scan && locked(&self.activity).close_when_idle {
+        if is_scan && self.activity.is_closing() {
             return Ok(json!({ "snapshot": lib.snapshot() }));
         }
 
@@ -636,7 +668,7 @@ pub fn host_dispatch(args: &Value, event: &dyn Fn(Value)) -> Result<Value, Failu
     }
 
     use std::collections::HashMap;
-    use std::sync::{Arc, LazyLock};
+    use std::sync::LazyLock;
     static DISPATCHERS: LazyLock<Mutex<HashMap<String, Arc<LibraryDispatcher>>>> = LazyLock::new(Mutex::default);
 
     let lib_store = args["libraryStore"].as_str().unwrap_or("");

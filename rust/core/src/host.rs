@@ -7,9 +7,9 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 
 use crate::{
-    app_data, audio, backup, content, facts, folder, foreign, game, game_extras, hidden, ipc_shape, keys, library,
-    library_dispatch, mkv, novel, probe, records, scan, search, settings, sources, stream, subtitle_files, thumb_cache,
-    thumbnail, zip,
+    app_data, audio, backup, content, explorer_dispatch, facts, folder, foreign, game, game_extras, hidden, ipc_shape,
+    keys, library, library_dispatch, mkv, novel, probe, records, scan, search, settings, sources, stream,
+    subtitle_files, thumb_cache, thumbnail, zip,
 };
 
 pub enum Reply {
@@ -252,7 +252,11 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
             )?)
         }
         "libraryDispatch" => Reply::Json(library_dispatch::host_dispatch(args, event)?),
+        "explorerDispatch" => Reply::Json(explorer_dispatch::host_dispatch(args, event)?),
+        "archiveRead" => explorer_dispatch::host_archive_read(args)?,
         "checkLibraryRequest" => Reply::Json(json!(ipc_shape::is_library_request(&args["request"]))),
+        "checkExplorerRequest" => Reply::Json(json!(ipc_shape::is_explorer_request(&args["request"]))),
+        "checkWorkspaceCommand" => Reply::Json(json!(ipc_shape::is_workspace_command(&args["request"]))),
         "sourcePreview" => sources::preview(args)?,
         // R-646: the same, kept for the import that may follow.
         "sourceHold" => library::hold_preview(args)?,

@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- All 57 folder-browsing (`explorer:request`) actions and subtitle drag-and-drop (`explorer:subtitleDrop`) — including content listing, overview, search, novel/archive reading, embedded MKV/WebM subtitles, game actions/launch, website keys, and metadata preview/import — are now answered directly by the Rust shell (`explorer_dispatch.rs`, `embedded_subtitles.rs`, `subtitles_text.rs`) instead of the Node sidecar (R-661).
 - Collection requests (scanning, creating/linking/removing projects, saving folder/project records, adding images, opening folders, copying paths/fields, cleanup, and backup create/export/preview/restore) are now answered directly by the Rust shell (`library_dispatch.rs`, `ipc_shape.rs`, `backup.rs`) instead of routing through the Node sidecar, and test helpers under `tests/support/` talk directly to `morph-core` (R-660).
 - The progress bar of the mini player shows the time as 0:23 instead of raw seconds such as 23.1234 (R-658).
 - ASS and SSA subtitles (any case of extension, such as .ASS) can be imported into a folder; before, importing one said the subtitle record was invalid. Older versions treat a folder with such a subtitle as invalid (R-659).

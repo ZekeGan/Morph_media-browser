@@ -175,6 +175,7 @@
         "rust/core/src/probe.rs",
         "src/backend/explorer.ts",
         "src/backend/explorer-dispatch*",
+        "rust/core/src/explorer_dispatch.rs",
         "rust/core/src/library/edits.rs",
         "src/backend/explorer-content*",
         "rust/core/src/content.rs",
@@ -300,6 +301,8 @@
         "src/backend/embedded-subtitles*",
         "src/backend/mkv-subtitles*",
         "rust/core/src/subtitle_files.rs",
+        "rust/core/src/subtitles_text.rs",
+        "rust/core/src/embedded_subtitles.rs",
         "rust/core/src/mkv*"
       ],
       "ui": [

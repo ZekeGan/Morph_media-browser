@@ -626,6 +626,50 @@ pub fn apply_package(store_id: &str, ids: &[&str], token: &str) -> Result<Value,
     settings.update(&json!({ "action": "applyPackage", "token": token, "mode": "replace" }), ids)
 }
 
+/// Reads a configured external program path from an open settings store.
+pub fn get_program(store_id: &str, name: &str) -> Option<String> {
+    store_by_id(store_id)
+        .ok()
+        .and_then(|s| locked(&s).prefs.get(name).and_then(Value::as_str).filter(|p| !p.is_empty()).map(String::from))
+}
+
+/// Sets or clears a configured external program path in an open settings store.
+pub fn set_program(store_id: &str, name: &str, file: Option<&str>) -> Result<Value, Failure> {
+    let store = store_by_id(store_id)?;
+    let mut settings = locked(&store);
+    settings.program(name, file)
+}
+
+/// R-381: the preferred languages for external metadata sources, falling back to UI locale.
+pub fn source_languages(store_id: &str) -> Vec<String> {
+    if let Ok(store) = store_by_id(store_id) {
+        let s = locked(&store);
+        let langs: Vec<String> = s
+            .prefs
+            .get("sourceLanguages")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_str().map(String::from))
+            .collect();
+        if !langs.is_empty() {
+            return langs;
+        }
+        if let Some(loc) = s.prefs.get("locale").and_then(Value::as_str).filter(|l| !l.is_empty()) {
+            return vec![loc.to_string()];
+        }
+    }
+    vec!["zh-TW".into()]
+}
+
+/// R-308: records a completed game play session in an open settings store.
+pub fn record_play(store_id: &str, folder: &str, started: f64, ended: f64) {
+    if let Ok(store) = store_by_id(store_id) {
+        let mut settings = locked(&store);
+        let _ = settings.played(folder, started, ended);
+    }
+}
+
 /// The linked projects a request names.
 pub fn ids(args: &Value) -> Vec<&str> {
     strings(&args["ids"])
