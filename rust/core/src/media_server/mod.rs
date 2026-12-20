@@ -4,7 +4,7 @@ mod http;
 mod thumb_queue;
 mod warmer;
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,6 +21,53 @@ use warmer::{spawn_warm_worker, start_warm_thumbnails, WarmCoord};
 const THUMB_EDGE: u32 = 640;
 const MAX_MEDIA_CONNECTIONS: usize = 128;
 const MAX_DECODE_CONNECTIONS: usize = 16;
+// R-669: tiny bounded RAM cache for viewport-sized viewer images so the reader's preload + DOM <img> + peeks
+// never decode/encode the same photo twice over no-store loopback HTTP. Cleared on memory_level(low).
+const VIEW_CACHE_ENTRIES: usize = 8;
+const VIEW_CACHE_BYTES: usize = 6 * 1024 * 1024;
+
+pub(super) struct ViewCache {
+    inner: Mutex<(VecDeque<(String, Vec<u8>)>, usize)>,
+}
+
+impl ViewCache {
+    fn new() -> Self {
+        Self { inner: Mutex::new((VecDeque::new(), 0)) }
+    }
+
+    pub(super) fn get(&self, key: &str) -> Option<Vec<u8>> {
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let pos = guard.0.iter().position(|(k, _)| k == key)?;
+        let item = guard.0.remove(pos)?;
+        let bytes = item.1.clone();
+        guard.0.push_back(item);
+        Some(bytes)
+    }
+
+    pub(super) fn put(&self, key: String, bytes: Vec<u8>) {
+        if bytes.len() > VIEW_CACHE_BYTES {
+            return;
+        }
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(pos) = guard.0.iter().position(|(k, _)| k == &key) {
+            if let Some((_, old)) = guard.0.remove(pos) {
+                guard.1 = guard.1.saturating_sub(old.len());
+            }
+        }
+        while guard.0.len() >= VIEW_CACHE_ENTRIES || guard.1 + bytes.len() > VIEW_CACHE_BYTES {
+            let Some((_, evicted)) = guard.0.pop_front() else { break };
+            guard.1 = guard.1.saturating_sub(evicted.len());
+        }
+        guard.1 += bytes.len();
+        guard.0.push_back((key, bytes));
+    }
+
+    pub(super) fn clear(&self) {
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        guard.0.clear();
+        guard.1 = 0;
+    }
+}
 
 pub trait MediaHost: Send + Sync {
     fn video_thumbnail(&self, file: &Path) -> Result<Vec<u8>, Failure>;
@@ -82,6 +129,7 @@ struct ServerShared {
     store_provider: StoreProvider,
     host: Arc<dyn MediaHost>,
     thumbs: Arc<ThumbQueue>,
+    view_cache: ViewCache,
     audio_lock: Mutex<()>,
     stopped: AtomicBool,
     warm: WarmCoord,
@@ -127,6 +175,7 @@ impl MediaServer {
             store_provider,
             host,
             thumbs: ThumbQueue::new(),
+            view_cache: ViewCache::new(),
             audio_lock: Mutex::new(()),
             stopped: AtomicBool::new(false),
             warm: WarmCoord::new(),
@@ -165,6 +214,10 @@ impl MediaServer {
 
     pub fn warm_handle(&self) -> MediaWarmHandle {
         MediaWarmHandle { shared: Arc::clone(&self.shared) }
+    }
+
+    pub fn clear_view_cache(&self) {
+        self.shared.view_cache.clear();
     }
 
     pub fn stop(&self) {

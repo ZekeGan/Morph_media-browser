@@ -20,7 +20,7 @@ use crate::stream;
 use crate::thumb_cache;
 use crate::thumbnail;
 
-use super::{audio_mime, image_mime, thumb_version, ServerShared, THUMB_EDGE};
+use super::{audio_mime, image_mime, js_number, thumb_version, ServerShared, THUMB_EDGE};
 
 const MAX_HEADER_BYTES: usize = 16 * 1024;
 const HEADER_DEADLINE: Duration = Duration::from_secs(5);
@@ -500,7 +500,7 @@ fn route_media(
         ("thumb", 2) => handle_stream(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, true, decode_only, peer),
         ("cover", 1) => handle_folder_cover(shared, &store, &user_data, &parts[0], query, range, is_head, peer),
         ("nth", 2) => handle_nth_image(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, peer),
-        ("archive", 4) => handle_archive(&store, &parts[0], &parts[1], &parts[2], &parts[3], query),
+        ("archive", 4) => handle_archive(shared, &store, &parts[0], &parts[1], &parts[2], &parts[3], query),
         ("asset", 2) => handle_asset(&store, &parts[0], &parts[1], range, is_head),
         _ => empty_response(403),
     }
@@ -574,13 +574,18 @@ fn handle_stream(
     if !(mime.starts_with("image/") || mime.starts_with("video/") || mime.starts_with("audio/") || mime == "application/pdf") {
         return empty_response(415);
     }
-    // R-634: deliver viewport-sized image copies when the reader asks for ?w= / ?h= so Chromium never decodes 48 MB
-    // bitmaps for a 900 px viewport. Falls back transparently to the original file for small, transparent, or animated images.
+    // R-634 / R-669: deliver viewport-sized image copies when the reader asks for ?w= / ?h= so Chromium never decodes
+    // 48 MB bitmaps for a 900 px viewport, backed by a tiny bounded RAM LRU so preload + DOM <img> never decode twice.
     if !decode_only && !is_head && range.is_none() && mime.starts_with("image/") {
         let max_w = parsed_dim(query, "w");
         let max_h = parsed_dim(query, "h");
         if (max_w.is_some() || max_h.is_some()) && !client_disconnected(peer) {
+            let key = format!("f:{}:{size}:{}:{:?}:{:?}", file.to_string_lossy(), js_number(mtime_ms), max_w, max_h);
+            if let Some(cached) = shared.view_cache.get(&key) {
+                return bytes_response(200, "image/jpeg", "no-store", cached);
+            }
             if let Ok(Some(bytes)) = thumbnail::view_sized(&file, max_w, max_h) {
+                shared.view_cache.put(key, bytes.clone());
                 return bytes_response(200, "image/jpeg", "no-store", bytes);
             }
         }
@@ -830,19 +835,33 @@ fn handle_nth_image(
     handle_stream(shared, store, user_data, row_id, id, query, range, is_head, !full, false, peer)
 }
 
-fn handle_archive(store: &str, row_id: &str, file_id: &str, token: &str, number: &str, query: &str) -> HttpResponse {
+fn handle_archive(
+    shared: &ServerShared,
+    store: &str,
+    row_id: &str,
+    file_id: &str,
+    token: &str,
+    number: &str,
+    query: &str,
+) -> HttpResponse {
     let Some(explorer) = explorer_dispatch::get_for_library(store) else {
         return empty_response(404);
     };
+    let max_w = parsed_dim(query, "w");
+    let max_h = parsed_dim(query, "h");
+    let cache_key = (max_w.is_some() || max_h.is_some())
+        .then(|| format!("a:{row_id}:{file_id}:{token}:{number}:{max_w:?}:{max_h:?}"));
+    if let Some(ref key) = cache_key {
+        if let Some(cached) = shared.view_cache.get(key) {
+            return bytes_response(200, "image/jpeg", "no-store", cached);
+        }
+    }
     match explorer.read_archive_entry(row_id, file_id, token, number) {
         Ok((mime, bytes)) => {
-            if mime.starts_with("image/") {
-                let max_w = parsed_dim(query, "w");
-                let max_h = parsed_dim(query, "h");
-                if max_w.is_some() || max_h.is_some() {
-                    if let Ok(Some(resized)) = thumbnail::view_sized_bytes(&bytes, max_w, max_h) {
-                        return bytes_response(200, "image/jpeg", "no-store", resized);
-                    }
+            if let Some(key) = cache_key.filter(|_| mime.starts_with("image/")) {
+                if let Ok(Some(resized)) = thumbnail::view_sized_bytes(&bytes, max_w, max_h) {
+                    shared.view_cache.put(key, resized.clone());
+                    return bytes_response(200, "image/jpeg", "no-store", resized);
                 }
             }
             bytes_response(200, &mime, "no-store", bytes)

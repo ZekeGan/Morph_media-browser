@@ -551,7 +551,10 @@ button.breadcrumb-current > svg { flex:none; }
 .reader-spread { position:absolute; display:flex; }
 .reader-spread.rtl { flex-direction:row-reverse; }
 .reader-spread img { display:block; flex-shrink:0; max-width:none; max-height:none; user-select:none; object-fit:contain; }
-.reader-loading { position:absolute; inset:0; display:grid; place-items:center; color:var(--muted); }
+.reader-loading { position:absolute; top:0; left:0; overflow:hidden; display:flex; align-items:center; justify-content:center; color:var(--muted); pointer-events:none; }
+.reader-loading-thumb { display:block; flex-shrink:0; pointer-events:none; user-select:none; object-fit:contain; }
+.reader-loading-thumb.fit-height { height:100%; width:auto; max-height:100%; max-width:none; }
+.reader-loading-thumb.fit-width { width:100%; height:auto; max-width:100%; align-self:flex-start; }
 .reader-info { flex-shrink:0; min-height:36px; display:flex; align-items:center; gap:12px; border-top:1px solid var(--line); padding:8px 14px; background:var(--panel); font-size:11px; color:var(--muted); }
 .reader-info>strong,.reader-info>span:last-child { white-space:nowrap; }
 .reader-image-info { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

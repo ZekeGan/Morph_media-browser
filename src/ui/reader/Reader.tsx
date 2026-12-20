@@ -47,6 +47,9 @@ interface Frame {
   committed?: boolean
   // R-270: the side a page turn slides this frame in from; none for loads, mode changes and jumps from the queue.
   enter?: 'left' | 'right'
+  // R-669: true when this frame uses original full-res URLs (after zooming >100%); upgrade swaps silently in place.
+  hd?: boolean
+  upgrade?: boolean
 }
 
 // R-378: whether a page turn slides or the new page just appears. A reading habit, so it is kept for this computer
@@ -461,7 +464,7 @@ export function Reader({
     height: Math.max(box.height, geometry.height),
   }
   useLayoutEffect(() => {
-    if (viewport.current) {
+    if (viewport.current && !active?.upgrade) {
       viewport.current.scrollLeft = rtl ? Math.max(0, surface.width - box.width) : 0
       viewport.current.scrollTop = 0
     }
@@ -472,21 +475,23 @@ export function Reader({
   const latest = useRef({ zoom, geometry, surface, box, active })
   latest.current = { zoom, geometry, surface, box, active }
   activeRef.current = activeKey
-  // R-634: at 100% fit, request a display-sized copy from the local server; zooming in upgrades seamlessly to the original.
+  // R-634 / R-669: fitSrc delivers a viewport-sized copy for 100% viewing; zooming >100% upgrades atomically via a
+  // hidden double-buffered Frame (`hd: true`) instead of mutating `src` on the visible <img>, eliminating flash at 100%.
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
   const viewWidth =
     box.width > 1 ? box.width : typeof window !== 'undefined' ? window.innerWidth : 1280
   const viewHeight =
     box.height > 1 ? box.height : typeof window !== 'undefined' ? window.innerHeight : 850
-  const viewLimits =
-    zoom <= 1.01 ? (fit === 'height' ? { h: viewHeight * dpr } : { w: viewWidth * dpr }) : undefined
-  const viewSrc = (entry: MediaEntry) => sizedImageUrl(entry.url, entry.mime, viewLimits)
+  const fitLimits = fit === 'height' ? { h: viewHeight * dpr } : { w: viewWidth * dpr }
+  const fitSrc = (entry: MediaEntry) => sizedImageUrl(entry.url, entry.mime, fitLimits)
+  const frameSrc = (entry: MediaEntry, hd?: boolean) => (hd ? entry.url : fitSrc(entry))
   const cacheLimit = spread ? 8 : 5
-  protectedUrls.current = new Set(
-    [...group, ...(active?.indices ?? [])].flatMap((index) =>
-      images[index] ? [viewSrc(images[index])] : []
-    )
-  )
+  protectedUrls.current = new Set([
+    ...group.flatMap((index) => (images[index] ? [fitSrc(images[index])] : [])),
+    ...(active?.indices ?? []).flatMap((index) =>
+      images[index] ? [frameSrc(images[index], active?.hd)] : []
+    ),
+  ])
   const trim = () => {
     for (const [url, item] of cache.current) {
       if (cache.current.size <= cacheLimit) break
@@ -496,8 +501,8 @@ export function Reader({
       }
     }
   }
-  const load = (entry: MediaEntry) => {
-    const src = viewSrc(entry)
+  const load = (entry: MediaEntry, hd = false) => {
+    const src = frameSrc(entry, hd)
     const existing = cache.current.get(src)
     if (existing) {
       cache.current.delete(src)
@@ -545,7 +550,8 @@ export function Reader({
       setLoading(false)
       return
     }
-    void Promise.all(group.map((index) => load(images[index])))
+    const hd = latest.current.zoom > 1.01
+    void Promise.all(group.map((index) => load(images[index], hd)))
       .then((sizes) => {
         if (cancelled || token !== sequence.current) return
         const frame: Frame = {
@@ -555,6 +561,7 @@ export function Reader({
           sizes,
           loaded: new Set(),
           enter,
+          hd,
         }
         setFrames((previous) => [
           ...previous.filter((item) => item.key === activeRef.current),
@@ -571,6 +578,45 @@ export function Reader({
       cancelled = true
     }
   }, [groupKey, retry, webtoon])
+  // R-669: when zooming past 100%, preload the full original offscreen and swap atomically via a double-buffered Frame
+  // so crossing the 100% viewport-height threshold never blanks or flashes the image in either direction.
+  const wantsHd = zoom > 1.01
+  useEffect(() => {
+    if (!wantsHd || webtoon || !active || active.hd) return
+    const needsUpgrade = active.indices.some((index) => {
+      const entry = images[index]
+      return entry && fitSrc(entry) !== entry.url
+    })
+    if (!needsUpgrade) return
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      if (cancelled) return
+      const token = ++sequence.current
+      const indices = [...active.indices]
+      void Promise.all(indices.map((index) => load(images[index], true)))
+        .then((sizes) => {
+          if (cancelled || token !== sequence.current) return
+          const frame: Frame = {
+            key: String(token),
+            token,
+            indices,
+            sizes,
+            loaded: new Set(),
+            hd: true,
+            upgrade: true,
+          }
+          setFrames((previous) => [
+            ...previous.filter((item) => item.key === activeRef.current),
+            frame,
+          ])
+        })
+        .catch(() => {})
+    }, 80)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [wantsHd, activeKey, webtoon])
   useEffect(() => {
     if (!active) return
     const index = groups.findIndex((group) => group.includes(active.indices[0]))
@@ -907,7 +953,7 @@ export function Reader({
       if (frame.token !== sequence.current) return
       setActiveKey(frame.key)
       setLoading(false)
-      viewport.current?.scrollTo(0, 0)
+      if (!frame.upgrade) viewport.current?.scrollTo(0, 0)
       // The new page fades in over the old one (R-260); the old layer goes once the fade is done.
       const settle = () =>
         setFrames((previous) =>
@@ -932,19 +978,43 @@ export function Reader({
   useEffect(() => {
     if (webtoon && images[page]) onActive?.(mediaIdentity(images[page]))
   }, [webtoon, page])
-  // R-256: suggest webtoon mode once per book when one of its first pages is much taller than wide.
+  // R-256 / R-669: suggest webtoon mode once per book after the first page is shown, probing already-cached thumbnails
+  // first so opening a manga never fires 3 competing full-image decodes on millisecond 0.
+  const webtoonChecked = useRef(false)
   useEffect(() => {
-    if (!manga || webtoon || asked) return
+    if (!manga || webtoon || asked || !active || webtoonChecked.current) return
+    webtoonChecked.current = true
     let alive = true
-    void Promise.all(images.slice(0, 3).map((entry) => load(entry).catch(() => undefined))).then(
-      (sizes) => {
-        if (alive && looksLikeWebtoon(sizes.filter((size) => !!size))) setSuggest(true)
+    const probeSize = (entry: MediaEntry) => {
+      const known = sizes.current.get(entry.url)
+      if (known) return Promise.resolve(known)
+      if (!entry.thumb) return load(entry).catch(() => undefined)
+      return new Promise<ImageSize | undefined>((resolve) => {
+        const img = new Image()
+        img.onload = () => {
+          const out =
+            img.naturalWidth > 0
+              ? { width: img.naturalWidth, height: img.naturalHeight }
+              : undefined
+          releaseImageNode(img)
+          resolve(out)
+        }
+        img.onerror = () => {
+          releaseImageNode(img)
+          resolve(undefined)
+        }
+        img.src = entry.thumb!
+      })
+    }
+    void Promise.all(images.slice(0, 3).map(probeSize)).then((probed) => {
+      if (alive && looksLikeWebtoon(probed.filter((size): size is ImageSize => !!size))) {
+        setSuggest(true)
       }
-    )
+    })
     return () => {
       alive = false
     }
-  }, [])
+  }, [active, asked, images, manga, webtoon])
   const pageLabel = (indices: number[]) => indices.map((index) => index + 1).join('–')
   const icon = (kind: 'prev' | 'next' | 'minus' | 'plus' | 'reset' | 'focus' | 'settings') => (
     <Icon
@@ -1528,7 +1598,7 @@ export function Reader({
                       {frame.indices.map((index, position) => (
                         <ReaderImg
                           key={mediaIdentity(images[index])}
-                          src={viewSrc(images[index])}
+                          src={frameSrc(images[index], frame.hd)}
                           alt={images[index].name}
                           style={{ width: size.widths[position], height: size.height }}
                           onReady={(node) => void frameReady(node, frame, index)}
@@ -1556,7 +1626,7 @@ export function Reader({
                     {indices.map((index, position) => (
                       <ReaderImg
                         key={mediaIdentity(images[index])}
-                        src={viewSrc(images[index])}
+                        src={fitSrc(images[index])}
                         alt=""
                         style={
                           size ? { width: size.widths[position], height: size.height } : undefined
@@ -1566,9 +1636,20 @@ export function Reader({
                   </div>
                 </div>
               ))}
-              {!frames.length && (
-                <div className="reader-loading">
-                  {images.length ? tr('載入圖片…') : tr('沒有圖片')}
+              {!active && (
+                <div className="reader-loading" style={{ width: box.width, height: box.height }}>
+                  {images[page]?.thumb ? (
+                    <img
+                      className={'reader-loading-thumb fit-' + fit}
+                      src={images[page].thumb}
+                      alt={images[page].name}
+                      draggable={false}
+                    />
+                  ) : images.length ? (
+                    tr('載入圖片…')
+                  ) : (
+                    tr('沒有圖片')
+                  )}
                 </div>
               )}
             </div>
@@ -1678,10 +1759,12 @@ export function Reader({
                     variant="subtle"
                     onClick={() => {
                       for (const index of group) {
-                        const item = cache.current.get(images[index].url)
-                        if (item) {
-                          cache.current.delete(images[index].url)
-                          item.image.src = ''
+                        for (const url of [fitSrc(images[index]), images[index].url]) {
+                          const item = cache.current.get(url)
+                          if (item) {
+                            cache.current.delete(url)
+                            releaseImageNode(item.image)
+                          }
                         }
                       }
                       setRetry((value) => value + 1)

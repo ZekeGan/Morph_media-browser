@@ -315,6 +315,13 @@ export function Gallery({
     () => entries.filter((entry) => (mixed ? entry.kind !== 'folder' : entry.kind === 'image')),
     [entries, mixed]
   )
+  // R-669: preload the Reader chunk shortly after a gallery with images mounts so clicking a thumbnail never waits on chunk fetch.
+  const hasImages = useMemo(() => images.some((entry) => entry.kind === 'image'), [images])
+  useEffect(() => {
+    if (!hasImages) return
+    const timer = window.setTimeout(() => void import('../reader/Reader'), 150)
+    return () => window.clearTimeout(timer)
+  }, [hasImages])
   // R-600: all items flow in one continuous virtualized stream without a page split.
   const items = images
   const kind: GalleryMode =

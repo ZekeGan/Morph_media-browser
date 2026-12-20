@@ -533,13 +533,19 @@ fn page_decode_reply(
     Ok(())
 }
 
-/// R-634: lets the page raise or lower WebView2's memory target around heavy media viewers.
+/// R-634 / R-669: lets the page raise or lower WebView2's memory target around heavy media viewers.
 #[tauri::command]
-fn memory_level(window: tauri::WebviewWindow, low: bool) -> Result<(), String> {
+fn memory_level(
+    window: tauri::WebviewWindow,
+    media: tauri::State<'_, morph_core::media_server::MediaServer>,
+    low: bool,
+) -> Result<(), String> {
     verify_main_window(&window)?;
+    if low {
+        media.clear_view_cache();
+    }
     #[cfg(windows)]
     sleep::set_memory_level(&window, low);
-    let _ = low;
     Ok(())
 }
 

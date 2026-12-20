@@ -335,6 +335,19 @@ export function MediaBrowser({
   const open = async (entry: MediaEntry) => {
     if (!canPreviewMedia(entry) || busy || opening) return
     const sourceId = (entry as OverviewEntry).rowId ?? row.rowId
+    // R-669: when the folder record is already loaded and healthy, open images/documents directly instead of blocking
+    // on a synchronous `visit` disk walk + full library snapshot round-trip.
+    const known = sourceId === row.rowId ? row : sourceRows.find((item) => item.rowId === sourceId)
+    if (
+      known?.record &&
+      !known.error &&
+      !known.readonly &&
+      !known.stopped &&
+      !['audio', 'video'].includes(entry.kind)
+    ) {
+      setSession({ file: entry, source: known, filter })
+      return
+    }
     const token = ++operation.current
     setOpening(sourceId)
     try {

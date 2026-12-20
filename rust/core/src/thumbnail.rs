@@ -7,7 +7,7 @@ use std::sync::{Mutex, MutexGuard};
 use crate::stream;
 
 use fast_image_resize::images::Image;
-use fast_image_resize::{PixelType, Resizer};
+use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use image::codecs::{gif::GifDecoder, png::PngDecoder, webp::WebPDecoder};
 use image::metadata::Orientation;
 use image::{DynamicImage, GrayImage, ImageDecoder, ImageFormat, Limits, RgbImage, RgbaImage};
@@ -152,7 +152,8 @@ pub fn view_sized_bytes(bytes: &[u8], max_w: Option<u32>, max_h: Option<u32>) ->
     let mut upright = DynamicImage::ImageRgb8(flat);
     upright.apply_orientation(picture.orientation);
     let upright = upright.into_rgb8();
-    encode_with(&upright, upright.width(), upright.height(), ColorType::Rgb, VIEW_QUALITY).map(Some)
+    // Single-pass Huffman is ~2x faster than optimized 2-pass Huffman and ideal for ephemeral loopback HTTP.
+    encode_with(&upright, upright.width(), upright.height(), ColorType::Rgb, VIEW_QUALITY, false).map(Some)
 }
 
 /// What the Windows shell gives as a video's thumbnail.
@@ -161,15 +162,22 @@ pub fn jpeg_from_bgra(pixels: &[u8], width: u32, height: u32) -> Result<Vec<u8>>
 }
 
 fn encode(pixels: &[u8], width: u32, height: u32, color: ColorType) -> Result<Vec<u8>> {
-    encode_with(pixels, width, height, color, QUALITY)
+    encode_with(pixels, width, height, color, QUALITY, true)
 }
 
-fn encode_with(pixels: &[u8], width: u32, height: u32, color: ColorType, quality: u8) -> Result<Vec<u8>> {
+fn encode_with(
+    pixels: &[u8],
+    width: u32,
+    height: u32,
+    color: ColorType,
+    quality: u8,
+    optimize_huffman: bool,
+) -> Result<Vec<u8>> {
     let mut out = Vec::new();
     let mut encoder = Encoder::new(&mut out, quality);
     encoder.set_sampling_factor(SamplingFactor::F_2_2);
     encoder.set_chroma_subsampling_method(ChromaSubsamplingMethod::Average);
-    encoder.set_optimized_huffman_tables(true);
+    encoder.set_optimized_huffman_tables(optimize_huffman);
     let side = |length: u32| u16::try_from(length).map_err(text);
     encoder.encode(pixels, side(width)?, side(height)?, color).map_err(text)?;
     Ok(out)
@@ -314,7 +322,7 @@ fn jpeg_box(bytes: &[u8], max_w: Option<u32>, max_h: Option<u32>) -> Result<Opti
         RgbImage::from_raw(u32::from(dec_w), u32::from(dec_h), pixels).map(DynamicImage::ImageRgb8)
     };
     Ok(Some(Picture {
-        image: fit(image.ok_or("unexpected pixel count")?, size)?,
+        image: fit_with(image.ok_or("unexpected pixel count")?, size, true)?,
         orientation,
         icc: decoder.icc_profile(),
     }))
@@ -339,7 +347,7 @@ fn other_box(
     let frame = if turn.is_some() { MAX_DECODED_BYTES } else { LARGE_PIXELS * 4 };
     decoder.set_limits(limit(frame)).map_err(text)?;
     let icc = decoder.icc_profile().map_err(text)?;
-    let image = fit(DynamicImage::from_decoder(decoder).map_err(text)?, size)?;
+    let image = fit_with(DynamicImage::from_decoder(decoder).map_err(text)?, size, true)?;
     Ok(Some(Picture { image, orientation, icc }))
 }
 
@@ -397,6 +405,10 @@ fn other(mut decoder: impl ImageDecoder, edge: u32, copies: u64, large: bool) ->
 }
 
 fn fit(image: DynamicImage, (to_width, to_height): (u32, u32)) -> Result<DynamicImage> {
+    fit_with(image, (to_width, to_height), false)
+}
+
+fn fit_with(image: DynamicImage, (to_width, to_height): (u32, u32), fast: bool) -> Result<DynamicImage> {
     let (width, height) = (image.width(), image.height());
     let alpha = image.color().has_alpha();
     if (width, height) == (to_width, to_height) {
@@ -409,8 +421,9 @@ fn fit(image: DynamicImage, (to_width, to_height): (u32, u32)) -> Result<Dynamic
     };
     let source = Image::from_vec_u8(width, height, pixels, kind).map_err(text)?;
     let mut small = Image::new(to_width, to_height, kind);
-    // Lanczos by default, with colours weighted by their opacity.
-    Resizer::new().resize(&source, &mut small, None).map_err(text)?;
+    // Thumbnails keep Lanczos3; interactive viewer copies use CatmullRom (~2x faster, crisp edges).
+    let options = fast.then(|| ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::CatmullRom)));
+    Resizer::new().resize(&source, &mut small, options.as_ref()).map_err(text)?;
     let pixels = small.into_vec();
     let image = if alpha {
         RgbaImage::from_raw(to_width, to_height, pixels).map(DynamicImage::ImageRgba8)
