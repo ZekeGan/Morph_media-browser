@@ -5,7 +5,7 @@ import { test } from 'node:test'
 
 import { gameActionTemplates, launchGap } from '../src/shared/explorer'
 
-import type { DesktopOperations } from '../src/backend/explorer'
+import type { DesktopOperations } from './support/explorer'
 import { folderFile, readFolder } from './support/files'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
@@ -191,7 +191,7 @@ test('game targets require explicit selection, preserve arguments and leave orig
       templateId: 'file',
       args: ['\0'],
     }),
-    /參數/
+    /無效的操作/
   )
   assert.deepEqual(await readFolder(media), saved)
   picks = ['relative.exe']

@@ -122,39 +122,6 @@ async function scenarios(page: Page, app: TauriApp, note: (name: string, value: 
   note('minimized, 60 s', memory(pid))
 }
 
-// How long the packed Node backend alone takes until it listens; the window waits for that.
-function backendStart(data: string) {
-  const started = Date.now()
-  const release = path.resolve('rust/target/release')
-  const child = spawn(
-    path.join(release, 'node.exe'),
-    ['--no-warnings', path.join(release, 'sidecar/sidecar.mjs')],
-    {
-      env: {
-        ...process.env,
-        MORPH_TOKEN: 'a'.repeat(32),
-        MORPH_MEDIA_TOKEN: 'b'.repeat(32),
-        MEDIA_VIEWER_TEST_DATA: data,
-      },
-    }
-  )
-  return new Promise<number>((resolve) => {
-    child.stdout.on('data', (chunk) => {
-      for (const line of String(chunk).split('\n')) {
-        if (line.startsWith('MORPH_HOST ')) {
-          const { id } = JSON.parse(line.slice(11))
-          child.stdin.write(JSON.stringify({ id, ok: false, error: 'measuring' }) + '\n')
-        }
-        if (line.startsWith('MORPH_SIDECAR_PORTS ')) {
-          const ready = Date.now() - started
-          child.once('exit', () => resolve(ready))
-          child.stdin.end()
-        }
-      }
-    })
-  })
-}
-
 const media = only === 'blank' ? '' : await sampleLibrary()
 const report: Record<string, unknown> = {}
 
@@ -194,9 +161,6 @@ if (!only || only === 'app') {
     await closeApp(app)
     await sleep(1500)
   }
-  const alone = []
-  for (let run = 0; run < runs; run++) alone.push(await backendStart(local))
-  console.log('backend alone (ms): ready', JSON.stringify(alone))
   console.log('start (ms): page begins to load, home screen usable', JSON.stringify(starts))
   report.app = { starts, measured }
 }

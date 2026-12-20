@@ -9,8 +9,8 @@ import { deflateSync } from 'node:zlib'
 import { assText, cuesToSrt, parseSubtitles } from '../src/shared/subtitles'
 import { decodeVobsub, parseVobsubHeader, vobsubTiming } from '../src/shared/vobsub'
 
-import type { DesktopOperations } from '../src/backend/explorer'
-import { isExplorerRequest } from '../src/backend/ipc-requests'
+import type { DesktopOperations } from './support/explorer'
+import { isExplorerRequest } from './support/ipc'
 import { readMkvSubtitles, readPicturePackets } from './support/rust-core'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
@@ -956,10 +956,10 @@ test('the explorer answers with the picture cues around a time, from a cache tha
   assert.deepEqual(progress, [], 'served from the cache file')
   // The request's fields are checked before any work.
   const request = { action: 'embeddedPictures', rowId: row.rowId, fileId: film.id, track: 4 }
-  assert.ok(isExplorerRequest(request))
-  assert.ok(!isExplorerRequest({ ...request, track: '4' }))
-  assert.ok(!isExplorerRequest({ ...request, fileId: '' }))
-  assert.ok(!isExplorerRequest({ ...request, time: 'now' }))
+  assert.ok(await isExplorerRequest(request))
+  assert.ok(!(await isExplorerRequest({ ...request, track: '4' })))
+  assert.ok(!(await isExplorerRequest({ ...request, fileId: '' })))
+  assert.ok(!(await isExplorerRequest({ ...request, time: 'now' })))
 })
 
 // R-425: fansub karaoke and signs are drawn one frame per line; those pieces are left out, read or indexed.

@@ -131,8 +131,7 @@ impl Library {
     }
 
     pub fn next_generation(&self) -> u64 {
-        // Stride by 1024 so sidecar `snapshot()` increments between Rust ops never collide with the next Rust snapshot.
-        self.generation.fetch_add(1024, std::sync::atomic::Ordering::SeqCst) + 1024
+        self.generation.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
     }
 
     pub fn snapshot(&self) -> Value {

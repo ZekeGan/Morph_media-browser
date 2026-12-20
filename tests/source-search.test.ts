@@ -3,8 +3,8 @@ import { test } from 'node:test'
 
 import { defaultSearchSources, searchableSources, sourceForUrl } from '../src/shared/sources'
 
-import { isExplorerRequest } from '../src/backend/ipc-requests'
 import { tinyPng } from './support/archive-fixture'
+import { isExplorerRequest } from './support/ipc'
 import { metadata, searchSources } from './support/network'
 
 // R-418: search by folder name across five sources, and Wikidata items. Every request is answered by a fixed reply.
@@ -264,10 +264,10 @@ test('C-143: every search request stays on its own fixed host', async () => {
   )
 })
 
-test('R-418: the search request is checked like the other requests', () => {
-  assert.equal(isExplorerRequest({ action: 'metadataSearch', query: 'Ever17' }), true)
-  assert.equal(isExplorerRequest({ action: 'metadataSearch', query: 7 }), false)
-  assert.equal(isExplorerRequest({ action: 'metadataSearch' }), false)
+test('R-418: the search request is checked like the other requests', async () => {
+  assert.equal(await isExplorerRequest({ action: 'metadataSearch', query: 'Ever17' }), true)
+  assert.equal(await isExplorerRequest({ action: 'metadataSearch', query: 7 }), false)
+  assert.equal(await isExplorerRequest({ action: 'metadataSearch' }), false)
 })
 
 const entity = {
@@ -351,14 +351,14 @@ test('R-424: only the chosen sources are asked; an empty choice is rejected; a k
   assert.equal(none.length, 0)
 })
 
-test('R-424: the search request accepts only known source ids', () => {
+test('R-424: the search request accepts only known source ids', async () => {
   const base = { action: 'metadataSearch', query: 'Ever17' }
-  assert.equal(isExplorerRequest({ ...base, sources: ['vndb', 'dlsite'] }), true)
-  assert.equal(isExplorerRequest({ ...base, sources: [] }), true)
-  assert.equal(isExplorerRequest({ ...base, sources: ['vndb', 'nope'] }), false)
-  assert.equal(isExplorerRequest({ ...base, sources: ['eh'] }), false)
-  assert.equal(isExplorerRequest({ ...base, sources: 'vndb' }), false)
-  assert.equal(isExplorerRequest({ ...base, sources: new Array(10).fill('vndb') }), false)
+  assert.equal(await isExplorerRequest({ ...base, sources: ['vndb', 'dlsite'] }), true)
+  assert.equal(await isExplorerRequest({ ...base, sources: [] }), true)
+  assert.equal(await isExplorerRequest({ ...base, sources: ['vndb', 'nope'] }), false)
+  assert.equal(await isExplorerRequest({ ...base, sources: ['eh'] }), false)
+  assert.equal(await isExplorerRequest({ ...base, sources: 'vndb' }), false)
+  assert.equal(await isExplorerRequest({ ...base, sources: new Array(10).fill('vndb') }), false)
 })
 
 test('R-424: the default ticks follow the folder kind', () => {

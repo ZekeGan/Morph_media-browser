@@ -8,9 +8,9 @@ import { validateDetails } from '../src/shared/modelValidation'
 import { chooseSubtitleTrack, trackPreference } from '../src/shared/subtitleTrack'
 import { externalPlayerArgs, externalPlayerKind } from '../src/shared/videoPlayer'
 
-import type { DesktopOperations } from '../src/backend/explorer'
-import { isExplorerRequest } from '../src/backend/ipc-requests'
+import type { DesktopOperations } from './support/explorer'
 import { readFolder } from './support/files'
+import { isExplorerRequest } from './support/ipc'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const track = (
@@ -92,16 +92,16 @@ test('the track of the same name is chosen first, then the same language, then (
   assert.equal(trackPreference(track(2)), undefined)
 })
 
-test('the IPC shapes of the external player and the track preference refuse bad fields', () => {
-  assert.ok(isExplorerRequest({ action: 'chooseVideoPlayer' }))
-  assert.ok(isExplorerRequest({ action: 'chooseVideoPlayer', clear: true }))
-  assert.ok(isExplorerRequest({ action: 'openExternalPlayer', rowId: 'r', fileId: 'f' }))
+test('the IPC shapes of the external player and the track preference refuse bad fields', async () => {
+  assert.ok(await isExplorerRequest({ action: 'chooseVideoPlayer' }))
+  assert.ok(await isExplorerRequest({ action: 'chooseVideoPlayer', clear: true }))
+  assert.ok(await isExplorerRequest({ action: 'openExternalPlayer', rowId: 'r', fileId: 'f' }))
   assert.ok(
-    isExplorerRequest({ action: 'openExternalPlayer', rowId: 'r', fileId: 'f', time: 12.5 })
+    await isExplorerRequest({ action: 'openExternalPlayer', rowId: 'r', fileId: 'f', time: 12.5 })
   )
-  assert.ok(isExplorerRequest({ action: 'subtitleTrack', rowId: 'r', revision: 1 }))
+  assert.ok(await isExplorerRequest({ action: 'subtitleTrack', rowId: 'r', revision: 1 }))
   assert.ok(
-    isExplorerRequest({
+    await isExplorerRequest({
       action: 'subtitleTrack',
       rowId: 'r',
       revision: 1,
@@ -125,7 +125,7 @@ test('the IPC shapes of the external player and the track preference refuse bad 
     { action: 'subtitleTrack', rowId: 'r', revision: 1, language: {} },
     { action: 'subtitleTrack', rowId: 'r', revision: 1, name: 'a\0b' },
   ]) {
-    assert.equal(isExplorerRequest(bad), false, JSON.stringify(bad))
+    assert.equal(await isExplorerRequest(bad), false, JSON.stringify(bad))
   }
 })
 

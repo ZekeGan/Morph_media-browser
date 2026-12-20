@@ -1,5 +1,5 @@
 // R-660: pure-Rust test clients (archive, game-detection, keys, media-facts, mkv-subtitles, novel, search-index,
-// sources) calling morph-core.exe directly through tests/support/core.ts instead of src/backend.
+// sources) calling morph-core.exe directly through tests/support/core.ts.
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 

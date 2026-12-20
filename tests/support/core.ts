@@ -1,11 +1,8 @@
-// R-660: test client for rust/core (morph-core.exe). Talks directly to the compiled Rust binary over stdin/stdout so
-// unit and UI tests do not depend on the Node sidecar (src/backend).
+// R-660: test client for rust/core (morph-core.exe). Talks directly to the compiled Rust binary over stdin/stdout.
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import type { Readable } from 'node:stream'
-
-import { setCoreOperation as setSidecarCore } from '../../src/backend/core'
 
 type Waiting = {
   resolve: (value: unknown) => void
@@ -138,8 +135,6 @@ let operation: CoreOperation | undefined
 
 export function setCoreOperation(ask: CoreOperation) {
   operation = ask
-  // Keep sidecar Explorer sharing the same morph-core.exe process until R-664 removes src/backend.
-  setSidecarCore(ask)
 }
 
 export function coreWithoutWindow(

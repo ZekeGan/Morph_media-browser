@@ -1,7 +1,7 @@
 // Interface text check (R-277): finds Chinese text that will not be translated when the app runs in another
 // language. Two places:
 //   window (src/ui/)            text in components must go through tr(); a template made only of tr() parts is fine.
-//   main process (src/backend/, src/shared/)
+//   shared code (src/shared/)
 //                            messages shown in the window are translated by exact lookup, so a sentence needs a
 //                            key in src/ui/i18n/messages.json; a message with values in it cannot be found and stays
 //                            Chinese.
@@ -46,7 +46,7 @@ const templateText = (node) =>
 
 const windowProblems = []
 const mainMessages = []
-for (const dir of ['src/ui', 'src/backend', 'src/shared']) {
+for (const dir of ['src/ui', 'src/shared']) {
   for (const file of walk(path.join(root, dir))) {
     const name = slash(file)
     if (skippedFiles.test(name)) continue

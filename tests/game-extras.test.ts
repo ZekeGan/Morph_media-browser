@@ -6,8 +6,8 @@ import zlib from 'node:zlib'
 
 import { validateDetails } from '../src/shared/model'
 
-import type { DesktopOperations } from '../src/backend/explorer'
 import { coreOperation } from './support/core'
+import type { DesktopOperations } from './support/explorer'
 import { readFolder, saveFolder } from './support/files'
 import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'

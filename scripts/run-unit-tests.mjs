@@ -42,7 +42,7 @@ spawnSync(process.execPath, ['scripts/clean-test-output.mjs', '--older-than', '2
   stdio: 'ignore',
 })
 
-// The file work done by Rust answers through this small program (src/backend/core.ts).
+// The file work done by Rust answers through this small program (rust/core, morph-core.exe).
 const built = spawnSync(
   'cargo',
   ['build', '--quiet', '--locked', '--manifest-path', 'rust/Cargo.toml', '-p', 'morph-core'],

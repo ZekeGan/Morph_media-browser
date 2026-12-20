@@ -4,8 +4,8 @@ import path from 'node:path'
 
 import { stabilizeQuery } from '../src/shared/query'
 
-import { Explorer } from '../src/backend/explorer'
 import { closeApp, launchApp, resizeApp } from './support/app'
+import { Explorer } from './support/explorer'
 import { folderFile, projectFile } from './support/files'
 import { Library } from './support/library'
 import { WorkspaceStore } from './support/settings'

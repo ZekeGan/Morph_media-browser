@@ -5,8 +5,8 @@ import { test } from 'node:test'
 
 import type { AudioTags } from '../src/shared/album'
 
-import { audioCover, audioTags, readAudioCover } from '../src/backend/explorer-stream'
 import { readDamaged } from './support/damage'
+import { audioCover, audioTags, readAudioCover } from './support/explorer'
 import { testFolder } from './support/workspace'
 
 // R-646: the album page's tags and the embedded cover are read by Rust (rust/core/src/audio.rs).

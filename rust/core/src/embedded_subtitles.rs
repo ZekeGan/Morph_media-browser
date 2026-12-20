@@ -247,6 +247,11 @@ impl EmbeddedManager {
         }
     }
 
+    pub fn clear(&self) {
+        self.abort_all();
+        locked(&self.kept).clear();
+    }
+
     fn start_or_get(
         self: &Arc<Self>,
         file: PathBuf,

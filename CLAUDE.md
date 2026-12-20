@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-M:orph：Windows 優先的資料夾檢視器（Tauri＋React＋Vite，後端在 Node 側車並逐塊換成 Rust，pnpm）。使用者最新指示優先；本檔是工作規則的唯一來源（`AGENTS.md` 只是入口）。命令與驗證細節在 [IMPLEMENTATION](docs/architecture/IMPLEMENTATION.md)，發布在 [RELEASING](docs/architecture/RELEASING.md)。
+M:orph：Windows 優先的資料夾檢視器（Tauri＋Rust 後端＋React＋Vite，pnpm）。使用者最新指示優先；本檔是工作規則的唯一來源（`AGENTS.md` 只是入口）。命令與驗證細節在 [IMPLEMENTATION](docs/architecture/IMPLEMENTATION.md)，發布在 [RELEASING](docs/architecture/RELEASING.md)。
 
 ## 授權與分支
 

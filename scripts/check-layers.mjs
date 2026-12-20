@@ -1,8 +1,7 @@
-// Layer check (R-248): the page (src/ui/) runs in the window, the backend (src/backend/) owns files and the system,
+// Layer check (R-248, R-664): the page (src/ui/) runs in WebView2, the backend runs in Rust (rust/),
 // and src/shared/ is plain logic both use. Not allowed:
-//   src/ui/       importing src/backend/ or Node built-ins
-//   src/shared/   importing any other layer, Node built-ins, React or Mantine
-//   src/backend/  importing src/ui/
+//   src/ui/       importing Node built-ins
+//   src/shared/   importing src/ui/, Node built-ins, React or Mantine
 // `import type` is allowed everywhere: types vanish at build time. Run by .githooks/pre-commit (about 0.1 s).
 import fs from 'node:fs'
 import { builtinModules } from 'node:module'
@@ -14,13 +13,12 @@ const root = path.resolve(
 )
 const builtins = new Set(builtinModules.flatMap((name) => [name, 'node:' + name]))
 const rules = {
-  'src/ui': { folders: ['src/backend'], packages: (name) => builtins.has(name) },
+  'src/ui': { folders: [], packages: (name) => builtins.has(name) },
   'src/shared': {
-    folders: ['src/ui', 'src/backend'],
+    folders: ['src/ui'],
     packages: (name) =>
       builtins.has(name) || /^(react|react-dom)(\/|$)/.test(name) || name.startsWith('@mantine/'),
   },
-  'src/backend': { folders: ['src/ui'], packages: () => false },
 }
 const files = (dir) =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -61,4 +59,4 @@ if (problems.length) {
   for (const problem of problems) console.error('  ' + problem)
   process.exit(1)
 }
-console.log('Layers: no imports cross src/ui, src/shared and src/backend.')
+console.log('Layers: no imports cross src/ui and src/shared.')

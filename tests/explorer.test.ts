@@ -8,8 +8,7 @@ import { type Attribute, DATA_DIR, validateProject } from '../src/shared/model'
 import { parseQuery } from '../src/shared/query'
 import { parseSubtitles } from '../src/shared/subtitles'
 
-import type { DesktopOperations } from '../src/backend/explorer'
-import { STREAM_PART, THUMBNAIL_WORKERS } from '../src/backend/explorer-stream'
+import { type DesktopOperations, STREAM_PART } from './support/explorer'
 import { exists, folderFile, readFolder } from './support/files'
 import { Library } from './support/library'
 import { metadata, setNetwork } from './support/network'
@@ -1066,7 +1065,7 @@ test('R-492/R-494: batches come in the requested order and carry the whole folde
   assert.equal(bySize.first.sample?.pages, 150)
   await assert.rejects(
     explorer.content(row.rowId, 40, undefined, { field: 'path', asc: true } as never),
-    /分批/
+    /無效的操作/
   )
 })
 test('R-504: sorting by size or date uses the folder listing as it is now', async (t) => {
@@ -1152,39 +1151,6 @@ test('R-474: saving the same reading place again does not rewrite the record', a
   before.details!.reading = after.details!.reading
   assert.deepEqual(after, before)
 })
-test('R-505: idle warm-up makes the listed folders’ thumbnails once, stops on an empty list', async (t) => {
-  const { root, media, lib, explorer } = await fixture(t)
-  for (const name of ['a.jpg', 'b.png', 'c.jpg', 'notes.txt']) {
-    await fs.writeFile(path.join(media, name), 'IMAGE')
-  }
-  const row = (await lib.create(media, { name: 'Warm', depth: { mode: 'through', level: 1 } }))
-    .rows[0]
-  const made: string[] = []
-  ;((explorer as any).desktop as DesktopOperations).thumbnail = async (file) => {
-    made.push(path.basename(file))
-    return Buffer.from([255, 216, 255, 0, 255, 217])
-  }
-  const settle = async () => {
-    for (let i = 0; i < 100 && explorer.warming; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 20))
-    }
-  }
-  explorer.warmThumbnails([row.rowId])
-  await settle()
-  assert.deepEqual(made.sort(), ['a.jpg', 'b.png', 'c.jpg'])
-  const cache = path.join(root, 'local', 'thumbnails')
-  assert.equal((await fs.readdir(cache)).filter((name) => name.endsWith('.jpg')).length, 3)
-  // Already made: nothing is made again.
-  explorer.warmThumbnails([row.rowId])
-  await settle()
-  assert.equal(made.length, 3)
-  // An empty list stops what is running; bad input is refused.
-  explorer.warmThumbnails([row.rowId])
-  explorer.warmThumbnails([])
-  assert.equal(explorer.warming, undefined)
-  assert.throws(() => explorer.warmThumbnails('x' as never), /不合法/)
-  assert.throws(() => explorer.warmThumbnails(Array.from({ length: 101 }, () => 'x')), /不合法/)
-})
 test('R-502: a thumbnail served from the cache counts as recently used', async (t) => {
   const { root, media, lib, explorer } = await fixture(t)
   await fs.writeFile(path.join(media, 'used.jpg'), 'IMAGE')
@@ -1202,76 +1168,4 @@ test('R-502: a thumbnail served from the cache counts as recently used', async (
   assert.equal((await thumb()).status, 200)
   await new Promise((resolve) => setTimeout(resolve, 100))
   assert.ok((await fs.stat(path.join(cache, file))).mtimeMs > old.getTime() + 1000)
-})
-test('warm thumbnails bypass cold work; cancelled queued work is skipped and shared requests decode once', async (t) => {
-  const { media, lib, explorer } = await fixture(t)
-  const jpeg = Buffer.from([255, 216, 255, 0, 255, 217])
-  const slowNames = Array.from({ length: THUMBNAIL_WORKERS }, (_, index) => `slow-${index}.jpg`)
-  for (const name of ['warm.jpg', ...slowNames, 'cancel.jpg', 'shared.jpg']) {
-    await fs.writeFile(path.join(media, name), 'IMAGE')
-  }
-  const state = await lib.create(media, {
-    name: 'Thumbnails',
-    depth: { mode: 'through', level: 1 },
-  })
-  const row = state.rows[0]
-  const content = await explorer.content(row.rowId)
-  const calls: string[] = []
-  const desktop = (explorer as any).desktop as DesktopOperations
-  let release!: () => void
-  let allBusy!: () => void
-  let activeCount = 0
-  const gate = new Promise<void>((resolve) => (release = resolve))
-  const workersFull = new Promise<void>((resolve) => (allBusy = resolve))
-  desktop.thumbnail = async (file) => {
-    const name = path.basename(file)
-    calls.push(name)
-    if (name.startsWith('slow-')) {
-      if (++activeCount === THUMBNAIL_WORKERS) allBusy()
-      await gate
-    }
-    return jpeg
-  }
-  const stream = (name: string, signal?: AbortSignal) => {
-    const entry = content.entries.find((entry) => entry.name === name)!
-    return explorer.stream(row.rowId, entry.id, new Request(entry.thumb!, { signal }), true)
-  }
-  assert.equal((await stream('warm.jpg')).status, 200)
-  const slowRequests = slowNames.map((name) => stream(name))
-  await workersFull
-  let timeout: ReturnType<typeof setTimeout> | undefined
-  try {
-    const warm = await Promise.race([
-      stream('warm.jpg'),
-      new Promise<never>(
-        (_, reject) =>
-          (timeout = setTimeout(
-            () => reject(new Error('warm thumbnail blocked behind decoder')),
-            1000
-          ))
-      ),
-    ])
-    assert.equal(warm.status, 200)
-    assert.match(warm.headers.get('Cache-Control')!, /immutable/)
-    assert.deepEqual(Buffer.from(await warm.arrayBuffer()), jpeg)
-  } finally {
-    clearTimeout(timeout)
-  }
-  const controller = new AbortController()
-  const cancel = stream('cancel.jpg', controller.signal)
-  const shared1 = stream('shared.jpg')
-  const shared2 = stream('shared.jpg')
-  // Wait until both cancel.jpg and shared.jpg are deterministically queued behind the full worker pool.
-  const deadline = Date.now() + 2000
-  while (explorer.thumbnailQueue.length < 2 && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 5))
-  }
-  assert.equal(explorer.thumbnailQueue.length, 2)
-  controller.abort()
-  release()
-  const results = await Promise.all([...slowRequests, cancel, shared1, shared2])
-  assert.equal(results[THUMBNAIL_WORKERS].status, 404)
-  assert.equal(calls.includes('cancel.jpg'), false)
-  assert.equal(calls.filter((name) => name === 'shared.jpg').length, 1)
-  assert.equal(calls.filter((name) => name === 'warm.jpg').length, 1)
 })

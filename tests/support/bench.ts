@@ -14,7 +14,6 @@ import { launchTauri } from './tauri'
 import { testBase } from './test-base'
 
 type BundleMetrics = {
-  mainJsKB: number
   rendererIndexJsKB: number
   rendererTotalJsKB: number
   rendererIndexCssKB: number
@@ -76,7 +75,6 @@ const percentile = (values: number[], p: number) => {
 }
 
 async function readBundleMetrics(): Promise<BundleMetrics> {
-  const mainStat = await fs.stat(path.resolve('rust/sidecar-dist/sidecar.mjs'))
   const assetsDir = path.resolve('rust/dist/assets')
   const entries = await fs.readdir(assetsDir)
   let rendererIndexJs = 0
@@ -94,7 +92,6 @@ async function readBundleMetrics(): Promise<BundleMetrics> {
     }
   }
   return {
-    mainJsKB: round(mainStat.size / 1024),
     rendererIndexJsKB: round(rendererIndexJs / 1024),
     rendererTotalJsKB: round(rendererTotalJs / 1024),
     rendererIndexCssKB: round(rendererIndexCss / 1024),
@@ -259,7 +256,7 @@ function printReport(report: BenchReport, baseline?: BenchReport) {
       (m.jsHeapMB !== null ? ` (JS heap ${m.jsHeapMB} MB)` : '')
   )
   console.log(
-    `Bundle (index JS / CSS / main):     ${b.rendererIndexJsKB} KB / ${b.rendererIndexCssKB} KB / ${b.mainJsKB} KB`
+    `Bundle (index JS / CSS):            ${b.rendererIndexJsKB} KB / ${b.rendererIndexCssKB} KB`
   )
   if (baseline) {
     console.log(`\n--- Comparison vs ${comparePath} ---`)

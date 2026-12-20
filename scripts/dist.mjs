@@ -35,9 +35,7 @@ const portable = path.join(out, 'portable')
 rmSync(portable, { recursive: true, force: true })
 mkdirSync(portable)
 copyFileSync(path.join(built, 'morph.exe'), path.join(portable, 'Morph.exe'))
-copyFileSync(path.join(built, 'node.exe'), path.join(portable, 'node.exe'))
 // From their sources, not from rust/target, where files of an earlier build may remain.
-cpSync(path.join(root, 'rust/sidecar-dist'), path.join(portable, 'sidecar'), { recursive: true })
 cpSync(path.join(root, 'rust/licenses'), portable, { recursive: true })
 
 if (!onlyDir) {

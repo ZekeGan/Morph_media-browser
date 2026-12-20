@@ -1,16 +1,8 @@
-// R-630: the license texts of what the Tauri version carries besides the npm packages: Node.js itself and every Rust
-// crate compiled into morph.exe. prepare-tauri.mjs writes them next to the program.
+// R-630 / R-664: the license texts of every Rust crate compiled into morph.exe. prepare-tauri.mjs writes them
+// next to the program.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-
-export function nodeLicense() {
-  // Next to node.exe on Windows, one folder up where Node keeps its programs in bin/.
-  const dir = path.dirname(process.execPath)
-  const file = [path.join(dir, 'LICENSE'), path.join(dir, '..', 'LICENSE')].find(existsSync)
-  if (!file) throw new Error('No LICENSE next to ' + process.execPath)
-  return readFileSync(file, 'utf8')
-}
 
 export function writeRustLicenses(manifest, target) {
   const metadata = JSON.parse(

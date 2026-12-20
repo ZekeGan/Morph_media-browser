@@ -8,8 +8,8 @@ import path from 'node:path'
 
 import type { WorkspacePrefs } from '../../src/shared/workspace'
 
-import { type DesktopOperations, Explorer } from '../../src/backend/explorer'
 import { coreOperation } from './core'
+import { type DesktopOperations, Explorer } from './explorer'
 import { Library } from './library'
 import { testBase } from './test-base'
 

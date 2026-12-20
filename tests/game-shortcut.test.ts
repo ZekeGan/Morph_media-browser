@@ -5,7 +5,7 @@ import { test } from 'node:test'
 
 import { launchChoice, launchTemplate, launchTemplates } from '../src/shared/explorer'
 
-import type { DesktopOperations } from '../src/backend/explorer'
+import type { DesktopOperations } from './support/explorer'
 import { folderFile, readFolder } from './support/files'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
@@ -170,7 +170,7 @@ test('shortcut actions are chosen from the folder, opened through the system and
   await visible('le', false)
   assert.deepEqual((await readFolder(media)).details!.hiddenActions, ['le'], 'no duplicates')
   await assert.rejects(visible('missing', false), /版型不存在/)
-  await assert.rejects(visible('le', 'no' as unknown as boolean), /版型不存在/)
+  await assert.rejects(visible('le', 'no' as unknown as boolean), /無效的操作/)
   await visible('le', true)
   assert.equal((await readFolder(media)).details!.hiddenActions, undefined)
   // A bound shortcut that was removed fails clearly and starts nothing.

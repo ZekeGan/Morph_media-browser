@@ -9,9 +9,9 @@ import { plainMessage } from '../src/shared/message'
 import { DATA_DIR, LEGACY_DATA_DIR } from '../src/shared/model'
 import { FORMAT_VERSION } from '../src/shared/upgrade'
 
-import { Explorer } from '../src/backend/explorer'
 import { createBackup, previewBackup } from './support/backup'
 import { coreOperation } from './support/core'
+import { Explorer } from './support/explorer'
 import {
   ensureFolder,
   exists,

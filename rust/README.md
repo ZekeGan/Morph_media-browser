@@ -1,6 +1,6 @@
 # Tauri 版外殼
 
-Rust 外殼（本資料夾）用系統的 WebView2 載入畫面（`dist/`，由 `pnpm build` 產生）；後端程式（`src/backend/backend.ts`）跑在 Node 側車（[`src/backend/sidecar/`](../src/backend/sidecar/sidecar.ts)）；頁面經 `adapter.js` 取得 `media`／`desktop`／`explorer`。資料流與安全邊界見 [ARCHITECTURE](../docs/architecture/ARCHITECTURE.md#資料流與邊界)。
+Rust 外殼（本資料夾）用系統的 WebView2 載入畫面（`dist/`，由 `pnpm build` 產生），所有後端邏輯直接跑在同一個程序的 `rust/core`（R-660～R-664 已完全移除 Node 側車與 `node.exe`）；頁面經 `adapter.js` 取得 `media`／`desktop`／`explorer`。資料流與安全邊界見 [ARCHITECTURE](../docs/architecture/ARCHITECTURE.md#資料流與邊界)。
 
 ## 建置
 
@@ -64,3 +64,18 @@ Tauri 首頁的 453 是 WebView2 310、Node 77、PowerShell 58、外殼 6。開�
 - 設定隱藏的 1.6 秒幾乎都是 PowerShell 自己的啟動（空程式也要 1.2 秒），真正設定 300 個資料夾約 0.06 秒。
 - 啟動時另外 2～4 秒花在逐筆清空上次的搜尋索引；改成整個丟掉重建。
 - 接著 DevTools（含 Playwright 的 CDP）的頁面不會休眠，量縮小後的記憶體要先斷線；`pnpm measure` 已這樣做，隱形視窗也量得準。
+
+## 移除 Node 側車之後（R-664，2026-12-20，同一套量測）
+
+單位 MB，「保留／實際佔用」。`morph.exe` 本體常駐 10～17 MB，其餘皆為 WebView2；不再有任何 `node.exe` 程序。
+
+| 情境 | Tauri＋Node 側車（2026-12-15） | Tauri 純 Rust（2026-12-20） |
+| --- | --- | --- |
+| 開啟 10 秒後，首頁 | 402／137 | 307／105（`morph` 10＋WebView2 299） |
+| 開著資料夾卡片 | 427／189 | 333／139（`morph` 10＋WebView2 323） |
+| 看完 40 張照片，檢視器還開著 | 913／358 | 840／285（`morph` 17＋WebView2 824） |
+| 播放 1080p 影片 | 1005／472 | 1003／448（`morph` 17＋WebView2 986） |
+| 回到卡片 60 秒後 | 812／350 | 708／303（`morph` 16＋WebView2 692） |
+| 縮小 60 秒後 | 517／69 | 519／16（`morph` 16＋WebView2 503） |
+
+開啟到首頁可用（三次）：1.9／1.6／1.3 秒（頁面載入 0.95／0.75／0.66 秒；移除前 6.5／2.6／1.9 秒）。安裝檔 25.0 → 6.55 MiB、免安裝 ZIP 36.3 → 8.42 MiB、展開後資料夾 98.8 → 22.65 MiB（減少約 76.1 MiB／79.8 MB；移除 89.95 MB 的 `node.exe` 與 1.23 MB 側車，`Morph.exe` 本體 21.15 MiB）。

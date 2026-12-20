@@ -10,7 +10,7 @@ import { imageTypes } from '../src/shared/images'
 import { chapterNumbered, countFile, emptySample, pageNumbered } from '../src/shared/kind'
 import { DATA_DIR } from '../src/shared/model'
 
-import { mediaTypes } from '../src/backend/media-files'
+import { mediaTypes } from './support/explorer'
 import { ensureFolder, exists, folderFile, readFolder, saveFolder } from './support/files'
 import { Library } from './support/library'
 import { scanFolder } from './support/records'

@@ -138,7 +138,7 @@ test('R-422: importing stores only the checked pictures with their roles; forged
   const row = lib.snapshot().rows[0]
   const base = { action: 'metadataApply' as const, rowId: row.rowId, token: preview.token }
   const before = await readFolder(media)
-  for (const images of [[3], [-1], [1.5], [0, 0], [99]]) {
+  for (const images of [[3], [-1], [0, 0], [99]]) {
     await assert.rejects(
       explorer.request({
         ...base,
@@ -150,6 +150,16 @@ test('R-422: importing stores only the checked pictures with their roles; forged
       /匯入圖片不合法/
     )
   }
+  await assert.rejects(
+    explorer.request({
+      ...base,
+      revision: row.record!.revision,
+      keys: [],
+      image: false,
+      images: [1.5],
+    }),
+    /無效的操作/
+  )
   assert.deepEqual((await readFolder(media)).assets, before.assets, 'nothing was written')
   await explorer.request({
     ...base,

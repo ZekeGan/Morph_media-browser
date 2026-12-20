@@ -6,9 +6,9 @@
 
 | 命令 | 用途 |
 | --- | --- |
-| `pnpm dev` | 開發用視窗：準備側車後以 `tauri dev` 開啟，畫面由 Vite 提供並即時更新；改後端（`src/backend`）要重開，改 `rust/` 會自動重編。需要 Rust，第一次要編譯數分鐘。用的是真實的 `%APPDATA%\morph`，安裝版要先關閉 |
+| `pnpm dev` | 開發用視窗：準備授權檔後以 `tauri dev` 開啟，畫面由 Vite 提供並即時更新；改 `rust/` 會自動重編。需要 Rust，第一次要編譯數分鐘。用的是真實的 `%APPDATA%\morph`，安裝版要先關閉 |
 | `pnpm build` | `tsc --noEmit` 後把畫面建置到 `rust/dist` |
-| `pnpm tauri:build` | `pnpm build`、準備側車並編譯出 `rust/target/release/` 裡的 `morph.exe`（首次約 4 分鐘，之後約 2 分鐘）；UI 測試、截圖與量測都用它 |
+| `pnpm tauri:build` | `pnpm build`、準備授權檔並編譯出 `rust/target/release/` 裡的 `morph.exe`（首次約 4 分鐘，之後約 2 分鐘）；UI 測試、截圖與量測都用它 |
 | `pnpm typecheck` | 單獨型別檢查；若本輪已 build 成功，不再重跑 |
 | `node scripts/run-unit-tests.mjs <名稱片段>` | 受影響資料測試；加 `--verbose` 顯示全部輸出，其他 `--` 參數交給 Node（如 `--test-name-pattern=`） |
 | `pnpm test` | 所有 `tests/*.test.ts`，適用跨模組風險／交付；先編譯 `rust/core` 的小程式，檔案工作由它回答（第一次約 2 分鐘，之後整批約 1 分鐘）。失敗當場印出；某個檔很久沒有進展（平常最長間隔的 3 倍，至少 30 秒；沒有紀錄時 60 秒）就只停掉它，標 STUCK，印出卡在哪個測試與最後在等待的程式位置（R-650，`scripts/test-process.mjs`） |
@@ -34,7 +34,7 @@
 | `pnpm stale` | 收尾時點名可能過時的內容：領域登錄表缺漏、程式在「最後確認」之後改過的規格卡、文件提到不存在的檔案、沒有程式使用的語系文字、清單殘留的完成項目、規格裡的「待實作」與過大的規格；只提示不阻擋（`--strict` 才失敗） |
 | `pnpm compare:old <腳本.ts> [--ref <提交>]` | 換寫某一塊時用：在舊版（另開 worktree）與目前程式各跑一次同一支腳本，逐項比對它寫出的答案；腳本放暫存資料夾，不進專案，寫法見 `scripts/compare-old.mjs` 開頭（R-653） |
 | `node scripts/areas.mjs check／readme／which <檔案>` | 領域登錄表：檢查涵蓋、重產 [README](../README.md) 定位表、查某個檔案屬於哪個領域與該跑哪些 UI 測試 |
-| `node scripts/check-layers.mjs` | 分層引用檢查：`src/ui/` 不得引用 `src/backend/` 或 Node 內建模組，`src/shared/` 不得引用 `src/ui/`、`src/backend/`、Node、React 或 Mantine，`src/backend/` 不得引用 `src/ui/`；`import type` 不受限。pre-commit 自動執行 |
+| `node scripts/check-layers.mjs` | 分層引用檢查：`src/ui/` 不得引用 Node 內建模組，`src/shared/` 不得引用 `src/ui/`、Node、React 或 Mantine；`import type` 不受限。pre-commit 自動執行 |
 | `pnpm shot:docs [名稱…]` | `tests/support/docs-shots.ts`：用 `demo-data.ts` 產生的自製示範收藏（自製封面、虛構標題）重拍文件截圖，寫入 `docs/images/`；需先 `pnpm tauri:build`，示範資料建在磁碟根目錄的 `Morph-Demo` 並於結束時刪除 |
 
 不要臆造 lint／舊 UI script；需新命令先查 package.json。未改依賴且環境可用，不例行安裝或更新套件。
@@ -143,7 +143,7 @@ New-Item -ItemType Junction -Path .test-output -Target "$env:USERPROFILE\.cache\
 - **函式與方法**：用動賓片語表明動作（例如 readCheckedRecord、updateFolderDetails、requestLibrary、requestExplorer），避免過短或名詞化（如 `act`、`run`、`record`、`details`）。
 - **驗證與型別守衛**：統一以 `is*`／`isValid*` 開頭（如 `isFolderKind`、isPlainObject、isValidAsset）。
 - **參數名稱**：跨多行函式、驗證器與複雜 callback 避免單字母參數（`v`、`a`、`f`、`r`、`p`），改用有語意的名詞（`value`、`asset`、`field`、`row`、`project`）。
-- **新檔檔名**：React 元件用 `PascalCase.tsx`、custom hook 用 `use*.ts`（如 `useCardSettings.ts`）、`src/backend/` 與 `src/shared/` 的新建純 TypeScript 模組統一用 `kebab-case.ts`；既有舊檔不為風格單獨搬移。
+- **新檔檔名**：React 元件用 `PascalCase.tsx`、custom hook 用 `use*.ts`（如 `useCardSettings.ts`）、`src/shared/` 的新建純 TypeScript 模組統一用 `kebab-case.ts`；既有舊檔不為風格單獨搬移。
 
 ### 結構與單檔規模
 

@@ -22,7 +22,6 @@
         "src/ui/shell/CreateProjectDialog*",
         "src/ui/shell/WindowControls*",
         "src/ui/useCreateProject*",
-        "src/backend/workspace.ts",
         "rust/core/src/settings/*",
         "src/shared/workspace.ts"
       ],
@@ -129,7 +128,6 @@
       ],
       "code": [
         "src/ui/files/FileOverview*",
-        "src/backend/explorer-overview*",
         "rust/core/src/hidden*"
       ],
       "ui": [
@@ -171,19 +169,12 @@
         "src/shared/media*",
         "src/shared/album*",
         "src/shared/explorer*",
-        "src/backend/media-files*",
         "rust/core/src/probe.rs",
-        "src/backend/explorer.ts",
-        "src/backend/explorer-dispatch*",
         "rust/core/src/explorer_dispatch.rs",
         "rust/core/src/library/edits.rs",
-        "src/backend/explorer-content*",
         "rust/core/src/content.rs",
         "rust/core/src/library/served.rs",
-        "src/backend/explorer-source*",
         "rust/core/src/library/imports.rs",
-        "src/backend/explorer-stream*",
-        "src/backend/thumbnail-warm*",
         "rust/core/src/thumbnail*",
         "rust/core/src/audio*",
         "rust/core/src/stream*",
@@ -265,7 +256,6 @@
       "code": [
         "src/ui/novel/*",
         "src/ui/common/readerInput*",
-        "src/backend/novel*",
         "src/shared/novel*",
         "rust/core/src/novel.rs"
       ],
@@ -299,8 +289,6 @@
         "src/shared/vobsub*",
         "src/shared/videoPlayer*",
         "src/shared/subtitleTrack*",
-        "src/backend/embedded-subtitles*",
-        "src/backend/mkv-subtitles*",
         "rust/core/src/subtitle_files.rs",
         "rust/core/src/subtitles_text.rs",
         "rust/core/src/embedded_subtitles.rs",
@@ -327,7 +315,6 @@
       ],
       "code": [
         "src/ui/documents/DocumentViewer*",
-        "src/backend/archive*",
         "src/ui/documents/MarkdownDocument*",
         "rust/core/src/zip*",
         "rust/core/src/foreign*",
@@ -417,7 +404,6 @@
         "src/ui/cells/PanelContent*",
         "src/ui/cells/MediaInfoCell*",
         "src/ui/cells/folderFacts*",
-        "src/backend/media-facts*",
         "rust/core/src/facts*",
         "rust/core/src/audio*",
         "src/ui/cells/GameExtraCell*",
@@ -468,7 +454,6 @@
         "src/ui/search/search-dialog.css",
         "src/shared/query*",
         "src/shared/search*",
-        "src/backend/search-index*",
         "rust/core/src/search*",
         "rust/core/src/library/index.rs",
         "rust/core/src/query*"
@@ -522,7 +507,6 @@
         "specs/GAME_ENGINE_DETECTION.md#驗收與演進"
       ],
       "code": [
-        "src/backend/game-detection*",
         "rust/core/src/library/scan.rs",
         "rust/core/src/game.rs",
         "rust/core/src/scan*",
@@ -547,9 +531,7 @@
         "specs/METADATA_DECLINED.md"
       ],
       "code": [
-        "src/backend/sources*",
         "rust/core/src/sources/*",
-        "src/backend/keys*",
         "rust/core/src/keys*",
         "src/shared/keys*",
         "src/ui/settings/SiteKeys*",
@@ -654,8 +636,6 @@
         "architecture/STORAGE_OPTIONS.md#必要驗證"
       ],
       "code": [
-        "src/backend/library.ts",
-        "src/backend/files*",
         "rust/core/src/library/*",
         "rust/core/src/folder*",
         "rust/core/src/records/*",
@@ -703,7 +683,6 @@
         "specs/WORKSPACE_REVISION.md#設定包移轉"
       ],
       "code": [
-        "src/backend/backup*",
         "rust/core/src/backup*",
         "rust/core/src/settings/package.rs",
         "rust/core/src/library/export.rs",
@@ -752,11 +731,6 @@
         "architecture/ARCHITECTURE.md#按問題找入口"
       ],
       "code": [
-        "src/backend/backend.ts",
-        "src/backend/sidecar/sidecar.ts",
-        "src/backend/sidecar/host.ts",
-        "src/backend/ipc-requests.ts",
-        "src/backend/library-dispatch.ts",
         "src/ui/main.tsx",
         "src/ui/shell/StartScreen*",
         "src/ui/index.html",
@@ -770,8 +744,7 @@
         "rust/core/src/app_data.rs",
         "rust/core/src/files.rs",
         "rust/core/src/json.rs",
-        "rust/core/src/shape.rs",
-        "src/backend/core.ts"
+        "rust/core/src/shape.rs"
       ],
       "ui": [
         "@smoke",
@@ -781,7 +754,6 @@
         "ipc-requests.test.ts",
         "morph-migration.test.ts",
         "routine-commands.test.ts",
-        "tauri-sidecar.test.ts",
         "test-report.test.ts",
         "test-runner.test.ts"
       ]

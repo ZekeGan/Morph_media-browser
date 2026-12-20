@@ -1,29 +1,32 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import {
-  isExplorerRequest,
-  isLibraryRequest,
-  isWorkspaceCommand,
-} from '../src/backend/ipc-requests'
+import { isExplorerRequest, isLibraryRequest, isWorkspaceCommand } from './support/ipc'
 
-test('library requests: known actions with the right field types pass', () => {
-  assert.ok(isLibraryRequest({ action: 'snapshot' }))
-  assert.ok(isLibraryRequest({ action: 'link' }))
-  assert.ok(isLibraryRequest({ action: 'link', rootToken: 'abc' }))
+test('library requests: known actions with the right field types pass', async () => {
+  assert.ok(await isLibraryRequest({ action: 'snapshot' }))
+  assert.ok(await isLibraryRequest({ action: 'link' }))
+  assert.ok(await isLibraryRequest({ action: 'link', rootToken: 'abc' }))
   assert.ok(
-    isLibraryRequest({
+    await isLibraryRequest({
       action: 'create',
       input: { name: 'A', depth: { mode: 'exact', level: 1 } },
     })
   )
-  assert.ok(isLibraryRequest({ action: 'saveFolder', rowId: 'r', revision: 3, values: { a: 'x' } }))
   assert.ok(
-    isLibraryRequest({ action: 'restoreBackup', token: 't', settings: true, projects: ['p'] })
+    await isLibraryRequest({ action: 'saveFolder', rowId: 'r', revision: 3, values: { a: 'x' } })
+  )
+  assert.ok(
+    await isLibraryRequest({
+      action: 'restoreBackup',
+      token: 't',
+      settings: true,
+      projects: ['p'],
+    })
   )
 })
 
-test('library requests: unknown actions, missing fields and wrong types are refused', () => {
+test('library requests: unknown actions, missing fields and wrong types are refused', async () => {
   for (const bad of [
     null,
     'snapshot',
@@ -44,16 +47,16 @@ test('library requests: unknown actions, missing fields and wrong types are refu
     { action: 'restoreBackup', token: 't', settings: true, projects: [1] },
     { action: 'open', rowId: 'a\0b' },
   ]) {
-    assert.equal(isLibraryRequest(bad), false, JSON.stringify(bad))
+    assert.equal(await isLibraryRequest(bad), false, JSON.stringify(bad))
   }
 })
 
-test('explorer requests check field types, including nested batch rows', () => {
-  assert.ok(isExplorerRequest({ action: 'visit', rowId: 'r' }))
-  assert.ok(isExplorerRequest({ action: 'search', query: '' }))
-  assert.ok(isExplorerRequest({ action: 'folderKind', rowId: 'r', revision: 0, kind: null }))
+test('explorer requests check field types, including nested batch rows', async () => {
+  assert.ok(await isExplorerRequest({ action: 'visit', rowId: 'r' }))
+  assert.ok(await isExplorerRequest({ action: 'search', query: '' }))
+  assert.ok(await isExplorerRequest({ action: 'folderKind', rowId: 'r', revision: 0, kind: null }))
   assert.ok(
-    isExplorerRequest({
+    await isExplorerRequest({
       action: 'batch',
       rows: [{ rowId: 'r', revision: 1 }],
       attributeId: 'a',
@@ -61,18 +64,29 @@ test('explorer requests check field types, including nested batch rows', () => {
       mode: 'add',
     })
   )
-  assert.equal(isExplorerRequest(null), false)
-  assert.equal(isExplorerRequest({ action: 'visit' }), false)
+  assert.equal(await isExplorerRequest(null), false)
+  assert.equal(await isExplorerRequest({ action: 'visit' }), false)
   assert.equal(
-    isExplorerRequest({ action: 'batch', rows: [{ rowId: 'r' }], attributeId: 'a', mode: 'add' }),
+    await isExplorerRequest({
+      action: 'batch',
+      rows: [{ rowId: 'r' }],
+      attributeId: 'a',
+      mode: 'add',
+    }),
     false
   )
   assert.equal(
-    isExplorerRequest({ action: 'playback', rowId: 'r', revision: 1, fileId: 'f', time: NaN }),
+    await isExplorerRequest({
+      action: 'playback',
+      rowId: 'r',
+      revision: 1,
+      fileId: 'f',
+      time: NaN,
+    }),
     false
   )
   assert.equal(
-    isExplorerRequest({
+    await isExplorerRequest({
       action: 'bindTarget',
       rowId: 'r',
       revision: 1,
@@ -83,10 +97,13 @@ test('explorer requests check field types, including nested batch rows', () => {
   )
 })
 
-test('workspace commands check field types', () => {
-  assert.ok(isWorkspaceCommand({ action: 'moveProject', projectId: 'p', groupId: null }))
-  assert.ok(isWorkspaceCommand({ action: 'layout' }))
-  assert.equal(isWorkspaceCommand({ action: 'favorite', projectId: 'p', value: 'true' }), false)
-  assert.equal(isWorkspaceCommand({ action: 'reorderSections', ids: 'a,b' }), false)
-  assert.equal(isWorkspaceCommand({ action: 'unknown' }), false)
+test('workspace commands check field types', async () => {
+  assert.ok(await isWorkspaceCommand({ action: 'moveProject', projectId: 'p', groupId: null }))
+  assert.ok(await isWorkspaceCommand({ action: 'layout' }))
+  assert.equal(
+    await isWorkspaceCommand({ action: 'favorite', projectId: 'p', value: 'true' }),
+    false
+  )
+  assert.equal(await isWorkspaceCommand({ action: 'reorderSections', ids: 'a,b' }), false)
+  assert.equal(await isWorkspaceCommand({ action: 'unknown' }), false)
 })

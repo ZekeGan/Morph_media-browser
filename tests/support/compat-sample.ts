@@ -4,7 +4,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Explorer } from '../../src/backend/explorer'
+import { Explorer } from './explorer'
 import { Library } from './library'
 import { WorkspaceStore } from './settings'
 

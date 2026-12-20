@@ -204,9 +204,11 @@ function main() {
     '--others',
     '--exclude-standard',
     'src',
-    'rust/core/src'
+    'rust/core/src',
+    'rust/src',
+    'rust/adapter.js'
   )
-    .filter((file) => /\.(ts|tsx|rs)$/.test(file))
+    .filter((file) => /\.(ts|tsx|js|rs)$/.test(file))
     .map((file) => read(file).replace(/\s+/g, ' '))
     .join('\n')
   const messages = JSON.parse(read('src/ui/i18n/messages.json'))

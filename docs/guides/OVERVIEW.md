@@ -18,7 +18,7 @@ The data flow and the process boundary are drawn in [ARCHITECTURE](../architectu
 
 | Area | Entry points |
 | --- | --- |
-| Main process, IPC, file access | `src/backend/backend.ts`, `src/backend/sidecar/sidecar.ts`, `rust/src/main.rs`, `rust/adapter.js`, `src/backend/library.ts`, `src/backend/explorer.ts` |
+| Main process, IPC, file access | `rust/src/main.rs`, `rust/src/native.rs`, `rust/adapter.js`, `rust/core/src/library/mod.rs`, `rust/core/src/explorer_dispatch.rs`, `rust/core/src/media_server.rs` |
 | Shared contracts and validation | `src/shared/model.ts`, `src/shared/explorer.ts`, `src/shared/workspace.ts` |
 | UI | `src/ui/App.tsx`, `src/ui/browse/BrowseWorkspace.tsx`, `src/ui/editor/Editor.tsx` |
 

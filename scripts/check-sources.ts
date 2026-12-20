@@ -6,7 +6,7 @@
 //   pnpm check:sources hitomi=<url>     another work for a source (for example when the sample was taken down)
 import { type MetadataSourceId, metadataSources } from '../src/shared/sources'
 
-import { metadata, SourceError } from '../src/backend/sources'
+import { metadata, SourceError } from '../tests/support/rust-core'
 
 // One public, long-lived work per source (ExHentai galleries are read through the same public API as E-Hentai).
 // Sources that need the user's own key (R-285–R-290) are listed as skipped: this check runs without keys.

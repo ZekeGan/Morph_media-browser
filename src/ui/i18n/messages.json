@@ -7091,12 +7091,6 @@
     "ja": "日本語ロケールで起動できるのは EXE 操作だけです",
     "es": "Solo las acciones EXE pueden iniciarse con configuración regional japonesa"
   },
-  "無法設定 Locale Emulator": {
-    "zh-CN": "无法设置 Locale Emulator",
-    "en": "Locale Emulator can't be set",
-    "ja": "Locale Emulator を設定できません",
-    "es": "No se puede definir Locale Emulator"
-  },
   "請選擇 Locale Emulator 的 LEProc.exe": {
     "zh-CN": "请选择 Locale Emulator 的 LEProc.exe",
     "en": "Choose Locale Emulator's LEProc.exe",
@@ -7661,12 +7655,6 @@
     "ja": "取得方法",
     "es": "Cómo obtenerla"
   },
-  "無法保存金鑰": {
-    "zh-CN": "无法保存密钥",
-    "en": "The key can't be saved",
-    "ja": "キーを保存できません",
-    "es": "No se puede guardar la clave"
-  },
   "沒有這個網站": {
     "zh-CN": "没有这个网站",
     "en": "Unknown site",
@@ -8069,12 +8057,6 @@
     "ja": "アーカイブのページがありません",
     "es": "La página del archivo no existe"
   },
-  "縮圖已取消": {
-    "zh-CN": "缩略图已取消",
-    "en": "Thumbnail cancelled",
-    "ja": "サムネイルを取り消しました",
-    "es": "Miniatura cancelada"
-  },
   "圖片過大，請直接檢視原圖": {
     "zh-CN": "图片过大，请直接查看原图",
     "en": "The image is too large; view the original",
@@ -8164,12 +8146,6 @@
     "en": "Only video and audio files open with the system's default app",
     "ja": "既定のアプリで開けるのは映像・音声ファイルだけです",
     "es": "Solo los archivos de vídeo y audio se abren con la aplicación predeterminada"
-  },
-  "目前環境無法顯示檔案位置": {
-    "zh-CN": "目前环境无法显示文件位置",
-    "en": "The file's location can't be shown here",
-    "ja": "この環境ではファイルの場所を表示できません",
-    "es": "Aquí no se puede mostrar la ubicación del archivo"
   },
   "網址無法開啟": {
     "zh-CN": "网址无法打开",
@@ -10301,12 +10277,6 @@
     "ja": "Flash プレーヤーが未設定です。アプリ設定で指定してください",
     "es": "No hay reproductor de Flash; elige uno en la configuración de la app"
   },
-  "無法設定 Flash 播放器": {
-    "zh-CN": "无法设置 Flash 播放器",
-    "en": "Couldn't set the Flash player",
-    "ja": "Flash プレーヤーを設定できません",
-    "es": "No se pudo configurar el reproductor de Flash"
-  },
   "請選擇播放 Flash 的程式（.exe）": {
     "zh-CN": "请选择播放 Flash 的程序（.exe）",
     "en": "Choose the program that plays Flash (.exe)",
@@ -11572,12 +11542,6 @@
     "en": "The external player was not found; choose it again in the application settings",
     "ja": "外部プレーヤーが見つかりません。アプリ設定で指定し直してください",
     "es": "No se encuentra el reproductor externo; vuelve a elegirlo en los ajustes de la aplicación"
-  },
-  "無法設定外部影片播放器": {
-    "zh-CN": "无法设置外部视频播放器",
-    "en": "Cannot set the external video player",
-    "ja": "外部ビデオプレーヤーを設定できません",
-    "es": "No se puede ajustar el reproductor de vídeo externo"
   },
   "請選擇播放影片的程式（.exe）": {
     "zh-CN": "请选择播放视频的程序（.exe）",

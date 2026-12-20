@@ -7,7 +7,7 @@ import { performance } from 'node:perf_hooks'
 import type { Snapshot } from '../src/shared/model'
 import { filterRows, sortRows } from '../src/shared/search'
 
-import { type DesktopOperations, Explorer } from '../src/backend/explorer'
+import { type DesktopOperations, Explorer } from './support/explorer'
 import { Library } from './support/library'
 import { testBase } from './support/test-base'
 

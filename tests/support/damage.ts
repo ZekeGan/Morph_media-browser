@@ -47,7 +47,7 @@ export async function readDamaged(
     const answer = read(file).then(
       () => true,
       (error: NodeJS.ErrnoException) => {
-        // The program that reads is gone (src/backend/core.ts).
+        // The program that reads is gone (morph-core.exe, tests/support/core.ts).
         if (error.code === 'EHOST' && error.message === '視窗已關閉') {
           throw new Error(`copy ${n} (seed ${seed}) ended the program: ${file}`)
         }

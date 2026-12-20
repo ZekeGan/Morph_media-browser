@@ -64,7 +64,10 @@ if (missingRefs.length) {
 }
 
 // 2. Translations in src/ui/i18n/messages.json must be referenced by source code.
-const codeFiles = ['src', 'rust/core/src'].flatMap((dir) => walkCode(path.join(root, dir)))
+const codeFiles = [
+  ...['src', 'rust/core/src', 'rust/src'].flatMap((dir) => walkCode(path.join(root, dir))),
+  path.join(root, 'rust/adapter.js'),
+]
 const corpus = codeFiles
   .map((file) => fs.readFileSync(file, 'utf8').replace(/\s+/g, ' '))
   .join('\n')
