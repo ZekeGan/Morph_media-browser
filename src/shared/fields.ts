@@ -24,7 +24,11 @@ export function httpUrl(value: unknown): value is string {
   try {
     const url = new URL(value)
     return (
-      ['http:', 'https:'].includes(url.protocol) && !!url.hostname && !url.username && !url.password
+      ['http:', 'https:'].includes(url.protocol) &&
+      !!url.hostname &&
+      !url.hostname.split('.').includes('xn--') &&
+      !url.username &&
+      !url.password
     )
   } catch {
     return false

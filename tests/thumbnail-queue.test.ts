@@ -1,19 +1,18 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
 import { coreOperation } from './support/core'
+import { testFolder } from './support/workspace'
 
 // R-646 / R-662: Rust keeps the thumbnails under the names the backend gave them before, so those already kept
 // are reused, and trims the ones used longest ago.
 const jpeg = Buffer.from([255, 216, 1, 2, 3, 255, 217])
 
 test('kept thumbnails keep their names, and the oldest are trimmed first', async (t) => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'thumb-cache-'))
-  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
+  const root = await testFolder(t, 'thumb-cache')
   const cache = path.join(root, 'thumbnails')
   await fs.mkdir(cache)
   const file = path.join(root, '寫真 1.png')
