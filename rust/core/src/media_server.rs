@@ -29,6 +29,10 @@ const THUMB_SMALL_BYTES: u64 = 512 * 1024;
 const THUMB_BURST_MS: u128 = 50;
 const THUMB_CACHE_FILES: u64 = 20_000;
 const THUMB_CACHE_BYTES: u64 = 1024 * 1024 * 1024;
+const WARM_FOLDERS: usize = 60;
+const WARM_PER_FOLDER: usize = 48;
+const WARM_MAX_FILES: u64 = 5_000;
+const WARM_CACHE_FULL: u64 = (THUMB_CACHE_FILES * 6) / 10;
 const MAX_HEADER_BYTES: usize = 16 * 1024;
 const HEADER_DEADLINE: Duration = Duration::from_secs(5);
 const IDLE_READ_TIMEOUT: Duration = Duration::from_secs(15);
@@ -39,6 +43,14 @@ const MAX_DECODE_CONNECTIONS: usize = 16;
 pub trait MediaHost: Send + Sync {
     fn video_thumbnail(&self, file: &Path) -> Result<Vec<u8>, Failure>;
     fn decode_image(&self, url: &str, edge: u32) -> Result<Vec<u8>, Failure>;
+    fn decode_image_cancelable(
+        &self,
+        url: &str,
+        edge: u32,
+        _cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> Result<Vec<u8>, Failure> {
+        self.decode_image(url, edge)
+    }
 }
 
 pub type StoreProvider = Arc<dyn Fn() -> Option<(String, PathBuf)> + Send + Sync>;
@@ -208,6 +220,13 @@ impl Drop for TrimGuard {
     }
 }
 
+struct FgGuard<'a>(&'a AtomicUsize);
+impl Drop for FgGuard<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 struct PendingThumb {
     burst: u64,
     small: bool,
@@ -225,6 +244,7 @@ struct ThumbQueue {
     state: Mutex<QueueState>,
     cond: Condvar,
     inflight: Mutex<HashMap<String, Arc<ThumbJobOutcome>>>,
+    foreground_active: AtomicUsize,
     reads: AtomicU64,
     trimming: AtomicBool,
     last_trim: Mutex<Option<Instant>>,
@@ -244,6 +264,7 @@ impl ThumbQueue {
             }),
             cond: Condvar::new(),
             inflight: Mutex::new(HashMap::new()),
+            foreground_active: AtomicUsize::new(0),
             reads: AtomicU64::new(0),
             trimming: AtomicBool::new(false),
             last_trim: Mutex::new(None),
@@ -366,6 +387,9 @@ impl ThumbQueue {
             }
         };
 
+        self.foreground_active.fetch_add(1, Ordering::SeqCst);
+        let _fg = FgGuard(&self.foreground_active);
+
         // Deduplicate concurrent requests for the same thumbnail cache key.
         let (outcome, is_owner) = {
             let mut map = locked(&self.inflight);
@@ -451,6 +475,62 @@ impl ThumbQueue {
         let bytes = outcome.wait(peer)?;
         self.maybe_trim(root);
         Ok(bytes)
+    }
+
+    fn is_foreground_busy(&self) -> bool {
+        self.foreground_active.load(Ordering::SeqCst) > 0
+    }
+
+    /// Generates and caches a single thumbnail during idle background warming without bumping LRU on cache hits.
+    #[allow(clippy::too_many_arguments)]
+    fn warm_one(
+        &self,
+        root: &Path,
+        file: &Path,
+        size: u64,
+        modified: f64,
+        mime: &str,
+        decode_url: &str,
+        host: &Arc<dyn MediaHost>,
+        cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> Result<(), Failure> {
+        if cancelled() {
+            return Ok(());
+        }
+        let peek_args = json!({
+            "file": file.to_string_lossy(),
+            "size": size,
+            "modified": modified,
+            "madeAt": "640",
+            "peek": true,
+        });
+        let name = match thumb_cache::read(root, &peek_args)? {
+            Reply::Json(val) if val["kept"] == true => return Ok(()),
+            Reply::Json(val) => val["name"].as_str().unwrap_or("").to_string(),
+            Reply::Both(_, _) | Reply::Bytes(_) => return Ok(()),
+        };
+        if name.is_empty() || size > 100 * 1024 * 1024 || cancelled() {
+            return Ok(());
+        }
+        // Skip if a foreground request is already generating this exact thumbnail.
+        if locked(&self.inflight).contains_key(&name) {
+            return Ok(());
+        }
+        let bytes = if is_rust_thumb_mime(mime) {
+            thumbnail::thumbnail(file, THUMB_EDGE)
+                .or_else(|_| {
+                    host.decode_image_cancelable(decode_url, THUMB_EDGE, cancelled)
+                        .map_err(|e| e.message)
+                })
+                .map_err(Failure::from)?
+        } else {
+            host.decode_image_cancelable(decode_url, THUMB_EDGE, cancelled)?
+        };
+        if cancelled() {
+            return Ok(());
+        }
+        thumb_cache::write_bytes(root, &name, &bytes)?;
+        Ok(())
     }
 }
 
@@ -560,6 +640,48 @@ fn read_bounded_line(
 
 // --- Media Server ---
 
+struct WarmState {
+    generation: u64,
+    pending: Option<Vec<String>>,
+    stopped: bool,
+    exited: bool,
+}
+
+struct WarmCoord {
+    state: Mutex<WarmState>,
+    cond: Condvar,
+    warmed: Mutex<HashSet<String>>,
+}
+
+impl WarmCoord {
+    fn new() -> Self {
+        Self {
+            state: Mutex::new(WarmState {
+                generation: 0,
+                pending: None,
+                stopped: false,
+                exited: false,
+            }),
+            cond: Condvar::new(),
+            warmed: Mutex::new(HashSet::new()),
+        }
+    }
+
+    fn is_stale(&self, generation: u64) -> bool {
+        let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        st.stopped || st.generation != generation
+    }
+}
+
+struct WarmExitGuard(Arc<ServerShared>);
+impl Drop for WarmExitGuard {
+    fn drop(&mut self) {
+        let mut st = self.0.warm.state.lock().unwrap_or_else(|e| e.into_inner());
+        st.exited = true;
+        self.0.warm.cond.notify_all();
+    }
+}
+
 struct ServerShared {
     media_token: String,
     media_prefix: String,
@@ -570,6 +692,19 @@ struct ServerShared {
     thumbs: Arc<ThumbQueue>,
     audio_lock: Mutex<()>,
     stopped: AtomicBool,
+    warm: WarmCoord,
+}
+
+/// Cloneable handle for triggering or cancelling idle thumbnail warming (R-505, R-663).
+#[derive(Clone)]
+pub struct MediaWarmHandle {
+    shared: Arc<ServerShared>,
+}
+
+impl MediaWarmHandle {
+    pub fn warm_thumbnails(&self, row_ids: Vec<String>) -> Result<(), Failure> {
+        start_warm_thumbnails(&self.shared, row_ids)
+    }
 }
 
 pub struct MediaServer {
@@ -602,6 +737,7 @@ impl MediaServer {
             thumbs: ThumbQueue::new(),
             audio_lock: Mutex::new(()),
             stopped: AtomicBool::new(false),
+            warm: WarmCoord::new(),
         });
 
         spawn_accept_loop(
@@ -618,6 +754,7 @@ impl MediaServer {
             MAX_DECODE_CONNECTIONS,
             Arc::clone(&shared),
         );
+        spawn_warm_worker(Arc::clone(&shared));
 
         Ok(Self { media_port, decode_port, shared })
     }
@@ -634,12 +771,181 @@ impl MediaServer {
         format!("http://127.0.0.1:{}/m/{}/", self.media_port, self.shared.media_token)
     }
 
+    pub fn warm_handle(&self) -> MediaWarmHandle {
+        MediaWarmHandle { shared: Arc::clone(&self.shared) }
+    }
+
     pub fn stop(&self) {
         self.shared.stopped.store(true, Ordering::SeqCst);
+        {
+            let mut st = self.shared.warm.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.stopped = true;
+            st.generation = st.generation.wrapping_add(1);
+            st.pending = None;
+            self.shared.warm.cond.notify_all();
+        }
         self.shared.thumbs.stop();
         // Wake up blocking accept() calls cleanly.
         let _ = TcpStream::connect(("127.0.0.1", self.media_port));
         let _ = TcpStream::connect(("127.0.0.1", self.decode_port));
+        // Wait briefly for the single warm worker to exit so no thumbnail writes happen after lock release.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut st = self.shared.warm.state.lock().unwrap_or_else(|e| e.into_inner());
+        while !st.exited {
+            let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
+                break;
+            };
+            let (next, _) = self
+                .shared
+                .warm
+                .cond
+                .wait_timeout(st, rem)
+                .unwrap_or_else(|e| e.into_inner());
+            st = next;
+        }
+    }
+}
+
+fn spawn_warm_worker(shared: Arc<ServerShared>) {
+    let worker_shared = Arc::clone(&shared);
+    let spawned = std::thread::Builder::new().name("morph-warm".into()).spawn(move || {
+        let _exit = WarmExitGuard(Arc::clone(&worker_shared));
+        loop {
+            let (generation, row_ids) = {
+                let mut st = worker_shared.warm.state.lock().unwrap_or_else(|e| e.into_inner());
+                while st.pending.is_none() && !st.stopped {
+                    st = worker_shared.warm.cond.wait(st).unwrap_or_else(|e| e.into_inner());
+                }
+                if st.stopped {
+                    return;
+                }
+                let ids = st.pending.take().unwrap_or_default();
+                (st.generation, ids)
+            };
+            let _ = catch_unwind(AssertUnwindSafe(|| {
+                run_warm_thumbnails(&worker_shared, row_ids, generation);
+            }));
+        }
+    });
+    if spawned.is_err() {
+        let mut st = shared.warm.state.lock().unwrap_or_else(|e| e.into_inner());
+        st.exited = true;
+    }
+}
+
+fn start_warm_thumbnails(shared: &Arc<ServerShared>, row_ids: Vec<String>) -> Result<(), Failure> {
+    if row_ids.len() > 100 {
+        return Err("縮圖預備範圍不合法".into());
+    }
+    let mut st = shared.warm.state.lock().unwrap_or_else(|e| e.into_inner());
+    st.generation = st.generation.wrapping_add(1);
+    if st.stopped || row_ids.is_empty() {
+        st.pending = None;
+    } else {
+        st.pending = Some(row_ids);
+    }
+    shared.warm.cond.notify_all();
+    Ok(())
+}
+
+fn run_warm_thumbnails(shared: &Arc<ServerShared>, row_ids: Vec<String>, generation: u64) {
+    let is_aborted = || shared.stopped.load(Ordering::SeqCst) || shared.warm.is_stale(generation);
+    if is_aborted() {
+        return;
+    }
+    let Some((store, user_data)) = (shared.store_provider)() else {
+        return;
+    };
+    let kept = thumb_cache::count(&user_data)
+        .ok()
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    if kept >= WARM_CACHE_FULL {
+        return;
+    }
+    let Ok(lib) = library::get(&store) else {
+        return;
+    };
+    for row_id in row_ids.into_iter().take(WARM_FOLDERS) {
+        if is_aborted() {
+            return;
+        }
+        if locked(&shared.warm.warmed).contains(&row_id) {
+            continue;
+        }
+        let Ok(row) = lib.readable_row(&row_id) else {
+            continue;
+        };
+        let total = row
+            .contents
+            .as_ref()
+            .and_then(|c| c["total"].as_u64())
+            .unwrap_or(0);
+        if total > WARM_MAX_FILES {
+            continue;
+        }
+        let Ok(names_val) = content::files(&row.path) else {
+            continue;
+        };
+        let images: Vec<(String, &'static str)> = names_val
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .filter_map(|name| image_mime(name).map(|mime| (name.to_string(), mime)))
+            .take(WARM_PER_FOLDER)
+            .collect();
+
+        for (name, mime) in images {
+            while !is_aborted() && shared.thumbs.is_foreground_busy() {
+                let st = shared.warm.state.lock().unwrap_or_else(|e| e.into_inner());
+                if st.stopped || st.generation != generation {
+                    return;
+                }
+                let _ = shared.warm.cond.wait_timeout(st, Duration::from_millis(250));
+            }
+            if is_aborted() {
+                return;
+            }
+            let Ok(id_val) = library::serve_file(&json!({
+                "store": store,
+                "rowId": row_id,
+                "name": name,
+                "mime": mime,
+            })) else {
+                continue;
+            };
+            let id = id_val.as_str().unwrap_or("");
+            let Ok(entry) = library::served_file(&json!({
+                "store": store,
+                "rowId": row_id,
+                "fileId": id,
+            })) else {
+                continue;
+            };
+            let file = PathBuf::from(entry["file"].as_str().unwrap_or(""));
+            let size = entry["stat"]["size"].as_u64().unwrap_or(0);
+            let mtime_ms = entry["stat"]["mtimeMs"].as_f64().unwrap_or(0.0);
+            let decode_url = format!("{}file/{row_id}/{id}", shared.media_base);
+            let _ = shared.thumbs.warm_one(
+                &user_data,
+                &file,
+                size,
+                mtime_ms,
+                mime,
+                &decode_url,
+                &shared.host,
+                &is_aborted,
+            );
+        }
+        if is_aborted() {
+            return;
+        }
+        let mut warmed = locked(&shared.warm.warmed);
+        if warmed.len() >= 5_000 {
+            warmed.clear();
+        }
+        warmed.insert(row_id);
     }
 }
 

@@ -118,6 +118,7 @@ fn load(root: &Path) -> Result<Map<String, Value>, Failure> {
 }
 
 fn save(root: &Path, sites: Map<String, Value>) -> Result<(), Failure> {
+    let _step = crate::library::write_step()?;
     std::fs::create_dir_all(exact(root))?;
     safe_path(root, Path::new(FILE))?;
     files::save(&root.join(FILE), &json!({ "schemaVersion": 1, "sites": sites }), None)

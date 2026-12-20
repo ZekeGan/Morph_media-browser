@@ -13,6 +13,9 @@
 
 ## 待查收
 
+- **R-663** 換成 Rust ⑨-4：對話框、開檔、啟動程式、備份與閒置時預產縮圖的計時 ｜中｜安全邊界｜無｜領域：core｜依賴：R-660｜取代：R-647 的一部分
+  驗收：啟動流程與獨佔 lockfile、workspace:read/update、window:close 對話框協調與閒置預產縮圖全部移至 Rust，執行期不再啟動 Node 側車；獨立安全審查全部修正；Rust 測試 50+13 全過；18/18 UI 測試全過（含 window-start-ui 驗證無 node.exe、backup-ui、pending-ui）
+
 - **R-662** 換成 Rust ⑨-3：媒體串流與資產網址由 Rust 提供，不經側車的 HTTP 伺服器 ｜中｜安全邊界｜無｜領域：core、media｜依賴：R-660｜取代：R-647 的一部分
   驗收：媒體伺服器與縮圖佇列（雙埠 media_port/decode_port、7 條路由、Range/206/416/HEAD、頁面解碼回退）已移至 Rust media_server.rs；獨立安全審查全部修正；Rust 測試 50+12 全過；24/24 UI 測試全過
 
@@ -40,9 +43,6 @@
 
 - **R-664** 換成 Rust ⑨-5：移除側車與安裝檔裡的 Node ｜中｜一般｜無｜領域：core｜依賴：R-661、R-662、R-663｜取代：R-647
   從 R-647 拆出（最後一項，依賴 R-660～R-663）。刪掉 src/backend 的側車程式與打包步驟；量記憶體（目標約少 77 MB）與安裝後大小（約少 86 MB）；全部 UI 測試與三主題檢查後問要不要發布。
-
-- **R-663** 換成 Rust ⑨-4：對話框、開檔、啟動程式、備份與閒置時預產縮圖的計時 ｜中｜安全邊界｜無｜領域：core｜依賴：R-660｜取代：R-647 的一部分
-  從 R-647 拆出（第 4／5 項，可與 ⑨-3 對調）。backend.ts、backup.ts、thumbnail-warm.ts、workspace.ts 等剩下由 Node 做的事。
 
 ## 已登記（未核定）
 

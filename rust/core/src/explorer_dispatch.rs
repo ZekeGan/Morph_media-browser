@@ -55,6 +55,9 @@ pub trait ExplorerHost: Send + Sync {
     ) -> Result<(), Failure>;
     fn protocol_ready(&self, scheme: &str) -> bool;
     fn on_subtitle_progress(&self, progress: Value);
+    fn warm_thumbnails(&self, _row_ids: Vec<String>) -> Result<(), Failure> {
+        Ok(())
+    }
 }
 
 struct CachedArchive {
@@ -646,7 +649,17 @@ impl ExplorerDispatcher {
                 lib.run_op("visit", &json!({ "rowId": str_arg(req, "rowId") }), &noop)?;
                 Ok(self.after(lib.snapshot()))
             }
-            "warmThumbnails" => Ok(json!({})),
+            "warmThumbnails" => {
+                let Some(arr) = req.get("rowIds").and_then(Value::as_array) else {
+                    return Err("縮圖預備範圍不合法".into());
+                };
+                if arr.len() > 100 || arr.iter().any(|v| !v.is_string()) {
+                    return Err("縮圖預備範圍不合法".into());
+                }
+                let ids: Vec<String> = arr.iter().filter_map(|v| v.as_str().map(String::from)).collect();
+                host.warm_thumbnails(ids)?;
+                Ok(Value::Null)
+            }
             "archive" => {
                 let row_id = str_arg(req, "rowId");
                 let file_id = str_arg(req, "fileId");

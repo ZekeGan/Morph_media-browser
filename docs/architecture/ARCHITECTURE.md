@@ -1,6 +1,6 @@
 # 現況架構與定位
 
-> 最後確認：2026-12-20（R-662）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
+> 最後確認：2026-12-20（R-663）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
 
 依目前程式整理；版本與依賴查 package.json。此頁只持有模組責任，功能規格由 [任務索引](../README.md) 導向。舊 Next.js／View／Cell／DataType／JsonStorage 原型不是目標資料模型。
 
@@ -65,15 +65,12 @@ Renderer 負責畫面、草稿與互動；`rust/adapter.js` 只暴露受控 API�
 flowchart LR
   R["renderer · src/ui/<br/>(WebView2)"]
   A["adapter.js<br/>window.media · explorer · desktop"]
-  S["Node sidecar · src/backend/sidecar<br/>startBackend"]
-  H["Rust shell · rust<br/>window · dialogs"]
-  C["rust/core<br/>picture thumbnails · thumbnail cache · file ranges · audio tags & covers<br/>ZIP · MKV subtitles · novels · folder contents<br/>collection records · scan · clean-up · export<br/>game detection · hidden attribute<br/>search index · album facts (SQLite)<br/>website sources (HTTPS)<br/>settings · website keys (DPAPI) · backup folders"]
+  H["Rust shell · rust<br/>window · dialogs · startup · lockfile"]
+  C["rust/core<br/>HTTP media server · thumbnail queue & warm · file ranges · audio tags & covers<br/>ZIP · MKV subtitles · novels · folder contents<br/>collection records · scan · clean-up · export · backup<br/>game detection · hidden attribute<br/>search index · album facts (SQLite)<br/>website sources (HTTPS)<br/>settings · website keys (DPAPI)"]
   X["second morph.exe<br/>libarchive: RAR · 7z"]
   R <--> A
-  A <-->|"HTTP 127.0.0.1<br/>IPC token + Origin (workspace / warmThumbnails)"| S
   A -->|"HTTP 127.0.0.1<br/>media & decode ports + media token (R-662)"| H
-  A <-->|"own window, sidecar ports, library & explorer requests, page decode (R-660..R-662)"| H
-  S <-->|"stdin / stdout"| H
+  A <-->|"Tauri IPC: startup, workspace, window:close, library & explorer, page decode (R-660..R-663)"| H
   H --> C
   C --> Rec[("Portable records<br/>source of truth")]
   C <-->|"pipes"| X
@@ -89,11 +86,11 @@ flowchart LR
 
 | 範圍 | 主要檔案／符號 | 責任 |
 | --- | --- | --- |
-| 啟動／IPC／協定／系統操作 | [backend](../../src/backend/backend.ts)、[sidecar](../../src/backend/sidecar/sidecar.ts)、[app_data](../../rust/core/src/app_data.rs)；外殼與 `adapter.js` 在 [rust/](../../rust/README.md) | 視窗、userData 啟動遷移、來源驗證、原生對話框、受控媒體串流 |
+| 啟動／IPC／協定／系統操作 | [main](../../rust/src/main.rs)、[native](../../rust/src/native.rs)、[adapter](../../rust/adapter.js)、[app_data](../../rust/core/src/app_data.rs)（R-663：啟動、`lockfile` 互斥、本機設定、關閉協調與閒置預產縮圖全部改由 Rust 外殼直接執行，執行期不再啟動 Node 側車；`src/backend/` 舊檔與打包步驟將於 R-664 移除） | 視窗、userData 啟動遷移與互斥鎖、來源驗證、原生對話框、受控媒體串流 |
 | IPC 請求檢查與 library 分派 | [ipc_shape](../../rust/core/src/ipc_shape.rs)、[library_dispatch](../../rust/core/src/library_dispatch.rs)（R-660；其餘通道仍經 [ipc-requests](../../src/backend/ipc-requests.ts)） | 每個 IPC 入口先驗證呼叫來源（主視窗與受信任來源），再檢查請求形狀（動作在允許清單、各欄位型別）；巢狀內容由寫入端驗證。`library:request` 的 34 種請求由 Rust 外殼直接轉成 `library`、`backup` 與原生對話框呼叫，資料夾選擇以短期代號交給 renderer；`tests/support/` 的測試輔助程式亦直接呼叫 `morph-core` |
 | 專案與可攜記錄 | [library](../../rust/core/src/library/mod.rs)（側車入口 [library](../../src/backend/library.ts)） | 已連結的專案、記錄與狀態；一次只做一個修改，讀取與取消不必等它。同層模組：[狀態](../../rust/core/src/library/state.rs)、[掃描](../../rust/core/src/library/scan.rs)、[專案設定](../../rust/core/src/library/project.rs)、[單一資料夾](../../rust/core/src/library/row.rs)、[畫面的記錄修改](../../rust/core/src/library/edits.rs)、[遊戲按鈕與外部程式](../../rust/core/src/library/targets.rs)、[外來資料](../../rust/core/src/library/imports.rs)、[可開啟的檔案](../../rust/core/src/library/served.rs)（以上 R-646）、[清理與復原](../../rust/core/src/library/cleanup.rs)、[移除](../../rust/core/src/library/removal.rs)、[欄位維護](../../rust/core/src/library/fields.rs)、[匯出匯入](../../rust/core/src/library/export.rs)；移除與欄位維護共用 [maintenance](../../rust/core/src/library/maintenance.rs) 的副本、回滾與中斷復原 |
 | 讀寫單一記錄／路徑 | [record_files](../../rust/core/src/library/record_files.rs)、[folder](../../rust/core/src/folder.rs)（側車入口 [files](../../src/backend/files.ts)） | 資料目錄的位置與改名、讀取即升級、檢查版本後原子替換並留 `.bak`、路徑範圍與連結檢查、隱藏目錄 |
-| 媒體／縮圖／字幕／遊戲動作 | [explorer_dispatch](../../rust/core/src/explorer_dispatch.rs)、[media_server](../../rust/core/src/media_server.rs)、[embedded_subtitles](../../rust/core/src/embedded_subtitles.rs)、[subtitles_text](../../rust/core/src/subtitles_text.rs)（R-661、R-662：全部 57 種 `explorer:request`、`explorer:subtitleDrop` 與 7 條本機媒體 HTTP 路由皆由 Rust 外殼直接提供；閒置預產縮圖仍暫留於側車 [thumbnail-warm](../../src/backend/thumbnail-warm.ts)，將於 R-663 遷出） | 內容列表、檔案總覽、搜尋索引同步與查詢、專輯標籤與統計、小說／漫畫壓縮檔讀取、Range 媒體串流／縮圖佇列／雙埠解碼、外掛與內嵌字幕快取與讀取、遊戲動作啟動、網站金鑰與外部資料預覽套用 |
+| 媒體／縮圖／字幕／遊戲動作 | [explorer_dispatch](../../rust/core/src/explorer_dispatch.rs)、[media_server](../../rust/core/src/media_server.rs)、[embedded_subtitles](../../rust/core/src/embedded_subtitles.rs)、[subtitles_text](../../rust/core/src/subtitles_text.rs)（R-661～R-663：全部 57 種 `explorer:request`、`explorer:subtitleDrop`、7 條本機媒體 HTTP 路由與閒置預產縮圖皆由 Rust 外殼直接提供） | 內容列表、檔案總覽、搜尋索引同步與查詢、專輯標籤與統計、小說／漫畫壓縮檔讀取、Range 媒體串流／縮圖佇列／閒置預產／雙埠解碼、外掛與內嵌字幕快取與讀取、遊戲動作啟動、網站金鑰與外部資料預覽套用 |
 | 遊戲辨識 | [game](../../rust/core/src/game.rs)、[scan](../../rust/core/src/scan.rs)（側車入口 [game-detection](../../src/backend/game-detection.ts)） | 有限探測、證據與 ROOT 邊界 |
 | 遊戲附加功能 | [game_extras](../../rust/core/src/game_extras.rs)、[renpy](../../rust/core/src/renpy.rs)、[targets](../../rust/core/src/library/targets.rs)（R-646） | Steam App ID、商店網址、依引擎推算存檔資料夾、附帶程式與說明書建議（R-305～R-310），全部唯讀；由 `Explorer` 的 gameExtras／gameAvailability（R-409，卡片上多個遊戲的附加按鈕可用性，一次最多 60 筆、不偵測引擎）／runExtra 等請求呼叫。直接啟動的 EXE 結束時，main 把遊玩時間寫進 `WorkspaceStore`（本機設定，不進可攜記錄） |
 | 搜尋索引 | [search](../../rust/core/src/search.rs)、[query](../../rust/core/src/query.rs)（側車入口 [search-index](../../src/backend/search-index.ts) `SearchIndex`） | SQLite、Unicode 子字串 grams、查詢語法、分頁；可重建，非資料來源。每個資料夾有哪些可搜尋的值由 [library/index](../../rust/core/src/library/index.rs) 從收藏的狀態決定，只寫有變的資料夾 |

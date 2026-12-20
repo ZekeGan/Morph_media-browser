@@ -282,6 +282,7 @@ impl Settings {
     }
 
     fn commit(&mut self, mut next: Object) -> Result<(), Failure> {
+        let _step = crate::library::write_step()?;
         let revision = self.prefs["revision"].as_f64().unwrap_or(0.0);
         next.insert("revision".into(), json!(revision + 1.0));
         let next = valid::settings(next.into(), self.format)?;
@@ -294,6 +295,7 @@ impl Settings {
 
     // A restore point before an import or a restore.
     fn backup(&self) -> Result<String, Failure> {
+        let _step = crate::library::write_step()?;
         let id = id();
         let below = Path::new(BACKUPS).join(format!("{id}.json"));
         safe_path(&self.root, Path::new(BACKUPS))?;
@@ -617,6 +619,20 @@ pub fn locale(store_id: &str) -> String {
         .and_then(|s| locked(&s).prefs.get("locale").and_then(Value::as_str).map(String::from))
         .filter(|l| !l.is_empty())
         .unwrap_or_else(|| "zh-TW".into())
+}
+
+/// Reads current workspace settings synchronized with the given linked project ids.
+pub fn read(store_id: &str, ids: &[&str]) -> Result<Value, Failure> {
+    let store = store_by_id(store_id)?;
+    let mut settings = locked(&store);
+    settings.read(ids)
+}
+
+/// Applies a validated workspace command to an open settings store.
+pub fn update(store_id: &str, command: &Value, ids: &[&str]) -> Result<Value, Failure> {
+    let store = store_by_id(store_id)?;
+    let mut settings = locked(&store);
+    settings.update(command, ids)
 }
 
 /// Applies a previewed settings package in replace mode (used by backup restore).

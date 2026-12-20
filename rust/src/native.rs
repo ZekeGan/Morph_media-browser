@@ -1,18 +1,17 @@
-// R-628: what only the window host can do, asked for by the Node sidecar. The sidecar writes one line
-// `MORPH_HOST {"id","op","args"}` to its stdout; the answer goes back as one JSON line on its stdin. The page
-// never reaches these operations: dialogs, the shell and the clipboard stay out of its permissions.
+// R-628 / R-660..R-663: native host operations (dialogs, clipboard, opener, video thumbnails, page decode)
+// and shared in-process AppBackend state for the Tauri shell.
 use std::collections::HashMap;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{ChildStdin, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use morph_core::app_data::LockFile;
 use morph_core::explorer_dispatch::{ExplorerDispatcher, ExplorerHost};
-use morph_core::host::{answer, request, Answer, Failure, Reply};
+use morph_core::host::Failure;
 use morph_core::library_dispatch::{ActivityTracker, LibraryDispatcher, LibraryHost};
-use morph_core::media_server::MediaHost;
+use morph_core::media_server::{MediaHost, MediaWarmHandle};
 use morph_core::native_text::text as native_text;
 use morph_core::sources::net;
 use morph_core::thumbnail;
@@ -22,11 +21,10 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
-pub type Replies = Arc<Mutex<Option<ChildStdin>>>;
-
-/// R-660 / R-661: shared backend state in the Tauri shell, initialized as soon as the collection & settings open.
+/// R-660..R-663: shared backend state in the Tauri shell, initialized directly by Rust at startup.
 #[derive(Default)]
 pub struct AppBackend {
+    lock: Mutex<Option<LockFile>>,
     user_data: Mutex<Option<PathBuf>>,
     library_store: Mutex<Option<String>>,
     settings_store: Mutex<Option<String>>,
@@ -39,67 +37,128 @@ pub struct AppBackend {
 }
 
 impl AppBackend {
+    pub fn set_lock(&self, lock: LockFile) {
+        *self.lock.lock().unwrap_or_else(|e| e.into_inner()) = Some(lock);
+    }
+
+    pub fn release_lock(&self) {
+        self.lock.lock().unwrap_or_else(|e| e.into_inner()).take();
+    }
+
     pub fn set_library_store(&self, store: String, user_data: Option<PathBuf>) {
-        *self.library_store.lock().unwrap() = Some(store);
+        *self.library_store.lock().unwrap_or_else(|e| e.into_inner()) = Some(store);
         if let Some(dir) = user_data {
-            *self.user_data.lock().unwrap() = Some(dir);
+            *self.user_data.lock().unwrap_or_else(|e| e.into_inner()) = Some(dir);
         }
     }
 
     pub fn set_settings_store(&self, store: String) {
-        *self.settings_store.lock().unwrap() = Some(store);
+        *self.settings_store.lock().unwrap_or_else(|e| e.into_inner()) = Some(store);
     }
 
     pub fn set_media_base(&self, base: String) {
-        *self.media_base.lock().unwrap() = base;
+        *self.media_base.lock().unwrap_or_else(|e| e.into_inner()) = base;
     }
 
     pub fn media_base(&self) -> String {
-        self.media_base.lock().unwrap().clone()
+        self.media_base.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub fn locale(&self) -> String {
+        self.settings_store
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_deref()
+            .map(morph_core::settings::locale)
+            .unwrap_or_else(|| "zh-TW".to_string())
     }
 
     pub fn store_pair(&self) -> Option<(String, PathBuf)> {
-        let store = self.library_store.lock().unwrap().clone()?;
-        let dir = self.user_data.lock().unwrap().clone()?;
+        let store = self.library_store.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+        let dir = self.user_data.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
         Some((store, dir))
     }
 
     pub fn set_startup_error(&self, error: String) {
-        *self.startup_error.lock().unwrap() = if error.is_empty() { None } else { Some(error.clone()) };
-        if let Some(dispatcher) = self.dispatcher.lock().unwrap().as_ref() {
+        *self.startup_error.lock().unwrap_or_else(|e| e.into_inner()) =
+            if error.is_empty() { None } else { Some(error.clone()) };
+        if let Some(dispatcher) = self.dispatcher.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
             dispatcher.set_startup_error(error);
         }
     }
 
     pub fn set_recovered(&self, messages: Vec<String>) {
-        *self.recovered.lock().unwrap() = messages.clone();
-        if let Some(dispatcher) = self.dispatcher.lock().unwrap().as_ref() {
+        *self.recovered.lock().unwrap_or_else(|e| e.into_inner()) = messages.clone();
+        if let Some(dispatcher) = self.dispatcher.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
             dispatcher.set_recovered(messages);
         }
     }
 
+    pub fn workspace_read(&self, on_idle: &dyn Fn()) -> Result<Value, String> {
+        let _guard = self.activity.enter(false, on_idle);
+        let lib_store = self
+            .library_store
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .ok_or_else(|| "後端尚未就緒".to_string())?;
+        let settings_store = self
+            .settings_store
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .ok_or_else(|| "後端尚未就緒".to_string())?;
+        let lib = morph_core::library::get(&lib_store).map_err(|e| e.message)?;
+        let ids_owned = lib.project_ids();
+        let ids: Vec<&str> = ids_owned.iter().map(String::as_str).collect();
+        morph_core::settings::read(&settings_store, &ids).map_err(|e| e.message)
+    }
+
+    pub fn workspace_update(&self, command: &Value, on_idle: &dyn Fn()) -> Result<Value, String> {
+        if !morph_core::ipc_shape::is_workspace_command(command) {
+            return Err("無效的操作".into());
+        }
+        let _guard = self.activity.enter(false, on_idle);
+        let lib_store = self
+            .library_store
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .ok_or_else(|| "後端尚未就緒".to_string())?;
+        let settings_store = self
+            .settings_store
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .ok_or_else(|| "後端尚未就緒".to_string())?;
+        let lib = morph_core::library::get(&lib_store).map_err(|e| e.message)?;
+        let ids_owned = lib.project_ids();
+        let ids: Vec<&str> = ids_owned.iter().map(String::as_str).collect();
+        morph_core::settings::update(&settings_store, command, &ids).map_err(|e| e.message)
+    }
+
     pub fn dispatcher(&self) -> Result<Arc<LibraryDispatcher>, String> {
-        let mut slot = self.dispatcher.lock().unwrap();
+        let mut slot = self.dispatcher.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(existing) = slot.as_ref() {
             return Ok(existing.clone());
         }
         let lib = self
             .library_store
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .clone()
             .ok_or_else(|| "後端尚未就緒".to_string())?;
         let settings = self
             .settings_store
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .clone()
             .ok_or_else(|| "後端尚未就緒".to_string())?;
         let dispatcher = Arc::new(LibraryDispatcher::with_activity(lib, settings, self.activity.clone()));
-        if let Some(err) = self.startup_error.lock().unwrap().clone() {
+        if let Some(err) = self.startup_error.lock().unwrap_or_else(|e| e.into_inner()).clone() {
             dispatcher.set_startup_error(err);
         }
-        let rec = std::mem::take(&mut *self.recovered.lock().unwrap());
+        let rec = std::mem::take(&mut *self.recovered.lock().unwrap_or_else(|e| e.into_inner()));
         if !rec.is_empty() {
             dispatcher.set_recovered(rec);
         }
@@ -111,24 +170,24 @@ impl AppBackend {
         let settings = self
             .settings_store
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .clone()
             .ok_or_else(|| "後端尚未就緒".to_string())?;
         let media_base = self.media_base();
-        let mut slot = self.explorer.lock().unwrap();
+        let mut slot = self.explorer.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(existing) = slot.as_ref() {
             return Ok((existing.clone(), settings, media_base));
         }
         let lib = self
             .library_store
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .clone()
             .ok_or_else(|| "後端尚未就緒".to_string())?;
         let user_data = self
             .user_data
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .clone()
             .ok_or_else(|| "後端尚未就緒".to_string())?;
         let explorer = ExplorerDispatcher::new(lib, settings.clone(), user_data, self.activity.clone());
@@ -137,12 +196,17 @@ impl AppBackend {
     }
 
     pub fn close_request(&self) -> &'static str {
-        let lib = self.library_store.lock().unwrap().clone().unwrap_or_default();
+        let lib = self
+            .library_store
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .unwrap_or_default();
         self.activity.close_request(&lib)
     }
 
     pub fn close(&self) {
-        if let Some(explorer) = self.explorer.lock().unwrap().as_ref() {
+        if let Some(explorer) = self.explorer.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
             explorer.close();
         }
     }
@@ -250,6 +314,7 @@ pub struct TauriExplorerHost {
     pub app: AppHandle,
     pub settings_store: String,
     pub media_base: String,
+    pub warm: MediaWarmHandle,
 }
 
 impl ExplorerHost for TauriExplorerHost {
@@ -346,6 +411,10 @@ impl ExplorerHost for TauriExplorerHost {
     fn on_subtitle_progress(&self, progress: Value) {
         let _ = self.app.emit_to("main", "explorer:subtitleProgress", progress);
     }
+
+    fn warm_thumbnails(&self, row_ids: Vec<String>) -> Result<(), Failure> {
+        self.warm.warm_thumbnails(row_ids)
+    }
 }
 
 /// R-662: page-side image decoding fallback (AVIF/BMP/ICO) over Tauri events instead of sidecar SSE.
@@ -385,6 +454,18 @@ impl MediaHost for TauriMediaHost {
     }
 
     fn decode_image(&self, url: &str, edge: u32) -> Result<Vec<u8>, Failure> {
+        self.decode_image_cancelable(url, edge, &|| false)
+    }
+
+    fn decode_image_cancelable(
+        &self,
+        url: &str,
+        edge: u32,
+        cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> Result<Vec<u8>, Failure> {
+        if cancelled() {
+            return Err("縮圖解碼失敗".into());
+        }
         let id = uuid::Uuid::new_v4().to_string();
         let (tx, rx) = mpsc::channel();
         {
@@ -402,11 +483,23 @@ impl MediaHost for TauriMediaHost {
             PAGE_DECODE.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
             return Err("圖片解碼器尚未就緒".into());
         }
-        match rx.recv_timeout(Duration::from_secs(30)) {
-            Ok(result) => result,
-            Err(_) => {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            if cancelled() {
                 PAGE_DECODE.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
-                Err("縮圖解碼失敗".into())
+                return Err("縮圖解碼失敗".into());
+            }
+            let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
+                PAGE_DECODE.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+                return Err("縮圖解碼失敗".into());
+            };
+            match rx.recv_timeout(rem.min(Duration::from_millis(200))) {
+                Ok(result) => return result,
+                Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    PAGE_DECODE.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+                    return Err("縮圖解碼失敗".into());
+                }
             }
         }
     }
@@ -538,82 +631,6 @@ impl LibraryHost for TauriLibraryHost {
     }
 }
 
-fn observe_backend(app: &AppHandle, op: &str, sub_do: &str, req_path: Option<&PathBuf>, message: &Value) {
-    if message["ok"] != true {
-        return;
-    }
-    let backend = app.state::<AppBackend>();
-    match op {
-        "libraryOpen" => {
-            if let Some(store) = message["value"].as_str() {
-                backend.set_library_store(store.to_string(), req_path.cloned());
-            }
-        }
-        "settingsOpen" => {
-            if let Some(store) = message["value"]["store"].as_str() {
-                backend.set_settings_store(store.to_string());
-            }
-        }
-        "library" if sub_do == "start" => {
-            if let Some(err) = message["value"]["failed"]["error"].as_str() {
-                backend.set_startup_error(format!("Error: {err}"));
-            } else if let Some(list) = message["value"]["value"].as_array() {
-                let msgs: Vec<String> = list.iter().filter_map(|v| v.as_str().map(String::from)).collect();
-                if !msgs.is_empty() {
-                    backend.set_recovered(msgs);
-                }
-            }
-        }
-        _ => {}
-    }
-}
-
-/// One JSON message to the sidecar's stdin.
-pub fn send(replies: &Replies, message: &Value) {
-    send_with(replies, message, &[]);
-}
-
-// The raw bytes a message names follow it.
-fn send_with(replies: &Replies, message: &Value, bytes: &[u8]) {
-    // Whole before the pipe is taken: written straight into it, a long message goes out in tiny pieces.
-    let line = format!("{message}\n");
-    if let Some(stdin) = replies.lock().unwrap().as_mut() {
-        let _ = stdin.write_all(line.as_bytes()).and_then(|()| stdin.write_all(bytes)).and_then(|()| stdin.flush());
-    }
-}
-
-pub fn handle_line(app: &AppHandle, replies: &Replies, line: &str) {
-    let Some(request) = request(line) else { return };
-    let app = app.clone();
-    let replies = replies.clone();
-    let (id, unanswered) = (request["id"].clone(), replies.clone());
-    let op_name = request["op"].as_str().unwrap_or("").to_string();
-    let do_name = request["args"]["do"].as_str().unwrap_or("").to_string();
-    let req_path = request["args"]["path"].as_str().map(PathBuf::from);
-    // Dialogs block until answered; every operation gets its own thread so the others keep going.
-    let started = std::thread::Builder::new().spawn(move || {
-        let own = |op: &str, args: &Value| match op {
-            "videoThumbnail" => video_thumbnail(args),
-            "libraryCloseCheck" => Ok(Reply::Json(json!(app.state::<AppBackend>().close_request()))),
-            // Only a window that a UI test opened lets the test answer for the websites.
-            "netFake" if crate::test_data().is_some() => {
-                let replies = replies.clone();
-                net::ask_instead(args, Box::new(move |question| send(&replies, question)));
-                Ok(Reply::Json(Value::Null))
-            }
-            "netReply" if crate::test_data().is_some() => net::reply(args),
-            _ => run(&app, op, args).map(Reply::Json).map_err(Into::into),
-        };
-        answer(&request, own, &|message, bytes| {
-            observe_backend(&app, &op_name, &do_name, req_path.as_ref(), message);
-            send_with(&replies, message, bytes);
-        });
-    });
-    if let Err(error) = started {
-        send(&unanswered, &json!({ "id": id, "ok": false, "error": error.to_string(), "system": true }));
-    }
-}
-
 fn text(args: &Value, key: &str) -> String {
     args[key].as_str().unwrap_or("").to_string()
 }
@@ -679,11 +696,6 @@ fn message(app: &AppHandle, args: &Value, buttons: MessageDialogButtons) -> bool
         dialog = dialog.parent(&window);
     }
     dialog.blocking_show()
-}
-
-fn video_thumbnail(args: &Value) -> Answer {
-    let (width, height, bgra) = windows_native::shell_thumbnail(&path_arg(args, "path")?, 480)?;
-    Ok(Reply::Bytes(thumbnail::jpeg_from_bgra(&bgra, width as u32, height as u32)?))
 }
 
 pub fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {

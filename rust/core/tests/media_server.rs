@@ -253,8 +253,50 @@ fn http_security_range_and_media_routes() {
     );
     assert_eq!(st, 403);
 
+    // 12b. Idle thumbnail warming caches thumbnails in the background and handles empty cancel list
+    let warm = server.warm_handle();
+    warm.warm_thumbnails(vec![row_id.clone()]).unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        let count = morph_core::thumb_cache::count(&user_data)
+            .ok()
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0);
+        if count >= 2 {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline, "warm_thumbnails did not cache page2.png (count={count})");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    warm.warm_thumbnails(Vec::new()).unwrap();
+
     // 13. Clean shutdown without deadlock
     server.stop();
     let _ = library::request(&json!({ "store": store, "do": "close" }), &|_| {});
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn exclusive_lockfile_blocks_second_copy_until_released() {
+    use std::sync::atomic::AtomicBool;
+    let dir = std::env::temp_dir().join(format!("morph-lock-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let cancel = AtomicBool::new(false);
+
+    let first = morph_core::app_data::lock_user_data(&dir, &cancel).expect("first lock succeeds");
+    // Cancel immediately on retry so we don't wait 3 seconds in unit test.
+    let cancel_fast = AtomicBool::new(false);
+    let cancel_clone = std::sync::Arc::new(AtomicBool::new(false));
+    let c2 = cancel_clone.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        c2.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    let second = morph_core::app_data::lock_user_data(&dir, &cancel_clone);
+    assert!(second.is_err(), "second lock must fail while first is held");
+
+    drop(first);
+    let third = morph_core::app_data::lock_user_data(&dir, &cancel_fast).expect("third lock succeeds after drop");
+    drop(third);
     let _ = std::fs::remove_dir_all(&dir);
 }

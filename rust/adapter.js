@@ -1,12 +1,11 @@
-// R-628: runs in the page before the app (Tauri initialization script) and provides
-// window.media, window.desktop, window.explorer - by talking to the Node sidecar (src/backend/sidecar) over
-// HTTP. The host sets window.__MORPH_SIDECAR__ = { token, mediaToken } just above this script; the window opens while
-// the sidecar still starts (R-633), so its ports come later and every call waits for them.
+// R-628 / R-660..R-663: runs in the page before the app (Tauri initialization script) and provides
+// window.media, window.desktop, window.explorer directly over Tauri commands and the Rust HTTP media server.
+// The host sets window.__MORPH_SIDECAR__ = { mediaToken, mediaPort, decodePort, test } just above this script;
+// the window opens while startup scans run (R-633), so backend_ready resolves once the stores are open.
 ;(() => {
   if (window.top !== window) return
-  const { token, mediaToken, mediaPort, decodePort, test } = window.__MORPH_SIDECAR__
+  const { mediaToken, mediaPort, decodePort, test } = window.__MORPH_SIDECAR__
   delete window.__MORPH_SIDECAR__
-  // R-662: media and decode ports are served directly by Rust from startup; channels and control stay on sidecar until R-664.
   const media = `http://127.0.0.1:${mediaPort}`
   const decodeOrigin = `http://127.0.0.1:${decodePort}`
   const mediaBase = `${media}/m/${mediaToken}/`
@@ -16,7 +15,7 @@
     configurable: false,
     enumerable: true,
   })
-  let channels, control
+  let backendReady = false
   const tauri = () => window.__TAURI__
   const invoke = (command, args) => tauri().core.invoke(command, args)
   async function invokeCommand(command, args) {
@@ -40,26 +39,11 @@
   const ready = loaded
     .then(() => {
       limitFrames()
-      listenTauri()
-      return invoke('sidecar_ports')
+      return Promise.all([listenTauri(), invokeCommand('backend_ready')])
     })
-    .then((ports) => {
-      ;[, channels, control] = ports.map((port) => `http://127.0.0.1:${port}`)
-      listenSidecar()
+    .then(() => {
+      backendReady = true
     })
-
-  async function call(channel, ...args) {
-    await ready
-    const urgent = channel === 'window:close' || args[0]?.action === 'cancelScan'
-    const response = await fetch(`${urgent ? control : channels}/ipc/${encodeURIComponent(channel)}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-morph-token': token },
-      body: JSON.stringify(args),
-    })
-    const reply = await response.json()
-    if (!reply.ok) throw new Error(reply.error)
-    return reply.result
-  }
 
   const listeners = new Map()
   const on = (event, callback) => {
@@ -114,42 +98,24 @@
   }
 
   function listenTauri() {
+    const registrations = []
     for (const name of ['library:progress', 'explorer:subtitleProgress', 'window:closeWhenIdle']) {
-      void tauri().event.listen(name, (event) => fire(name, event.payload))
+      registrations.push(tauri().event.listen(name, (event) => fire(name, event.payload)))
     }
-    void tauri().event.listen('page:decodeImage', async (event) => {
-      const { id, url, edge } = event.payload
-      let value = null
-      let error = null
-      try {
-        value = await decodeImage({ url, edge })
-      } catch (err) {
-        error = String(err?.message ?? err)
-      }
-      await invoke('page_decode_reply', { id, value, error }).catch(() => {})
-    })
-  }
-
-  function listenSidecar() {
-    const events = new EventSource(`${control}/events?t=${token}`)
-    for (const name of ['library:progress', 'explorer:subtitleProgress', 'window:closeWhenIdle']) {
-      events.addEventListener(name, (event) => fire(name, JSON.parse(event.data)))
-    }
-    events.addEventListener('page', async (event) => {
-      const { id, op, args } = JSON.parse(event.data)
-      let reply
-      try {
-        if (op !== 'decodeImage') throw new Error('unknown')
-        reply = { id, value: await decodeImage(args) }
-      } catch (error) {
-        reply = { id, error: String(error?.message ?? error) }
-      }
-      await fetch(`${control}/page-reply`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-morph-token': token },
-        body: JSON.stringify(reply),
+    registrations.push(
+      tauri().event.listen('page:decodeImage', async (event) => {
+        const { id, url, edge } = event.payload
+        let value = null
+        let error = null
+        try {
+          value = await decodeImage({ url, edge })
+        } catch (err) {
+          error = String(err?.message ?? err)
+        }
+        await invoke('page_decode_reply', { id, value, error }).catch(() => {})
       })
-    })
+    )
+    return Promise.all(registrations)
   }
 
   const appWindow = () => tauri().window.getCurrentWindow()
@@ -164,14 +130,19 @@
     void invoke('close_seen')
     if (closing) return
     closing = true
-    // Just reloaded, the ports come at once. If not, the backend still starts: nothing is open yet that could be
-    // lost, and the sidecar gives up its start by itself.
-    if (!control) await Promise.race([ready, new Promise((done) => setTimeout(done, 300))])
-    if (!control) return void invoke('close_window', { allow: true })
     try {
+      // Just reloaded, ready resolves at once. If not, the backend still starts: nothing is open yet that could be
+      // lost, and RunEvent::Exit finishes/cancels the startup scan cleanly.
+      if (!backendReady) await Promise.race([ready, new Promise((done) => setTimeout(done, 300))])
+      if (!backendReady) {
+        await invoke('close_window', { allow: true })
+        return
+      }
       const check = new Event('beforeunload', { cancelable: true })
       window.dispatchEvent(check)
-      await invoke('close_window', { allow: await call('window:close', check.defaultPrevented) })
+      await invoke('close_window', {
+        allow: await invokeCommand('window_close', { unsaved: check.defaultPrevented }),
+      })
     } catch (error) {
       console.error(error)
       await invoke('close_window', { allow: true })
@@ -210,8 +181,6 @@
   window.explorer = {
     request: async (request) => {
       await ready
-      // Idle thumbnail warming moves to Rust in R-663; keep forwarding it to sidecar until then.
-      if (request?.action === 'warmThumbnails') return call('explorer:request', request)
       return invokeCommand('explorer_request', { request })
     },
     onSubtitleProgress: (callback) => on('explorer:subtitleProgress', callback),
@@ -237,8 +206,14 @@
         for (const type of ['mousedown', 'mouseup', 'auxclick']) window.removeEventListener(type, mouse, true)
       }
     },
-    workspace: () => call('workspace:read'),
-    updateWorkspace: (command) => call('workspace:update', command),
+    workspace: async () => {
+      await ready
+      return invokeCommand('workspace_read')
+    },
+    updateWorkspace: async (command) => {
+      await ready
+      return invokeCommand('workspace_update', { command })
+    },
     async windowAction(action) {
       if (!['state', 'minimize', 'toggleMaximize', 'close'].includes(action)) throw new Error('不支援的視窗操作')
       const win = appWindow()

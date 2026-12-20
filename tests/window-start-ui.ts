@@ -75,7 +75,7 @@ try {
 
   const pid = app.child.pid!
   const programs = started(pid)
-  assert.match(programs, /node\.exe/)
+  assert.doesNotMatch(programs, /^node\.exe/im)
   assert.doesNotMatch(programs, /^powershell/im)
 
   // Closing the window before the backend is ready works, too (below); first the sleep.
