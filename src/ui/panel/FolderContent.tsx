@@ -142,7 +142,13 @@ export function FolderContent({
     const books = shelfOf(file)
     const following = books[books.findIndex((entry) => entry.id === file.id) + 1]
     return following && following.id !== file.id
-      ? { name: following.name, open: () => setDocumentFile(following) }
+      ? {
+          id: following.id,
+          name: following.name,
+          size: following.size,
+          modified: following.modified,
+          open: () => setDocumentFile(following),
+        }
       : undefined
   }
   // R-624: the text books the novel reader's contents lists around the open one.
@@ -151,6 +157,8 @@ export function FolderContent({
       ? shelfOf(file).map((entry) => ({
           id: entry.id,
           name: entry.name,
+          size: entry.size,
+          modified: entry.modified,
           open: () => setDocumentFile(entry),
         }))
       : undefined

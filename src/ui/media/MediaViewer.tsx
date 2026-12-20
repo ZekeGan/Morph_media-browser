@@ -248,7 +248,10 @@ export function MediaViewer({
                   next={
                     index >= 0 && index + 1 < queue.length
                       ? {
+                          id: queue[index + 1].id,
                           name: queue[index + 1].name,
+                          size: queue[index + 1].size,
+                          modified: queue[index + 1].modified,
                           open: () => setSelected(mediaIdentity(queue[index + 1])),
                         }
                       : undefined

@@ -58,3 +58,18 @@ export function latestNovel(
 ) {
   return Object.values(novels ?? {}).sort((a, b) => b.updated.localeCompare(a.updated))[0]
 }
+
+// R-625: adjacent chapter files eligible for background prefetching. Markdown chapters are small and fast; TXT files
+// are prefetched only below 512 KB, and EPUBs are never prefetched (they can be huge and open archive tokens).
+export const NOVEL_PREFETCH_MD_MAX_BYTES = 2 * 1024 * 1024
+export const NOVEL_PREFETCH_TXT_MAX_BYTES = 512 * 1024
+
+export function canPrefetchNovel(entry: { name: string; size?: number }): boolean {
+  if (/\.md$/i.test(entry.name)) {
+    return entry.size === undefined || entry.size <= NOVEL_PREFETCH_MD_MAX_BYTES
+  }
+  if (/\.txt$/i.test(entry.name)) {
+    return entry.size !== undefined && entry.size <= NOVEL_PREFETCH_TXT_MAX_BYTES
+  }
+  return false
+}

@@ -24,7 +24,7 @@ import type {
   NovelProgress,
 } from '../../shared/explorer'
 import type { FolderRow } from '../../shared/model'
-import { bookPercent } from '../../shared/novel'
+import { bookPercent, canPrefetchNovel } from '../../shared/novel'
 
 import { Icon, type IconName } from '../common/icons'
 import { consume, focusNextFrame, useCapturedKeys, useWheel } from '../common/readerInput'
@@ -76,6 +76,75 @@ const markdownHeadings = new Map<string, string>()
 // R-624: another book opens in a new reader (R-345); the side panel left open goes with it, as it stays open when
 // the chapter changes. Taken by the reader of that file only, once.
 let carriedPanel: { name: string; panel: 'toc' | 'marks' | 'search' } | undefined
+// R-625: keep the last measured scroller size across chapter-file swaps so a prefetched book never lays out into a
+// 1×1 px CSS multi-column grid on its first render before ResizeObserver measures the viewport.
+let lastScrollerBox = { width: 1, height: 1 }
+
+// R-625: bounded in-memory prefetch cache for adjacent chapter files (prev/current/next) so switching files renders
+// immediately on the first frame without waiting on IPC, and clears completely once the novel reader closes.
+type BookRef = { id: string; name: string; size?: number; modified?: number }
+
+const PREFETCH_MAX_TOTAL_BYTES = 4 * 1024 * 1024
+const PREFETCH_DELAY_MS = 150
+const prefetchedBooks = new Map<string, { book: NovelBook; bytes: number }>()
+const prefetchInFlight = new Map<string, Promise<NovelBook | undefined>>()
+let mountedReaders = 0
+let prefetchClearTimer: ReturnType<typeof setTimeout> | undefined
+
+function bookCacheKey(rowId: string, entry: { id: string; modified?: number; size?: number }) {
+  return `${rowId}/${entry.id}:${entry.modified ?? ''}:${entry.size ?? ''}`
+}
+
+function estimateBookBytes(novel: NovelBook) {
+  let chars = 0
+  for (const ch of novel.chapters) chars += (ch.text?.length ?? 0) + (ch.html?.length ?? 0)
+  return chars * 2
+}
+
+function prunePrefetch(keepKeys: Set<string>, currentKey: string) {
+  for (const key of prefetchedBooks.keys()) {
+    if (!keepKeys.has(key)) prefetchedBooks.delete(key)
+  }
+  let total = 0
+  for (const item of prefetchedBooks.values()) total += item.bytes
+  if (total <= PREFETCH_MAX_TOTAL_BYTES) return
+  for (const [key, item] of prefetchedBooks) {
+    if (key === currentKey) continue
+    prefetchedBooks.delete(key)
+    total -= item.bytes
+    if (total <= PREFETCH_MAX_TOTAL_BYTES) break
+  }
+}
+
+function loadNovelBook(rowId: string, entry: BookRef, remember: boolean) {
+  const key = bookCacheKey(rowId, entry)
+  const hit = prefetchedBooks.get(key)
+  if (hit) return Promise.resolve(hit.book)
+  const pending = prefetchInFlight.get(key)
+  if (pending) return pending
+  const request = window.explorer
+    .request({ action: 'novel', rowId, fileId: entry.id })
+    .then((result) => {
+      const novel = result.novel
+      if (novel) {
+        if (novel.markdown && novel.chapters.length === 1) {
+          markdownHeadings.set(rowId + '/' + entry.id, novel.chapters[0].title ?? '')
+        }
+        if (remember && canPrefetchNovel(entry)) {
+          const bytes = estimateBookBytes(novel)
+          if (bytes <= PREFETCH_MAX_TOTAL_BYTES) {
+            prefetchedBooks.set(key, { book: novel, bytes })
+          }
+        }
+      }
+      return novel
+    })
+    .finally(() => {
+      if (prefetchInFlight.get(key) === request) prefetchInFlight.delete(key)
+    })
+  prefetchInFlight.set(key, request)
+  return request
+}
 
 export function NovelReader({
   row,
@@ -91,18 +160,25 @@ export function NovelReader({
   run?: Run
   close: () => void
   // The next text book in the folder, offered after the last page.
-  next?: { name: string; open: () => void }
+  next?: { id?: string; name: string; size?: number; modified?: number; open: () => void }
   // R-624: the folder's text books in shelf order, this one among them; the contents list shows them around this
   // book's chapters.
-  books?: { id: string; name: string; open: () => void }[]
+  books?: { id: string; name: string; size?: number; modified?: number; open: () => void }[]
   embedded?: boolean
 }) {
   useLocale()
-  const [book, setBook] = useState<NovelBook>()
+  const currentKey = bookCacheKey(row.rowId, file)
+  const [book, setBook] = useState<NovelBook | undefined>(
+    () => prefetchedBooks.get(currentKey)?.book
+  )
   const [error, setError] = useState('')
   const [settings, setSettingsState] = useState(loadSettings)
   const saved = row.record?.details?.novels?.[file.name]
-  const [chapter, setChapter] = useState(saved?.chapter ?? 0)
+  const [chapter, setChapter] = useState(() => {
+    const initial = prefetchedBooks.get(currentKey)?.book
+    const wanted = saved?.chapter ?? 0
+    return initial ? Math.min(wanted, Math.max(0, initial.chapters.length - 1)) : wanted
+  })
   // R-427, R-442: the chapters scroll mode lays out, apart from the current one (progress, contents): crossing
   // into a neighbour only changes the current chapter, and the laid-out range changes in fillWindow and trim.
   const [span, setSpan] = useState(() => ({
@@ -127,7 +203,7 @@ export function NovelReader({
   // R-351: in immersive reading the toolbar and the progress bar come and go together.
   const [bars, setBars] = useState(false)
   const [ending, setEnding] = useState(false)
-  const [box, setBox] = useState({ width: 1, height: 1 })
+  const [box, setBox] = useState(() => lastScrollerBox)
   const scroller = useRef<HTMLDivElement>(null)
   const restore = useRef<number | 'end'>(saved?.position ?? 0)
   const findAfterRender = useRef<{ text: string; nth: number } | undefined>(undefined)
@@ -148,20 +224,82 @@ export function NovelReader({
       restore.current = position
       return next
     })
+  // R-625: release all prefetched chapters shortly after the last NovelReader unmounts (survives key-based book swaps).
   useEffect(() => {
+    mountedReaders++
+    if (prefetchClearTimer !== undefined) {
+      clearTimeout(prefetchClearTimer)
+      prefetchClearTimer = undefined
+    }
+    return () => {
+      mountedReaders = Math.max(0, mountedReaders - 1)
+      if (mountedReaders === 0) {
+        prefetchClearTimer = setTimeout(() => {
+          prefetchClearTimer = undefined
+          if (mountedReaders === 0) {
+            prefetchedBooks.clear()
+            prefetchInFlight.clear()
+          }
+        }, 150)
+      }
+    }
+  }, [])
+  useEffect(() => {
+    const cached = prefetchedBooks.get(currentKey)?.book
+    if (cached) {
+      setBook((prev) => prev ?? cached)
+      return
+    }
     let alive = true
-    void window.explorer
-      .request({ action: 'novel', rowId: row.rowId, fileId: file.id })
-      .then((result) => {
-        if (!alive || !result.novel) return
-        setBook(result.novel)
-        setChapter((value) => Math.min(value, result.novel!.chapters.length - 1))
+    void loadNovelBook(row.rowId, file, true)
+      .then((novel) => {
+        if (!alive || !novel) return
+        setBook(novel)
+        setChapter((value) => Math.min(value, novel.chapters.length - 1))
       })
       .catch((reason) => alive && setError(describeError(reason).message))
     return () => {
       alive = false
     }
-  }, [row.rowId, file.id])
+  }, [row.rowId, file.id, currentKey])
+  // R-625: once the current chapter is loaded, prefetch the next and previous eligible chapter files in the background
+  // and evict anything outside the 3-file window so switching chapters renders on the first frame without IPC delay.
+  useEffect(() => {
+    if (!book) return
+    const adjacent: BookRef[] = []
+    if (books && books.length > 1) {
+      const idx = books.findIndex((entry) => entry.id === file.id)
+      if (idx >= 0) {
+        if (books[idx + 1]) adjacent.push(books[idx + 1])
+        if (books[idx - 1]) adjacent.push(books[idx - 1])
+      }
+    } else if (next?.id && next.id !== file.id) {
+      adjacent.push({ id: next.id, name: next.name, size: next.size, modified: next.modified })
+    }
+    const keepKeys = new Set([
+      currentKey,
+      ...adjacent.map((entry) => bookCacheKey(row.rowId, entry)),
+    ])
+    prunePrefetch(keepKeys, currentKey)
+    const targets = adjacent.filter(
+      (entry) => canPrefetchNovel(entry) && !prefetchedBooks.has(bookCacheKey(row.rowId, entry))
+    )
+    if (!targets.length) return
+    let alive = true
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        for (const target of targets) {
+          if (!alive) return
+          await loadNovelBook(row.rowId, target, true).catch(() => undefined)
+          if (alive) prunePrefetch(keepKeys, currentKey)
+        }
+      })()
+    }, PREFETCH_DELAY_MS)
+    return () => {
+      alive = false
+      window.clearTimeout(timer)
+    }
+  }, [book, books, next?.id, row.rowId, file.id, currentKey])
   // R-624: the loading lines show only when the book takes longer than a moment, so a quick load does not flash.
   const [slow, setSlow] = useState(false)
   useEffect(() => {
@@ -215,6 +353,7 @@ export function NovelReader({
     const measure = () => {
       const width = element.clientWidth
       const height = element.clientHeight
+      if (width > 1 && height > 1) lastScrollerBox = { width, height }
       setBox((previous) => {
         if (previous.width === width && previous.height === height) return previous
         // R-351: a new size (fullscreen for immersive reading, a resized window) keeps the place in the chapter.
@@ -725,13 +864,13 @@ export function NovelReader({
   const contentStyle: React.CSSProperties = {
     fontSize: settings.size,
     lineHeight: settings.lineHeight,
-    ...(paged
+    ...(paged && box.width > 1 && box.height > 1
       ? vertical
         ? {
             width: box.width,
             height: box.height,
             padding: `${inlinePad}px ${edge}px`,
-            columnWidth: box.height - 2 * inlinePad,
+            columnWidth: Math.max(120, box.height - 2 * inlinePad),
             columnGap: 2 * inlinePad,
             columnFill: 'auto',
           }
@@ -739,7 +878,7 @@ export function NovelReader({
             width: box.width,
             height: box.height,
             padding: `${edge}px ${inlinePad}px`,
-            columnWidth: box.width - 2 * inlinePad,
+            columnWidth: Math.max(120, box.width - 2 * inlinePad),
             columnGap: 2 * inlinePad,
             columnFill: 'auto',
           }

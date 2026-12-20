@@ -4,7 +4,15 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { detectFolderKind, sampleOf } from '../src/shared/kind'
-import { bookPercent, latestNovel, packagePath, rubyPieces } from '../src/shared/novel'
+import {
+  bookPercent,
+  canPrefetchNovel,
+  latestNovel,
+  NOVEL_PREFETCH_MD_MAX_BYTES,
+  NOVEL_PREFETCH_TXT_MAX_BYTES,
+  packagePath,
+  rubyPieces,
+} from '../src/shared/novel'
 
 import { tinyPng, zipFixture } from './support/archive-fixture'
 import { readDamaged } from './support/damage'
@@ -36,6 +44,14 @@ test('web-novel ruby, package paths and book progress', () => {
     })?.percent,
     0.9
   )
+  // R-625: prefetch eligibility — Markdown up to 2 MB, TXT up to 512 KB (only with known size), never EPUB.
+  assert.equal(canPrefetchNovel({ name: 'ch001.md', size: 12_000 }), true)
+  assert.equal(canPrefetchNovel({ name: 'ch001.MD' }), true)
+  assert.equal(canPrefetchNovel({ name: 'huge.md', size: NOVEL_PREFETCH_MD_MAX_BYTES + 1 }), false)
+  assert.equal(canPrefetchNovel({ name: 'ch001.txt', size: NOVEL_PREFETCH_TXT_MAX_BYTES }), true)
+  assert.equal(canPrefetchNovel({ name: 'big.txt', size: NOVEL_PREFETCH_TXT_MAX_BYTES + 1 }), false)
+  assert.equal(canPrefetchNovel({ name: 'unknown.txt' }), false)
+  assert.equal(canPrefetchNovel({ name: 'book.epub', size: 10_000 }), false)
 })
 
 test('an EPUB is read from its package, navigation and spine; scripts stay text and images stay inside', async (t) => {

@@ -13,12 +13,12 @@
 
 ## 待查收
 
+- **R-625** 小說閱讀器預讀相鄰章節檔，換檔幾乎不用等 ｜小｜一般｜無｜領域：novel、reader｜依賴：R-634
+  驗收：開啟多檔 Markdown 章節小說或小型 TXT（≤512 KB）書架，停在某章約 0.2 秒後由目錄或下一章切到相鄰前後章節應幾乎瞬間顯示（0 次阻塞 IPC，實測 200 段 Markdown 由 53–58 ms 降至 27–33 ms）；離開閱讀器後預讀快取自動清空不留記憶體，大型 TXT（>512 KB）與 EPUB 不會預讀。
+
 ## 進行中
 
 ## 已核定（未做）
-
-- **R-625** 小說閱讀器預讀相鄰章節檔，換檔幾乎不用等 ｜小｜一般｜無｜領域：novel、reader｜依賴：R-634
-  排在 R-634 之後：預讀會多用記憶體。讀某檔時在背景先讀好下一個（與上一個）檔的內容暫存，換過去直接用。只預讀 MD 或小於某大小的檔（TXT／EPUB 可能很大）。先量換檔約 0.5 秒花在讀檔還是排版，排版為主時預讀效果有限，要另外處理。起因：R-624 換章時的等待。
 
 - **R-617** 將具官方公開搜尋 API 的 URL 來源加入名稱搜尋（MangaDex、Kitsu、MangaUpdates、Google Books、Open Library、小説家になろう、Apple Music、Deezer、SteamGridDB、Wikidata、Wikimedia Commons） ｜中｜安全邊界｜無｜領域：metadata｜依賴：無
   排在 R-625 之後（C-155），與其他項目無關，可隨時調整；實作時可順手收斂 `rust/core/src/sources/` 的重複提取樣板。依資料夾類型維持精簡預設勾選（2–4 個主力來源），其餘新增來源於設定的名稱搜尋來源清單供使用者自選；固定 host 白名單與現有安全邊界一致。不含需登入或無公開 JSON API 的來源（ExHentai、Pixiv、Hitomi.la、BOOTH、カクヨム、itch.io、Danbooru、E-Hentai）。

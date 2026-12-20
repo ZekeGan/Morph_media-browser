@@ -38,8 +38,8 @@ export function DocumentViewer({
   // Text books (R-282) open in the novel reader, which keeps the place in the folder record.
   row?: FolderRow
   run?: (request: ExplorerRequest) => Promise<ExplorerResponse | undefined>
-  next?: { name: string; open: () => void }
-  books?: { id: string; name: string; open: () => void }[]
+  next?: { id?: string; name: string; size?: number; modified?: number; open: () => void }
+  books?: { id: string; name: string; size?: number; modified?: number; open: () => void }[]
 }) {
   useLocale()
   // The pages belong to the archive they were read from: when the file changes, the previous book's pages are gone in
