@@ -20,7 +20,7 @@ use crate::stream;
 use crate::thumb_cache;
 use crate::thumbnail;
 
-use super::{audio_mime, image_mime, js_number, thumb_version, ServerShared, THUMB_EDGE};
+use super::{audio_mime, image_mime, js_number, thumb_version, PortKind, ServerShared, THUMB_EDGE};
 
 const MAX_HEADER_BYTES: usize = 16 * 1024;
 const HEADER_DEADLINE: Duration = Duration::from_secs(5);
@@ -231,7 +231,7 @@ impl Drop for ConnGuard {
 pub(super) fn spawn_accept_loop(
     listener: TcpListener,
     local_port: u16,
-    decode_only: bool,
+    port_kind: PortKind,
     max_connections: usize,
     shared: Arc<ServerShared>,
 ) {
@@ -251,7 +251,7 @@ pub(super) fn spawn_accept_loop(
             let spawned = std::thread::Builder::new().name("morph-http".into()).spawn(move || {
                 let _guard = ConnGuard(conns);
                 let _ = catch_unwind(AssertUnwindSafe(|| {
-                    handle_connection(stream, local_port, decode_only, &s);
+                    handle_connection(stream, local_port, port_kind, &s);
                 }));
             });
             if spawned.is_err() {
@@ -261,7 +261,7 @@ pub(super) fn spawn_accept_loop(
     });
 }
 
-fn handle_connection(stream: TcpStream, local_port: u16, decode_only: bool, shared: &ServerShared) {
+fn handle_connection(stream: TcpStream, local_port: u16, port_kind: PortKind, shared: &ServerShared) {
     let _ = stream.set_nodelay(true);
     let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
     let Ok(mut writer) = stream.try_clone() else { return };
@@ -390,7 +390,7 @@ fn handle_connection(stream: TcpStream, local_port: u16, decode_only: bool, shar
             query,
             range,
             is_head,
-            decode_only,
+            port_kind,
             &writer,
         );
         let can_keep = keep_alive && response.status < 400;
@@ -475,7 +475,7 @@ fn route_media(
     query: &str,
     range: Option<&str>,
     is_head: bool,
-    decode_only: bool,
+    port_kind: PortKind,
     peer: &TcpStream,
 ) -> HttpResponse {
     let mut segments = Vec::new();
@@ -487,7 +487,10 @@ fn route_media(
         return empty_response(403);
     };
     let parts = &segments[1..];
-    if decode_only && !matches!((host_kind, parts.len()), ("file", 2) | ("audio-cover", 2)) {
+    if port_kind == PortKind::Decode && !matches!((host_kind, parts.len()), ("file", 2) | ("audio-cover", 2)) {
+        return empty_response(403);
+    }
+    if port_kind == PortKind::View && !matches!((host_kind, parts.len()), ("file", 2) | ("archive", 4)) {
         return empty_response(403);
     }
     let Some((store, user_data)) = (shared.store_provider)() else {
@@ -496,11 +499,11 @@ fn route_media(
 
     match (host_kind, parts.len()) {
         ("audio-cover", 2) => handle_audio_cover(shared, &store, &parts[0], &parts[1]),
-        ("file", 2) => handle_stream(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, false, decode_only, peer),
-        ("thumb", 2) => handle_stream(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, true, decode_only, peer),
+        ("file", 2) => handle_stream(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, false, port_kind, peer),
+        ("thumb", 2) => handle_stream(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, true, port_kind, peer),
         ("cover", 1) => handle_folder_cover(shared, &store, &user_data, &parts[0], query, range, is_head, peer),
         ("nth", 2) => handle_nth_image(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, peer),
-        ("archive", 4) => handle_archive(shared, &store, &parts[0], &parts[1], &parts[2], &parts[3], query),
+        ("archive", 4) => handle_archive(shared, &store, &parts[0], &parts[1], &parts[2], &parts[3], query, port_kind),
         ("asset", 2) => handle_asset(&store, &parts[0], &parts[1], range, is_head),
         _ => empty_response(403),
     }
@@ -531,7 +534,7 @@ fn handle_stream(
     range: Option<&str>,
     is_head: bool,
     is_thumb: bool,
-    decode_only: bool,
+    port_kind: PortKind,
     peer: &TcpStream,
 ) -> HttpResponse {
     let Ok(entry) = library::served_file(&json!({ "store": store, "rowId": row_id, "fileId": file_id })) else {
@@ -574,23 +577,25 @@ fn handle_stream(
     if !(mime.starts_with("image/") || mime.starts_with("video/") || mime.starts_with("audio/") || mime == "application/pdf") {
         return empty_response(415);
     }
-    // R-634 / R-669: deliver viewport-sized image copies when the reader asks for ?w= / ?h= so Chromium never decodes
-    // 48 MB bitmaps for a 900 px viewport, backed by a tiny bounded RAM LRU so preload + DOM <img> never decode twice.
-    if !decode_only && !is_head && range.is_none() && mime.starts_with("image/") {
+    // R-634 / R-669 / R-670: deliver viewport-sized image copies when the reader asks for ?w= / ?h= so Chromium never
+    // decodes 48 MB bitmaps for a 900 px viewport. On `PortKind::View`, short-lived private caching (15 s) lets
+    // hover prewarm + preload `new Image()` + DOM `<img>` share one Chromium decode without retaining memory after exit.
+    let cache_ctrl = if port_kind == PortKind::View { "private, max-age=15" } else { "no-store" };
+    if port_kind != PortKind::Decode && !is_head && range.is_none() && mime.starts_with("image/") {
         let max_w = parsed_dim(query, "w");
         let max_h = parsed_dim(query, "h");
         if (max_w.is_some() || max_h.is_some()) && !client_disconnected(peer) {
             let key = format!("f:{}:{size}:{}:{:?}:{:?}", file.to_string_lossy(), js_number(mtime_ms), max_w, max_h);
             if let Some(cached) = shared.view_cache.get(&key) {
-                return bytes_response(200, "image/jpeg", "no-store", cached);
+                return bytes_response(200, "image/jpeg", cache_ctrl, cached);
             }
             if let Ok(Some(bytes)) = thumbnail::view_sized(&file, max_w, max_h) {
                 shared.view_cache.put(key, bytes.clone());
-                return bytes_response(200, "image/jpeg", "no-store", bytes);
+                return bytes_response(200, "image/jpeg", cache_ctrl, bytes);
             }
         }
     }
-    serve_ranged_file(&file, mime, range, is_head, true)
+    serve_ranged_file(&file, mime, range, is_head, cache_ctrl)
 }
 
 fn serve_ranged_file(
@@ -598,7 +603,7 @@ fn serve_ranged_file(
     mime: &str,
     range: Option<&str>,
     is_head: bool,
-    no_store: bool,
+    cache_control: &str,
 ) -> HttpResponse {
     let Ok(info) = stream::range(file, range) else {
         return empty_response(404);
@@ -630,8 +635,8 @@ fn serve_ranged_file(
         ("X-Content-Type-Options".into(), "nosniff".into()),
         ("Content-Length".into(), content_len.to_string()),
     ];
-    if no_store {
-        headers.push(("Cache-Control".into(), "no-store".into()));
+    if !cache_control.is_empty() {
+        headers.push(("Cache-Control".into(), cache_control.into()));
     }
     if status == 206 {
         headers.push(("Content-Range".into(), format!("bytes {start}-{end}/{size}")));
@@ -680,7 +685,7 @@ fn handle_folder_cover(
                     .filter(|s| !s.is_empty())
                     .or_else(|| path.file_name().and_then(|n| image_mime(&n.to_string_lossy())))
                     .unwrap_or("application/octet-stream");
-                let res = serve_ranged_file(&path, mime, range, is_head, false);
+                let res = serve_ranged_file(&path, mime, range, is_head, "");
                 if res.status != 404 {
                     return res;
                 }
@@ -784,13 +789,13 @@ fn handle_folder_cover(
     };
     let id = id_val.as_str().unwrap_or("");
     if full {
-        return handle_stream(shared, store, user_data, row_id, id, query, range, is_head, false, false, peer);
+        return handle_stream(shared, store, user_data, row_id, id, query, range, is_head, false, PortKind::Media, peer);
     }
-    let small = handle_stream(shared, store, user_data, row_id, id, query, range, is_head, true, false, peer);
+    let small = handle_stream(shared, store, user_data, row_id, id, query, range, is_head, true, PortKind::Media, peer);
     if (200..300).contains(&small.status) {
         small
     } else {
-        handle_stream(shared, store, user_data, row_id, id, query, range, is_head, false, false, peer)
+        handle_stream(shared, store, user_data, row_id, id, query, range, is_head, false, PortKind::Media, peer)
     }
 }
 
@@ -832,9 +837,10 @@ fn handle_nth_image(
     };
     let id = id_val.as_str().unwrap_or("");
     let full = query_param(query, "full").as_deref() == Some("1");
-    handle_stream(shared, store, user_data, row_id, id, query, range, is_head, !full, false, peer)
+    handle_stream(shared, store, user_data, row_id, id, query, range, is_head, !full, PortKind::Media, peer)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn handle_archive(
     shared: &ServerShared,
     store: &str,
@@ -843,17 +849,19 @@ fn handle_archive(
     token: &str,
     number: &str,
     query: &str,
+    port_kind: PortKind,
 ) -> HttpResponse {
     let Some(explorer) = explorer_dispatch::get_for_library(store) else {
         return empty_response(404);
     };
+    let cache_ctrl = if port_kind == PortKind::View { "private, max-age=15" } else { "no-store" };
     let max_w = parsed_dim(query, "w");
     let max_h = parsed_dim(query, "h");
     let cache_key = (max_w.is_some() || max_h.is_some())
         .then(|| format!("a:{row_id}:{file_id}:{token}:{number}:{max_w:?}:{max_h:?}"));
     if let Some(ref key) = cache_key {
         if let Some(cached) = shared.view_cache.get(key) {
-            return bytes_response(200, "image/jpeg", "no-store", cached);
+            return bytes_response(200, "image/jpeg", cache_ctrl, cached);
         }
     }
     match explorer.read_archive_entry(row_id, file_id, token, number) {
@@ -861,10 +869,10 @@ fn handle_archive(
             if let Some(key) = cache_key.filter(|_| mime.starts_with("image/")) {
                 if let Ok(Some(resized)) = thumbnail::view_sized_bytes(&bytes, max_w, max_h) {
                     shared.view_cache.put(key, resized.clone());
-                    return bytes_response(200, "image/jpeg", "no-store", resized);
+                    return bytes_response(200, "image/jpeg", cache_ctrl, resized);
                 }
             }
-            bytes_response(200, &mime, "no-store", bytes)
+            bytes_response(200, &mime, cache_ctrl, bytes)
         }
         Err(_) => empty_response(404),
     }
@@ -879,7 +887,7 @@ fn handle_asset(store: &str, row_id: &str, asset_id: &str, range: Option<&str>, 
         .filter(|s| !s.is_empty())
         .or_else(|| file.file_name().and_then(|n| image_mime(&n.to_string_lossy())))
         .unwrap_or("application/octet-stream");
-    serve_ranged_file(&file, mime, range, is_head, false)
+    serve_ranged_file(&file, mime, range, is_head, "")
 }
 
 #[cfg(test)]

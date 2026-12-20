@@ -4,13 +4,20 @@
 // the window opens while startup scans run (R-633), so backend_ready resolves once the stores are open.
 ;(() => {
   if (window.top !== window) return
-  const { mediaToken, mediaPort, decodePort, test } = window.__MORPH_SIDECAR__
+  const { mediaToken, mediaPort, decodePort, viewPort, test } = window.__MORPH_SIDECAR__
   delete window.__MORPH_SIDECAR__
   const media = `http://127.0.0.1:${mediaPort}`
   const decodeOrigin = `http://127.0.0.1:${decodePort}`
   const mediaBase = `${media}/m/${mediaToken}/`
+  const viewBase = viewPort ? `http://127.0.0.1:${viewPort}/m/${mediaToken}/` : mediaBase
   Object.defineProperty(window, '__MORPH_MEDIA_BASE__', {
     value: mediaBase,
+    writable: false,
+    configurable: false,
+    enumerable: true,
+  })
+  Object.defineProperty(window, '__MORPH_VIEW_BASE__', {
+    value: viewBase,
     writable: false,
     configurable: false,
     enumerable: true,

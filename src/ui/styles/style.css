@@ -547,7 +547,8 @@ button.breadcrumb-current > svg { flex:none; }
 .reader-surface { position:relative; }
 .reader-frame-layer { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
 .reader-frame-layer.is-pending { opacity:0; }
-.reader-frame-layer.is-active,.reader-frame-layer.is-previous { opacity:1; }
+.reader-frame-layer.is-active { opacity:1; background:var(--viewer-bg); }
+.reader-frame-layer.is-previous { opacity:1; }
 .reader-spread { position:absolute; display:flex; }
 .reader-spread.rtl { flex-direction:row-reverse; }
 .reader-spread img { display:block; flex-shrink:0; max-width:none; max-height:none; user-select:none; object-fit:contain; }

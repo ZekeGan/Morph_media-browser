@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { defaultTreeCollapsed, visibleTreeRows } from '../src/shared/browse'
-import { mediaUrl, sizedImageUrl } from '../src/shared/mediaUrl'
+import { mediaUrl, sizedImageUrl, viewerImageUrl } from '../src/shared/mediaUrl'
 import type { FolderRow } from '../src/shared/model'
 import {
   bookFinished,
@@ -152,4 +152,30 @@ test('R-634: sizedImageUrl quantizes viewport limits for static images and leave
   assert.equal(sizedImageUrl(thumb, 'image/jpeg', { h: 900 }), thumb)
   assert.equal(sizedImageUrl(photo, 'image/jpeg', { h: 5000 }), photo + '?h=3840')
   assert.equal(sizedImageUrl(photo, 'image/jpeg', { w: 100 }), photo + '?w=320')
+  // R-670: viewerImageUrl switches file/archive loads onto the dedicated view_port origin when provided.
+  const prevMedia = globalThis.__MORPH_MEDIA_BASE__
+  const prevView = globalThis.__MORPH_VIEW_BASE__
+  try {
+    globalThis.__MORPH_MEDIA_BASE__ = 'http://127.0.0.1:40001/m/tok/'
+    globalThis.__MORPH_VIEW_BASE__ = 'http://127.0.0.1:40002/m/tok/'
+    assert.equal(
+      viewerImageUrl('http://127.0.0.1:40001/m/tok/file/r/f', 'image/jpeg', { h: 900 }),
+      'http://127.0.0.1:40002/m/tok/file/r/f?h=960'
+    )
+    assert.equal(
+      viewerImageUrl('http://127.0.0.1:40001/m/tok/file/r/f', 'image/gif', { h: 900 }),
+      'http://127.0.0.1:40002/m/tok/file/r/f'
+    )
+    assert.equal(
+      viewerImageUrl('http://127.0.0.1:40001/m/tok/archive/r/f/t/0', 'image/webp', { h: 900 }),
+      'http://127.0.0.1:40002/m/tok/archive/r/f/t/0?h=960'
+    )
+    assert.equal(
+      viewerImageUrl('http://127.0.0.1:40001/m/tok/thumb/r/f', 'image/jpeg', { h: 900 }),
+      'http://127.0.0.1:40001/m/tok/thumb/r/f'
+    )
+  } finally {
+    globalThis.__MORPH_MEDIA_BASE__ = prevMedia
+    globalThis.__MORPH_VIEW_BASE__ = prevView
+  }
 })

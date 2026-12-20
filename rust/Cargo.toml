@@ -70,6 +70,7 @@ liblzma-sys.opt-level = 3
 libz-sys.opt-level = 3
 miniz_oxide.opt-level = 3
 morph-core.opt-level = 3
+moxcms.opt-level = 3
 png.opt-level = 3
 weezl.opt-level = 3
 
@@ -90,6 +91,7 @@ liblzma-sys.opt-level = 3
 libz-sys.opt-level = 3
 memchr.opt-level = 3
 miniz_oxide.opt-level = 3
+moxcms.opt-level = 3
 png.opt-level = 3
 regex-automata.opt-level = 3
 weezl.opt-level = 3

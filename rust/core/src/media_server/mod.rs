@@ -21,6 +21,15 @@ use warmer::{spawn_warm_worker, start_warm_thumbnails, WarmCoord};
 const THUMB_EDGE: u32 = 640;
 const MAX_MEDIA_CONNECTIONS: usize = 128;
 const MAX_DECODE_CONNECTIONS: usize = 16;
+const MAX_VIEW_CONNECTIONS: usize = 32;
+
+/// Distinguishes the three loopback ports so viewer images get dedicated Chromium HTTP/1.1 sockets (R-670).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum PortKind {
+    Media,
+    Decode,
+    View,
+}
 // R-669: tiny bounded RAM cache for viewport-sized viewer images so the reader's preload + DOM <img> + peeks
 // never decode/encode the same photo twice over no-store loopback HTTP. Cleared on memory_level(low).
 const VIEW_CACHE_ENTRIES: usize = 8;
@@ -150,6 +159,7 @@ impl MediaWarmHandle {
 pub struct MediaServer {
     media_port: u16,
     decode_port: u16,
+    view_port: u16,
     shared: Arc<ServerShared>,
 }
 
@@ -162,8 +172,10 @@ impl MediaServer {
     ) -> Result<Self, Failure> {
         let media_listener = TcpListener::bind("127.0.0.1:0")?;
         let decode_listener = TcpListener::bind("127.0.0.1:0")?;
+        let view_listener = TcpListener::bind("127.0.0.1:0")?;
         let media_port = media_listener.local_addr()?.port();
         let decode_port = decode_listener.local_addr()?.port();
+        let view_port = view_listener.local_addr()?.port();
         let media_prefix = format!("/m/{media_token}/");
         let media_base = format!("http://127.0.0.1:{media_port}/m/{media_token}/");
 
@@ -184,20 +196,27 @@ impl MediaServer {
         spawn_accept_loop(
             media_listener,
             media_port,
-            false,
+            PortKind::Media,
             MAX_MEDIA_CONNECTIONS,
             Arc::clone(&shared),
         );
         spawn_accept_loop(
             decode_listener,
             decode_port,
-            true,
+            PortKind::Decode,
             MAX_DECODE_CONNECTIONS,
+            Arc::clone(&shared),
+        );
+        spawn_accept_loop(
+            view_listener,
+            view_port,
+            PortKind::View,
+            MAX_VIEW_CONNECTIONS,
             Arc::clone(&shared),
         );
         spawn_warm_worker(Arc::clone(&shared));
 
-        Ok(Self { media_port, decode_port, shared })
+        Ok(Self { media_port, decode_port, view_port, shared })
     }
 
     pub fn media_port(&self) -> u16 {
@@ -206,6 +225,10 @@ impl MediaServer {
 
     pub fn decode_port(&self) -> u16 {
         self.decode_port
+    }
+
+    pub fn view_port(&self) -> u16 {
+        self.view_port
     }
 
     pub fn media_base(&self) -> String {
@@ -233,6 +256,7 @@ impl MediaServer {
         // Wake up blocking accept() calls cleanly.
         let _ = TcpStream::connect(("127.0.0.1", self.media_port));
         let _ = TcpStream::connect(("127.0.0.1", self.decode_port));
+        let _ = TcpStream::connect(("127.0.0.1", self.view_port));
         // Wait briefly for the single warm worker to exit so no thumbnail writes happen after lock release.
         let deadline = Instant::now() + Duration::from_secs(5);
         let mut st = self.shared.warm.state.lock().unwrap_or_else(|e| e.into_inner());

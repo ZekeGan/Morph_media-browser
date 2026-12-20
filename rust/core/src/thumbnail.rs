@@ -28,8 +28,13 @@ const MAX_PNG_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_SCANS: usize = 100;
 static LARGE: Mutex<()> = Mutex::new(());
 const QUALITY: u8 = 85;
-// R-634: viewer-sized copies stay visually indistinguishable from originals while cutting decoded RAM 4-10x.
+// R-634 / R-670: viewer-sized copies stay visually indistinguishable from originals while cutting decoded RAM 4-10x.
+// Pure-Rust PNG/WebP decoding is 5-20x slower than Chromium's native C++ SIMD decoders, so PNG/WebP up to 24 MP
+// stream directly to Chromium; JPEG DCT partial scaling is fast so JPEGs downscale whenever clearly larger than viewport.
 const VIEW_QUALITY: u8 = 90;
+const VIEW_JPEG_SCALE_LIMIT: f64 = 0.80;
+const VIEW_SLOW_SCALE_LIMIT: f64 = 0.75;
+const VIEW_SLOW_MIN_PIXELS: u64 = LARGE_PIXELS;
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -121,10 +126,11 @@ pub fn view_sized_bytes(bytes: &[u8], max_w: Option<u32>, max_h: Option<u32>) ->
         },
         Ok(ImageFormat::Png) => {
             let decoder = PngDecoder::with_limits(Cursor::new(bytes), limit(MAX_PNG_BYTES)).map_err(text)?;
-            if decoder.color_type().has_alpha() {
+            let (w, h) = decoder.dimensions();
+            if decoder.color_type().has_alpha() || u64::from(w) * u64::from(h) <= VIEW_SLOW_MIN_PIXELS {
                 return Ok(None);
             }
-            match other_box(decoder, max_w, max_h, 1, false)? {
+            match other_box(decoder, max_w, max_h, 1, false, VIEW_SLOW_SCALE_LIMIT)? {
                 Some(pic) => pic,
                 None => return Ok(None),
             }
@@ -135,10 +141,11 @@ pub fn view_sized_bytes(bytes: &[u8], max_w: Option<u32>, max_h: Option<u32>) ->
             }
             check_webp(bytes.get(12..).unwrap_or_default(), &mut None, false)?;
             let decoder = WebPDecoder::new(Cursor::new(bytes)).map_err(text)?;
-            if decoder.color_type().has_alpha() {
+            let (w, h) = decoder.dimensions();
+            if decoder.color_type().has_alpha() || u64::from(w) * u64::from(h) <= VIEW_SLOW_MIN_PIXELS {
                 return Ok(None);
             }
-            match other_box(decoder, max_w, max_h, 3, bytes.len() > LARGE_WEBP_FILE)? {
+            match other_box(decoder, max_w, max_h, 3, bytes.len() > LARGE_WEBP_FILE, VIEW_SLOW_SCALE_LIMIT)? {
                 Some(pic) => pic,
                 None => return Ok(None),
             }
@@ -252,13 +259,14 @@ fn webp_animated_or_alpha(bytes: &[u8]) -> bool {
 }
 
 /// Target pre-rotation dimensions when shrinking into `(max_w, max_h)` after EXIF orientation.
-/// Returns `None` when the image already fits (or is within 10% of the target box).
+/// Returns `None` when the image already fits (or is above `scale_limit`, so the original streams directly).
 fn fitted_box(
     width: u32,
     height: u32,
     orientation: Orientation,
     max_w: Option<u32>,
     max_h: Option<u32>,
+    scale_limit: f64,
 ) -> Option<(u32, u32)> {
     if width == 0 || height == 0 {
         return None;
@@ -282,7 +290,7 @@ fn fitted_box(
             scale = scale.min(f64::from(h) / f64::from(uh));
         }
     }
-    if scale >= 0.90 {
+    if scale >= scale_limit {
         return None;
     }
     let to_w = ((f64::from(width) * scale).round() as u32).max(1);
@@ -304,12 +312,19 @@ fn jpeg_box(bytes: &[u8], max_w: Option<u32>, max_h: Option<u32>) -> Result<Opti
     }
     let orientation =
         decoder.exif_data().and_then(Orientation::from_exif_chunk).unwrap_or(Orientation::NoTransforms);
-    let Some(size) = fitted_box(width, height, orientation, max_w, max_h) else {
+    let Some(size) = fitted_box(width, height, orientation, max_w, max_h, VIEW_JPEG_SCALE_LIMIT) else {
         return Ok(None);
     };
-    let _turn = check_size(width, height, false)?;
-    let coefficients = u64::from(width) * u64::from(height) * if grey { 2 } else { 6 };
-    if info.coding_process == CodingProcess::DctProgressive && coefficients > MAX_DECODED_BYTES {
+    let raw_pixels = u64::from(width) * u64::from(height);
+    if raw_pixels == 0 || raw_pixels > MAX_PIXELS {
+        return Err("the picture has too many pixels".into());
+    }
+    let progressive = info.coding_process == CodingProcess::DctProgressive;
+    // Baseline JPEGs decode directly at reduced DCT scale (~1-3 MP) and don't need to serialize behind background
+    // thumbnail workers on `LARGE`; progressive JPEGs still keep all DCT coefficients so they hold `LARGE`.
+    let _turn = if progressive { check_size(width, height, false)? } else { None };
+    let coefficients = raw_pixels * if grey { 2 } else { 6 };
+    if progressive && coefficients > MAX_DECODED_BYTES {
         return Err("the picture needs too much memory".into());
     }
     let side = |length: u32| u16::try_from(length).map_err(text);
@@ -334,10 +349,11 @@ fn other_box(
     max_h: Option<u32>,
     copies: u64,
     large: bool,
+    scale_limit: f64,
 ) -> Result<Option<Picture>> {
     let (width, height) = decoder.dimensions();
     let orientation = decoder.orientation().map_err(text)?;
-    let Some(size) = fitted_box(width, height, orientation, max_w, max_h) else {
+    let Some(size) = fitted_box(width, height, orientation, max_w, max_h, scale_limit) else {
         return Ok(None);
     };
     let turn = check_size(width, height, large)?;
@@ -462,11 +478,26 @@ mod tests {
 
     #[test]
     fn fitted_box_scales_preserving_aspect_and_orientation() {
-        assert_eq!(fitted_box(4000, 3000, Orientation::NoTransforms, None, Some(960)), Some((1280, 960)));
-        assert_eq!(fitted_box(4000, 1000, Orientation::NoTransforms, None, Some(960)), None);
-        assert_eq!(fitted_box(4000, 3000, Orientation::Rotate90, None, Some(1000)), Some((1000, 750)));
-        assert_eq!(fitted_box(1000, 950, Orientation::NoTransforms, None, Some(960)), None);
-        assert_eq!(fitted_box(2000, 8000, Orientation::NoTransforms, Some(960), None), Some((960, 3840)));
+        assert_eq!(
+            fitted_box(4000, 3000, Orientation::NoTransforms, None, Some(960), VIEW_JPEG_SCALE_LIMIT),
+            Some((1280, 960))
+        );
+        assert_eq!(
+            fitted_box(4000, 1000, Orientation::NoTransforms, None, Some(960), VIEW_JPEG_SCALE_LIMIT),
+            None
+        );
+        assert_eq!(
+            fitted_box(4000, 3000, Orientation::Rotate90, None, Some(1000), VIEW_JPEG_SCALE_LIMIT),
+            Some((1000, 750))
+        );
+        assert_eq!(
+            fitted_box(1200, 1100, Orientation::NoTransforms, None, Some(960), VIEW_JPEG_SCALE_LIMIT),
+            None
+        );
+        assert_eq!(
+            fitted_box(2000, 8000, Orientation::NoTransforms, Some(960), None, VIEW_JPEG_SCALE_LIMIT),
+            Some((960, 3840))
+        );
     }
 
     #[test]

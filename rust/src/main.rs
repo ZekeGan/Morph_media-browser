@@ -794,6 +794,7 @@ fn main() {
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.message))?;
             let media_port = media_server.media_port();
             let decode_port = media_server.decode_port();
+            let view_port = media_server.view_port();
             let media_base = media_server.media_base();
             app.state::<native::AppBackend>().set_media_base(media_base);
             app.manage(media_server);
@@ -803,7 +804,7 @@ fn main() {
 
             // WebView2 runs this in frames too; a frame must not see the media token.
             let script = format!(
-                "if(window.top===window)window.__MORPH_SIDECAR__={{mediaToken:'{media_token}',mediaPort:{media_port},decodePort:{decode_port},test:{test}}};\n{ADAPTER}",
+                "if(window.top===window)window.__MORPH_SIDECAR__={{mediaToken:'{media_token}',mediaPort:{media_port},decodePort:{decode_port},viewPort:{view_port},test:{test}}};\n{ADAPTER}",
                 test = test_data.is_some()
             );
             let dev_for_drops = dev.clone();

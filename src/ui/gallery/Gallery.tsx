@@ -20,6 +20,7 @@ import {
   groupedGalleryLayout,
 } from '../../shared/gallery'
 import { canPreviewMedia, mediaIdentity } from '../../shared/media'
+import { viewerImageUrl } from '../../shared/mediaUrl'
 
 import { Icon } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
@@ -45,6 +46,8 @@ const Tile = memo(
     menu,
     openFolder,
     progress,
+    suspended,
+    onHover,
   }: {
     entry: MediaEntry
     tile: GalleryTile
@@ -61,6 +64,9 @@ const Tile = memo(
     openFolder?: (entry: MediaEntry) => void
     // R-405: how far a video was watched (0..1), drawn as a thin line.
     progress?: number
+    // R-670: while a fullscreen viewer is open, defer unstarted thumbnail loads so background gallery work yields CPU/I/O.
+    suspended?: boolean
+    onHover?: (entry?: MediaEntry) => void
   }) {
     useLocale()
 
@@ -80,6 +86,7 @@ const Tile = memo(
     }, [entry.kind, entry.url])
     const image = useRef<HTMLImageElement | null>(null)
     const wanted = useRef<string | undefined>(undefined)
+    const loadedSrc = useRef<string | undefined>(undefined)
     const bindImage = useCallback((node: HTMLImageElement | null) => {
       const previous = image.current
       image.current = node
@@ -95,7 +102,9 @@ const Tile = memo(
         : animate || fallback
           ? entry.url
           : (entry.thumb ?? entry.url)
-    const still = entry.kind === 'image' ? source : (entry.thumb ?? cover)
+    const rawStill = entry.kind === 'image' ? source : (entry.thumb ?? cover)
+    // Keep already-loaded thumbnails painted while suspended, but avoid starting new background thumbnail requests.
+    const still = suspended && rawStill && loadedSrc.current !== rawStill ? undefined : rawStill
     wanted.current = still
     useEffect(() => {
       if (!animated) return
@@ -150,6 +159,8 @@ const Tile = memo(
           event.stopPropagation()
           activate(event)
         }}
+        onPointerEnter={entry.kind === 'image' && onHover ? () => onHover(entry) : undefined}
+        onPointerLeave={entry.kind === 'image' && onHover ? () => onHover(undefined) : undefined}
       >
         <span className="thumbnail-image">
           {!supported && mode === 'list' ? (
@@ -175,6 +186,7 @@ const Tile = memo(
               alt={entry.name}
               onLoad={(event) => {
                 const node = event.currentTarget
+                loadedSrc.current = still
                 if (mode === 'masonry' && node.naturalHeight) {
                   ratio(mediaIdentity(entry), node.naturalWidth / node.naturalHeight)
                 }
@@ -234,6 +246,8 @@ const Tile = memo(
     before.open === after.open &&
     before.openFolder === after.openFolder &&
     before.progress === after.progress &&
+    before.suspended === after.suspended &&
+    before.onHover === after.onHover &&
     before.picking === after.picking &&
     before.pick === after.pick &&
     before.menu === after.menu &&
@@ -581,6 +595,46 @@ export function Gallery({
       ),
     [images, picked]
   )
+  // R-670: 100 ms hover prewarm warms the Rust viewport cache + Chromium 15 s view_port HTTP cache before the click lands.
+  const prewarmTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const prewarmAbort = useRef<AbortController | undefined>(undefined)
+  const prewarmUrl = useRef<string | undefined>(undefined)
+  const viewerActive = suspended || reader !== undefined
+  const viewerActiveRef = useRef(viewerActive)
+  viewerActiveRef.current = viewerActive
+  const hoverPrewarm = useCallback((entry?: MediaEntry) => {
+    if (prewarmTimer.current) {
+      clearTimeout(prewarmTimer.current)
+      prewarmTimer.current = undefined
+    }
+    if (!entry || entry.kind !== 'image' || entry.mime === 'image/gif' || viewerActiveRef.current) {
+      prewarmAbort.current?.abort()
+      prewarmAbort.current = undefined
+      prewarmUrl.current = undefined
+      return
+    }
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
+    const url = viewerImageUrl(entry.url, entry.mime, { h: window.innerHeight * dpr })
+    if (prewarmUrl.current === url) return
+    prewarmTimer.current = setTimeout(() => {
+      prewarmTimer.current = undefined
+      if (viewerActiveRef.current) return
+      prewarmAbort.current?.abort()
+      const controller = new AbortController()
+      prewarmAbort.current = controller
+      prewarmUrl.current = url
+      void fetch(url, { signal: controller.signal, priority: 'low' } as RequestInit)
+        .then((response) => (response.ok ? response.arrayBuffer() : undefined))
+        .catch(() => {})
+    }, 100)
+  }, [])
+  useEffect(
+    () => () => {
+      if (prewarmTimer.current) clearTimeout(prewarmTimer.current)
+      prewarmAbort.current?.abort()
+    },
+    []
+  )
   const tiles = galleryWindow(layout, view.top, view.height, 240, focused)
   return (
     <div className="gallery">
@@ -753,6 +807,8 @@ export function Gallery({
               menu={openMenu}
               openFolder={onOpenFolder}
               progress={progress?.(items[tile.index])}
+              suspended={viewerActive}
+              onHover={hoverPrewarm}
             />
           ))}
       </div>

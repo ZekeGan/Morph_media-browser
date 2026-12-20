@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 
 import type { MediaEntry } from '../../shared/explorer'
-import { sizedImageUrl } from '../../shared/mediaUrl'
+import { viewerImageUrl } from '../../shared/mediaUrl'
 
 import { releaseImageNode } from '../common/memoryTrim'
 import { useWheel } from '../common/readerInput'
@@ -198,7 +198,7 @@ export const Webtoon = forwardRef<
               pages.current[index] = node
             }}
             className="reader-webtoon-page pending"
-            src={sizedImageUrl(image.url, image.mime, maxW ? { w: maxW } : undefined, 320)}
+            src={viewerImageUrl(image.url, image.mime, maxW ? { w: maxW } : undefined, 320)}
             alt={image.name}
             // R-375: the pages just ahead (and the two behind) load before they are scrolled to and are decoded
             // as soon as they arrive, so reading down does not pass through empty pages that fill in late; the

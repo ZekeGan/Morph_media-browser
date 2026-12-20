@@ -260,6 +260,30 @@ fn http_security_range_and_media_routes() {
     );
     assert_eq!(st, 403);
 
+    // 12a. view_port serves /file/ with short private cache and blocks /thumb/ & /cover/ (R-670)
+    let vp = server.view_port();
+    let (st, hdrs, body) = send_raw(
+        vp,
+        &format!("GET /m/{token}/file/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{vp}\r\nConnection: close\r\n\r\n"),
+    );
+    assert_eq!(st, 200);
+    assert_eq!(body, png);
+    assert_eq!(
+        hdrs.get("cache-control").map(String::as_str),
+        Some("private, max-age=15"),
+        "expected short private cache on view_port, got:\n{hdrs:?}"
+    );
+    let (st, _, _) = send_raw(
+        vp,
+        &format!("GET /m/{token}/thumb/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{vp}\r\nConnection: close\r\n\r\n"),
+    );
+    assert_eq!(st, 403);
+    let (st, _, _) = send_raw(
+        vp,
+        &format!("GET /m/{token}/cover/{row_id} HTTP/1.1\r\nHost: 127.0.0.1:{vp}\r\nConnection: close\r\n\r\n"),
+    );
+    assert_eq!(st, 403);
+
     // 12b. Idle thumbnail warming caches thumbnails in the background and handles empty cancel list
     let warm = server.warm_handle();
     warm.warm_thumbnails(vec![row_id.clone()]).unwrap();
