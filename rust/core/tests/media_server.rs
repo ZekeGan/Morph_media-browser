@@ -2,7 +2,7 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpStream;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -49,10 +49,17 @@ fn tiny_png() -> Vec<u8> {
     out
 }
 
+fn real_temp_dir(name: &str) -> PathBuf {
+    let raw = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&raw);
+    std::fs::create_dir_all(&raw).unwrap();
+    // As Windows writes it: a short 8.3 name in TEMP (e.g. RUNNER~1 on GitHub Actions) would count as a link.
+    raw.canonicalize().unwrap().to_string_lossy().replace(r"\\?\", "").into()
+}
+
 #[test]
 fn http_security_range_and_media_routes() {
-    let dir = std::env::temp_dir().join(format!("morph-media-srv-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = real_temp_dir("morph-media-srv");
     let user_data = dir.join("user");
     let root = dir.join("collection");
     let folder = root.join("Album");
@@ -279,8 +286,7 @@ fn http_security_range_and_media_routes() {
 #[test]
 fn exclusive_lockfile_blocks_second_copy_until_released() {
     use std::sync::atomic::AtomicBool;
-    let dir = std::env::temp_dir().join(format!("morph-lock-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = real_temp_dir("morph-lock-test");
     let cancel = AtomicBool::new(false);
 
     let first = morph_core::app_data::lock_user_data(&dir, &cancel).expect("first lock succeeds");
