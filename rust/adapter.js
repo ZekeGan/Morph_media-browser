@@ -233,6 +233,10 @@
       return () => stops.forEach((stop) => stop())
     },
     onCloseWhenIdle: (callback) => on('window:closeWhenIdle', callback),
+    memoryLevel(mode) {
+      if (mode !== 'normal' && mode !== 'low') return
+      void invoke('memory_level', { low: mode === 'low' }).catch(() => {})
+    },
   }
 
   // No browser menu on right click.

@@ -533,6 +533,16 @@ fn page_decode_reply(
     Ok(())
 }
 
+/// R-634: lets the page raise or lower WebView2's memory target around heavy media viewers.
+#[tauri::command]
+fn memory_level(window: tauri::WebviewWindow, low: bool) -> Result<(), String> {
+    verify_main_window(&window)?;
+    #[cfg(windows)]
+    sleep::set_memory_level(&window, low);
+    let _ = low;
+    Ok(())
+}
+
 /// UI test helper: sets host dialog/fetch overrides and returns the recorded host calls (MEDIA_VIEWER_TEST_DATA only).
 #[tauri::command]
 fn test_host(
@@ -756,6 +766,7 @@ fn main() {
             explorer_request,
             explorer_subtitle_drop,
             page_decode_reply,
+            memory_level,
             test_host
         ])
         .setup(move |app| {

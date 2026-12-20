@@ -18,6 +18,7 @@ use crate::library;
 use crate::search::locked;
 use crate::stream;
 use crate::thumb_cache;
+use crate::thumbnail;
 
 use super::{audio_mime, image_mime, thumb_version, ServerShared, THUMB_EDGE};
 
@@ -55,6 +56,13 @@ fn query_param(query: &str, name: &str) -> Option<String> {
         }
     }
     None
+}
+
+fn parsed_dim(query: &str, name: &str) -> Option<u32> {
+    query_param(query, name)
+        .and_then(|v| v.parse::<u32>().ok())
+        .filter(|&v| v > 0)
+        .map(|v| v.clamp(320, 4096))
 }
 
 fn valid_header_piece(s: &str) -> bool {
@@ -488,11 +496,11 @@ fn route_media(
 
     match (host_kind, parts.len()) {
         ("audio-cover", 2) => handle_audio_cover(shared, &store, &parts[0], &parts[1]),
-        ("file", 2) => handle_stream(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, false, peer),
-        ("thumb", 2) => handle_stream(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, true, peer),
+        ("file", 2) => handle_stream(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, false, decode_only, peer),
+        ("thumb", 2) => handle_stream(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, true, decode_only, peer),
         ("cover", 1) => handle_folder_cover(shared, &store, &user_data, &parts[0], query, range, is_head, peer),
         ("nth", 2) => handle_nth_image(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, peer),
-        ("archive", 4) => handle_archive(&store, &parts[0], &parts[1], &parts[2], &parts[3]),
+        ("archive", 4) => handle_archive(&store, &parts[0], &parts[1], &parts[2], &parts[3], query),
         ("asset", 2) => handle_asset(&store, &parts[0], &parts[1], range, is_head),
         _ => empty_response(403),
     }
@@ -523,6 +531,7 @@ fn handle_stream(
     range: Option<&str>,
     is_head: bool,
     is_thumb: bool,
+    decode_only: bool,
     peer: &TcpStream,
 ) -> HttpResponse {
     let Ok(entry) = library::served_file(&json!({ "store": store, "rowId": row_id, "fileId": file_id })) else {
@@ -564,6 +573,17 @@ fn handle_stream(
 
     if !(mime.starts_with("image/") || mime.starts_with("video/") || mime.starts_with("audio/") || mime == "application/pdf") {
         return empty_response(415);
+    }
+    // R-634: deliver viewport-sized image copies when the reader asks for ?w= / ?h= so Chromium never decodes 48 MB
+    // bitmaps for a 900 px viewport. Falls back transparently to the original file for small, transparent, or animated images.
+    if !decode_only && !is_head && range.is_none() && mime.starts_with("image/") {
+        let max_w = parsed_dim(query, "w");
+        let max_h = parsed_dim(query, "h");
+        if (max_w.is_some() || max_h.is_some()) && !client_disconnected(peer) {
+            if let Ok(Some(bytes)) = thumbnail::view_sized(&file, max_w, max_h) {
+                return bytes_response(200, "image/jpeg", "no-store", bytes);
+            }
+        }
     }
     serve_ranged_file(&file, mime, range, is_head, true)
 }
@@ -759,13 +779,13 @@ fn handle_folder_cover(
     };
     let id = id_val.as_str().unwrap_or("");
     if full {
-        return handle_stream(shared, store, user_data, row_id, id, query, range, is_head, false, peer);
+        return handle_stream(shared, store, user_data, row_id, id, query, range, is_head, false, false, peer);
     }
-    let small = handle_stream(shared, store, user_data, row_id, id, query, range, is_head, true, peer);
+    let small = handle_stream(shared, store, user_data, row_id, id, query, range, is_head, true, false, peer);
     if (200..300).contains(&small.status) {
         small
     } else {
-        handle_stream(shared, store, user_data, row_id, id, query, range, is_head, false, peer)
+        handle_stream(shared, store, user_data, row_id, id, query, range, is_head, false, false, peer)
     }
 }
 
@@ -807,15 +827,26 @@ fn handle_nth_image(
     };
     let id = id_val.as_str().unwrap_or("");
     let full = query_param(query, "full").as_deref() == Some("1");
-    handle_stream(shared, store, user_data, row_id, id, query, range, is_head, !full, peer)
+    handle_stream(shared, store, user_data, row_id, id, query, range, is_head, !full, false, peer)
 }
 
-fn handle_archive(store: &str, row_id: &str, file_id: &str, token: &str, number: &str) -> HttpResponse {
+fn handle_archive(store: &str, row_id: &str, file_id: &str, token: &str, number: &str, query: &str) -> HttpResponse {
     let Some(explorer) = explorer_dispatch::get_for_library(store) else {
         return empty_response(404);
     };
     match explorer.read_archive_entry(row_id, file_id, token, number) {
-        Ok((mime, bytes)) => bytes_response(200, &mime, "no-store", bytes),
+        Ok((mime, bytes)) => {
+            if mime.starts_with("image/") {
+                let max_w = parsed_dim(query, "w");
+                let max_h = parsed_dim(query, "h");
+                if max_w.is_some() || max_h.is_some() {
+                    if let Ok(Some(resized)) = thumbnail::view_sized_bytes(&bytes, max_w, max_h) {
+                        return bytes_response(200, "image/jpeg", "no-store", resized);
+                    }
+                }
+            }
+            bytes_response(200, &mime, "no-store", bytes)
+        }
         Err(_) => empty_response(404),
     }
 }

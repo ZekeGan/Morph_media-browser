@@ -120,6 +120,8 @@ export interface DesktopApi {
   // R-618: the window was closed during a scan and every request has ended; close once the page is idle.
   onCloseWhenIdle(callback: () => void): () => void
   onFolderNavigation(callback: (navigation: FolderNavigation) => void): () => void
+  // R-634: nudges WebView2 memory target level around heavy media viewers (Windows only; no-op in unit tests).
+  memoryLevel?(mode: 'normal' | 'low'): void
 }
 
 export const defaultWorkspace = (): WorkspacePrefs => ({

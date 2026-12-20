@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { defaultTreeCollapsed, visibleTreeRows } from '../src/shared/browse'
+import { mediaUrl, sizedImageUrl } from '../src/shared/mediaUrl'
 import type { FolderRow } from '../src/shared/model'
 import {
   bookFinished,
@@ -136,4 +137,19 @@ test('the saved place of a manga: page out of pictures, and whether the reader c
   assert.equal(bookFinished(99, 100), true)
   // Pictures were removed since: never more than there are.
   assert.deepEqual(savedPlace({ page: 500 }, 180), { page: 180, total: 180, resumes: false })
+})
+
+test('R-634: sizedImageUrl quantizes viewport limits for static images and leaves GIF/thumbnails untouched', () => {
+  const photo = mediaUrl('file/row1/f1')
+  const archive = mediaUrl('archive/row1/f1/tok/0')
+  const thumb = mediaUrl('thumb/row1/f1')
+  assert.equal(sizedImageUrl(photo, 'image/jpeg', { h: 900 }), photo + '?h=960')
+  assert.equal(sizedImageUrl(photo, 'image/png', { w: 1500 }), photo + '?w=1600')
+  assert.equal(sizedImageUrl(archive, 'image/webp', { h: 900 }), archive + '?h=960')
+  assert.equal(sizedImageUrl(photo, 'image/jpeg', undefined), photo)
+  assert.equal(sizedImageUrl(photo, 'image/gif', { h: 900 }), photo)
+  assert.equal(sizedImageUrl(photo, 'image/avif', { h: 900 }), photo)
+  assert.equal(sizedImageUrl(thumb, 'image/jpeg', { h: 900 }), thumb)
+  assert.equal(sizedImageUrl(photo, 'image/jpeg', { h: 5000 }), photo + '?h=3840')
+  assert.equal(sizedImageUrl(photo, 'image/jpeg', { w: 100 }), photo + '?w=320')
 })

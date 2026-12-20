@@ -20,6 +20,7 @@ import type { FolderRow, Project } from '../../shared/model'
 
 import { ViewToggle } from '../browse/ViewToggle'
 import { Icon } from '../common/icons'
+import { requestMemoryTrim } from '../common/memoryTrim'
 import { t as tr, useLocale } from '../i18n'
 import { FileMenu } from './FileMenu'
 import { MediaThumb } from './MediaThumb'
@@ -111,10 +112,16 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   const media = () => body.current?.querySelector<HTMLMediaElement>('audio,video')
   const stop = () => {
     sequence.current++
-    media()?.pause()
+    const node = media()
+    if (node) {
+      node.pause()
+      node.removeAttribute('src')
+      node.load()
+    }
     setCurrent(undefined)
     setError('')
     setPending(false)
+    requestMemoryTrim(450)
     if (focus.current?.isConnected) focus.current.focus()
   }
   const source = useCallback((value: Source) => setFolder(value), [])
@@ -234,6 +241,10 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   const sync = () => {
     const node = media()
     if (!node) return
+    if (!node.getAttribute('src')) {
+      setState((previous) => (previous.paused ? previous : { ...previous, paused: true }))
+      return
+    }
     const duration = Number.isFinite(node.duration) ? node.duration : 0
     setState({ time: node.currentTime, duration, paused: node.paused })
     const playing = currentRef.current
@@ -652,7 +663,12 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     label={clock}
                     onChange={(value) => {
                       const node = media()
-                      if (node) node.currentTime = value
+                      if (node) {
+                        if (!node.getAttribute('src') && current.file.url) {
+                          node.src = current.file.url
+                        }
+                        node.currentTime = value
+                      }
                       sync()
                     }}
                   />

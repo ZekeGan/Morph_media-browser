@@ -1,7 +1,7 @@
 // R-633: while the window is minimized, WebView2 sleeps: the page's scripts stop and its memory goes back to Windows.
 // The page keeps everything it has and goes on at once when the window is restored. It stays awake while it plays
 // sound or video. Node does not sleep: a scan goes on.
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use tauri::{Manager, WebviewWindow};
@@ -23,6 +23,8 @@ const PLAYING: windows::core::PCWSTR =
 // Counts every minimizing, restoring and waking, so a check begun before it does nothing any more.
 static TURN: AtomicU64 = AtomicU64::new(0);
 static MINIMIZED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
+// R-634: tracks whether WebView2 is currently at LOW memory target level so a fresh trim can re-trigger reclamation.
+static LOW_LEVEL: AtomicBool = AtomicBool::new(false);
 
 /// Minimizing and restoring both arrive as a change of size.
 pub fn window_resized(window: &tauri::Window) {
@@ -74,13 +76,39 @@ unsafe fn suspend(controller: &ICoreWebView2Controller, core: &ICoreWebView2) {
     let _ = controller.SetIsVisible(false);
     let _ = sleeper.TrySuspend(&TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(()))));
     if let Ok(core) = core.cast::<ICoreWebView2_19>() {
+        if LOW_LEVEL.swap(true, Ordering::SeqCst) {
+            let _ = core.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);
+        }
         let _ = core.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
     }
+}
+
+/// R-634: adjusts WebView2's memory usage target level while visible.
+/// Switching to `low` after leaving heavy photo/video viewers triggers Chromium's built-in cache, GPU and
+/// PartitionAlloc reclamation without suspending or hiding the page. When already `low`, toggling through `normal`
+/// ensures WebView2 runs a fresh purge rather than ignoring a duplicate level.
+pub fn set_memory_level(window: &WebviewWindow, low: bool) {
+    if *MINIMIZED.lock().unwrap_or_else(|e| e.into_inner()) {
+        return;
+    }
+    let _ = window.with_webview(move |webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else { return };
+        let Ok(core) = core.cast::<ICoreWebView2_19>() else { return };
+        if low {
+            if LOW_LEVEL.swap(true, Ordering::SeqCst) {
+                let _ = core.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);
+            }
+            let _ = core.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
+        } else if LOW_LEVEL.swap(false, Ordering::SeqCst) {
+            let _ = core.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);
+        }
+    });
 }
 
 /// The page runs again; safe to call when it never slept.
 pub fn wake(window: &WebviewWindow) {
     TURN.fetch_add(1, Ordering::SeqCst);
+    LOW_LEVEL.store(false, Ordering::SeqCst);
     let _ = window.with_webview(|webview| unsafe {
         let controller = webview.controller();
         let Ok(core) = controller.CoreWebView2() else { return };

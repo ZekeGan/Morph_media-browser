@@ -17,6 +17,7 @@ import { chooseSubtitleTrack, trackPreference } from '../../shared/subtitleTrack
 
 import { Icon } from '../common/icons'
 import { keyboardNavigation } from '../common/inputModality'
+import { requestMemoryTrim, useActiveMedia } from '../common/memoryTrim'
 import { t as tr, useLocale } from '../i18n'
 import { podcastFolder } from '../media/podcast'
 import { useVideoAudio } from '../media/useVideoAudio'
@@ -62,6 +63,7 @@ export function VideoViewer({
   changeAutoplay: (value: boolean) => Promise<boolean>
 }) {
   useLocale()
+  useActiveMedia()
 
   const videos = entries.filter((entry) => entry.kind === 'video')
   const subtitles = entries.filter((entry) => entry.kind === 'subtitle')
@@ -129,6 +131,9 @@ export function VideoViewer({
 
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const clickTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const endedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const dormant = useRef(false)
+  const pendingSeek = useRef<number | undefined>(undefined)
   const nextRef = useRef<UpNext | undefined>(undefined)
 
   const windowVisible = useRef(true)
@@ -178,6 +183,22 @@ export function VideoViewer({
     node.load()
   }
 
+  const cancelEndedRelease = () => {
+    if (endedTimer.current) {
+      clearTimeout(endedTimer.current)
+      endedTimer.current = undefined
+    }
+  }
+
+  const wakeVideo = (node: HTMLVideoElement) => {
+    cancelEndedRelease()
+    if (dormant.current || !node.getAttribute('src')) {
+      dormant.current = false
+      window.desktop?.memoryLevel?.('normal')
+      if (wantedUrl.current) node.src = wantedUrl.current
+    }
+  }
+
   const bindVideo = useCallback((node: HTMLVideoElement | null) => {
     const previous = video.current
     video.current = node
@@ -215,6 +236,7 @@ export function VideoViewer({
 
   const playSelected = async (node: HTMLVideoElement) => {
     if (node !== video.current || !node.isConnected) return
+    wakeVideo(node)
 
     if ((!background && document.hidden) || !windowVisible.current || !audioLive.current.ready) {
       pendingStart.current = true
@@ -315,10 +337,20 @@ export function VideoViewer({
   }, [file?.id])
   const seek = (value: number) => {
     const node = video.current
-    if (!node || !Number.isFinite(node.duration) || node.duration <= 0) return
+    if (!node) return
+    const limit = Number.isFinite(node.duration) && node.duration > 0 ? node.duration : duration
+    if (!Number.isFinite(limit) || limit <= 0) return
 
     countdown()
-    node.currentTime = Math.max(0, Math.min(node.duration, value))
+    const target = Math.max(0, Math.min(limit, value))
+    if (dormant.current || !node.getAttribute('src')) {
+      pendingSeek.current = target
+      wakeVideo(node)
+      setTime(target)
+      showControls()
+      return
+    }
+    node.currentTime = target
     setTime(node.currentTime)
     showControls()
     // R-417: a jump while the chosen embedded track is still being read moves the reading there.
@@ -576,6 +608,7 @@ export function VideoViewer({
 
       if (hideTimer.current) clearTimeout(hideTimer.current)
       if (clickTimer.current) clearTimeout(clickTimer.current)
+      cancelEndedRelease()
 
       document.removeEventListener('fullscreenchange', changed)
 
@@ -712,6 +745,9 @@ export function VideoViewer({
       return
     }
     previousFile.current = file?.id
+    cancelEndedRelease()
+    dormant.current = false
+    pendingSeek.current = undefined
     setResumed(undefined)
     partialTrack.current = undefined
     pictureTrack.current = undefined
@@ -1053,6 +1089,8 @@ export function VideoViewer({
               ) {
                 event.currentTarget.pause()
               } else {
+                cancelEndedRelease()
+                dormant.current = false
                 setPaused(false)
                 countdown()
                 showControls()
@@ -1075,18 +1113,29 @@ export function VideoViewer({
               if (node !== video.current) return
               setDuration(Number.isFinite(node.duration) ? node.duration : 0)
               node.playbackRate = speed.current
-              // R-405: goes on from where it was left, unless it was watched to the end.
-              const at = resumeAt(videoPlace(podcastFolder(latest.current), file.id))
-              if (at > 0 && at < node.duration) {
-                node.currentTime = at
-                setTime(at)
-                setResumed(at)
+              if (pendingSeek.current !== undefined) {
+                const target = Math.max(0, Math.min(node.duration || 0, pendingSeek.current))
+                pendingSeek.current = undefined
+                node.currentTime = target
+                setTime(target)
+              } else {
+                // R-405: goes on from where it was left, unless it was watched to the end.
+                const at = resumeAt(videoPlace(podcastFolder(latest.current), file.id))
+                if (at > 0 && at < node.duration) {
+                  node.currentTime = at
+                  setTime(at)
+                  setResumed(at)
+                }
               }
               if (wantsPlayback.current) void playSelected(node)
             }}
 
             onDurationChange={(event) => {
-              if (event.currentTarget === video.current) {
+              if (
+                event.currentTarget === video.current &&
+                !dormant.current &&
+                event.currentTarget.getAttribute('src')
+              ) {
                 setDuration(
                   Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0
                 )
@@ -1118,11 +1167,34 @@ export function VideoViewer({
                 next
               ) {
                 countdown({ fileId: file.id, nextId: next.id, remaining: 5 })
+              } else if (background) {
+                // R-634: once a mini/background video finishes and sits idle, release its 1080p decoder and GPU
+                // surfaces so memory returns to baseline; clicking play or scrubbing reloads seamlessly.
+                cancelEndedRelease()
+                const finished = event.currentTarget
+                endedTimer.current = setTimeout(() => {
+                  endedTimer.current = undefined
+                  if (
+                    mounted.current &&
+                    finished === video.current &&
+                    finished.ended &&
+                    finished.paused &&
+                    !nextRef.current
+                  ) {
+                    dormant.current = true
+                    release(finished)
+                    requestMemoryTrim(300, true)
+                  }
+                }, 2000)
               }
             }}
 
             onError={(event) => {
-              if (event.currentTarget === video.current) {
+              if (
+                event.currentTarget === video.current &&
+                !dormant.current &&
+                event.currentTarget.getAttribute('src')
+              ) {
                 countdown()
                 setWaiting(false)
                 reportDecodeFailure()

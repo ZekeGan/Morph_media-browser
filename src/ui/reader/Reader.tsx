@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom'
 
 import type { MediaEntry, ReadingPrefs } from '../../shared/explorer'
 import { mediaIdentity } from '../../shared/media'
+import { sizedImageUrl } from '../../shared/mediaUrl'
 import {
   bookFinished,
   type ImageSize,
@@ -22,6 +23,7 @@ import {
 } from '../../shared/reader'
 
 import { Icon, type IconName } from '../common/icons'
+import { releaseImageNode, requestMemoryTrim, useActiveMedia } from '../common/memoryTrim'
 import { consume, focusNextFrame, useCapturedKeys, useWheel } from '../common/readerInput'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
@@ -71,6 +73,48 @@ interface CachedImage {
   animated: boolean
 }
 
+// R-634: detaches decoded image bitmaps as soon as a reader frame or peek unmounts (StrictMode-safe re-attach).
+function ReaderImg({
+  src,
+  alt,
+  style,
+  onReady,
+  onError,
+}: {
+  src: string
+  alt: string
+  style?: React.CSSProperties
+  onReady?: (node: HTMLImageElement) => void
+  onError?: () => void
+}) {
+  const ref = useRef<HTMLImageElement | null>(null)
+  const wanted = useRef(src)
+  const readyRef = useRef(onReady)
+  wanted.current = src
+  readyRef.current = onReady
+  const bind = useCallback((node: HTMLImageElement | null) => {
+    const previous = ref.current
+    ref.current = node
+    if (previous && previous !== node) releaseImageNode(previous)
+    if (node) {
+      if (wanted.current && !node.getAttribute('src')) node.src = wanted.current
+      if (node.complete && node.naturalWidth) readyRef.current?.(node)
+    }
+  }, [])
+  return (
+    <img
+      ref={bind}
+      src={src}
+      alt={alt}
+      decoding="async"
+      draggable={false}
+      style={style}
+      onLoad={(event) => onReady?.(event.currentTarget)}
+      onError={onError}
+    />
+  )
+}
+
 export function Reader({
   images,
   start,
@@ -110,6 +154,7 @@ export function Reader({
   resume?: boolean
 }) {
   useLocale()
+  useActiveMedia()
 
   // R-253, R-517: "繼續閱讀" continues where the manga was left (the page the folder record keeps).
   // Decided once when the reader opens: the viewer's selection (and so start) follows the resumed page afterwards.
@@ -427,23 +472,36 @@ export function Reader({
   const latest = useRef({ zoom, geometry, surface, box, active })
   latest.current = { zoom, geometry, surface, box, active }
   activeRef.current = activeKey
+  // R-634: at 100% fit, request a display-sized copy from the local server; zooming in upgrades seamlessly to the original.
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
+  const viewWidth =
+    box.width > 1 ? box.width : typeof window !== 'undefined' ? window.innerWidth : 1280
+  const viewHeight =
+    box.height > 1 ? box.height : typeof window !== 'undefined' ? window.innerHeight : 850
+  const viewLimits =
+    zoom <= 1.01 ? (fit === 'height' ? { h: viewHeight * dpr } : { w: viewWidth * dpr }) : undefined
+  const viewSrc = (entry: MediaEntry) => sizedImageUrl(entry.url, entry.mime, viewLimits)
+  const cacheLimit = spread ? 8 : 5
   protectedUrls.current = new Set(
-    [...group, ...(active?.indices ?? [])].flatMap((index) => images[index]?.url ?? [])
+    [...group, ...(active?.indices ?? [])].flatMap((index) =>
+      images[index] ? [viewSrc(images[index])] : []
+    )
   )
   const trim = () => {
     for (const [url, item] of cache.current) {
-      if (cache.current.size <= 10) break
+      if (cache.current.size <= cacheLimit) break
       if (!protectedUrls.current.has(url)) {
         cache.current.delete(url)
-        item.image.src = ''
+        releaseImageNode(item.image)
       }
     }
   }
   const load = (entry: MediaEntry) => {
-    const existing = cache.current.get(entry.url)
+    const src = viewSrc(entry)
+    const existing = cache.current.get(src)
     if (existing) {
-      cache.current.delete(entry.url)
-      cache.current.set(entry.url, existing)
+      cache.current.delete(src)
+      cache.current.set(src, existing)
       return existing.promise
     }
     const image = new Image()
@@ -469,8 +527,8 @@ export function Reader({
         }
       })
       .catch(() => {})
-    cache.current.set(entry.url, { image, promise, animated: entry.mime === 'image/gif' })
-    image.src = entry.url
+    cache.current.set(src, { image, promise, animated: entry.mime === 'image/gif' })
+    image.src = src
     trim()
     return promise
   }
@@ -558,8 +616,10 @@ export function Reader({
   useEffect(
     () => () => {
       sequence.current++
-      for (const item of cache.current.values()) item.image.src = ''
+      for (const item of cache.current.values()) releaseImageNode(item.image)
       cache.current.clear()
+      sizes.current.clear()
+      requestMemoryTrim(450)
       if (returnFocus.current?.isConnected) returnFocus.current.focus({ preventScroll: true })
     },
     []
@@ -1466,18 +1526,12 @@ export function Reader({
                       }}
                     >
                       {frame.indices.map((index, position) => (
-                        <img
+                        <ReaderImg
                           key={mediaIdentity(images[index])}
-                          ref={(image) => {
-                            if (image?.complete && image.naturalWidth) {
-                              void frameReady(image, frame, index)
-                            }
-                          }}
-                          src={images[index].url}
+                          src={viewSrc(images[index])}
                           alt={images[index].name}
-                          draggable={false}
                           style={{ width: size.widths[position], height: size.height }}
-                          onLoad={(event) => void frameReady(event.currentTarget, frame, index)}
+                          onReady={(node) => void frameReady(node, frame, index)}
                           onError={() => {
                             if (frame.token === sequence.current) {
                               setLoading(false)
@@ -1500,11 +1554,10 @@ export function Reader({
                     className={'reader-peek-spread' + (rtl ? ' rtl' : '') + (size ? ' sized' : '')}
                   >
                     {indices.map((index, position) => (
-                      <img
+                      <ReaderImg
                         key={mediaIdentity(images[index])}
-                        src={images[index].url}
+                        src={viewSrc(images[index])}
                         alt=""
-                        draggable={false}
                         style={
                           size ? { width: size.widths[position], height: size.height } : undefined
                         }

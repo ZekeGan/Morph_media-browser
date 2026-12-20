@@ -587,6 +587,7 @@
         "src/ui/common/CollapsibleSection*",
         "src/ui/common/useListDrag*",
         "src/ui/common/inputModality*",
+        "src/ui/common/memoryTrim*",
         "src/shared/themes*",
         "src/shared/locales*",
         "src/shared/native-messages*",

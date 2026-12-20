@@ -1,7 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 
 import type { MediaEntry } from '../../shared/explorer'
+import { sizedImageUrl } from '../../shared/mediaUrl'
 
+import { releaseImageNode } from '../common/memoryTrim'
 import { useWheel } from '../common/readerInput'
 import { t as tr } from '../i18n'
 
@@ -62,11 +64,14 @@ export const Webtoon = forwardRef<
   const current = useRef(start)
   const frame = useRef(0)
   const atEnd = useRef(false)
+  const stickBottom = useRef(false)
+  const lastTop = useRef(0)
   const anchor = useRef<{ index: number; ratio: number } | undefined>(undefined)
   const toPage = (index: number) => {
     const element = scroller.current
     const page = pages.current[index]
     if (!element || !page) return
+    stickBottom.current = false
     element.scrollTop = page.offsetTop
     current.current = index
     onPage(index)
@@ -76,13 +81,18 @@ export const Webtoon = forwardRef<
     screen(direction) {
       const element = scroller.current
       if (!element) return false
+      stickBottom.current = false
       const before = element.scrollTop
       element.scrollTop = before + direction * element.clientHeight * 0.9
       return element.scrollTop !== before
     },
     edge(end) {
       const element = scroller.current
-      if (element) element.scrollTop = end ? element.scrollHeight : 0
+      stickBottom.current = end
+      if (element) {
+        element.scrollTop = end ? element.scrollHeight : 0
+        lastTop.current = element.scrollTop
+      }
     },
   }))
   // Open at the saved page once the column is laid out.
@@ -129,6 +139,8 @@ export const Webtoon = forwardRef<
     frame.current = requestAnimationFrame(() => {
       const element = scroller.current
       if (!element) return
+      if (element.scrollTop < lastTop.current - 2) stickBottom.current = false
+      lastTop.current = element.scrollTop
       const { index: low } = middleOf(element)
       const end = element.scrollTop + element.clientHeight >= element.scrollHeight - 2
       if (end !== atEnd.current) {
@@ -141,14 +153,30 @@ export const Webtoon = forwardRef<
       }
     })
   }
-  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current)
+      for (const node of pages.current) releaseImageNode(node)
+      pages.current.length = 0
+    },
+    []
+  )
+  // R-634: cap webtoon images at viewport width * DPR (rounded to 320 px so slider drags never refetch).
+  const maxW =
+    typeof window !== 'undefined'
+      ? Math.max(window.innerWidth, scroller.current?.clientWidth || 0) *
+        (window.devicePixelRatio || 1)
+      : undefined
   // Ctrl + wheel changes the column width; the plain wheel scrolls.
   const latestWidth = useRef(width)
   latestWidth.current = width
   useWheel(
     scroller,
     (event) => {
-      if (!event.ctrlKey) return
+      if (!event.ctrlKey) {
+        if (event.deltaY < 0) stickBottom.current = false
+        return
+      }
       event.preventDefault()
       onWidth(clampWidth(latestWidth.current + (event.deltaY < 0 ? 5 : -5)))
     },
@@ -170,7 +198,7 @@ export const Webtoon = forwardRef<
               pages.current[index] = node
             }}
             className="reader-webtoon-page pending"
-            src={image.url}
+            src={sizedImageUrl(image.url, image.mime, maxW ? { w: maxW } : undefined, 320)}
             alt={image.name}
             // R-375: the pages just ahead (and the two behind) load before they are scrolled to and are decoded
             // as soon as they arrive, so reading down does not pass through empty pages that fill in late; the
@@ -182,6 +210,11 @@ export const Webtoon = forwardRef<
             onLoad={(event) => {
               event.currentTarget.classList.remove('pending')
               void event.currentTarget.decode().catch(() => {})
+              if (stickBottom.current && scroller.current) {
+                scroller.current.scrollTop = scroller.current.scrollHeight
+                lastTop.current = scroller.current.scrollTop
+                track()
+              }
             }}
           />
         ))}

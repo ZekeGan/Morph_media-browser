@@ -19,6 +19,7 @@ import { useParentKind } from '../browse/folderKind'
 import { cacheFolderStats } from '../browse/folderStats'
 import { useRefreshNonce } from '../browse/refresh'
 import { PanelCard } from '../cells/PanelContent'
+import { requestMemoryTrim } from '../common/memoryTrim'
 import { Gallery } from '../gallery/Gallery'
 import { GamePage } from '../game/GamePage'
 import { t as tr, useLocale } from '../i18n'
@@ -277,6 +278,7 @@ export function FolderContent({
       loadAll()
     }
   }, [galleryFile, fileReader, autoRead, selectedFileId, content?.nextCursor, loadAll])
+  useEffect(() => () => requestMemoryTrim(500), [])
   useEffect(() => {
     setFileReader(false)
     setDocumentFile(undefined)

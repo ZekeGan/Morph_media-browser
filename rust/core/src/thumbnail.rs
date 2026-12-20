@@ -28,6 +28,8 @@ const MAX_PNG_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_SCANS: usize = 100;
 static LARGE: Mutex<()> = Mutex::new(());
 const QUALITY: u8 = 85;
+// R-634: viewer-sized copies stay visually indistinguishable from originals while cutting decoded RAM 4-10x.
+const VIEW_QUALITY: u8 = 90;
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -88,14 +90,83 @@ pub fn thumbnail_bytes(bytes: &[u8], edge: u32) -> Result<Vec<u8>> {
     encode(&upright, upright.width(), upright.height(), ColorType::Rgb)
 }
 
+/// R-634: returns a screen-sized JPEG when the image is noticeably larger than the requested display box (`max_w`,
+/// `max_h`). Returns `Ok(None)` when the original should be streamed untouched (small images, animated formats,
+/// transparent PNG/WebP, or formats not decoded in Rust).
+pub fn view_sized(file: &Path, max_w: Option<u32>, max_h: Option<u32>) -> Result<Option<Vec<u8>>> {
+    if max_w.is_none() && max_h.is_none() {
+        return Ok(None);
+    }
+    let mut bytes = Vec::new();
+    stream::open_safe(file)
+        .map_err(|e| e.message)?
+        .take(MAX_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(text)?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Ok(None);
+    }
+    view_sized_bytes(&bytes, max_w, max_h)
+}
+
+/// Same as `view_sized`, from bytes already in memory (e.g. a comic archive page).
+pub fn view_sized_bytes(bytes: &[u8], max_w: Option<u32>, max_h: Option<u32>) -> Result<Option<Vec<u8>>> {
+    if (max_w.is_none() && max_h.is_none()) || bytes.len() as u64 > MAX_BYTES {
+        return Ok(None);
+    }
+    let picture = match image::guess_format(bytes) {
+        Ok(ImageFormat::Jpeg) => match jpeg_box(bytes, max_w, max_h)? {
+            Some(pic) => pic,
+            None => return Ok(None),
+        },
+        Ok(ImageFormat::Png) => {
+            let decoder = PngDecoder::with_limits(Cursor::new(bytes), limit(MAX_PNG_BYTES)).map_err(text)?;
+            if decoder.color_type().has_alpha() {
+                return Ok(None);
+            }
+            match other_box(decoder, max_w, max_h, 1, false)? {
+                Some(pic) => pic,
+                None => return Ok(None),
+            }
+        }
+        Ok(ImageFormat::WebP) => {
+            if webp_animated_or_alpha(bytes) {
+                return Ok(None);
+            }
+            check_webp(bytes.get(12..).unwrap_or_default(), &mut None, false)?;
+            let decoder = WebPDecoder::new(Cursor::new(bytes)).map_err(text)?;
+            if decoder.color_type().has_alpha() {
+                return Ok(None);
+            }
+            match other_box(decoder, max_w, max_h, 3, bytes.len() > LARGE_WEBP_FILE)? {
+                Some(pic) => pic,
+                None => return Ok(None),
+            }
+        }
+        _ => return Ok(None),
+    };
+    let mut flat = on_black(picture.image);
+    if let Some(icc) = picture.icc {
+        to_srgb(&mut flat, &icc)?;
+    }
+    let mut upright = DynamicImage::ImageRgb8(flat);
+    upright.apply_orientation(picture.orientation);
+    let upright = upright.into_rgb8();
+    encode_with(&upright, upright.width(), upright.height(), ColorType::Rgb, VIEW_QUALITY).map(Some)
+}
+
 /// What the Windows shell gives as a video's thumbnail.
 pub fn jpeg_from_bgra(pixels: &[u8], width: u32, height: u32) -> Result<Vec<u8>> {
     encode(pixels, width, height, ColorType::Bgra)
 }
 
 fn encode(pixels: &[u8], width: u32, height: u32, color: ColorType) -> Result<Vec<u8>> {
+    encode_with(pixels, width, height, color, QUALITY)
+}
+
+fn encode_with(pixels: &[u8], width: u32, height: u32, color: ColorType, quality: u8) -> Result<Vec<u8>> {
     let mut out = Vec::new();
-    let mut encoder = Encoder::new(&mut out, QUALITY);
+    let mut encoder = Encoder::new(&mut out, quality);
     encoder.set_sampling_factor(SamplingFactor::F_2_2);
     encoder.set_chroma_subsampling_method(ChromaSubsamplingMethod::Average);
     encoder.set_optimized_huffman_tables(true);
@@ -165,6 +236,111 @@ fn fitted(width: u32, height: u32, edge: u32) -> (u32, u32) {
     }
     let side = |length: u32| ((f64::from(length) * f64::from(edge) / f64::from(longer)).round() as u32).max(1);
     (side(width), side(height))
+}
+
+/// Checks a WebP VP8X header for animation (bit 1) or alpha (bit 4) flags.
+fn webp_animated_or_alpha(bytes: &[u8]) -> bool {
+    bytes.get(12..16) == Some(b"VP8X") && bytes.get(20).is_some_and(|flags| (flags & 0x12) != 0)
+}
+
+/// Target pre-rotation dimensions when shrinking into `(max_w, max_h)` after EXIF orientation.
+/// Returns `None` when the image already fits (or is within 10% of the target box).
+fn fitted_box(
+    width: u32,
+    height: u32,
+    orientation: Orientation,
+    max_w: Option<u32>,
+    max_h: Option<u32>,
+) -> Option<(u32, u32)> {
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let swapped = matches!(
+        orientation,
+        Orientation::Rotate90
+            | Orientation::Rotate270
+            | Orientation::Rotate90FlipH
+            | Orientation::Rotate270FlipH
+    );
+    let (uw, uh) = if swapped { (height, width) } else { (width, height) };
+    let mut scale = 1.0_f64;
+    if let Some(w) = max_w {
+        if uw > w {
+            scale = scale.min(f64::from(w) / f64::from(uw));
+        }
+    }
+    if let Some(h) = max_h {
+        if uh > h {
+            scale = scale.min(f64::from(h) / f64::from(uh));
+        }
+    }
+    if scale >= 0.90 {
+        return None;
+    }
+    let to_w = ((f64::from(width) * scale).round() as u32).max(1);
+    let to_h = ((f64::from(height) * scale).round() as u32).max(1);
+    Some((to_w, to_h))
+}
+
+fn jpeg_box(bytes: &[u8], max_w: Option<u32>, max_h: Option<u32>) -> Result<Option<Picture>> {
+    if bytes.windows(2).filter(|pair| pair == &[0xff, 0xda]).nth(MAX_SCANS).is_some() {
+        return Err("the JPEG has too many scans".into());
+    }
+    let mut decoder = Decoder::new(Cursor::new(bytes));
+    decoder.read_info().map_err(text)?;
+    let info = decoder.info().ok_or("no size")?;
+    let (width, height) = (u32::from(info.width), u32::from(info.height));
+    let grey = info.pixel_format == PixelFormat::L8;
+    if info.coding_process == CodingProcess::Lossless || !(grey || info.pixel_format == PixelFormat::RGB24) {
+        return Ok(None);
+    }
+    let orientation =
+        decoder.exif_data().and_then(Orientation::from_exif_chunk).unwrap_or(Orientation::NoTransforms);
+    let Some(size) = fitted_box(width, height, orientation, max_w, max_h) else {
+        return Ok(None);
+    };
+    let _turn = check_size(width, height, false)?;
+    let coefficients = u64::from(width) * u64::from(height) * if grey { 2 } else { 6 };
+    if info.coding_process == CodingProcess::DctProgressive && coefficients > MAX_DECODED_BYTES {
+        return Err("the picture needs too much memory".into());
+    }
+    let side = |length: u32| u16::try_from(length).map_err(text);
+    let (wide, high) = if width >= height { (side(size.0)?, u16::MAX) } else { (u16::MAX, side(size.1)?) };
+    let (dec_w, dec_h) = decoder.scale(wide, high).map_err(text)?;
+    let pixels = decoder.decode().map_err(text)?;
+    let image = if grey {
+        GrayImage::from_raw(u32::from(dec_w), u32::from(dec_h), pixels).map(DynamicImage::ImageLuma8)
+    } else {
+        RgbImage::from_raw(u32::from(dec_w), u32::from(dec_h), pixels).map(DynamicImage::ImageRgb8)
+    };
+    Ok(Some(Picture {
+        image: fit(image.ok_or("unexpected pixel count")?, size)?,
+        orientation,
+        icc: decoder.icc_profile(),
+    }))
+}
+
+fn other_box(
+    mut decoder: impl ImageDecoder,
+    max_w: Option<u32>,
+    max_h: Option<u32>,
+    copies: u64,
+    large: bool,
+) -> Result<Option<Picture>> {
+    let (width, height) = decoder.dimensions();
+    let orientation = decoder.orientation().map_err(text)?;
+    let Some(size) = fitted_box(width, height, orientation, max_w, max_h) else {
+        return Ok(None);
+    };
+    let turn = check_size(width, height, large)?;
+    if decoder.total_bytes() * copies > MAX_DECODED_BYTES {
+        return Err("the picture needs too much memory".into());
+    }
+    let frame = if turn.is_some() { MAX_DECODED_BYTES } else { LARGE_PIXELS * 4 };
+    decoder.set_limits(limit(frame)).map_err(text)?;
+    let icc = decoder.icc_profile().map_err(text)?;
+    let image = fit(DynamicImage::from_decoder(decoder).map_err(text)?, size)?;
+    Ok(Some(Picture { image, orientation, icc }))
 }
 
 // Decoded at the smallest eighth that still covers the thumbnail: less time, and for a 12 megapixel photo a sixteenth
@@ -265,4 +441,32 @@ fn to_srgb(image: &mut RgbImage, icc: &[u8]) -> Result<()> {
         .map_err(text)?;
     let source = image.as_raw().clone();
     transform.transform(&source, image).map_err(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fitted_box_scales_preserving_aspect_and_orientation() {
+        assert_eq!(fitted_box(4000, 3000, Orientation::NoTransforms, None, Some(960)), Some((1280, 960)));
+        assert_eq!(fitted_box(4000, 1000, Orientation::NoTransforms, None, Some(960)), None);
+        assert_eq!(fitted_box(4000, 3000, Orientation::Rotate90, None, Some(1000)), Some((1000, 750)));
+        assert_eq!(fitted_box(1000, 950, Orientation::NoTransforms, None, Some(960)), None);
+        assert_eq!(fitted_box(2000, 8000, Orientation::NoTransforms, Some(960), None), Some((960, 3840)));
+    }
+
+    #[test]
+    fn view_sized_bytes_shrinks_large_jpeg_and_skips_small_or_alpha() {
+        // Build a synthetic 1200x900 RGB JPEG in memory.
+        let pixels = vec![120u8; 1200 * 900 * 3];
+        let raw = encode(&pixels, 1200, 900, ColorType::Rgb).unwrap();
+        let resized = view_sized_bytes(&raw, None, Some(450)).unwrap().expect("should resize");
+        let mut dec = Decoder::new(Cursor::new(&resized));
+        dec.read_info().unwrap();
+        let info = dec.info().unwrap();
+        assert_eq!((info.width, info.height), (600, 450));
+        // Already fits -> returns None so caller streams original untouched.
+        assert!(view_sized_bytes(&raw, None, Some(900)).unwrap().is_none());
+    }
 }

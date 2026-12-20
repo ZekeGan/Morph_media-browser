@@ -19,6 +19,7 @@ import { latestNovel } from '../../shared/novel'
 
 import { useIsWork } from '../browse/folderKind'
 import { useFolderStats } from '../browse/folderStats'
+import { releaseImageNode } from '../common/memoryTrim'
 import { yesNo } from '../editor/fieldTypes'
 import { formatLastPlayed, formatPlayTime, usePlaytime } from '../game/playtime'
 import { currentLocale, t as tr, useLocale } from '../i18n'
@@ -93,22 +94,57 @@ function CellPicture({
 }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => setFailed(false), [src])
+  const fg = useRef<HTMLImageElement | null>(null)
+  const bg = useRef<HTMLImageElement | null>(null)
+  const wanted = useRef(src)
+  wanted.current = src
+  const bindFg = useCallback((node: HTMLImageElement | null) => {
+    const previous = fg.current
+    fg.current = node
+    if (previous && previous !== node) releaseImageNode(previous)
+    if (node && wanted.current && !node.getAttribute('src')) node.src = wanted.current
+  }, [])
+  const bindBg = useCallback((node: HTMLImageElement | null) => {
+    const previous = bg.current
+    bg.current = node
+    if (previous && previous !== node) releaseImageNode(previous)
+    if (node && wanted.current && !node.getAttribute('src')) node.src = wanted.current
+  }, [])
   if (failed) return <span className="cell-image-placeholder">{empty ?? tr('沒有圖片')}</span>
   if (fit !== 'blur') {
     return (
       <img
+        ref={bindFg}
         className="cell-image"
         style={{ objectFit: fit }}
         src={src}
         alt={alt}
+        loading="lazy"
+        decoding="async"
         onError={() => setFailed(true)}
       />
     )
   }
   return (
     <span className="cell-image cell-blur">
-      <img className="cell-blur-bg" src={src} alt="" aria-hidden="true" />
-      <img className="cell-blur-fg" src={src} alt={alt} onError={() => setFailed(true)} />
+      <img
+        ref={bindBg}
+        className="cell-blur-bg"
+        src={src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        aria-hidden="true"
+      />
+      <img
+        ref={bindFg}
+        className="cell-blur-fg"
+        src={src}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+      />
     </span>
   )
 }

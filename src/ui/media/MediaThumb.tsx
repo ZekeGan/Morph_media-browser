@@ -7,7 +7,7 @@ import { Icon, type IconName } from '../common/icons'
 
 // Embedded audio covers are read once per file and kept for the session; a file without one is remembered too.
 const covers = new Map<string, Promise<string | undefined>>()
-const limit = 300
+const limit = 80
 
 export function audioCover(url: string) {
   let cover = covers.get(url)
