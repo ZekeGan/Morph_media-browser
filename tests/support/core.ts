@@ -138,10 +138,12 @@ export function setCoreOperation(ask: CoreOperation) {
   operation = ask
 }
 
-function coreBinary(): string {
+export function coreBinary(): string {
+  const targetDir = path.resolve(process.env.CARGO_TARGET_DIR || 'rust/target')
   const candidates = [
-    path.resolve('rust/target/debug/morph-core.exe'),
-    path.resolve('rust/target/release/morph-core.exe'),
+    path.join(targetDir, 'debug', 'morph-core.exe'),
+    path.join(targetDir, 'release-fast', 'morph-core.exe'),
+    path.join(targetDir, 'release', 'morph-core.exe'),
   ]
   let best = candidates[0]
   let bestMtime = 0

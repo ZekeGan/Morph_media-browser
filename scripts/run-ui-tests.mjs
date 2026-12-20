@@ -77,7 +77,11 @@ function newestMtime(path) {
   )
 }
 
-const exe = 'rust/target/release/morph.exe'
+const targetDir = process.env.CARGO_TARGET_DIR || 'rust/target'
+const exeMtime = Math.max(
+  newestMtime(join(targetDir, 'release-fast', 'morph.exe')),
+  newestMtime(join(targetDir, 'release', 'morph.exe'))
+)
 const inputs = [
   'src',
   'rust/src',
@@ -94,8 +98,8 @@ const inputs = [
   'tsconfig.json',
   'package.json',
 ]
-if (inputs.some((path) => newestMtime(path) > newestMtime(exe))) {
-  console.log('The build is missing or older than the sources; building it first (2 to 5 minutes).')
+if (inputs.some((path) => newestMtime(path) > exeMtime)) {
+  console.log('The build is missing or older than the sources; building it first.')
   const started = Date.now()
   const build = spawnSync('pnpm tauri:build', { encoding: 'utf8', shell: true })
   if (build.status !== 0) {
@@ -111,18 +115,20 @@ if (inputs.some((path) => newestMtime(path) > newestMtime(exe))) {
   console.log(`Built in ${Math.round((Date.now() - started) / 1000)}s.`)
 }
 
-// UI test data setup talks to morph-core.exe directly (R-660); ensure a current binary exists (release reuses tauri:build).
+// UI test data setup talks to morph-core.exe directly (R-660); ensure a current binary exists (reuses release-fast).
 const coreInputs = ['rust/core', 'rust/Cargo.toml', 'rust/Cargo.lock']
 const coreReady = Math.max(
-  newestMtime('rust/target/debug/morph-core.exe'),
-  newestMtime('rust/target/release/morph-core.exe')
+  newestMtime(join(targetDir, 'debug', 'morph-core.exe')),
+  newestMtime(join(targetDir, 'release-fast', 'morph-core.exe')),
+  newestMtime(join(targetDir, 'release', 'morph-core.exe'))
 )
 if (coreInputs.some((input) => newestMtime(input) > coreReady)) {
   const coreBuild = spawnSync(
     'cargo',
     [
       'build',
-      '--release',
+      '--profile',
+      'release-fast',
       '--locked',
       '--manifest-path',
       'rust/Cargo.toml',

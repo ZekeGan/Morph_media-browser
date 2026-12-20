@@ -14,7 +14,8 @@
   "scripts": {
     "dev": "node scripts/prepare-tauri.mjs && tauri dev",
     "build": "tsc --noEmit && vite build",
-    "tauri:build": "pnpm build && node scripts/prepare-tauri.mjs && cargo build --release --features tauri/custom-protocol --manifest-path rust/Cargo.toml",
+    "tauri:build": "pnpm build && node scripts/prepare-tauri.mjs && cargo build --profile release-fast --features tauri/custom-protocol --manifest-path rust/Cargo.toml",
+    "tauri:build:release": "pnpm build && node scripts/prepare-tauri.mjs && cargo build --release --features tauri/custom-protocol --manifest-path rust/Cargo.toml",
     "dist": "node scripts/dist.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests scripts",

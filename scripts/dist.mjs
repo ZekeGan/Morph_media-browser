@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
 const out = path.join(root, '.output/release', `morph ${version}`)
-const built = path.join(root, 'rust/target/release')
+const built = path.resolve(root, process.env.CARGO_TARGET_DIR || 'rust/target', 'release')
 const onlyDir = process.argv.includes('--dir')
 
 const run = (command) => {
@@ -21,7 +21,7 @@ const run = (command) => {
 }
 
 if (onlyDir) {
-  run('pnpm tauri:build')
+  run('pnpm tauri:build:release')
 } else {
   run('pnpm build')
   run('node scripts/prepare-tauri.mjs')

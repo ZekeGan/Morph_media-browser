@@ -41,6 +41,19 @@ lto = true
 opt-level = "s"
 strip = true
 
+# Fast local & UI-test build: skips Fat LTO and keeps incremental compilation so rebuilds take seconds
+# instead of 10+ minutes. `pnpm dist` and release packaging still use `[profile.release]`.
+[profile.release-fast]
+inherits = "release"
+opt-level = 1
+codegen-units = 16
+lto = false
+incremental = true
+strip = false
+
+[profile.release-fast.package]
+morph-core.opt-level = 1
+
 # Decoding pictures and unpacking are worth the space; everything else stays small.
 [profile.release.package]
 bzip2-sys.opt-level = 3
@@ -77,7 +90,6 @@ liblzma-sys.opt-level = 3
 libz-sys.opt-level = 3
 memchr.opt-level = 3
 miniz_oxide.opt-level = 3
-morph-core.opt-level = 3
 png.opt-level = 3
 regex-automata.opt-level = 3
 weezl.opt-level = 3

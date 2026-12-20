@@ -1,6 +1,7 @@
 // R-629: drives the app in UI tests, over WebView2's DevTools protocol. Tests use it through tests/support/app.ts.
 import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
@@ -9,7 +10,29 @@ import { type Browser, chromium, type Page } from 'playwright-core'
 // Also in scripts/run-ui-tests.mjs.
 const WEBVIEW_PROFILES = 'morph-test-webview'
 
-export const TAURI_EXE = path.resolve('rust/target/release/morph.exe')
+function newestTauriExe(): string {
+  const targetDir = path.resolve(process.env.CARGO_TARGET_DIR || 'rust/target')
+  const candidates = [
+    path.join(targetDir, 'release-fast', 'morph.exe'),
+    path.join(targetDir, 'release', 'morph.exe'),
+  ]
+  let best = candidates[0]
+  let bestMtime = 0
+  for (const file of candidates) {
+    try {
+      const mtime = fs.statSync(file).mtimeMs
+      if (mtime > bestMtime) {
+        bestMtime = mtime
+        best = file
+      }
+    } catch {
+      // ignore missing profile
+    }
+  }
+  return best
+}
+
+export const TAURI_EXE = newestTauriExe()
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 

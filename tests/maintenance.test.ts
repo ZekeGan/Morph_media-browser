@@ -9,7 +9,7 @@ import { promisify } from 'node:util'
 
 import { plainMessage } from '../src/shared/message'
 
-import { HostLine } from './support/core'
+import { coreBinary, HostLine } from './support/core'
 import { exists, folderFile, projectFile, readFolder } from './support/files'
 import { holdFile } from './support/hold'
 import { Library } from './support/library'
@@ -233,7 +233,7 @@ test('when the records cannot all be put back, the project stays out of the list
 
 // A program of its own that begins to remove the field `target`, so that it can be ended meanwhile.
 async function removeInOwnProgram(lib: Library, local: string) {
-  const child = spawn(path.resolve('rust/target/debug/morph-core.exe'), { windowsHide: true })
+  const child = spawn(coreBinary(), { windowsHide: true })
   const line = new HostLine((text) => child.stdin.write(text))
   line.listen(child.stdout)
   child.on('exit', () => line.close())
