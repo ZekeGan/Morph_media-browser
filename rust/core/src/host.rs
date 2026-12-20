@@ -7,7 +7,9 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 
 use crate::{
-    app_data, audio, backup, content, facts, folder, foreign, game, game_extras, hidden, keys, library, mkv, novel, probe, records, scan, search, settings, sources, stream, subtitle_files, thumb_cache, thumbnail, zip,
+    app_data, audio, backup, content, facts, folder, foreign, game, game_extras, hidden, ipc_shape, keys, library,
+    library_dispatch, mkv, novel, probe, records, scan, search, settings, sources, stream, subtitle_files, thumb_cache,
+    thumbnail, zip,
 };
 
 pub enum Reply {
@@ -211,6 +213,46 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "backupFind" => Reply::Json(json!(backup::find(&path_arg(args, "path")?, args)?)),
         "backupDelete" => Reply::Json(json!(backup::delete(&path_arg(args, "path")?, args)?)),
         "backupExport" => Reply::Json(json!(backup::export(&path_arg(args, "path")?, args)?)),
+        "backupCreate" => {
+            let parent = args["path"].as_str().map(PathBuf::from);
+            let lib = args["libraryStore"].as_str().unwrap_or("");
+            let settings_store = args["settingsStore"].as_str().unwrap_or("");
+            let version = args["appVersion"].as_str().unwrap_or("0.0.0");
+            let val = match parent {
+                Some(dir) if dir.is_absolute() => backup::create_backup(lib, settings_store, &dir, version)?,
+                None => backup::create_kept_backup(lib, settings_store, version)?,
+                _ => return Err("invalid path".into()),
+            };
+            Reply::Json(val)
+        }
+        "backupPreview" => Reply::Json(backup::preview_backup(
+            args["libraryStore"].as_str().unwrap_or(""),
+            args["settingsStore"].as_str().unwrap_or(""),
+            &path_arg(args, "path")?,
+        )?),
+        "backupLocate" => Reply::Json(backup::locate_backup_project(
+            args["libraryStore"].as_str().unwrap_or(""),
+            args["token"].as_str().unwrap_or(""),
+            args["projectId"].as_str().unwrap_or(""),
+            &path_arg(args, "root")?,
+        )?),
+        "backupApply" => {
+            let projects: Vec<String> = args["projects"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect();
+            Reply::Json(backup::apply_backup(
+                args["libraryStore"].as_str().unwrap_or(""),
+                args["settingsStore"].as_str().unwrap_or(""),
+                args["token"].as_str().unwrap_or(""),
+                args["settings"] == true,
+                &projects,
+            )?)
+        }
+        "libraryDispatch" => Reply::Json(library_dispatch::host_dispatch(args, event)?),
+        "checkLibraryRequest" => Reply::Json(json!(ipc_shape::is_library_request(&args["request"]))),
         "sourcePreview" => sources::preview(args)?,
         // R-646: the same, kept for the import that may follow.
         "sourceHold" => library::hold_preview(args)?,

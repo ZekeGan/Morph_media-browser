@@ -9,10 +9,10 @@ import { promisify } from 'node:util'
 
 import { plainMessage } from '../src/shared/message'
 
-import { HostLine } from '../src/backend/core'
-import { exists, folderFile, projectFile, readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
+import { HostLine } from './support/core'
+import { exists, folderFile, projectFile, readFolder } from './support/files'
 import { holdFile } from './support/hold'
+import { Library } from './support/library'
 import { fingerprint, readJson } from './support/records'
 import { testBase } from './support/test-base'
 

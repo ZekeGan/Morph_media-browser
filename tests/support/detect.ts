@@ -5,7 +5,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { detectGame, GameProbeLimit } from '../../src/backend/game-detection'
+import { detectGame, GameProbeLimit } from './rust-core'
 
 const args = process.argv.slice(2)
 const children = args.includes('--children')

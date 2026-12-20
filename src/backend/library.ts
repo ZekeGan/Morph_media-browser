@@ -55,6 +55,7 @@ interface Answer<T> {
   value?: T
   failed?: { error: string; system: boolean; gone: boolean }
   state?: StateChange
+  generation?: number
 }
 
 export class Library {
@@ -111,9 +112,16 @@ export class Library {
       { store, do: what, turn, since: this.version, ...args },
       (progress: ScanProgress) => this.progress(progress)
     )
+    if (typeof answer.generation === 'number') {
+      this.generation = Math.max(this.generation, answer.generation)
+    }
     if (answer.state) await this.follow(answer.state)
     if (answer.failed) throw coreError(answer.failed)
     return answer.value as T
+  }
+
+  async sync() {
+    await this.ask('state')
   }
 
   private async follow(change: StateChange): Promise<void> {
@@ -189,15 +197,13 @@ export class Library {
 
   // The folder's place and record are checked on the disk again; `writable`: its record is about to be changed.
   async checkedRow(rowId: string, writable = false) {
-    const row = this.row(rowId)
     await this.ask('checkRow', { rowId, writable })
-    return row
+    return this.row(rowId)
   }
 
   async readableRow(rowId: string) {
-    const row = this.row(rowId)
     await this.ask('readableRow', { rowId })
-    return row
+    return this.row(rowId)
   }
 
   asset(rowId: string, assetId: string) {

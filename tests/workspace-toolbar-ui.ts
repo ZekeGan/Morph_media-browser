@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, resizeApp } from './support/app'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 const base = testBase

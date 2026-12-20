@@ -9,11 +9,11 @@ import type { Locator, Page } from 'playwright-core'
 import type { Cell } from '../../src/shared/model'
 import type { ThemeId } from '../../src/shared/themes'
 
-import { readFolder, saveFolder } from '../../src/backend/files'
-import { Library } from '../../src/backend/library'
-import { WorkspaceStore } from '../../src/backend/workspace'
 import { closeApp, launchApp, removeTestRoot } from './app'
 import { buildDemoLibrary, demoDetails } from './demo-data'
+import { readFolder, saveFolder } from './files'
+import { Library } from './library'
+import { WorkspaceStore } from './settings'
 import { testBase } from './test-base'
 
 const out = path.resolve('docs/images')

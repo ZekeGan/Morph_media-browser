@@ -203,6 +203,26 @@ impl State {
     pub fn shown_rows(&self) -> impl Iterator<Item = &Arc<Row>> + Clone {
         self.structure.iter().filter(|row| row.listed)
     }
+
+    /// Full Snapshot JSON matching src/shared/modelTypes.ts (projects, rows, structure, problems, progress, generation).
+    pub fn snapshot(&self, generation: u64) -> Value {
+        let projects: Vec<Value> = self.projects.iter().map(|linked| linked.json()).collect();
+        let structure: Vec<Value> = self.structure.iter().map(|row| row.json()).collect();
+        let rows: Vec<Value> = self
+            .structure
+            .iter()
+            .zip(structure.iter())
+            .filter_map(|(row, value)| row.listed.then(|| value.clone()))
+            .collect();
+        json!({
+            "projects": projects,
+            "rows": rows,
+            "structure": structure,
+            "problems": *self.problems,
+            "progress": self.progress.json(),
+            "generation": generation,
+        })
+    }
 }
 
 // The new list: [from, to] for a run of the old one, anything else for a new item.

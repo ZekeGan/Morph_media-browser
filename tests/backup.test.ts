@@ -14,12 +14,12 @@ import {
   listBackups,
   locateBackupProject,
   previewBackup,
-} from '../src/backend/backup'
-import { coreWithoutWindow, setCoreOperation } from '../src/backend/core'
-import { folderFile, readFolder, saveFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
-import { WorkspaceStore } from '../src/backend/workspace'
+} from './support/backup'
+import { coreOperation, coreWithoutWindow, setCoreOperation } from './support/core'
 import { damage, randomOf } from './support/damage'
+import { folderFile, readFolder, saveFolder } from './support/files'
+import { Library } from './support/library'
+import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
 
 // Backup and restore on controlled folders only: create, restore in place, a moved root, a tampered list.
@@ -254,18 +254,31 @@ test('R-644: settings that cannot be saved do not stop a backup of the projects'
   assert.equal(preview.settings, undefined)
 })
 
-test('R-644: a backup that the window did not finish leaves no folder behind', async (t) => {
+test('R-644: a backup that cannot finish leaves no folder behind and is ignored', async (t) => {
   const { out, library, workspace, ids } = await setup(t)
-  // The window is gone after the settings were saved.
-  const exportProject = library.exportProject.bind(library)
+  // An interrupted backup without backup.json is neither listed nor accepted for restore.
+  const started = await workspace.use<{ dir: string; projects: string; settings: boolean }>(
+    ids(),
+    'backupStart',
+    { path: path.resolve(out), roots: library.snapshot().projects.map((p) => p.root) }
+  )
+  await assert.rejects(previewBackup(library, workspace, ids(), started.dir), /找不到 backup\.json/)
+  // If backup.json already cannot be written (e.g. a broken directory in its place), finish fails.
+  await fs.mkdir(path.join(started.dir, 'backup.json'))
+  await assert.rejects(
+    coreOperation('backupFinish', {
+      path: started.dir,
+      appVersion: '0.0.0-test',
+      settings: started.settings,
+      projects: [],
+    })
+  )
+  await fs.rm(started.dir, { recursive: true, force: true })
+  // And when the host is already closed, createBackup fails cleanly and leaves no folder behind.
   const answering = coreWithoutWindow()
   t.after(async () => setCoreOperation(answering))
-  t.mock.method(library, 'exportProject', async (...args: Parameters<typeof exportProject>) => {
-    const result = await exportProject(...args)
-    setCoreOperation(async () => {
-      throw new Error('視窗已關閉')
-    })
-    return result
+  setCoreOperation(async () => {
+    throw new Error('視窗已關閉')
   })
   await assert.rejects(createBackup(library, workspace, ids(), out, '0.0.0-test'), /已關閉/)
   assert.deepEqual(await fs.readdir(out), [])

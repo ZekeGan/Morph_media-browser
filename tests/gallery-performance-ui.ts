@@ -4,8 +4,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp } from './support/app'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 const baseline = process.env.GALLERY_BENCH_BASELINE === '1'

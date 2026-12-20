@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Collection requests (scanning, creating/linking/removing projects, saving folder/project records, adding images, opening folders, copying paths/fields, cleanup, and backup create/export/preview/restore) are now answered directly by the Rust shell (`library_dispatch.rs`, `ipc_shape.rs`, `backup.rs`) instead of routing through the Node sidecar, and test helpers under `tests/support/` talk directly to `morph-core` (R-660).
 - The progress bar of the mini player shows the time as 0:23 instead of raw seconds such as 23.1234 (R-658).
 - ASS and SSA subtitles (any case of extension, such as .ASS) can be imported into a folder; before, importing one said the subtitle record was invalid. Older versions treat a folder with such a subtitle as invalid (R-659).
 - Simplified Chinese text books in GBK open as Chinese instead of garbled Korean (R-656).

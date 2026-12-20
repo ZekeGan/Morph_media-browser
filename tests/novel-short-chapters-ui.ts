@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, reportFailure } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // R-427: in scroll mode a book whose first chapters are shorter than the window (a cover picture page, the cover, the

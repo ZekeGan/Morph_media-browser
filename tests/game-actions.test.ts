@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { gameActionTemplates, launchGap } from '../src/shared/explorer'
 
 import type { DesktopOperations } from '../src/backend/explorer'
-import { folderFile, readFolder } from '../src/backend/files'
+import { folderFile, readFolder } from './support/files'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 test('implicit launch template does not overwrite explicit templates', () => {

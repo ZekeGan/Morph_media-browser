@@ -10,11 +10,11 @@ import { imageTypes } from '../src/shared/images'
 import { chapterNumbered, countFile, emptySample, pageNumbered } from '../src/shared/kind'
 import { DATA_DIR } from '../src/shared/model'
 
-import { ensureFolder, exists, folderFile, readFolder, saveFolder } from '../src/backend/files'
-import { detectGame } from '../src/backend/game-detection'
-import { Library } from '../src/backend/library'
 import { mediaTypes } from '../src/backend/media-files'
+import { ensureFolder, exists, folderFile, readFolder, saveFolder } from './support/files'
+import { Library } from './support/library'
 import { scanFolder } from './support/records'
+import { detectGame } from './support/rust-core'
 import { testBase } from './support/test-base'
 
 const input = {

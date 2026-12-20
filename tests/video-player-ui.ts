@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { folderFile } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp } from './support/app'
+import { folderFile } from './support/files'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 import { videoFixture } from './support/video-fixture'
 

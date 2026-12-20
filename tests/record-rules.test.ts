@@ -10,7 +10,7 @@ import { projectImageCells } from '../src/shared/layouts'
 import { type Project, validateDetails, validateProject } from '../src/shared/model'
 import { stabilizeQuery } from '../src/shared/query'
 
-import { coreOperation } from '../src/backend/core'
+import { coreOperation } from './support/core'
 import { randomOf } from './support/damage'
 
 // More of them when the rules change: RECORD_COPIES=200000.

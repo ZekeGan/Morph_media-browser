@@ -6,10 +6,10 @@ import zlib from 'node:zlib'
 
 import { validateDetails } from '../src/shared/model'
 
-import { coreOperation } from '../src/backend/core'
 import type { DesktopOperations } from '../src/backend/explorer'
-import { readFolder, saveFolder } from '../src/backend/files'
-import { WorkspaceStore } from '../src/backend/workspace'
+import { coreOperation } from './support/core'
+import { readFolder, saveFolder } from './support/files'
+import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 

@@ -5,10 +5,10 @@ import { test } from 'node:test'
 
 import { stabilizeQuery } from '../src/shared/query'
 
-import { openArchive, readArchiveEntry } from '../src/backend/archive'
-import { folderFile, readFolder } from '../src/backend/files'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { folderFile, readFolder } from './support/files'
 import { metadata, setNetwork } from './support/network'
+import { openArchive, readArchiveEntry } from './support/rust-core'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {

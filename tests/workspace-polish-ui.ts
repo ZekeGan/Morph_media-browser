@@ -6,11 +6,11 @@ import { promisify } from 'node:util'
 
 import type { LocaleId } from '../src/shared/locales'
 
-import { folderFile, projectFile, readFolder, saveFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
-import { WorkspaceStore } from '../src/backend/workspace'
 import { catalog } from '../src/ui/i18n/catalog'
 import { closeApp, launchApp, resizeApp, withoutFlush } from './support/app'
+import { folderFile, projectFile, readFolder, saveFolder } from './support/files'
+import { Library } from './support/library'
+import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
 
 const base = testBase

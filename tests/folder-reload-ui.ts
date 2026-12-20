@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
 import { tinyPng } from './support/archive-fixture'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // (File names that are not page numbers, so the folder is a general one with the file list, R-479.)

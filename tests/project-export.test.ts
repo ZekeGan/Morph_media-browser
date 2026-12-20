@@ -6,8 +6,8 @@ import { test } from 'node:test'
 import { DATA_DIR } from '../src/shared/model'
 import { isNewerFormat } from '../src/shared/upgrade'
 
-import { ensureFolder, exists, folderFile, readFolder, saveFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
+import { ensureFolder, exists, folderFile, readFolder, saveFolder } from './support/files'
+import { Library } from './support/library'
 import { rule } from './support/records'
 import { testBase } from './support/test-base'
 

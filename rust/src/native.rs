@@ -1,12 +1,14 @@
 // R-628: what only the window host can do, asked for by the Node sidecar. The sidecar writes one line
 // `MORPH_HOST {"id","op","args"}` to its stdout; the answer goes back as one JSON line on its stdin. The page
 // never reaches these operations: dialogs, the shell and the clipboard stay out of its permissions.
+use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ChildStdin;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
-use morph_core::host::{answer, request, Answer, Reply};
+use morph_core::host::{answer, request, Answer, Failure, Reply};
+use morph_core::library_dispatch::{LibraryDispatcher, LibraryHost};
 use morph_core::sources::net;
 use morph_core::thumbnail;
 use serde_json::{json, Value};
@@ -16,6 +18,232 @@ use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, MessageDialogButtons, Me
 use tauri_plugin_opener::OpenerExt;
 
 pub type Replies = Arc<Mutex<Option<ChildStdin>>>;
+
+/// R-660: shared backend state in the Tauri shell, initialized as soon as the collection & settings open.
+#[derive(Default)]
+pub struct AppBackend {
+    library_store: Mutex<Option<String>>,
+    settings_store: Mutex<Option<String>>,
+    startup_error: Mutex<Option<String>>,
+    recovered: Mutex<Vec<String>>,
+    dispatcher: Mutex<Option<Arc<LibraryDispatcher>>>,
+}
+
+impl AppBackend {
+    pub fn set_library_store(&self, store: String) {
+        *self.library_store.lock().unwrap() = Some(store);
+    }
+
+    pub fn set_settings_store(&self, store: String) {
+        *self.settings_store.lock().unwrap() = Some(store);
+    }
+
+    pub fn set_startup_error(&self, error: String) {
+        *self.startup_error.lock().unwrap() = if error.is_empty() { None } else { Some(error.clone()) };
+        if let Some(dispatcher) = self.dispatcher.lock().unwrap().as_ref() {
+            dispatcher.set_startup_error(error);
+        }
+    }
+
+    pub fn set_recovered(&self, messages: Vec<String>) {
+        *self.recovered.lock().unwrap() = messages.clone();
+        if let Some(dispatcher) = self.dispatcher.lock().unwrap().as_ref() {
+            dispatcher.set_recovered(messages);
+        }
+    }
+
+    pub fn dispatcher(&self) -> Result<Arc<LibraryDispatcher>, String> {
+        let mut slot = self.dispatcher.lock().unwrap();
+        if let Some(existing) = slot.as_ref() {
+            return Ok(existing.clone());
+        }
+        let lib = self
+            .library_store
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| "後端尚未就緒".to_string())?;
+        let settings = self
+            .settings_store
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| "後端尚未就緒".to_string())?;
+        let dispatcher = Arc::new(LibraryDispatcher::new(lib, settings));
+        if let Some(err) = self.startup_error.lock().unwrap().clone() {
+            dispatcher.set_startup_error(err);
+        }
+        let rec = std::mem::take(&mut *self.recovered.lock().unwrap());
+        if !rec.is_empty() {
+            dispatcher.set_recovered(rec);
+        }
+        *slot = Some(dispatcher.clone());
+        Ok(dispatcher)
+    }
+
+    pub fn close_request(&self) -> &'static str {
+        match self.dispatcher.lock().unwrap().as_ref() {
+            Some(dispatcher) => dispatcher.close_request(),
+            None => "close",
+        }
+    }
+}
+
+/// UI test host overrides & call log (MEDIA_VIEWER_TEST_DATA only).
+#[derive(Default)]
+struct TestHost {
+    answers: HashMap<String, Value>,
+    log: Vec<Value>,
+    pages: Vec<(String, Value)>,
+}
+
+static TEST_HOST: LazyLock<Mutex<TestHost>> = LazyLock::new(Mutex::default);
+
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = *chunk.get(1).unwrap_or(&0) as u32;
+        let b2 = *chunk.get(2).unwrap_or(&0) as u32;
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
+        out.push(if chunk.len() > 1 { TABLE[((triple >> 6) & 0x3f) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[(triple & 0x3f) as usize] as char } else { '=' });
+    }
+    out
+}
+
+fn answer_test_net(question: &Value) {
+    let net_msg = &question["net"];
+    let id = net_msg["id"].as_str().unwrap_or("");
+    if let Some(url) = net_msg["url"].as_str() {
+        let matched = TEST_HOST
+            .lock()
+            .unwrap()
+            .pages
+            .iter()
+            .find(|(start, _)| url.starts_with(start.as_str()))
+            .map(|(_, body)| body.clone());
+        let (status, body) = match matched {
+            Some(body) => (200, encode_base64(body.to_string().as_bytes())),
+            None => (404, String::new()),
+        };
+        let _ = net::reply(&json!({ "id": id, "status": status, "body": body }));
+    } else {
+        let _ = net::reply(&json!({ "id": id, "addresses": ["93.184.216.34"] }));
+    }
+}
+
+pub fn test_host(answers: Option<Value>) -> Result<Value, String> {
+    if crate::test_data().is_none() {
+        return Err("forbidden".into());
+    }
+    let mut install_net = false;
+    let log = {
+        let mut state = TEST_HOST.lock().unwrap();
+        if let Some(map) = answers.as_ref().and_then(Value::as_object) {
+            for (op, value) in map {
+                if op == "fetch" {
+                    let pages = value
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|pair| {
+                            let arr = pair.as_array()?;
+                            Some((arr.first()?.as_str()?.to_string(), arr.get(1)?.clone()))
+                        })
+                        .collect();
+                    state.pages = pages;
+                    install_net = true;
+                } else {
+                    state.answers.insert(op.clone(), value.clone());
+                }
+            }
+        }
+        json!(state.log)
+    };
+    if install_net {
+        net::ask_instead(&json!({}), Box::new(answer_test_net));
+    }
+    Ok(log)
+}
+
+pub struct TauriLibraryHost {
+    pub app: AppHandle,
+    pub settings_store: String,
+}
+
+impl LibraryHost for TauriLibraryHost {
+    fn version(&self) -> String {
+        self.app.package_info().version.to_string()
+    }
+
+    fn locale(&self) -> String {
+        morph_core::settings::locale(&self.settings_store)
+    }
+
+    fn choose_folder(&self, title: Option<&str>, create: bool) -> Result<Option<String>, Failure> {
+        let mut args = serde_json::Map::new();
+        if let Some(title) = title {
+            args.insert("title".into(), json!(title));
+        }
+        if create {
+            args.insert("create".into(), json!(true));
+        }
+        let val = run(&self.app, "chooseFolder", &Value::Object(args))?;
+        Ok(val.as_str().map(String::from))
+    }
+
+    fn choose_file(&self, filter_name: &str, extensions: &[&str]) -> Result<Option<String>, Failure> {
+        let args = json!({ "filters": [{ "name": filter_name, "extensions": extensions }] });
+        let val = run(&self.app, "chooseFile", &args)?;
+        Ok(val.as_str().map(String::from))
+    }
+
+    fn write_clipboard(&self, text: &str) -> Result<(), Failure> {
+        if let Err(err) = run(&self.app, "clipboard", &json!({ "text": text })) {
+            eprintln!("clipboard error: {err}");
+        }
+        Ok(())
+    }
+
+    fn open_path(&self, path: &str) -> Result<String, Failure> {
+        let val = run(&self.app, "openPath", &json!({ "path": path }))?;
+        Ok(val.as_str().unwrap_or("").to_string())
+    }
+}
+
+fn observe_backend(app: &AppHandle, op: &str, sub_do: &str, message: &Value) {
+    if message["ok"] != true {
+        return;
+    }
+    let backend = app.state::<AppBackend>();
+    match op {
+        "libraryOpen" => {
+            if let Some(store) = message["value"].as_str() {
+                backend.set_library_store(store.to_string());
+            }
+        }
+        "settingsOpen" => {
+            if let Some(store) = message["value"]["store"].as_str() {
+                backend.set_settings_store(store.to_string());
+            }
+        }
+        "library" if sub_do == "start" => {
+            if let Some(err) = message["value"]["failed"]["error"].as_str() {
+                backend.set_startup_error(format!("Error: {err}"));
+            } else if let Some(list) = message["value"]["value"].as_array() {
+                let msgs: Vec<String> = list.iter().filter_map(|v| v.as_str().map(String::from)).collect();
+                if !msgs.is_empty() {
+                    backend.set_recovered(msgs);
+                }
+            }
+        }
+        _ => {}
+    }
+}
 
 /// One JSON message to the sidecar's stdin.
 pub fn send(replies: &Replies, message: &Value) {
@@ -36,10 +264,13 @@ pub fn handle_line(app: &AppHandle, replies: &Replies, line: &str) {
     let app = app.clone();
     let replies = replies.clone();
     let (id, unanswered) = (request["id"].clone(), replies.clone());
+    let op_name = request["op"].as_str().unwrap_or("").to_string();
+    let do_name = request["args"]["do"].as_str().unwrap_or("").to_string();
     // Dialogs block until answered; every operation gets its own thread so the others keep going.
     let started = std::thread::Builder::new().spawn(move || {
         let own = |op: &str, args: &Value| match op {
             "videoThumbnail" => video_thumbnail(args),
+            "libraryCloseCheck" => Ok(Reply::Json(json!(app.state::<AppBackend>().close_request()))),
             // Only a window that a UI test opened lets the test answer for the websites.
             "netFake" if crate::test_data().is_some() => {
                 let replies = replies.clone();
@@ -49,7 +280,10 @@ pub fn handle_line(app: &AppHandle, replies: &Replies, line: &str) {
             "netReply" if crate::test_data().is_some() => net::reply(args),
             _ => run(&app, op, args).map(Reply::Json).map_err(Into::into),
         };
-        answer(&request, own, &|message, bytes| send_with(&replies, message, bytes));
+        answer(&request, own, &|message, bytes| {
+            observe_backend(&app, &op_name, &do_name, message);
+            send_with(&replies, message, bytes);
+        });
     });
     if let Err(error) = started {
         send(&unanswered, &json!({ "id": id, "ok": false, "error": error.to_string(), "system": true }));
@@ -128,7 +362,18 @@ fn video_thumbnail(args: &Value) -> Answer {
     Ok(Reply::Bytes(thumbnail::jpeg_from_bgra(&bgra, width as u32, height as u32)?))
 }
 
-fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
+pub fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
+    if crate::test_data().is_some() {
+        let mut state = TEST_HOST.lock().unwrap();
+        state.log.push(json!({ "op": op, "args": args }));
+        if let Some(answer) = state.answers.get(op).cloned() {
+            drop(state);
+            if let Some(err) = answer.get("testError").and_then(Value::as_str) {
+                return Err(err.to_string());
+            }
+            return Ok(answer);
+        }
+    }
     if crate::quiet_test() {
         // Nobody can answer a dialog in a UI test: choosing is cancelled, "discard changes?" is accepted.
         match op {

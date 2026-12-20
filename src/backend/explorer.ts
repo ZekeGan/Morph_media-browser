@@ -21,8 +21,11 @@ import * as overviewFns from './explorer-overview'
 import * as sourceFns from './explorer-source'
 import type { ThumbnailJob } from './explorer-stream'
 import * as streamFns from './explorer-stream'
-import type { KeyStore } from './keys'
-import type { Library } from './library'
+import type { KeyStore as KeyStoreClass } from './keys'
+import type { Library as LibraryClass } from './library'
+
+export type LibraryLike = Pick<LibraryClass, keyof LibraryClass>
+export type KeyStoreLike = Pick<KeyStoreClass, keyof KeyStoreClass>
 import { MediaFacts } from './media-facts'
 import { probeFile } from './media-files'
 import type { EmbeddedTrack } from './mkv-subtitles'
@@ -64,7 +67,7 @@ export interface DesktopOperations {
   // R-412: how far reading a video's subtitle tracks has come.
   subtitleProgress?(progress: { rowId: string; fileId: string; fraction: number }): void
   // R-285: the encrypted website keys (main only).
-  keyStore?: KeyStore
+  keyStore?: KeyStoreLike
   // R-308: a session of a game started from M:orph ended.
   played?(folderId: string, started: number, ended: number): void
   thumbnail(file: string, mime?: string, url?: string): Promise<Buffer>
@@ -115,7 +118,7 @@ export class Explorer {
   private closed = false
 
   constructor(
-    readonly library: Library,
+    readonly library: LibraryLike,
     readonly root: string,
     readonly desktop: DesktopOperations
   ) {
@@ -265,7 +268,7 @@ export class Explorer {
     return overviewFns.overview(this, request)
   }
 
-  after(snapshot: ReturnType<Library['snapshot']>): ExplorerResponse {
+  after(snapshot: ReturnType<LibraryLike['snapshot']>): ExplorerResponse {
     this.keepIndexed()
     return { snapshot }
   }

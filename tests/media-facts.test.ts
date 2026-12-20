@@ -3,8 +3,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { MediaFacts } from '../src/backend/media-facts'
 import { readDamaged } from './support/damage'
+import { MediaFacts } from './support/rust-core'
 import { testBase } from './support/test-base'
 
 // A silent mono WAV of the given length in seconds (44.1 kHz, 16 bit), with tags such as IPRD (album).

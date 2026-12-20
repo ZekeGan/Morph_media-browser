@@ -88,14 +88,6 @@ export function hostOperation<T>(
   args: object = {},
   onEvent?: (event: never) => void
 ): Promise<T> {
-  if (process.env.MEDIA_VIEWER_TEST_DATA) {
-    testLog.push({ op, args: args as Record<string, unknown> })
-    if (testAnswers.has(op)) {
-      const answer = testAnswers.get(op)
-      const error = (answer as { testError?: string } | null)?.testError
-      return error ? Promise.reject(new Error(error)) : Promise.resolve(answer as T)
-    }
-  }
   return line.ask(op, args, onEvent)
 }
 

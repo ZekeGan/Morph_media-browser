@@ -4,9 +4,9 @@ import path from 'node:path'
 
 import type { Cell } from '../src/shared/model'
 
-import { ensureFolder, folderFile, readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure, resizeApp } from './support/app'
+import { ensureFolder, folderFile, readFolder } from './support/files'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // R-398: a row whose components are all hidden collapses, and a component set to grow takes the rows its content needs

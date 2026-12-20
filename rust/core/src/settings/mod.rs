@@ -603,7 +603,27 @@ type Open = HashMap<String, Arc<Mutex<Settings>>>;
 static OPEN: LazyLock<Mutex<Open>> = LazyLock::new(Mutex::default);
 
 pub fn store(args: &Value) -> Result<Arc<Mutex<Settings>>, Failure> {
-    locked(&OPEN).get(text(args, "store")).cloned().ok_or_else(|| "the settings are not open".into())
+    store_by_id(text(args, "store"))
+}
+
+pub fn store_by_id(id: &str) -> Result<Arc<Mutex<Settings>>, Failure> {
+    locked(&OPEN).get(id).cloned().ok_or_else(|| "the settings are not open".into())
+}
+
+/// Current UI locale of an open settings store, defaulting to zh-TW.
+pub fn locale(store_id: &str) -> String {
+    store_by_id(store_id)
+        .ok()
+        .and_then(|s| locked(&s).prefs.get("locale").and_then(Value::as_str).map(String::from))
+        .filter(|l| !l.is_empty())
+        .unwrap_or_else(|| "zh-TW".into())
+}
+
+/// Applies a previewed settings package in replace mode (used by backup restore).
+pub fn apply_package(store_id: &str, ids: &[&str], token: &str) -> Result<Value, Failure> {
+    let store = store_by_id(store_id)?;
+    let mut settings = locked(&store);
+    settings.update(&json!({ "action": "applyPackage", "token": token, "mode": "replace" }), ids)
 }
 
 /// The linked projects a request names.

@@ -7,10 +7,10 @@ import { detectFolderKind, sampleOf } from '../src/shared/kind'
 import { validateDetails } from '../src/shared/model'
 import { bookPercent, latestNovel, packagePath, rubyPieces } from '../src/shared/novel'
 
-import { readFolder } from '../src/backend/files'
-import { readNovel } from '../src/backend/novel'
 import { tinyPng, zipFixture } from './support/archive-fixture'
 import { readDamaged } from './support/damage'
+import { readFolder } from './support/files'
+import { readNovel } from './support/rust-core'
 import { testBase } from './support/test-base'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 

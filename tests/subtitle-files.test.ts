@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { readFolder } from '../src/backend/files'
+import { readFolder } from './support/files'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 // R-646: subtitle files are read and decoded by Rust as the page's TextDecoder did: the encoding by its label, only

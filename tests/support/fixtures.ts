@@ -3,8 +3,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Library } from '../../src/backend/library'
 import { removeTestRoot, withoutFlush } from './app'
+import { Library } from './library'
 import { testBase } from './test-base'
 
 export const TINY_PNG = Buffer.from(

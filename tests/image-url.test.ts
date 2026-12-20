@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { plainMessage } from '../src/shared/message'
 import { DATA_DIR } from '../src/shared/model'
 
-import { exists, readFolder } from '../src/backend/files'
+import { exists, readFolder } from './support/files'
 import { fetchImageUrl, setNetwork } from './support/network'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 

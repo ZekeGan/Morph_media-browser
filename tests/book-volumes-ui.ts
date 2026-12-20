@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, reportFailure } from './support/app'
 import { rarFixture, tinyPng, zipFixture } from './support/archive-fixture'
+import { readFolder } from './support/files'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // R-407: the comic archives of a book folder are a list in file name order (numbers as numbers) under the folder's

@@ -84,7 +84,7 @@ for (const dir of ['src/ui', 'src/backend', 'src/shared']) {
 
 // File work done by Rust (C-155): its errors reach the window the same way.
 for (const entry of fs.readdirSync(path.join(root, 'rust/core/src'), { recursive: true })) {
-  if (!entry.endsWith('.rs')) continue
+  if (!entry.endsWith('.rs') || entry === 'native_text.rs') continue
   const file = path.join(root, 'rust/core/src', entry)
   const source = fs.readFileSync(file, 'utf8').replace(/.*i18n-ignore.*/g, '')
   for (const [, text] of source.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) {

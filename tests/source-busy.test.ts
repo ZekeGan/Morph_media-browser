@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { SourceError } from '../src/backend/sources'
 import { metadata, searchSources, setWaits } from './support/network'
+import { SourceError } from './support/rust-core'
 
 // R-461: a site that refuses too many requests (429, or 503 as MusicBrainz answers it) is asked once more after the
 // wait it gives; a reply that does not come in time is "slow". Both used to read as "cannot connect". The waits are

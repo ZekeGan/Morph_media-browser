@@ -9,9 +9,9 @@ import { plainMessage } from '../src/shared/message'
 import { DATA_DIR, LEGACY_DATA_DIR } from '../src/shared/model'
 import { FORMAT_VERSION } from '../src/shared/upgrade'
 
-import { createBackup, previewBackup } from '../src/backend/backup'
-import { coreOperation } from '../src/backend/core'
 import { Explorer } from '../src/backend/explorer'
+import { createBackup, previewBackup } from './support/backup'
+import { coreOperation } from './support/core'
 import {
   ensureFolder,
   exists,
@@ -20,10 +20,10 @@ import {
   projectFile,
   readFolder,
   saveFolder,
-} from '../src/backend/files'
-import { Library } from '../src/backend/library'
-import { WorkspaceStore } from '../src/backend/workspace'
+} from './support/files'
+import { Library } from './support/library'
 import { rule } from './support/records'
+import { WorkspaceStore } from './support/settings'
 import { hiddenNames } from './support/workspace'
 
 const TINY_PNG = Buffer.from(

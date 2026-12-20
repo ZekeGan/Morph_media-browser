@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { folderFile } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { chooseNext, closeApp, launchApp, openLayoutEditor } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { folderFile } from './support/files'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 import { settingsPackage } from './support/workspace'
 

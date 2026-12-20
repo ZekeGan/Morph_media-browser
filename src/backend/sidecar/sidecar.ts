@@ -191,7 +191,18 @@ const channels: Record<string, (...args: unknown[]) => Promise<unknown>> = {
     : {}),
   // The window asks before it closes; true lets it close. unsaved: the page has changes not saved (beforeunload).
   'window:close': async (unsaved) => {
-    const decision = backend.closeRequest()
+    const sidecarDecision = backend.closeRequest()
+    // Do not arm Rust's close-when-idle if the sidecar already refuses to close for a non-scan request.
+    const rustDecision =
+      sidecarDecision === 'busy'
+        ? 'busy'
+        : await hostOperation<'close' | 'wait' | 'busy'>('libraryCloseCheck')
+    const decision =
+      rustDecision === 'busy' || sidecarDecision === 'busy'
+        ? 'busy'
+        : rustDecision === 'wait' || sidecarDecision === 'wait'
+          ? 'wait'
+          : 'close'
     if (decision === 'wait') return false
     if (decision === 'busy') {
       await hostOperation('notice', {

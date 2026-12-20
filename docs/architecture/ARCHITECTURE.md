@@ -1,6 +1,6 @@
 # 現況架構與定位
 
-> 最後確認：2026-12-18（R-645）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
+> 最後確認：2026-12-20（R-660）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
 
 依目前程式整理；版本與依賴查 package.json。此頁只持有模組責任，功能規格由 [任務索引](../README.md) 導向。舊 Next.js／View／Cell／DataType／JsonStorage 原型不是目標資料模型。
 
@@ -70,9 +70,9 @@ flowchart LR
   C["rust/core<br/>picture thumbnails · thumbnail cache · file ranges · audio tags & covers<br/>ZIP · MKV subtitles · novels · folder contents<br/>collection records · scan · clean-up · export<br/>game detection · hidden attribute<br/>search index · album facts (SQLite)<br/>website sources (HTTPS)<br/>settings · website keys (DPAPI) · backup folders"]
   X["second morph.exe<br/>libarchive: RAR · 7z"]
   R <--> A
-  A <-->|"HTTP 127.0.0.1<br/>IPC token + Origin"| S
+  A <-->|"HTTP 127.0.0.1<br/>IPC token + Origin (explorer / workspace)"| S
   A -->|"media address<br/>media token"| S
-  A <-->|"own window, sidecar ports"| H
+  A <-->|"own window, sidecar ports, library:request (R-660)"| H
   S <-->|"stdin / stdout"| H
   H --> C
   C --> Rec[("Portable records<br/>source of truth")]
@@ -90,7 +90,7 @@ flowchart LR
 | 範圍 | 主要檔案／符號 | 責任 |
 | --- | --- | --- |
 | 啟動／IPC／協定／系統操作 | [backend](../../src/backend/backend.ts)、[sidecar](../../src/backend/sidecar/sidecar.ts)、[app_data](../../rust/core/src/app_data.rs)；外殼與 `adapter.js` 在 [rust/](../../rust/README.md) | 視窗、userData 啟動遷移、來源驗證、原生對話框、受控媒體串流 |
-| IPC 請求檢查與 library 分派 | [ipc-requests](../../src/backend/ipc-requests.ts)、[library-dispatch](../../src/backend/library-dispatch.ts) | 每個 IPC 入口先驗證呼叫來源，再檢查請求形狀（動作在允許清單、各欄位型別）；巢狀內容由寫入端驗證。library 請求在 library-dispatch 轉成 Library、備份與原生對話框呼叫，資料夾選擇以短期代號交給 renderer |
+| IPC 請求檢查與 library 分派 | [ipc_shape](../../rust/core/src/ipc_shape.rs)、[library_dispatch](../../rust/core/src/library_dispatch.rs)（R-660；其餘通道仍經 [ipc-requests](../../src/backend/ipc-requests.ts)） | 每個 IPC 入口先驗證呼叫來源（主視窗與受信任來源），再檢查請求形狀（動作在允許清單、各欄位型別）；巢狀內容由寫入端驗證。`library:request` 的 34 種請求由 Rust 外殼直接轉成 `library`、`backup` 與原生對話框呼叫，資料夾選擇以短期代號交給 renderer；`tests/support/` 的測試輔助程式亦直接呼叫 `morph-core` |
 | 專案與可攜記錄 | [library](../../rust/core/src/library/mod.rs)（側車入口 [library](../../src/backend/library.ts)） | 已連結的專案、記錄與狀態；一次只做一個修改，讀取與取消不必等它。同層模組：[狀態](../../rust/core/src/library/state.rs)、[掃描](../../rust/core/src/library/scan.rs)、[專案設定](../../rust/core/src/library/project.rs)、[單一資料夾](../../rust/core/src/library/row.rs)、[畫面的記錄修改](../../rust/core/src/library/edits.rs)、[遊戲按鈕與外部程式](../../rust/core/src/library/targets.rs)、[外來資料](../../rust/core/src/library/imports.rs)、[可開啟的檔案](../../rust/core/src/library/served.rs)（以上 R-646）、[清理與復原](../../rust/core/src/library/cleanup.rs)、[移除](../../rust/core/src/library/removal.rs)、[欄位維護](../../rust/core/src/library/fields.rs)、[匯出匯入](../../rust/core/src/library/export.rs)；移除與欄位維護共用 [maintenance](../../rust/core/src/library/maintenance.rs) 的副本、回滾與中斷復原 |
 | 讀寫單一記錄／路徑 | [record_files](../../rust/core/src/library/record_files.rs)、[folder](../../rust/core/src/folder.rs)（側車入口 [files](../../src/backend/files.ts)） | 資料目錄的位置與改名、讀取即升級、檢查版本後原子替換並留 `.bak`、路徑範圍與連結檢查、隱藏目錄 |
 | 媒體／縮圖／字幕／遊戲動作 | [explorer](../../src/backend/explorer.ts) `Explorer` | request 協調（R-646：寫入、判斷與開檔檢查都在 Rust 的 library 模組，字幕檔與快取在 [subtitle_files](../../rust/core/src/subtitle_files.rs)、檔頭在 [probe](../../rust/core/src/probe.rs)；側車只開對話框、開檔、啟動程式與協調串流，R-647 再換）；其餘函式在同層模組並由 `Explorer` 轉呼叫：[請求分派](../../src/backend/explorer-dispatch.ts)、[內容列表](../../src/backend/explorer-content.ts)（R-646：由 Rust 的 [content](../../rust/core/src/content.rs) 列出）、[串流與縮圖](../../src/backend/explorer-stream.ts)（R-646：位元組、縮圖快取與音樂標籤由 Rust 的 [stream](../../rust/core/src/stream.rs)、[thumb_cache](../../rust/core/src/thumb_cache.rs)、[audio](../../rust/core/src/audio.rs) 做）、[閒置時預產縮圖](../../src/backend/thumbnail-warm.ts)（R-505）、[圖片縮圖解碼](../../rust/core/src/thumbnail.rs)（R-639，Rust；由 `NativeHost.pictureThumbnail` 交給外殼）、[網站資料預覽](../../src/backend/explorer-source.ts)、[檔案總覽](../../src/backend/explorer-overview.ts)、[媒體檔案分類](../../src/backend/media-files.ts) |

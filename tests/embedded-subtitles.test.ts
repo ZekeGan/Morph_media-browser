@@ -11,7 +11,7 @@ import { decodeVobsub, parseVobsubHeader, vobsubTiming } from '../src/shared/vob
 
 import type { DesktopOperations } from '../src/backend/explorer'
 import { isExplorerRequest } from '../src/backend/ipc-requests'
-import { readMkvSubtitles, readPicturePackets } from '../src/backend/mkv-subtitles'
+import { readMkvSubtitles, readPicturePackets } from './support/rust-core'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 // R-412: subtitle tracks inside MKV files. The files here are built byte by byte (and, when ffmpeg is installed, by

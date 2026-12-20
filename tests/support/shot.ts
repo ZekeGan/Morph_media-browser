@@ -5,9 +5,9 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { readFolder, saveFolder } from '../../src/backend/files'
-import { Library } from '../../src/backend/library'
 import { closeApp, launchApp, openLayoutEditor, removeTestRoot } from './app'
+import { readFolder, saveFolder } from './files'
+import { Library } from './library'
 import { testBase } from './test-base'
 
 const args = process.argv.slice(2)

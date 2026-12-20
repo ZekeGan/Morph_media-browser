@@ -7,10 +7,10 @@ import { promisify } from 'node:util'
 import type { LocaleId } from '../src/shared/locales'
 import { nativeText } from '../src/shared/native-messages'
 
-import { folderFile } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { catalog } from '../src/ui/i18n/catalog'
 import { closeApp, launchApp, unsavedPrompt } from './support/app'
+import { folderFile } from './support/files'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // R-474: the fields that differ between two records, as "path: before → after".

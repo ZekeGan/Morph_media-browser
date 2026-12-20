@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { folderFile, projectFile } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { chooseNext, closeApp, hostCalls, launchApp, resizeApp } from './support/app'
+import { folderFile, projectFile } from './support/files'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 const base = testBase

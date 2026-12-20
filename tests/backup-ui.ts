@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { folderFile } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { chooseNext, closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { folderFile } from './support/files'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // Backup and restore from the application settings, on a controlled folder.

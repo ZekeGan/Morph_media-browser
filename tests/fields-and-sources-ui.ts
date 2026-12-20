@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { folderFile, readFolder, saveFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openLayoutEditor, removeTestRoot, reportFailure } from './support/app'
+import { folderFile, readFolder, saveFolder } from './support/files'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 const base = testBase

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, reportFailure, resizeApp } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // R-428: the button that goes on at the end of a chapter sits in the middle of the page: the end card of paged

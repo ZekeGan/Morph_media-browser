@@ -1,15 +1,19 @@
 // Backups (R-644): a folder with the settings package, an export of every linked project and backup.json, which is written
 // last, so a folder without it is no backup. The exports themselves are made and read by library/export.rs.
 // The app keeps its backups in <app data>\backups; `root` is the app data folder here.
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
 use crate::files;
-use crate::folder::{self, exact, real, safe_path, within, Kind};
+use crate::folder::{self, exact, real, relative, safe_path, within, Kind};
 use crate::host::{sentence, Failure};
 use crate::json;
+use crate::library;
+use crate::native_text::fmt;
 use crate::search::locked;
 use crate::settings::{self, MAX_BYTES};
 use crate::sources::values::length;
@@ -229,6 +233,7 @@ pub fn list(root: &Path) -> Vec<Value> {
 }
 
 pub fn delete(root: &Path, args: &Value) -> Result<(), Failure> {
+    let _step = library::write_step()?;
     Ok(remove(&find(root, args)?)?)
 }
 
@@ -254,6 +259,7 @@ fn copy(from: &Path, to: &Path, last: &str) -> Result<(), Failure> {
 
 /// Copies a kept backup to another place: another disk, another computer.
 pub fn export(root: &Path, args: &Value) -> Result<PathBuf, Failure> {
+    let _step = library::write_step()?;
     let source = find(root, args)?;
     let place = real(&crate::host::path_arg(args, "to")?)?;
     if let Some(root) = project_around(args, &place) {
@@ -275,6 +281,340 @@ pub fn export(root: &Path, args: &Value) -> Result<PathBuf, Failure> {
         return Err(failure);
     }
     Ok(target)
+}
+
+// --- Full backup orchestration (R-660, mirrors src/backend/backup.ts) ---
+
+struct BackupPlan {
+    dir: PathBuf,
+    manifest: Value,
+    settings_token: Option<String>,
+    imports: HashMap<String, Value>,
+    projects: Vec<Value>,
+    expires: Instant,
+}
+
+static PLANS: LazyLock<Mutex<HashMap<String, BackupPlan>>> = LazyLock::new(Mutex::default);
+
+const PLAN_TTL: Duration = Duration::from_secs(3600);
+
+fn is_directory(dir: &Path) -> bool {
+    std::fs::metadata(exact(dir)).is_ok_and(|meta| meta.is_dir())
+}
+
+fn is_unc_or_device(root: &str) -> bool {
+    root.starts_with("\\\\") || root.starts_with("//") || root.starts_with("\\/") || root.starts_with("/\\")
+}
+
+fn preview_project(
+    lib: &library::Library,
+    plan: &mut BackupPlan,
+    index: usize,
+    root: &str,
+    chosen: bool,
+) -> Result<Value, Failure> {
+    let entry = plan.manifest["projects"][index].clone();
+    let project_id = entry["projectId"].as_str().unwrap_or("").to_string();
+    let name = entry["name"].as_str().unwrap_or("").to_string();
+    let dir_str = entry["dir"].as_str().unwrap_or("");
+    let mut bundle = plan.dir.clone();
+    for part in dir_str.split('/') {
+        if !part.is_empty() {
+            bundle.push(part);
+        }
+    }
+    let rel_bundle = PathBuf::from(dir_str.replace('/', "\\"));
+    safe_path(&plan.dir, &rel_bundle)?;
+    plan.imports.remove(&project_id);
+
+    let root_path = Path::new(root);
+    if !chosen {
+        if !root_path.is_absolute() || is_unc_or_device(root) || !is_directory(root_path) {
+            return Ok(json!({ "projectId": project_id, "name": name, "root": root, "state": "missing" }));
+        }
+        let has_def = library::project_file(root_path, &project_id)
+            .and_then(|definition| library::file_exists(&definition))
+            .unwrap_or(false);
+        if !has_def {
+            return Ok(json!({ "projectId": project_id, "name": name, "root": root, "state": "missing" }));
+        }
+    } else if !is_directory(root_path) {
+        return Ok(json!({ "projectId": project_id, "name": name, "root": root, "state": "missing" }));
+    }
+
+    let noop = |_: Value| {};
+    match lib.run_op("importPreview", &json!({ "from": bundle, "root": root_path }), &noop) {
+        Ok(preview) => {
+            plan.imports.insert(project_id.clone(), preview.clone());
+            let blocker = preview["blocker"].as_str();
+            let warnings: Vec<&str> = preview["warnings"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            let state = if blocker.is_some() { "blocked" } else { "ready" };
+            let message = blocker.map(String::from).unwrap_or_else(|| warnings.join(" "));
+            Ok(json!({
+                "projectId": project_id,
+                "name": name,
+                "root": preview["root"],
+                "state": state,
+                "message": message,
+                "folders": preview["folders"],
+            }))
+        }
+        Err(error) => Ok(json!({
+            "projectId": project_id,
+            "name": name,
+            "root": root,
+            "state": "blocked",
+            "message": error.message,
+        })),
+    }
+}
+
+fn plan_view(token: &str, plan: &BackupPlan, changes: Option<usize>) -> Value {
+    let mut out = json!({
+        "token": token,
+        "createdAt": plan.manifest["createdAt"],
+        "projects": plan.projects,
+    });
+    if let Some(changes) = changes {
+        out["settings"] = json!({ "changes": changes });
+    }
+    out
+}
+
+pub fn create_backup(
+    library_store: &str,
+    settings_store: &str,
+    parent: &Path,
+    app_version: &str,
+) -> Result<Value, Failure> {
+    let _step = library::write_step()?;
+    let lib = library::get(library_store)?;
+    let ids = lib.project_ids();
+    let roots = lib.project_roots();
+    let started = start(
+        parent,
+        &json!({ "store": settings_store, "ids": ids, "roots": roots }),
+    )?;
+    let started_dir = PathBuf::from(started["dir"].as_str().unwrap_or(""));
+    let started_projects = PathBuf::from(started["projects"].as_str().unwrap_or(""));
+    let settings_ok = started["settings"] == true;
+    let mut skipped: Vec<String> = started["skipped"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.as_str().map(String::from))
+        .collect();
+
+    let mut projects: Vec<Value> = Vec::new();
+    let state = lib.current_state();
+    let noop = |_: Value| {};
+    for linked in &state.projects {
+        let name = linked
+            .project
+            .as_ref()
+            .and_then(|p| p["name"].as_str())
+            .map(String::from)
+            .unwrap_or_else(|| linked.root.to_string_lossy().into_owned());
+        if linked.project.is_none() || linked.error.is_some() {
+            skipped.push(name);
+            continue;
+        }
+        match lib.run_op(
+            "export",
+            &json!({
+                "projectId": linked.id,
+                "to": started_projects,
+                "appVersion": app_version,
+            }),
+            &noop,
+        ) {
+            Ok(result) => {
+                let exported_dir = PathBuf::from(result["dir"].as_str().unwrap_or(""));
+                let rel_dir = relative(&started_dir, &exported_dir);
+                projects.push(json!({
+                    "projectId": linked.id,
+                    "name": name,
+                    "root": linked.root,
+                    "dir": rel_dir,
+                }));
+            }
+            Err(error) => {
+                skipped.push(format!("{name}：{}", error.message));
+            }
+        }
+    }
+
+    let finished = match finish(
+        &started_dir,
+        &json!({
+            "appVersion": app_version,
+            "settings": settings_ok,
+            "projects": projects,
+        }),
+    ) {
+        Ok(val) => val,
+        Err(error) => {
+            if !exact(&started_dir.join(LIST)).exists() {
+                let _ = remove(&started_dir);
+            }
+            return Err(error);
+        }
+    };
+    Ok(json!({
+        "dir": finished["dir"],
+        "id": finished["id"],
+        "projects": projects.len(),
+        "skipped": skipped,
+    }))
+}
+
+pub fn create_kept_backup(
+    library_store: &str,
+    settings_store: &str,
+    app_version: &str,
+) -> Result<Value, Failure> {
+    let lib = library::get(library_store)?;
+    let parent = kept(lib.user_data());
+    create_backup(library_store, settings_store, &parent, app_version)
+}
+
+pub fn preview_backup(
+    library_store: &str,
+    settings_store: &str,
+    chosen: &Path,
+) -> Result<Value, Failure> {
+    let lib = library::get(library_store)?;
+    let ids = lib.project_ids();
+    let opened = open(chosen, &json!({ "store": settings_store, "ids": ids }))?;
+    let dir = PathBuf::from(opened["dir"].as_str().unwrap_or(""));
+    let manifest = opened["manifest"].clone();
+    let settings_token = opened["settings"]["token"].as_str().map(String::from);
+    let changes = opened["settings"]["changes"].as_u64().map(|n| n as usize);
+
+    let mut plan = BackupPlan {
+        dir,
+        manifest: manifest.clone(),
+        settings_token,
+        imports: HashMap::new(),
+        projects: Vec::new(),
+        expires: Instant::now() + PLAN_TTL,
+    };
+
+    let count = manifest["projects"].as_array().map_or(0, Vec::len);
+    for index in 0..count {
+        let root = manifest["projects"][index]["root"].as_str().unwrap_or("").to_string();
+        let entry = preview_project(&lib, &mut plan, index, &root, false)?;
+        plan.projects.push(entry);
+    }
+
+    let token = uuid::Uuid::new_v4().to_string();
+    let out = plan_view(&token, &plan, changes);
+    let now = Instant::now();
+    let mut plans = locked(&PLANS);
+    plans.retain(|_, old| old.expires >= now);
+    while plans.len() >= 10 {
+        let Some(oldest) = plans.iter().min_by_key(|(_, p)| p.expires).map(|(k, _)| k.clone()) else {
+            break;
+        };
+        plans.remove(&oldest);
+    }
+    plans.insert(token, plan);
+    Ok(out)
+}
+
+pub fn locate_backup_project(
+    library_store: &str,
+    token: &str,
+    project_id: &str,
+    root: &Path,
+) -> Result<Value, Failure> {
+    let lib = library::get(library_store)?;
+    let now = Instant::now();
+    let mut plans = locked(&PLANS);
+    let plan = plans
+        .get_mut(token)
+        .filter(|plan| plan.expires >= now)
+        .ok_or_else(|| Failure::from("還原預覽已過期，請重新選擇備份"))?;
+    let index = plan.manifest["projects"]
+        .as_array()
+        .and_then(|list| list.iter().position(|p| p["projectId"].as_str() == Some(project_id)))
+        .ok_or_else(|| Failure::from("備份裡沒有這個專案"))?;
+    let root_str = root.to_string_lossy().into_owned();
+    let updated = preview_project(&lib, plan, index, &root_str, true)?;
+    plan.projects[index] = updated;
+    let changes = plan.settings_token.as_ref().map(|_| 0);
+    Ok(plan_view(token, plan, changes))
+}
+
+pub fn apply_backup(
+    library_store: &str,
+    settings_store: &str,
+    token: &str,
+    apply_settings: bool,
+    project_ids: &[String],
+) -> Result<Value, Failure> {
+    let _step = library::write_step()?;
+    let lib = library::get(library_store)?;
+    let now = Instant::now();
+    let plan = {
+        let mut plans = locked(&PLANS);
+        match plans.remove(token) {
+            Some(plan) if plan.expires >= now => plan,
+            _ => return Err("還原預覽已過期，請重新選擇備份".into()),
+        }
+    };
+
+    let mut restored: Vec<String> = Vec::new();
+    let mut failed: Vec<String> = Vec::new();
+    let noop = |_: Value| {};
+
+    for project_id in project_ids {
+        let entry = plan.projects.iter().find(|p| p["projectId"].as_str() == Some(project_id.as_str()));
+        let preview = plan.imports.get(project_id);
+        let ready = entry.is_some_and(|e| e["state"].as_str() == Some("ready"));
+        let (Some(entry), Some(preview), true) = (entry, preview, ready) else {
+            let label = entry.and_then(|e| e["name"].as_str()).unwrap_or(project_id.as_str());
+            failed.push(fmt("{0}：找不到可還原的位置", &[label]));
+            continue;
+        };
+        let name = entry["name"].as_str().unwrap_or(project_id.as_str()).to_string();
+        let import_token = preview["token"].as_str().unwrap_or("");
+        match lib.run_op("import", &json!({ "token": import_token, "overwrite": false }), &noop) {
+            Ok(_) => restored.push(name),
+            Err(error) => failed.push(format!("{name}：{}", error.message)),
+        }
+    }
+
+    let mut settings_undo: Option<String> = None;
+    if apply_settings {
+        if let Some(settings_token) = plan.settings_token.as_deref() {
+            let current_ids = lib.project_ids();
+            let id_refs: Vec<&str> = current_ids.iter().map(String::as_str).collect();
+            match settings::apply_package(settings_store, &id_refs, settings_token) {
+                Ok(state) => {
+                    settings_undo = state["backupId"].as_str().map(String::from);
+                }
+                Err(error) => {
+                    failed.push(fmt("設定：{0}", &[&error.message]));
+                }
+            }
+        }
+    }
+
+    let mut result = json!({
+        "projects": restored,
+        "failed": failed,
+        "settings": settings_undo.is_some(),
+    });
+    if let Some(undo) = settings_undo {
+        result["settingsUndo"] = json!(undo);
+    }
+    Ok(result)
 }
 
 #[cfg(test)]

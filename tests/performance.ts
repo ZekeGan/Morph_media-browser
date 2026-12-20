@@ -8,7 +8,7 @@ import type { Snapshot } from '../src/shared/model'
 import { filterRows, sortRows } from '../src/shared/search'
 
 import { type DesktopOperations, Explorer } from '../src/backend/explorer'
-import { Library } from '../src/backend/library'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 async function measure(operation: () => unknown | Promise<unknown>, count = 24) {

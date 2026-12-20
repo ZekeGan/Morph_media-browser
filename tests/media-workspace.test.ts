@@ -17,9 +17,9 @@ import {
 import type { FolderRow } from '../src/shared/model'
 import { defaultWorkspace } from '../src/shared/workspace'
 
-import { folderFile } from '../src/backend/files'
-import { Library } from '../src/backend/library'
-import { WorkspaceStore } from '../src/backend/workspace'
+import { folderFile } from './support/files'
+import { Library } from './support/library'
+import { WorkspaceStore } from './support/settings'
 import { hiddenNames, openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const entry = (

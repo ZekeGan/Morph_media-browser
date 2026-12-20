@@ -5,7 +5,7 @@ import { test } from 'node:test'
 
 import { DATA_DIR } from '../src/shared/model'
 
-import { exists, folderFile, readFolder, saveFolder } from '../src/backend/files'
+import { exists, folderFile, readFolder, saveFolder } from './support/files'
 import { setNetwork } from './support/network'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 

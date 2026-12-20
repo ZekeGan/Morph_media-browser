@@ -13,7 +13,7 @@ import {
 import { isGameFolder, isToolFolder } from '../src/shared/media'
 import type { FolderRow } from '../src/shared/model'
 
-import { readFolder } from '../src/backend/files'
+import { readFolder } from './support/files'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const row = (details?: object, boundary?: object) =>

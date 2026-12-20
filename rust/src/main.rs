@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tauri::webview::{NewWindowResponse, PermissionResponse};
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tokio::sync::watch;
 
@@ -174,10 +174,71 @@ fn close_window(window: tauri::WebviewWindow, closing: tauri::State<Mutex<Closin
     }
 }
 
+fn verify_main_window(window: &tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
+    let dev = window
+        .app_handle()
+        .config()
+        .build
+        .dev_url
+        .clone()
+        .filter(|_| cfg!(debug_assertions));
+    let url = window.url().map_err(|_| "forbidden".to_string())?;
+    if !trusted_page(&url, dev.as_ref()) {
+        return Err("forbidden".into());
+    }
+    Ok(())
+}
+
+/// R-660: answers `library:request` directly from the Rust shell without going through the Node sidecar.
+#[tauri::command]
+async fn library_request(
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+    backend: tauri::State<'_, native::AppBackend>,
+    request: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    verify_main_window(&window)?;
+    let dispatcher = backend.dispatcher()?;
+    let host = native::TauriLibraryHost {
+        app: app.clone(),
+        settings_store: dispatcher.settings_store().to_string(),
+    };
+    tokio::task::spawn_blocking(move || {
+        let on_progress = |progress: serde_json::Value| {
+            let _ = app.emit_to("main", "library:progress", progress);
+        };
+        let on_idle = || {
+            #[cfg(windows)]
+            if let Some(win) = app.get_webview_window("main") {
+                sleep::wake(&win);
+            }
+            let _ = app.emit_to("main", "window:closeWhenIdle", serde_json::Value::Null);
+        };
+        dispatcher
+            .dispatch(&request, &host, &on_progress, &on_idle)
+            .map_err(|failure| failure.message)
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+/// UI test helper: sets host dialog/fetch overrides and returns the recorded host calls (MEDIA_VIEWER_TEST_DATA only).
+#[tauri::command]
+fn test_host(
+    window: tauri::WebviewWindow,
+    answers: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    verify_main_window(&window)?;
+    native::test_host(answers)
+}
+
 fn trusted_page(url: &tauri::Url, dev: Option<&tauri::Url>) -> bool {
     match dev {
         Some(dev) => url.origin() == dev.origin(),
-        None => url.scheme() == "http" && url.host_str() == Some("tauri.localhost"),
+        None => url.scheme() == "http" && url.host_str() == Some("tauri.localhost") && url.port().is_none(),
     }
 }
 
@@ -366,7 +427,14 @@ fn main() {
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(Mutex::new(Closing::default()))
-        .invoke_handler(tauri::generate_handler![close_seen, close_window, sidecar_ports])
+        .manage(native::AppBackend::default())
+        .invoke_handler(tauri::generate_handler![
+            close_seen,
+            close_window,
+            sidecar_ports,
+            library_request,
+            test_host
+        ])
         .setup(move |app| {
             let token = uuid::Uuid::new_v4().simple().to_string();
             let media_token = uuid::Uuid::new_v4().simple().to_string();

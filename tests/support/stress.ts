@@ -18,11 +18,11 @@ import path from 'node:path'
 import { editLayoutRules } from '../../src/shared/layoutRules'
 import { cardPresets } from '../../src/shared/layouts'
 
-import { folderFile, readFolder, saveFolder } from '../../src/backend/files'
-import { Library } from '../../src/backend/library'
 import { withoutFlush } from './app'
 import { zipFixture } from './archive-fixture'
 import { cover } from './demo-data'
+import { folderFile, readFolder, saveFolder } from './files'
+import { Library } from './library'
 import { TAURI_EXE } from './tauri'
 
 const STRESS_VERSION = 2

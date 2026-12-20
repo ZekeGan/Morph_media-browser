@@ -4,8 +4,8 @@ import path from 'node:path'
 
 import { keySites } from '../src/shared/keys'
 
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // R-285: the website keys tab lists every keyed site, and pasting a keyed site's address in the import panel says a

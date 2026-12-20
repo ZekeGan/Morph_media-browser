@@ -15,8 +15,8 @@ import {
   type WorkspaceCommand,
 } from '../src/shared/workspace'
 
-import { WorkspaceStore } from '../src/backend/workspace'
 import { damage, randomOf } from './support/damage'
+import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
 
 const unclassified = (ids: string[], prefs: Parameters<typeof sectionProjects>[1]) =>

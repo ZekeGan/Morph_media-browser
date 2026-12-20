@@ -9,8 +9,8 @@ import { chooseSubtitleTrack, trackPreference } from '../src/shared/subtitleTrac
 import { externalPlayerArgs, externalPlayerKind } from '../src/shared/videoPlayer'
 
 import type { DesktopOperations } from '../src/backend/explorer'
-import { readFolder } from '../src/backend/files'
 import { isExplorerRequest } from '../src/backend/ipc-requests'
+import { readFolder } from './support/files'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const track = (

@@ -4,10 +4,10 @@ import path from 'node:path'
 
 import { type Cell, DATA_DIR } from '../src/shared/model'
 
-import { folderFile, readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openLayoutEditor, resizeApp } from './support/app'
 import { tinyPng } from './support/archive-fixture'
+import { folderFile, readFolder } from './support/files'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 const base = testBase

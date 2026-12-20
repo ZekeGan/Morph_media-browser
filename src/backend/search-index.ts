@@ -3,7 +3,9 @@ import type { Snapshot } from '../shared/model'
 import type { StableQuery } from '../shared/query'
 
 import { coreOperation } from './core'
-import type { Library } from './library'
+import type { Library as LibraryClass } from './library'
+
+type LibraryLike = Pick<LibraryClass, keyof LibraryClass>
 
 // The search index is in rust/core/src/search.rs, and what a folder is found by in library/index.rs. Every message waits
 // for the one before it.
@@ -32,7 +34,7 @@ export class SearchIndex {
   }
 
   // Brings the index up to the collection; `force` writes all of it again. A snapshot: a made-up collection of a test.
-  sync(source: Library | Snapshot, force = false): Promise<void> {
+  sync(source: LibraryLike | Snapshot, force = false): Promise<void> {
     return this.later(async () =>
       this.ask('searchSync', {
         force,

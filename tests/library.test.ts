@@ -16,9 +16,9 @@ import {
   readFolder,
   safePath,
   saveFolder,
-} from '../src/backend/files'
-import { Library } from '../src/backend/library'
+} from './support/files'
 import { holdFile, holdFolder } from './support/hold'
+import { Library } from './support/library'
 import { readJson } from './support/records'
 import { testBase } from './support/test-base'
 

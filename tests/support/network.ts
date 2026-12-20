@@ -2,8 +2,8 @@
 // a function like fetch; nothing here ever reaches a website, and a request nobody answers fails as "offline".
 import type { MetadataSourceId } from '../../src/shared/sources'
 
-import { coreWithoutWindow, setCoreOperation } from '../../src/backend/core'
-import * as sources from '../../src/backend/sources'
+import { coreWithoutWindow, setCoreOperation } from './core'
+import * as sources from './rust-core'
 
 type Net = {
   id: string

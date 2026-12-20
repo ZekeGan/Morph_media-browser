@@ -3,8 +3,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { disposeArchive, openArchive, readArchiveEntry } from '../src/backend/archive'
 import { rarFixture, sevenZipPages, tinyPng, zipFixture } from './support/archive-fixture'
+import { disposeArchive, openArchive, readArchiveEntry } from './support/rust-core'
 import { testBase } from './support/test-base'
 
 // R-407, R-620, R-640: CBR (RAR) and CB7 (7z) archives are read by libarchive in a process of its own; the real

@@ -5,9 +5,9 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { coreOperation } from '../src/backend/core'
 import type { Explorer } from '../src/backend/explorer'
 import { queueThumbnail, thumbnail, THUMBNAIL_WORKERS } from '../src/backend/explorer-stream'
+import { coreOperation } from './support/core'
 
 // R-441: thumbnails are made a few at a time (never more than THUMBNAIL_WORKERS), the newest request first, and a
 // request the window gave up on is skipped without decoding anything.

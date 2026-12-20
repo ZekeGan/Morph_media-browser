@@ -10,10 +10,10 @@ import { parseSubtitles } from '../src/shared/subtitles'
 
 import type { DesktopOperations } from '../src/backend/explorer'
 import { STREAM_PART, THUMBNAIL_WORKERS } from '../src/backend/explorer-stream'
-import { exists, folderFile, readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
-import { SearchIndex } from '../src/backend/search-index'
+import { exists, folderFile, readFolder } from './support/files'
+import { Library } from './support/library'
 import { metadata, setNetwork } from './support/network'
+import { SearchIndex } from './support/rust-core'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
@@ -852,7 +852,7 @@ test('multiple optional image CELL slots remain independent and survive portable
   })
   row = lib.snapshot().rows[0]
   assert.equal(row.record!.details!.cellImages!['slot-two'], first)
-  const { folderFile } = await import('../src/backend/files')
+  const { folderFile } = await import('./support/files')
   const before = await fs.readFile(folderFile(media), 'utf8')
   await assert.rejects(
     explorer.request({
@@ -959,7 +959,7 @@ test('Steam import is namespaced, preserves manual values and rejects a source c
   row = lib.snapshot().rows[0]
   assert.equal(row.record!.attributes.find((a) => a.attributeId === 'steam-title')!.value, 'Manual')
   // Replacing would overwrite it, so it is refused without writing anything.
-  const { folderFile } = await import('../src/backend/files')
+  const { folderFile } = await import('./support/files')
   const before = await fs.readFile(folderFile(media), 'utf8')
   await assert.rejects(
     explorer.request({

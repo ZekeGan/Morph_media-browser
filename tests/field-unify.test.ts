@@ -3,8 +3,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { folderFile, readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
+import { folderFile, readFolder } from './support/files'
+import { Library } from './support/library'
 import { rule } from './support/records'
 import { testBase } from './support/test-base'
 

@@ -4,8 +4,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
 
-import { Library } from '../src/backend/library'
 import { removeTestRoot, reportFailure } from './support/app'
+import { Library } from './support/library'
 import { closeTauri, launchTauri, showTauri } from './support/tauri'
 import { testBase } from './support/test-base'
 

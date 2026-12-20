@@ -5,10 +5,10 @@ import path from 'node:path'
 import { stabilizeQuery } from '../src/shared/query'
 
 import { Explorer } from '../src/backend/explorer'
-import { folderFile, projectFile } from '../src/backend/files'
-import { Library } from '../src/backend/library'
-import { WorkspaceStore } from '../src/backend/workspace'
 import { closeApp, launchApp, resizeApp } from './support/app'
+import { folderFile, projectFile } from './support/files'
+import { Library } from './support/library'
+import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
 
 const base = testBase

@@ -9,11 +9,11 @@ import { type Cell, type FolderRow, type Project, validateProject } from '../src
 import { classifyError, errorMessage } from '../src/shared/notifications'
 import { FORMAT_VERSION, isNewerFormat, NewerFormatError } from '../src/shared/upgrade'
 
-import { ensureFolder, folderFile, readFolder, saveFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
-import { WorkspaceStore } from '../src/backend/workspace'
+import { ensureFolder, folderFile, readFolder, saveFolder } from './support/files'
+import { Library } from './support/library'
 import { modelProject } from './support/model-fixtures'
 import { readJson, readRecord } from './support/records'
+import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
 
 // A folder record as version 1 wrote it (R-387): shared values, a project's private values, fields this version does

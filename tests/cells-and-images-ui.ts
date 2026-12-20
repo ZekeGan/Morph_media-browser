@@ -7,8 +7,6 @@ import { crc32, deflateSync } from 'node:zlib'
 
 import { type Cell, DATA_DIR, type Project } from '../src/shared/model'
 
-import { ensureFolder, folderFile, projectFile, readFolder, saveFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import {
   closeApp,
   launchApp,
@@ -17,6 +15,8 @@ import {
   removeTestRoot,
   reportFailure,
 } from './support/app'
+import { ensureFolder, folderFile, projectFile, readFolder, saveFolder } from './support/files'
+import { Library } from './support/library'
 import { readJson } from './support/records'
 import { testBase } from './support/test-base'
 

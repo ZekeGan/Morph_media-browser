@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, openPanel, removeTestRoot, reportFailure } from './support/app'
 import { tinyPng } from './support/archive-fixture'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // A folder in a game project that is not a game ROOT must show the shared folder page:

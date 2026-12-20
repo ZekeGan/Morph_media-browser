@@ -4,10 +4,10 @@ import path from 'node:path'
 
 import { addPreset, presetDraft, syncPresetDraft } from '../src/shared/layouts'
 
-import { folderFile, readFolder, saveFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
-import { WorkspaceStore } from '../src/backend/workspace'
 import { closeApp, launchApp, openLayoutEditor, resizeApp } from './support/app'
+import { folderFile, readFolder, saveFolder } from './support/files'
+import { Library } from './support/library'
+import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
 
 const base = testBase

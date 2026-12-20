@@ -3,9 +3,9 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import zlib from 'node:zlib'
 
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, reportFailure } from './support/app'
 import { zipFixture } from './support/archive-fixture'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // R-442: in scroll mode, with several short chapters on the screen at once, the text never jumps back while reading

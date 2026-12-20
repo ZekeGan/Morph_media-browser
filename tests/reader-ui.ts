@@ -5,8 +5,8 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { type Locator } from 'playwright-core'
 
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, maximizeApp, resizeApp, windowBox } from './support/app'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 const base = testBase

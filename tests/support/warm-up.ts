@@ -5,8 +5,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { Library } from '../../src/backend/library'
 import { closeApp, launchApp, removeTestRoot } from './app'
+import { Library } from './library'
 import { testBase } from './test-base'
 
 const started = Date.now()

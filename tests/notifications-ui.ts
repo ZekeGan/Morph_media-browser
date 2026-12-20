@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { folderFile } from '../src/backend/files'
 import { chooseNext, closeApp, failChoice, launchApp } from './support/app'
+import { folderFile } from './support/files'
 import { createTestLibrary, makeTestRoot } from './support/fixtures'
 
 const { root, local, media } = await makeTestRoot('notifications')

@@ -81,7 +81,7 @@ fn take<T>(plan: &mut Option<(String, T)>, token: &str) -> Option<T> {
     plan.take_if(|(known, _)| known == token).map(|(_, plan)| plan)
 }
 
-struct Library {
+pub struct Library {
     user_data: PathBuf,
     /// Whether data folders get the hidden attribute.
     hide: bool,
@@ -90,6 +90,10 @@ struct Library {
     cancelled: AtomicU64,
     /// How often it was asked to stop: the scan at the end of another change only minds what comes while it runs.
     cancels: AtomicU64,
+    /// Monotonic turn counter for requests issued directly from Rust (kept ahead of any turn sent by the sidecar).
+    turn: AtomicU64,
+    /// Monotonic snapshot generation shared across Rust dispatch and sidecar mirror (R-448).
+    generation: AtomicU64,
     state: Mutex<Arc<State>>,
     /// The state the backend was last told, to tell it only what is new after that.
     told: Mutex<Arc<State>>,
@@ -122,6 +126,54 @@ fn token() -> String {
 }
 
 impl Library {
+    pub fn user_data(&self) -> &Path {
+        &self.user_data
+    }
+
+    pub fn next_generation(&self) -> u64 {
+        // Stride by 1024 so sidecar `snapshot()` increments between Rust ops never collide with the next Rust snapshot.
+        self.generation.fetch_add(1024, std::sync::atomic::Ordering::SeqCst) + 1024
+    }
+
+    pub fn snapshot(&self) -> Value {
+        let state = self.state();
+        state.snapshot(self.next_generation())
+    }
+
+    pub fn current_state(&self) -> Arc<State> {
+        self.state()
+    }
+
+    pub fn project_ids(&self) -> Vec<String> {
+        self.state().projects.iter().map(|linked| linked.id.clone()).collect()
+    }
+
+    pub fn project_roots(&self) -> Vec<String> {
+        self.state().projects.iter().map(|linked| linked.root.to_string_lossy().into_owned()).collect()
+    }
+
+    pub fn cancel_scan(&self) {
+        let turn = self.turn.load(std::sync::atomic::Ordering::SeqCst);
+        self.cancelled.fetch_max(turn, Relaxed);
+        self.cancels.fetch_add(1, Relaxed);
+    }
+
+    pub fn run_op(&self, action: &str, args: &Value, event: Event) -> Result<Value, Failure> {
+        let turn = if action == "cancel" {
+            self.turn.load(std::sync::atomic::Ordering::SeqCst)
+        } else {
+            self.turn.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+        };
+        let mut payload = args.clone();
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert("do".into(), json!(action));
+            obj.insert("turn".into(), json!(turn));
+        } else {
+            payload = json!({ "do": action, "turn": turn });
+        }
+        run(self, &payload, event)
+    }
+
     fn registry(&self) -> PathBuf {
         self.user_data.join("poc-projects.json")
     }
@@ -240,6 +292,13 @@ fn not_ending() -> Result<(), Failure> {
     Ok(())
 }
 
+/// Guards a non-dialog disk write so `finish()` waits for it on shutdown and refuses new writes once exiting.
+pub fn write_step() -> Result<std::sync::RwLockReadGuard<'static, ()>, Failure> {
+    let guard = STEPS.read().unwrap_or_else(|e| e.into_inner());
+    not_ending()?;
+    Ok(guard)
+}
+
 /// Before the program ends: stops the scans, waits for the changes under way and lets no other one begin. After `limit`
 /// it gives up; what is cut off then is put back at the next start, as after a power cut.
 pub fn finish(limit: Duration) {
@@ -259,9 +318,12 @@ pub fn finish(limit: Duration) {
 // The collections that are open, by the name `open` gave them.
 static OPEN: LazyLock<Mutex<HashMap<String, Arc<Library>>>> = LazyLock::new(Mutex::default);
 
-fn opened(args: &Value) -> Result<Arc<Library>, Failure> {
-    let store = args["store"].as_str().unwrap_or("");
+pub fn get(store: &str) -> Result<Arc<Library>, Failure> {
     locked(&OPEN).get(store).cloned().ok_or_else(|| "the collection is not open".into())
+}
+
+fn opened(args: &Value) -> Result<Arc<Library>, Failure> {
+    get(args["store"].as_str().unwrap_or(""))
 }
 
 /// The request "libraryOpen": a collection with nothing in it until it is asked to "start".
@@ -271,6 +333,8 @@ pub fn open(user_data: &Path, args: &Value) -> Value {
         hide: args["hide"] == true,
         cancelled: AtomicU64::new(0),
         cancels: AtomicU64::new(0),
+        turn: AtomicU64::new(0),
+        generation: AtomicU64::new(0),
         state: Mutex::default(),
         told: Mutex::default(),
         work: Mutex::default(),
@@ -285,6 +349,9 @@ pub fn open(user_data: &Path, args: &Value) -> Value {
 /// the one of `since`: a change may have failed half way, so a failure can come with a new state.
 pub fn request(args: &Value, event: Event) -> Result<Value, Failure> {
     let library = opened(args)?;
+    if let Some(turn) = args["turn"].as_u64() {
+        library.turn.fetch_max(turn, std::sync::atomic::Ordering::SeqCst);
+    }
     let done = run(&library, args, event);
     let mut answer = match done {
         Ok(value) => json!({ "value": value }),
@@ -298,6 +365,7 @@ pub fn request(args: &Value, event: Event) -> Result<Value, Failure> {
         let told = std::mem::replace(&mut *locked(&library.told), state.clone());
         answer["state"] = state.after(Some(&*told).filter(|told| since == Some(told.version)));
     }
+    answer["generation"] = json!(library.next_generation());
     Ok(answer)
 }
 
@@ -416,6 +484,14 @@ pub use targets::program;
 /// Where a folder keeps its own files: .morph, or the old one where that is all there is.
 pub fn used_dir(dir: &Path) -> Result<PathBuf, Failure> {
     record_files::used_dir(dir)
+}
+
+pub fn project_file(root: &Path, id: &str) -> Result<PathBuf, Failure> {
+    record_files::project_file(root, id)
+}
+
+pub fn file_exists(file: &Path) -> Result<bool, Failure> {
+    record_files::exists(file)
 }
 
 /// The request "recordFile", for what the backend still does with a folder's record itself (R-646): read, save, migrate

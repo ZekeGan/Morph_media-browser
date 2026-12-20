@@ -220,17 +220,30 @@ export async function startBackend(
               sources: request.sources,
               keyFor: (site) => explorer.desktop.keyStore?.get(site) ?? Promise.resolve(undefined),
             })
-          : library.run(() => explorer.request(request))
+          : library.run(async () => {
+              await library.sync()
+              return explorer.request(request)
+            })
       )
     },
     'explorer:subtitleDrop': async (rowId, file) => {
       if (!ref(rowId) || !ref(file)) throw new Error('無效的操作')
-      return counted(() => library.run(() => explorer.droppedSubtitle(rowId, file)))
+      return counted(() =>
+        library.run(async () => {
+          await library.sync()
+          return explorer.droppedSubtitle(rowId, file)
+        })
+      )
     },
-    'workspace:read': async () => counted(() => workspace.read(projectIds())),
+    'workspace:read': async () =>
+      counted(async () => {
+        await library.sync()
+        return workspace.read(projectIds())
+      }),
     'workspace:update': async (command) => {
       if (!isWorkspaceCommand(command)) throw new Error('無效的操作')
       return counted(async () => {
+        await library.sync()
         const state = await workspace.update(command, projectIds())
         nativeLocale = state.prefs.locale ?? 'zh-TW'
         return state

@@ -10,6 +10,13 @@
   let media, channels, control
   const tauri = () => window.__TAURI__
   const invoke = (command, args) => tauri().core.invoke(command, args)
+  async function invokeCommand(command, args) {
+    try {
+      return await invoke(command, args)
+    } catch (error) {
+      throw error instanceof Error ? error : new Error(String(error))
+    }
+  }
 
   // The packed page allows frames from any local port, as the port is only known now; narrow that to the media port.
   // The host also cancels other frame addresses (keep_frames_local), but only after the request has started.
@@ -96,6 +103,9 @@
   }
 
   function listen() {
+    for (const name of ['library:progress', 'window:closeWhenIdle']) {
+      void tauri().event.listen(name, (event) => fire(name, event.payload))
+    }
     const events = new EventSource(`${control}/events?t=${token}`)
     for (const name of ['library:progress', 'explorer:subtitleProgress', 'window:closeWhenIdle']) {
       events.addEventListener(name, (event) => fire(name, JSON.parse(event.data)))
@@ -158,10 +168,18 @@
   }
 
   // UI tests (tests/support/tauri.ts): answer the host's dialogs and read what it was asked.
-  if (test) window.__MORPH_TEST_HOST__ = (answers) => call('test:host', answers)
+  if (test) {
+    window.__MORPH_TEST_HOST__ = async (answers) => {
+      await ready
+      return invokeCommand('test_host', { answers: answers ?? null })
+    }
+  }
 
   window.media = {
-    request: (request) => call('library:request', request),
+    request: async (request) => {
+      await ready
+      return invokeCommand('library_request', { request })
+    },
     onProgress: (callback) => on('library:progress', callback),
   }
   window.explorer = {

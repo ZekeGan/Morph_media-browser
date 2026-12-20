@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { readFolder, saveFolder } from '../src/backend/files'
+import { readFolder, saveFolder } from './support/files'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 test("R-339: removing a website's data keeps hand-changed values and other sources", async (t) => {

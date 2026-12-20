@@ -7,7 +7,7 @@ import path from 'node:path'
 import type { KindSample } from '../../src/shared/kind'
 import type { Cell, Project } from '../../src/shared/model'
 
-import { coreOperation } from '../../src/backend/core'
+import { coreOperation } from './core'
 
 export async function rule<T>(name: string, value: unknown, field = ''): Promise<T> {
   const args = { do: name, value: JSON.stringify(value), field }

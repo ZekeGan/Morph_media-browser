@@ -7,8 +7,8 @@ import { test } from 'node:test'
 
 import { KEY_MAYBE_NSFW, KEY_MISSING, KEY_REJECTED, keySites } from '../src/shared/keys'
 
-import { KeyStore } from '../src/backend/keys'
 import { metadata, setNetwork } from './support/network'
+import { KeyStore } from './support/rust-core'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 // Chromium's side of the format, written here a second time: a key protected by .NET's own DPAPI call in "Local State", and

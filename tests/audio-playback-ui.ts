@@ -4,10 +4,10 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
-import { projectFile } from '../src/backend/files'
-import { Library } from '../src/backend/library'
-import { WorkspaceStore } from '../src/backend/workspace'
 import { closeApp, launchApp, minimizeApp, resizeApp, restoreApp, windowBox } from './support/app'
+import { projectFile } from './support/files'
+import { Library } from './support/library'
+import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
 import { videoFixture } from './support/video-fixture'
 

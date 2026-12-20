@@ -4,8 +4,6 @@ import path from 'node:path'
 
 import type { Cell } from '../src/shared/model'
 
-import { projectFile } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import {
   closeApp,
   launchApp,
@@ -14,6 +12,8 @@ import {
   reportFailure,
   resizeApp,
 } from './support/app'
+import { projectFile } from './support/files'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // R-413: the layout configuration window. A folder that is not a work takes its level's layout, a work its kind's;

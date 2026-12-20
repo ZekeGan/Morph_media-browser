@@ -4,9 +4,9 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
-import { readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { readFolder } from './support/files'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // R-256: webtoon mode. Tall pages suggest it once; it shows one gapless column whose width the toolbar slider and

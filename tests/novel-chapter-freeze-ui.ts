@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure, withoutFlush } from './support/app'
 import { zipFixture } from './support/archive-fixture'
+import { readFolder } from './support/files'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // R-448: reading on through long chapters in scroll mode, in a project the size of a real collection, never freezes

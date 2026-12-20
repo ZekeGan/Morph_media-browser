@@ -8,8 +8,8 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import test from 'node:test'
 
-import { coreOperation } from '../src/backend/core'
-import { Library } from '../src/backend/library'
+import { coreOperation } from './support/core'
+import { Library } from './support/library'
 
 // R-628: the Node sidecar of the Tauri version, run alone; this test plays the Rust host on its stdin and stdout. File work
 // (a scan needs it) goes to the real code; what needs a window is refused.

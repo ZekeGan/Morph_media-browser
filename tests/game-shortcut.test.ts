@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { launchChoice, launchTemplate, launchTemplates } from '../src/shared/explorer'
 
 import type { DesktopOperations } from '../src/backend/explorer'
-import { folderFile, readFolder } from '../src/backend/files'
+import { folderFile, readFolder } from './support/files'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 test('launch actions: the cell picks its own action, falls back to the default, then to any launcher', () => {

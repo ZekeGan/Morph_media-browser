@@ -8,8 +8,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { countFile, emptySample } from '../src/shared/kind'
 
-import { readNovel } from '../src/backend/novel'
 import { MarkdownChapter } from '../src/ui/novel/MarkdownChapter'
+import { readNovel } from './support/rust-core'
 
 const html = (text: string) => renderToStaticMarkup(createElement(MarkdownChapter, { text }))
 

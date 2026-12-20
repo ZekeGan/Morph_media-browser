@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { readFolder } from '../src/backend/files'
-import { Library } from '../src/backend/library'
 import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
+import { readFolder } from './support/files'
+import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
 // R-282: the novel reader. A TXT book with chapter headings and ruby, and an EPUB with a picture, in a folder of

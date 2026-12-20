@@ -17,9 +17,9 @@ import { systemLocale } from '../src/shared/locales'
 import { fieldValue, validateProject } from '../src/shared/model'
 import { defaultWorkspace } from '../src/shared/workspace'
 
-import { readFolder } from '../src/backend/files'
-import { WorkspaceStore } from '../src/backend/workspace'
+import { readFolder } from './support/files'
 import { modelProject } from './support/model-fixtures'
+import { WorkspaceStore } from './support/settings'
 import { openExplorer, openLibrary, settingsPackage, testFolder } from './support/workspace'
 
 test('first-use language follows supported system preferences and remains saved', async (t) => {
