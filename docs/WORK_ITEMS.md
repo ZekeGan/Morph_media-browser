@@ -31,6 +31,15 @@
 
 ## 已登記（未核定）
 
+- **R-667** 遷移債清理與 Rust 巨檔解耦：拆開 explorer_dispatch 與 media_server，清除 src/shared 冗餘規則 ｜中｜安全邊界｜無｜領域：core、media、storage｜依賴：無
+  不改對外契約與行為：將 rust/core/src/explorer_dispatch.rs（1,395 行）按領域拆出、rust/core/src/media_server.rs（1,479 行）拆為 HTTP／縮圖佇列／預熱器，並清掉 src/shared/（含 modelValidation.ts 等）已移交 Rust 後前端不再使用的重複規則；安全邊界改動提交前獨立審查。
+
+- **R-666** 啟動流程解耦：首頁與設定先開，全量掃描改背景非同步 ｜中｜資料寫入｜無｜領域：core、storage｜依賴：無
+  目前 backend_ready 會等 job.start() 同步跑完所有專案磁碟掃描與 settings::open；改為先讀 poc-projects.json 與設定即放行首頁，掃描改背景非同步並沿用 library:progress 通知。預估 302 資料夾首次啟動 1.9→1.0～1.2 秒，大收藏啟動快 50% 以上；需維持 Library 寫入序列化並核對啟動相關 UI 測試契約。
+
+- **R-665** 前端首包瘦身：設定、對話框、搜尋與播放器改按需載入 ｜小｜一般｜無｜領域：core、appearance、search、video｜依賴：無
+  目前 index-*.js 約 1.25 MB（語系已於 R-584 分語系懶載入），將 ApplicationSettings、ProjectSettings、CreateProjectDialog、ProblemsDialog、SearchDialog 改為 React.lazy；VideoViewer／AudioViewer 先查明先前延後載入導致壞影片錯誤不顯示的根因再決定是否同批拆包，預估縮減首包 30%～45%、啟動少 150～300 ms。
+
 ## 擱置
 
 - **R-605** 資料夾與作品加入最愛功能 ｜中｜一般｜設定｜領域：browse、panel｜依賴：無
