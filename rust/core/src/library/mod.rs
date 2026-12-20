@@ -135,8 +135,11 @@ impl Library {
     }
 
     pub fn snapshot(&self) -> Value {
-        let state = self.state();
-        state.snapshot(self.next_generation())
+        let (state, generation) = {
+            let state = locked(&self.state);
+            (Arc::clone(&state), self.next_generation())
+        };
+        state.snapshot(generation)
     }
 
     pub fn current_state(&self) -> Arc<State> {
@@ -157,12 +160,28 @@ impl Library {
         self.cancels.fetch_add(1, Relaxed);
     }
 
+    /// Reserves the next operation turn before work begins (e.g. so cancel_scan can cancel a startup scan
+    /// even if clicked in the brief window right after backend_ready resolves, R-666).
+    pub fn reserve_turn(&self) -> u64 {
+        self.turn.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+    }
+
     pub fn run_op(&self, action: &str, args: &Value, event: Event) -> Result<Value, Failure> {
         let turn = if action == "cancel" {
             self.turn.load(std::sync::atomic::Ordering::SeqCst)
         } else {
-            self.turn.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+            self.reserve_turn()
         };
+        self.run_op_with_turn(action, turn, args, event)
+    }
+
+    pub fn run_op_with_turn(
+        &self,
+        action: &str,
+        turn: u64,
+        args: &Value,
+        event: Event,
+    ) -> Result<Value, Failure> {
         let mut payload = args.clone();
         if let Some(obj) = payload.as_object_mut() {
             obj.insert("do".into(), json!(action));
@@ -205,6 +224,29 @@ impl Job<'_> {
     fn save_refs(&self) -> Result<(), Failure> {
         let refs: Vec<&Value> = self.work.refs.iter().map(|item| &item.value).collect();
         files::save(&self.registry(), &json!(refs), None)
+    }
+
+    /// Reads the list of linked projects and puts back interrupted batch changes without scanning subfolders (R-666).
+    fn prepare(&mut self) -> Result<Value, Failure> {
+        std::fs::create_dir_all(crate::folder::exact(&self.user_data))?;
+        let told = maintenance::recover(&self.user_data);
+        match self.read_refs() {
+            Ok(refs) => self.work.refs = refs,
+            Err(failure) => {
+                let all = told.into_iter().chain([failure.message]).collect::<Vec<_>>().join("\n");
+                return Err(Failure { message: all, ..failure });
+            }
+        }
+        let mut problems = Vec::new();
+        let projects = self.read_projects(&mut problems);
+        let has_projects = projects.iter().any(|linked| linked.error.is_none());
+        self.change(|state| {
+            state.projects = projects.into_iter().map(Arc::new).collect();
+            state.structure = Vec::new();
+            state.problems = Arc::new(problems);
+            state.progress = state::Progress { active: has_projects, ..state::Progress::default() };
+        });
+        Ok(json!({ "recovered": told, "needsScan": has_projects }))
     }
 
     /// Reads the list of linked projects, puts back what a change that was cut off left half done, and scans.
@@ -407,11 +449,12 @@ fn run(library: &Library, args: &Value, event: Event) -> Result<Value, Failure> 
         "shortcuts" => return library.shortcuts(text("rowId")),
         _ => {}
     }
-    let only_scans = matches!(text("do"), "scan" | "start");
+    let only_scans = matches!(text("do"), "scan" | "start" | "prepare");
     let mut job = Job { library, turn, only_scans, work: locked(&library.work), event };
     not_ending()?;
     let revision = || args["revision"].as_f64().unwrap_or(-1.0);
     let done = match text("do") {
+        "prepare" => return job.prepare(),
         "start" => return job.start(),
         "scan" => {
             job.scan();

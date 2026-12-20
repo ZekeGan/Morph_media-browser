@@ -183,21 +183,25 @@ fn start_backend(app: &tauri::App, test_dir: Option<String>) -> BackendReady {
             .to_string();
         backend.set_library_store(lib_store.clone(), Some(user_data.clone()));
 
-        let progress_handle = handle.clone();
-        match morph_core::library::request(&json!({ "store": lib_store, "do": "start" }), &|progress| {
-            let _ = progress_handle.emit_to("main", "library:progress", progress);
-        }) {
+        // R-666: Phase 1 reads poc-projects.json, recovers any interrupted batch, and loads linked project
+        // definitions without recursively scanning subfolders, so the home screen and settings open at once.
+        let mut needs_scan = false;
+        let noop_progress = |_: Value| {};
+        match morph_core::library::request(&json!({ "store": lib_store, "do": "prepare" }), &noop_progress) {
             Ok(answer) => {
                 if let Some(err) = answer["failed"]["error"].as_str() {
                     backend.set_startup_error(format!("Error: {err}"));
-                } else if let Some(list) = answer["value"].as_array() {
-                    let msgs: Vec<String> = list
-                        .iter()
-                        .filter_map(|v| v.as_str().map(String::from))
-                        .collect();
-                    if !msgs.is_empty() {
-                        backend.set_recovered(msgs);
+                } else {
+                    if let Some(list) = answer["value"]["recovered"].as_array() {
+                        let msgs: Vec<String> = list
+                            .iter()
+                            .filter_map(|v| v.as_str().map(String::from))
+                            .collect();
+                        if !msgs.is_empty() {
+                            backend.set_recovered(msgs);
+                        }
                     }
+                    needs_scan = answer["value"]["needsScan"] == true;
                 }
             }
             Err(failure) => {
@@ -244,7 +248,30 @@ fn start_backend(app: &tauri::App, test_dir: Option<String>) -> BackendReady {
             }
         }
 
+        // Reserve the startup scan's turn before backend_ready resolves so cancelScan works even if clicked immediately.
+        let scan_turn = if needs_scan {
+            morph_core::library::get(&lib_store).ok().map(|lib| lib.reserve_turn())
+        } else {
+            None
+        };
+
         tx.send_replace(Some(Ok(())));
+
+        // R-666: Phase 2 runs the full subfolder scan asynchronously on this same startup thread
+        // (keeping StartupDoneGuard alive until completion/cancellation so shutdown never races lockfile).
+        if let Some(turn) = scan_turn.filter(|_| !stopping.load(Ordering::SeqCst)) {
+            if let Ok(dispatcher) = backend.dispatcher() {
+                let progress_handle = handle.clone();
+                let idle_handle = handle.clone();
+                dispatcher.run_startup_scan(
+                    turn,
+                    &|progress| {
+                        let _ = progress_handle.emit_to("main", "library:progress", progress);
+                    },
+                    &|| on_idle_notify(&idle_handle),
+                );
+            }
+        }
     });
     if spawned.is_err() {
         *done.0.lock().unwrap_or_else(|e| e.into_inner()) = true;

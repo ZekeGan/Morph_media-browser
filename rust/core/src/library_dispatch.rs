@@ -258,6 +258,22 @@ impl LibraryDispatcher {
         }
     }
 
+    /// R-666: runs the initial background scan after startup has opened the home screen,
+    /// holding the same ActivityTracker (is_scan = true) and write-serialization queue as a user scan.
+    pub fn run_startup_scan(&self, turn: u64, on_progress: &dyn Fn(Value), on_idle: &dyn Fn()) {
+        let Ok(lib) = library::get(&self.library_store) else {
+            return;
+        };
+        let Some(_guard) = self.activity.enter(true, on_idle) else {
+            return;
+        };
+        let _lock = locked(&self.queue);
+        if self.activity.is_closing() {
+            return;
+        }
+        let _ = lib.run_op_with_turn("scan", turn, &json!({}), on_progress);
+    }
+
     /// Runs one `library:request` from the window (or test harness).
     pub fn dispatch(
         &self,
@@ -290,6 +306,9 @@ impl LibraryDispatcher {
                     "notice": { "level": "warning", "message": recovered.join("\n") },
                 }));
             }
+            // R-666: snapshot reads the immutable Arc<State> without waiting on self.queue so the home screen
+            // renders immediately while a background startup or refresh scan is running.
+            return Ok(json!({ "snapshot": lib.snapshot() }));
         }
         let is_scan = action == "scan";
         let Some(_guard) = self.activity.enter(is_scan, on_idle) else {
@@ -306,7 +325,6 @@ impl LibraryDispatcher {
         let mut extra = Map::new();
 
         match action {
-            "snapshot" => {}
             "copyPath" => {
                 let row = lib.readable_row(str_arg(request, "rowId"))?;
                 let _ = host.write_clipboard(&row.path.to_string_lossy());

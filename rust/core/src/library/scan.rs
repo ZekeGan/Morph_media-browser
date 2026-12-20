@@ -209,7 +209,7 @@ impl Walk<'_> {
 
 impl Job<'_> {
     /// Reads the definition of every linked project.
-    fn read_projects(&self, problems: &mut Vec<String>) -> Vec<Linked> {
+    pub(super) fn read_projects(&self, problems: &mut Vec<String>) -> Vec<Linked> {
         let read = |item: &super::Ref| {
             let mut linked = Linked { id: item.id.clone(), root: item.root.clone(), project: None, error: None };
             let mut look = || -> Result<(), Failure> {
@@ -315,13 +315,16 @@ impl Job<'_> {
         mark_duplicates(&mut rows, &known);
         progress.active = false;
         progress.cancelled = cancelled();
-        (self.event)(progress.json());
+        let done_progress = progress.json();
         self.change(|state| {
             state.projects = projects.into_iter().map(Arc::new).collect();
             state.structure = rows.into_iter().map(Arc::new).collect();
             state.problems = Arc::new(problems);
             state.progress = progress;
         });
+        // Emit the final progress event only after state is updated so listeners reading snapshot immediately
+        // observe the newly scanned folders (R-666).
+        (self.event)(done_progress);
     }
 
     fn hide_folders(

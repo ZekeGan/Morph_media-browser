@@ -8,6 +8,7 @@ import { promisify } from 'node:util'
 
 import { DATA_DIR, type Project } from '../src/shared/model'
 
+import { coreOperation } from './support/core'
 import {
   ensureFolder,
   exists,
@@ -799,4 +800,65 @@ test('R-569: link ignores leftover mismatched project files/backups when a valid
     JSON.stringify({ ...project, projectId: 'future', schemaVersion: 99 })
   )
   await assert.rejects(fresh.link(moved), /較新版本/)
+})
+
+test('R-666: prepare loads linked projects without scanning subfolders and scan emits final progress after state update', async (t) => {
+  const { root, p1, lib } = await fixture(t)
+  const created = await lib.create(p1, { ...input, name: 'AsyncStart' })
+  const project = created.projects[0].project!
+  const newChild = path.join(p1, 'UnscannedYet')
+  await fs.mkdir(newChild, { recursive: true })
+
+  // Open a fresh store pointing at the same userData and run Phase 1 ("prepare") only.
+  const store = await coreOperation<string>('libraryOpen', {
+    path: path.join(root, 'local'),
+    hide: false,
+  })
+  const prep = await coreOperation<{
+    value?: { recovered: string[]; needsScan: boolean }
+    state: {
+      projects: { project: { projectId: string; project?: Project } }[]
+      structure: unknown[]
+      progress: { active: boolean }
+    }
+  }>('library', { store, do: 'prepare', turn: 1 })
+  assert.equal(prep.value?.needsScan, true)
+  assert.equal(prep.state.projects.length, 1)
+  assert.equal(prep.state.projects[0].project.projectId, project.projectId)
+  assert.equal(prep.state.projects[0].project.project?.name, 'AsyncStart')
+  assert.equal(prep.state.structure.length, 0, 'prepare does not scan subfolders yet')
+  assert.equal(
+    prep.state.progress.active,
+    true,
+    'progress starts active until background scan finishes'
+  )
+  assert.equal(
+    await exists(folderFile(newChild)),
+    false,
+    'prepare must not write folder records during Phase 1'
+  )
+
+  // Phase 2 ("scan") emits active=false only AFTER state.structure is populated.
+  const events: { active: boolean; visited: number }[] = []
+  const scanned = await coreOperation<{
+    state: { structure: { path: string }[]; progress: { active: boolean } }
+  }>('library', { store, do: 'scan', turn: 2 }, (ev: { active: boolean; visited: number }) => {
+    events.push(ev)
+  })
+  assert.ok(events.length >= 2)
+  assert.equal(events.at(-1)?.active, false)
+  assert.ok(scanned.state.structure.length >= 4, `expected scanned rows`)
+  assert.equal(await exists(folderFile(newChild)), true, 'scan creates the missing folder record')
+  assert.equal(scanned.state.progress.active, false)
+
+  // Empty userData needs no background scan.
+  const emptyDir = path.join(root, 'empty-local')
+  const emptyStore = await coreOperation<string>('libraryOpen', { path: emptyDir, hide: false })
+  const emptyPrep = await coreOperation<{
+    value?: { recovered: string[]; needsScan: boolean }
+    state: { projects: unknown[]; progress: { active: boolean } }
+  }>('library', { store: emptyStore, do: 'prepare', turn: 1 })
+  assert.equal(emptyPrep.value?.needsScan, false)
+  assert.equal(emptyPrep.state.projects.length, 0)
+  assert.equal(emptyPrep.state.progress.active, false)
 })

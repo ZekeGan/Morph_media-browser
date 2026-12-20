@@ -87,6 +87,8 @@ export function App() {
   const [busyAction, setBusyAction] = useState<string | null>(null)
   const [showSlowBusy, setShowSlowBusy] = useState(false)
   const busyRef = useRef(false)
+  const scanActiveRef = useRef(false)
+  scanActiveRef.current = snapshot.progress.active
   const [notice, setNoticeState] = useState<Notice>()
   const [noticeVersion, setNoticeVersion] = useState(0)
 
@@ -224,10 +226,26 @@ export function App() {
     }
   })()
 
+  // R-666: pull the completed snapshot when a background startup scan finishes without blocking the UI.
+  // Forward any one-shot notice (e.g. startup recovery rollback) in case this wins the race against initial snapshot.
+  const refreshSnapshot = useCallback(async () => {
+    try {
+      const result = await window.media.request({ action: 'snapshot' })
+      takeSnapshot(result.snapshot)
+      if (result.notice) setNotice(result.notice)
+    } catch {
+      // Non-fatal background refresh; explicit user actions surface errors.
+    }
+  }, [takeSnapshot, setNotice])
+
   useEffect(() => {
-    requestLibrary({ action: 'snapshot' })
-    return window.media.onProgress(takeProgress)
-  }, [requestLibrary])
+    const unlisten = window.media.onProgress((progress) => {
+      takeProgress(progress)
+      if (!progress.active) void refreshSnapshot()
+    })
+    void requestLibrary({ action: 'snapshot' })
+    return unlisten
+  }, [requestLibrary, refreshSnapshot, takeProgress])
 
   // R-665: warm BrowseWorkspace after the home screen paints so opening a project stays instant.
   useEffect(() => {
@@ -313,6 +331,7 @@ export function App() {
         selectedProjectId &&
         !hasBlockingModal &&
         !busyRef.current &&
+        !scanActiveRef.current &&
         !document.querySelector(
           '.mantine-Modal-content,.mantine-Drawer-content,.reader,.media-viewer-shell,.document-viewer'
         )
