@@ -19,9 +19,38 @@ import { t as tr } from '../i18n'
 import { usePlayback } from './Playback'
 import { listenState, podcastFolder, setPodcast, usePodcasts } from './podcast'
 
-// R-390: a music folder shown as an album. Tags (title, artist, album, numbers, length) are read in main 24 files at a
-// time; the list shows file names at once and fills in as they arrive, keeping its order until all are read.
-export function useAlbum(row: FolderRow, entries: MediaEntry[]) {
+// R-657: keep recently read audio tags in memory (keyed by folder, file id, size and mtime) so reopening an album
+// or finishing a paged folder listing never flashes filenames or re-fetches already-read tracks.
+const MAX_TAG_CACHE = 2000
+const albumTagCache = new Map<string, AudioTags>()
+const tagCacheKey = (rowId: string, file: MediaEntry) =>
+  `${rowId}/${file.id}:${file.size}:${file.modified}`
+const rememberTag = (key: string, value: AudioTags) => {
+  albumTagCache.delete(key)
+  albumTagCache.set(key, value)
+  if (albumTagCache.size > MAX_TAG_CACHE) {
+    albumTagCache.delete(albumTagCache.keys().next().value!)
+  }
+}
+const cachedTagsFor = (rowId: string, files: MediaEntry[]) => {
+  const out: Record<string, AudioTags> = {}
+  for (const file of files) {
+    const cached = albumTagCache.get(tagCacheKey(rowId, file))
+    if (cached !== undefined) out[trackKey(rowId, file.id)] = cached
+  }
+  return out
+}
+
+// R-390 / R-657: a music folder shown as an album. Tags (title, artist, album, numbers, length) are read in main
+// 24 files at a time and cached in memory; tracks waiting for tags show a subtle placeholder instead of flashing
+// filenames, and track order stays stable until every page and tag is read.
+export function useAlbum(
+  row: FolderRow,
+  entries: MediaEntry[],
+  options?: { hasMore?: boolean; totalAudio?: number }
+) {
+  const hasMore = options?.hasMore ?? false
+  const totalAudio = options?.totalAudio
   const files = useMemo(() => entries.filter((entry) => entry.kind === 'audio'), [entries])
   const tracks = useMemo<AlbumTrack[]>(
     () =>
@@ -33,35 +62,62 @@ export function useAlbum(row: FolderRow, entries: MediaEntry[]) {
       })),
     [files, row.rowId]
   )
-  const [tags, setTags] = useState<Record<string, AudioTags>>({})
-  const [complete, setComplete] = useState(false)
-  const ids = files.map((file) => file.id).join('|')
+  const [fetched, setFetched] = useState<{ rowId: string; tags: Record<string, AudioTags> }>(
+    () => ({
+      rowId: row.rowId,
+      tags: cachedTagsFor(row.rowId, files),
+    })
+  )
+  const tags = useMemo(() => {
+    const base = cachedTagsFor(row.rowId, files)
+    if (fetched.rowId !== row.rowId) return base
+    return { ...base, ...fetched.tags }
+  }, [row.rowId, files, fetched])
+  const ids = files.map((file) => `${file.id}:${file.size}:${file.modified}`).join('|')
   useEffect(() => {
     let active = true
-    setTags({})
-    setComplete(false)
+    const cached = cachedTagsFor(row.rowId, files)
+    setFetched((previous) =>
+      previous.rowId === row.rowId
+        ? { rowId: row.rowId, tags: { ...previous.tags, ...cached } }
+        : { rowId: row.rowId, tags: cached }
+    )
+    const missing = files.filter((file) => !albumTagCache.has(tagCacheKey(row.rowId, file)))
+    if (!missing.length) {
+      return () => {
+        active = false
+      }
+    }
     void (async () => {
-      for (let at = 0; at < files.length && active; at += 24) {
-        const part = files.slice(at, at + 24)
+      for (let at = 0; at < missing.length && active; at += 24) {
+        const part = missing.slice(at, at + 24)
         const response = await window.explorer
           .request({ action: 'audioTags', rowId: row.rowId, fileIds: part.map((f) => f.id) })
           .catch(() => undefined)
         if (!active) return
         const read = response?.audioTags ?? {}
-        setTags((previous) => {
-          const next = { ...previous }
-          for (const file of part) next[trackKey(row.rowId, file.id)] = read[file.id] ?? {}
-          return next
-        })
+        const batch: Record<string, AudioTags> = {}
+        for (const file of part) {
+          const entry = read[file.id] ?? {}
+          rememberTag(tagCacheKey(row.rowId, file), entry)
+          batch[trackKey(row.rowId, file.id)] = entry
+        }
+        setFetched((previous) => ({
+          rowId: row.rowId,
+          tags: previous.rowId === row.rowId ? { ...previous.tags, ...batch } : batch,
+        }))
       }
-      if (active) setComplete(true)
     })()
     return () => {
       active = false
     }
   }, [row.rowId, ids])
+  const complete = !hasMore && tracks.every((track) => tags[track.key] !== undefined)
   const discs = useMemo(() => albumDiscs(tracks, tags, complete), [tracks, tags, complete])
-  const summary = useMemo(() => albumSummary(tracks, tags), [tracks, tags])
+  const summary = useMemo(
+    () => albumSummary(tracks, tags, hasMore ? totalAudio : undefined),
+    [tracks, tags, hasMore, totalAudio]
+  )
   // The album order, as the queue gets it.
   const ordered = useMemo(() => {
     const byKey = new Map(tracks.map((track, index) => [track.key, files[index]]))
@@ -69,7 +125,7 @@ export function useAlbum(row: FolderRow, entries: MediaEntry[]) {
   }, [discs, tracks, files])
   // Podcast episodes: newest first by the file's date (R-390).
   const newest = useMemo(() => [...files].sort((a, b) => b.modified - a.modified), [files])
-  return { files, tracks, tags, discs, summary, ordered, newest }
+  return { files, tracks, tags, complete, discs, summary, ordered, newest }
 }
 
 // Whether this folder is shown as a podcast on this computer.
@@ -187,6 +243,7 @@ export function AlbumTracks({
           {album.newest.map((file) => {
             const key = trackKey(row.rowId, file.id)
             const tag = album.tags[key]
+            const loaded = tag !== undefined
             const place = places[folder + '/' + file.id]
             const state = listenState(place)
             const playing = isPlaying(file.id)
@@ -196,6 +253,7 @@ export function AlbumTracks({
                   type="button"
                   className="album-track podcast-episode"
                   aria-current={playing ? 'true' : undefined}
+                  aria-label={loaded ? undefined : trackTitle(file.name)}
                   data-state={state}
                   title={file.name}
                   onClick={() => playback?.replace({ row, project, entries }, [file], 0)}
@@ -208,7 +266,11 @@ export function AlbumTracks({
                     ) : null}
                   </span>
                   <span className="album-track-title">
-                    {tag?.title ?? trackTitle(file.name)}
+                    {loaded ? (
+                      (tag.title ?? trackTitle(file.name))
+                    ) : (
+                      <span className="album-track-placeholder" aria-hidden="true" />
+                    )}
                     <small className="muted">
                       {' · '}
                       {new Date(file.modified).toLocaleDateString()}
@@ -239,7 +301,8 @@ export function AlbumTracks({
           <ol>
             {disc.tracks.map((track, index) => {
               const tag = album.tags[track.key]
-              const title = tag?.title ?? trackTitle(track.name)
+              const loaded = tag !== undefined
+              const title = loaded ? (tag.title ?? trackTitle(track.name)) : undefined
               const playing = isPlaying(track.fileId)
               return (
                 <li key={track.key}>
@@ -247,6 +310,7 @@ export function AlbumTracks({
                     type="button"
                     className="album-track"
                     aria-current={playing ? 'true' : undefined}
+                    aria-label={loaded ? undefined : trackTitle(track.name)}
                     title={track.name}
                     onClick={() => play(track.fileId)}
                   >
@@ -254,7 +318,11 @@ export function AlbumTracks({
                       {playing ? <Icon name="volume" size={14} /> : (tag?.track ?? index + 1)}
                     </span>
                     <span className="album-track-title">
-                      {title}
+                      {loaded ? (
+                        title
+                      ) : (
+                        <span className="album-track-placeholder" aria-hidden="true" />
+                      )}
                       {album.summary.various && tag?.artist && (
                         <small className="muted"> · {tag.artist}</small>
                       )}

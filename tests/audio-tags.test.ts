@@ -45,7 +45,11 @@ function mp3(...parts: Buffer[]) {
   return Buffer.concat([Buffer.from('ID3\x03\x00\x00', 'latin1'), Buffer.from(size), body, frames])
 }
 
-const mimes: Record<string, string> = { '.mp3': 'audio/mpeg', '.txt': 'text/plain' }
+const mimes: Record<string, string> = {
+  '.mp3': 'audio/mpeg',
+  '.aac': 'audio/aac',
+  '.txt': 'text/plain',
+}
 
 function explorerOf(folder: string) {
   const ex = {
@@ -99,6 +103,47 @@ test('R-646: tags of the album page come from the file, numbers as their first n
   assert.equal(tags['plain.mp3'].disc, undefined)
   assert.deepEqual(tags['notes.txt'], {}, 'not a sound file')
   assert.deepEqual(tags['missing.mp3'], {}, 'a file that cannot be read gives an empty entry')
+})
+
+test('R-657: VBR MP3 without Xing header and raw ADTS AAC report exact durations', async (t) => {
+  const folder = await testFolder(t, 'audio-vbr-aac')
+  // 20 frames @ 128 kbps (417 B) + 20 frames @ 64 kbps (208 B) at 44.1 kHz, no Xing/VBRI header.
+  const vbrFrames = Buffer.concat([
+    ...Array.from({ length: 20 }, () =>
+      Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(413)])
+    ),
+    ...Array.from({ length: 20 }, () =>
+      Buffer.concat([Buffer.from([0xff, 0xfb, 0x50, 0x00]), Buffer.alloc(204)])
+    ),
+  ])
+  await fs.writeFile(path.join(folder, 'vbr.mp3'), vbrFrames)
+  // 40 raw ADTS AAC-LC frames at 44.1 kHz (sr_idx = 4), 1024 samples each.
+  const adtsFrames = Buffer.concat(
+    Array.from({ length: 40 }, (_, i) => {
+      const len = 100 + (i % 4) * 16
+      const buf = Buffer.alloc(len)
+      buf[0] = 0xff
+      buf[1] = 0xf1
+      buf[2] = (1 << 6) | (4 << 2)
+      buf[3] = (len >> 11) & 0x03
+      buf[4] = (len >> 3) & 0xff
+      buf[5] = ((len & 0x07) << 5) | 0x1f
+      buf[6] = 0xfc
+      return buf
+    })
+  )
+  await fs.writeFile(path.join(folder, 'raw.aac'), adtsFrames)
+  const tags = await audioTags(explorerOf(folder), 'row', ['vbr.mp3', 'raw.aac'])
+  const expectedMp3 = (40 * 1152) / 44100
+  const expectedAac = (40 * 1024) / 44100
+  assert.ok(
+    tags['vbr.mp3'].duration && Math.abs(tags['vbr.mp3'].duration - expectedMp3) < 0.01,
+    `vbr mp3 duration: ${tags['vbr.mp3'].duration}`
+  )
+  assert.ok(
+    tags['raw.aac'].duration && Math.abs(tags['raw.aac'].duration - expectedAac) < 0.01,
+    `raw aac duration: ${tags['raw.aac'].duration}`
+  )
 })
 
 test('R-646: the cover is the front one, or else the first picture, by its content', async (t) => {

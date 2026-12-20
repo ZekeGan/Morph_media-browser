@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Fixed three music-album right-panel issues: cached audio tags in memory and replaced the pre-tag filename flash with a subtle delayed placeholder; added exact MPEG and ADTS frame-header scanning in Rust so VBR MP3s without Xing/VBRI headers, raw `.aac` files, stacked ID3v2 tags, and >256 MB lossless files report exact track and album total durations (and bumped the media-facts cache signature); and displayed the full album track count immediately from the folder summary instead of the partial first-batch count (R-657).
 - Reduced the initial frontend entry bundle by 41.4% (`1.25 MB → 0.72 MB`, total startup JS `~2.3 MB → 1.17 MB`) by lazy-loading settings, dialogs, search, the browse workspace (preloaded while idle on the home screen), and the video/audio viewers; also fixed the React Suspense/StrictMode race in `VideoViewer` that previously broke broken-video error notices and autoplay under lazy loading (R-665).
 
 - Removed the entire Node sidecar (`src/backend/`), bundled `node.exe`, and `LICENSE-node.txt` from the repository and Windows packages; M:orph now ships as a pure Tauri + Rust backend executable (NSIS installer 25.0 → 6.55 MiB, portable zip 36.3 → 8.42 MiB, unpacked folder 98.8 → 22.65 MiB; idle home memory 402/137 → 307/105 MB, cold startup 6.5 → 1.9 s) (R-664).

@@ -82,6 +82,18 @@ test('album header: values most tracks share, total length once every length is 
   assert.equal(credited.artist, 'Band')
   assert.equal(credited.duration, undefined)
   assert.equal(albumSummary([], {}).duration, undefined)
+  // R-657: while a large album is still draining its pages, summary.count shows the true total and duration waits.
+  const paged = albumSummary(
+    tracks,
+    {
+      [tracks[0].key]: { duration: 10 },
+      [tracks[1].key]: { duration: 20 },
+      [tracks[2].key]: { duration: 30 },
+    },
+    102
+  )
+  assert.equal(paged.count, 102)
+  assert.equal(paged.duration, undefined)
 })
 
 test('clock, shuffle and queue comparison', () => {

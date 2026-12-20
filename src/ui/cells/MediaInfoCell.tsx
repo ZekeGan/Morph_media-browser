@@ -8,7 +8,7 @@ import type { Cell, FolderRow, Project } from '../../shared/model'
 import { t as tr } from '../i18n'
 import { usePodcast } from '../media/AlbumView'
 import { VideoPlayButton } from '../media/VideoHeader'
-import { useFolderFacts } from './folderFacts'
+import { cachedFolderFacts, useFolderFacts } from './folderFacts'
 import { usePanelContent } from './panelContext'
 
 // R-438 (provisional): the album, video and book facts as small components, like the game's system information. They
@@ -61,14 +61,18 @@ export function MediaInfo({ cell, row }: { cell: Cell; row?: FolderRow }) {
   // A card (no page has read the folder) asks main for its folder's facts once it is on screen.
   const facts = useFolderFacts(row?.rowId, ref, !content && !!row)
   const summary = content?.album?.summary
+  // R-657: while the album page finishes reading every track's tags, reuse any already-cached card facts so
+  // name, artist, year and total length do not flash "—" before filling in.
+  const fallbackFacts =
+    content?.album && !content.album.complete ? cachedFolderFacts(row?.rowId) : undefined
   // What is known about the album: the page's reading of it, else what the index says for a card.
   const album = summary
     ? {
-        name: summary.album ?? row?.name,
-        artist: summary.artist,
-        year: summary.year,
+        name: summary.album ?? fallbackFacts?.album ?? row?.name,
+        artist: summary.artist ?? fallbackFacts?.artist,
+        year: summary.year ?? fallbackFacts?.year,
         count: summary.count,
-        duration: summary.duration,
+        duration: summary.duration ?? fallbackFacts?.duration,
       }
     : !content && facts?.audio
       ? {

@@ -101,20 +101,23 @@ export interface AlbumSummary {
 
 export function albumSummary(
   tracks: AlbumTrack[],
-  tags: Record<string, AudioTags | undefined>
+  tags: Record<string, AudioTags | undefined>,
+  totalCount?: number
 ): AlbumSummary {
   const read = tracks.map((track) => tags[track.key])
   const artist =
     agreed(read.map((tag) => tag?.albumArtist)) ?? agreed(read.map((tag) => tag?.artist))
   const durations = read.map((tag) => tag?.duration)
+  const count = Math.max(tracks.length, totalCount ?? 0)
+  const allLoaded = tracks.length > 0 && (!totalCount || tracks.length >= totalCount)
   return {
     album: agreed(read.map((tag) => tag?.album)),
     artist,
     year: agreed(read.map((tag) => tag?.year)),
     various: !artist && read.some((tag) => tag?.artist),
-    count: tracks.length,
+    count,
     duration:
-      tracks.length && durations.every((value) => value !== undefined)
+      allLoaded && durations.every((value) => value !== undefined)
         ? durations.reduce<number>((sum, value) => sum + value!, 0)
         : undefined,
   }

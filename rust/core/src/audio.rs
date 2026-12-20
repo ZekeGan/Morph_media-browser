@@ -31,6 +31,7 @@ pub struct Audio {
 }
 
 const MOST: u64 = 256 * 1024 * 1024;
+const HEADER_LIMIT: u64 = 2 * 1024 * 1024 * 1024;
 const LARGEST_COVER: usize = 8 * 1024 * 1024;
 
 /// The tags the album page shows (src/shared/album.ts AudioTags); a file that cannot be read has none.
@@ -91,7 +92,8 @@ pub fn read(path: &Path, length: bool) -> Result<Audio, Error> {
     let path = exact(path);
     let mut file = File::open(&path)?;
     let meta = file.metadata()?;
-    if !meta.is_file() || meta.len() > MOST {
+    let file_len = meta.len();
+    if !meta.is_file() || file_len > HEADER_LIMIT {
         return Ok(Audio::default());
     }
     if ends(&path.to_string_lossy(), &[".weba"]) {
@@ -104,17 +106,40 @@ pub fn read(path: &Path, length: bool) -> Result<Audio, Error> {
         return Ok(flac_in_ogg(&mut BufReader::new(file)).unwrap_or_default());
     }
     let options = ParseOptions::new().read_properties(length).read_cover_art(false);
-    let Some(found) = probe(file, &path, options) else { return Ok(Audio::default()) };
+    let Some(found) = probe(file, &path, options) else {
+        let fallback = if !length {
+            None
+        } else if ends(&path.to_string_lossy(), &[".mp3"]) {
+            mp3_duration(&path, file_len)
+        } else if ends(&path.to_string_lossy(), &[".aac"]) {
+            aac_duration(&path, file_len)
+        } else {
+            None
+        };
+        return Ok(Audio { length: fallback, ..Audio::default() });
+    };
     // The file's usual kind of tag first, then any other it has.
     let tags: Vec<&Tag> = found.primary_tag().into_iter().chain(found.tags()).collect();
     let text = |key: ItemKey| tags.iter().find_map(|tag| tag.get_string(key).and_then(tidy));
     let number = |key: ItemKey| tags.iter().find_map(|tag| tag.get_string(key).and_then(first_number));
-    let certain = match found.file_type() {
-        _ if !length => false,
-        // Only a guess from the first frame, as these files do not say how long they are.
-        FileType::Aac => false,
-        FileType::Mpeg => steady(&first_frames(&path)?),
-        _ => true,
+    let duration = if !length {
+        None
+    } else {
+        let reported = Some(found.properties().duration().as_secs_f64()).filter(|d| *d > 0.0 && d.is_finite());
+        match found.file_type() {
+            // Raw ADTS AAC has no container duration header; walk frame headers for exact length (R-657).
+            FileType::Aac => aac_duration(&path, file_len),
+            // CBR / Xing / Info / VBRI MP3s use lofty's fast header calculation; VBR MP3s without a
+            // duration header (or corrupt 0-length headers) fall back to an exact MPEG frame header scan (R-657).
+            FileType::Mpeg => {
+                if reported.is_some() && first_frames(&path).is_ok_and(|bytes| steady(&bytes)) {
+                    reported
+                } else {
+                    mp3_duration(&path, file_len)
+                }
+            }
+            _ => reported,
+        }
     };
     Ok(Audio {
         title: text(ItemKey::TrackTitle),
@@ -124,7 +149,7 @@ pub fn read(path: &Path, length: bool) -> Result<Audio, Error> {
         year: text(ItemKey::RecordingDate).or_else(|| text(ItemKey::Year)).and_then(|date| year(&date)),
         track: number(ItemKey::TrackNumber),
         disc: number(ItemKey::DiscNumber),
-        length: certain.then(|| found.properties().duration().as_secs_f64()).filter(|length| *length > 0.0),
+        length: duration,
     })
 }
 
@@ -139,17 +164,30 @@ fn first_number(text: &str) -> Option<i64> {
     digits.parse::<i64>().ok().map(|number| sign * number)
 }
 
-// Where the sound of an MP3 file starts, after its tag.
+// Advance past zero or more leading ID3v2 tags (including optional ID3v2.4 footers).
+fn skip_id3v2(file: &mut File) -> Result<u64, Error> {
+    let mut offset = 0u64;
+    for _ in 0..8 {
+        file.seek(SeekFrom::Start(offset))?;
+        let mut tag = [0u8; 10];
+        if file.read_exact(&mut tag).is_err() {
+            break;
+        }
+        if !tag.starts_with(b"ID3") || tag[6..10].iter().any(|&b| b & 0x80 != 0) {
+            break;
+        }
+        let body = tag[6..10].iter().fold(0u64, |size, &byte| (size << 7) | u64::from(byte & 0x7f));
+        let footer = if tag[5] & 0x10 != 0 { 10 } else { 0 };
+        offset = offset.saturating_add(10 + body + footer);
+    }
+    file.seek(SeekFrom::Start(offset))?;
+    Ok(offset)
+}
+
+// Where the sound of an MP3 file starts, after its tag(s).
 fn first_frames(path: &Path) -> Result<Vec<u8>, Error> {
     let mut file = File::open(path)?;
-    let mut tag = [0; 10];
-    file.read_exact(&mut tag)?;
-    let skip = if tag.starts_with(b"ID3") {
-        10 + tag[6..].iter().fold(0, |size, &byte| size << 7 | u64::from(byte & 0x7f))
-    } else {
-        0
-    };
-    file.seek(SeekFrom::Start(skip))?;
+    skip_id3v2(&mut file)?;
     let mut bytes = Vec::new();
     file.take(256 * 1024).read_to_end(&mut bytes)?;
     Ok(bytes)
@@ -161,7 +199,11 @@ fn steady(bytes: &[u8]) -> bool {
     const FRAMES: usize = 100;
     // The first frame may come after some padding.
     let Some(mut at) = (0..bytes.len()).find(|&at| {
-        frame(&bytes[at..]).is_some_and(|(_, size)| bytes.get(at + size..).is_some_and(|next| frame(next).is_some()))
+        mpeg_frame(&bytes[at..]).is_some_and(|first| {
+            bytes.get(at + first.size..).is_some_and(|next| {
+                mpeg_frame(next).is_some_and(|second| second.version == first.version && second.layer == first.layer)
+            })
+        })
     }) else {
         return false;
     };
@@ -171,33 +213,265 @@ fn steady(bytes: &[u8]) -> bool {
     }
     let mut rate = None;
     for _ in 0..FRAMES {
-        let Some((kbps, size)) = bytes.get(at..).and_then(frame) else { break };
-        if *rate.get_or_insert(kbps) != kbps {
+        let Some(f) = bytes.get(at..).and_then(mpeg_frame) else { break };
+        if *rate.get_or_insert(f.kbps) != f.kbps {
             return false;
         }
-        at += size;
+        at += f.size;
     }
     true
 }
 
-// The bit rate and the size of the MP3 (layer III) frame that starts here.
-fn frame(bytes: &[u8]) -> Option<(usize, usize)> {
-    const FIRST: [usize; 15] = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
-    const SECOND: [usize; 15] = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+#[derive(Clone, Copy)]
+struct MpegFrame {
+    version: u8,
+    layer: u8,
+    kbps: usize,
+    size: usize,
+    samples: usize,
+    sample_rate: usize,
+}
+
+// MPEG 1 / 2 / 2.5, Layer I / II / III frame header parser.
+fn mpeg_frame(bytes: &[u8]) -> Option<MpegFrame> {
+    const M1_L1: [usize; 15] = [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448];
+    const M1_L2: [usize; 15] = [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384];
+    const M1_L3: [usize; 15] = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+    const M2_L1: [usize; 15] = [0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256];
+    const M2_L23: [usize; 15] = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+
     let &[0xff, kind, rates, ..] = bytes else { return None };
-    // MPEG 1, 2 or 2.5 (11, 10, 00) and layer III (01).
-    let version = kind >> 3 & 3;
-    if kind & 0xe6 != 0xe2 || version == 1 {
+    if kind & 0xe0 != 0xe0 {
         return None;
     }
-    let kbps = *if version == 3 { &FIRST } else { &SECOND }.get(usize::from(rates >> 4)).filter(|kbps| **kbps > 0)?;
-    let samples = [44100, 48000, 32000].get(usize::from(rates >> 2 & 3))?;
-    let (samples, block) = match version {
-        3 => (*samples, 144_000),
-        2 => (samples / 2, 72_000),
-        _ => (samples / 4, 72_000),
+    let version = (kind >> 3) & 3;
+    let layer = (kind >> 1) & 3;
+    if version == 1 || layer == 0 {
+        return None;
+    }
+    let table = match (version == 3, layer) {
+        (true, 3) => &M1_L1,
+        (true, 2) => &M1_L2,
+        (true, 1) => &M1_L3,
+        (false, 3) => &M2_L1,
+        (false, _) => &M2_L23,
+        _ => return None,
     };
-    Some((kbps, block * kbps / samples + usize::from(rates >> 1 & 1)))
+    let kbps = *table.get(usize::from(rates >> 4)).filter(|kbps| **kbps > 0)?;
+    let base_rate = *[44100usize, 48000, 32000].get(usize::from((rates >> 2) & 3))?;
+    let sample_rate = match version {
+        3 => base_rate,
+        2 => base_rate / 2,
+        _ => base_rate / 4,
+    };
+    let padding = usize::from((rates >> 1) & 1);
+    let (samples, size) = match layer {
+        3 => (384, (12_000 * kbps / sample_rate + padding) * 4),
+        2 => (1152, 144_000 * kbps / sample_rate + padding),
+        1 => {
+            if version == 3 {
+                (1152, 144_000 * kbps / sample_rate + padding)
+            } else {
+                (576, 72_000 * kbps / sample_rate + padding)
+            }
+        }
+        _ => return None,
+    };
+    (size >= 4).then_some(MpegFrame { version, layer, kbps, size, samples, sample_rate })
+}
+
+// Fill a rolling buffer from `file` until it holds at least `want` unread bytes (or EOF).
+fn refill(file: &mut File, buf: &mut Vec<u8>, pos: &mut usize, want: usize, eof: &mut bool) {
+    if buf.len().saturating_sub(*pos) >= want || *eof {
+        return;
+    }
+    if *pos > 0 {
+        buf.drain(..*pos);
+        *pos = 0;
+    }
+    let mut chunk = [0u8; 64 * 1024];
+    while buf.len() < want {
+        match file.read(&mut chunk) {
+            Ok(0) => {
+                *eof = true;
+                break;
+            }
+            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+            Err(_) => {
+                *eof = true;
+                break;
+            }
+        }
+    }
+}
+
+fn is_trailing_tag(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"TAG") || bytes.starts_with(b"APETAGEX") || bytes.starts_with(b"LYRICSBEGIN")
+}
+
+// Exact duration of an MPEG audio stream (including VBR MP3 without Xing/VBRI headers) by walking frame headers.
+fn mp3_duration(path: &Path, file_len: u64) -> Option<f64> {
+    if file_len == 0 || file_len > MOST {
+        return None;
+    }
+    let mut file = File::open(path).ok()?;
+    skip_id3v2(&mut file).ok()?;
+    let mut buf = Vec::with_capacity(64 * 1024);
+    let mut pos = 0usize;
+    let mut eof = false;
+    refill(&mut file, &mut buf, &mut pos, 256 * 1024, &mut eof);
+
+    // Find the first confirmed frame sync (two consecutive matching frames, or one exact frame to EOF).
+    let scan_limit = buf.len().min(256 * 1024);
+    let mut locked_kind: Option<(u8, u8)> = None;
+    let mut found_at = None;
+    for at in 0..scan_limit {
+        let Some(first) = mpeg_frame(&buf[at..]) else { continue };
+        let next_at = at + first.size;
+        let confirmed = if let Some(second) = buf.get(next_at..).and_then(mpeg_frame) {
+            second.version == first.version && second.layer == first.layer
+        } else {
+            eof && next_at == buf.len()
+        };
+        if confirmed {
+            locked_kind = Some((first.version, first.layer));
+            found_at = Some(at);
+            break;
+        }
+    }
+    let ((version, layer), start) = (locked_kind?, found_at?);
+    pos = start;
+
+    let mut total_seconds = 0.0f64;
+    let mut frames = 0usize;
+    let mut is_first = true;
+    loop {
+        refill(&mut file, &mut buf, &mut pos, 8192, &mut eof);
+        let rem = &buf[pos..];
+        if rem.len() < 4 || is_trailing_tag(rem) {
+            break;
+        }
+        if let Some(f) = mpeg_frame(rem).filter(|f| f.version == version && f.layer == layer && f.size <= rem.len()) {
+            let header_only = is_first && {
+                let slice = &rem[..rem.len().min(200)];
+                [&b"Xing"[..], b"Info", b"VBRI"].iter().any(|tag| slice.windows(4).any(|w| w == *tag))
+            };
+            is_first = false;
+            if !header_only {
+                total_seconds += f.samples as f64 / f.sample_rate as f64;
+                frames += 1;
+            }
+            pos += f.size;
+            continue;
+        }
+        // Tolerate brief padding/corruption between frames (up to 4 KiB) if a confirmed frame pair follows.
+        let search = rem.len().min(4096);
+        let resync = (1..search).find(|&delta| {
+            mpeg_frame(&rem[delta..]).is_some_and(|first| {
+                first.version == version
+                    && first.layer == layer
+                    && rem.get(delta + first.size..).and_then(mpeg_frame).is_some_and(|second| {
+                        second.version == version && second.layer == layer
+                    })
+            })
+        });
+        match resync {
+            Some(delta) => pos += delta,
+            None => break,
+        }
+    }
+    (frames > 0 && total_seconds > 0.0 && total_seconds.is_finite()).then_some(total_seconds)
+}
+
+#[derive(Clone, Copy)]
+struct AdtsFrame {
+    size: usize,
+    samples: usize,
+    sample_rate: usize,
+}
+
+// Raw ADTS AAC frame header parser (ISO/IEC 13818-7 / 14496-3).
+fn adts_frame(bytes: &[u8]) -> Option<AdtsFrame> {
+    const RATES: [usize; 13] = [
+        96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350,
+    ];
+    if bytes.len() < 7 || bytes[0] != 0xff || (bytes[1] & 0xf6) != 0xf0 {
+        return None;
+    }
+    let sample_rate = *RATES.get(usize::from((bytes[2] >> 2) & 0x0f))?;
+    let size = (usize::from(bytes[3] & 0x03) << 11)
+        | (usize::from(bytes[4]) << 3)
+        | usize::from(bytes[5] >> 5);
+    let header_len = if (bytes[1] & 0x01) == 0 { 9 } else { 7 };
+    if size < header_len {
+        return None;
+    }
+    let blocks = usize::from(bytes[6] & 0x03) + 1;
+    Some(AdtsFrame { size, samples: blocks * 1024, sample_rate })
+}
+
+// Exact duration of a raw ADTS .aac file by walking ADTS frame headers.
+fn aac_duration(path: &Path, file_len: u64) -> Option<f64> {
+    if file_len == 0 || file_len > MOST {
+        return None;
+    }
+    let mut file = File::open(path).ok()?;
+    skip_id3v2(&mut file).ok()?;
+    let mut buf = Vec::with_capacity(64 * 1024);
+    let mut pos = 0usize;
+    let mut eof = false;
+    refill(&mut file, &mut buf, &mut pos, 256 * 1024, &mut eof);
+
+    let scan_limit = buf.len().min(256 * 1024);
+    let mut locked_rate: Option<usize> = None;
+    let mut found_at = None;
+    for at in 0..scan_limit {
+        let Some(first) = adts_frame(&buf[at..]) else { continue };
+        let next_at = at + first.size;
+        let confirmed = if let Some(second) = buf.get(next_at..).and_then(adts_frame) {
+            second.sample_rate == first.sample_rate
+        } else {
+            eof && next_at == buf.len()
+        };
+        if confirmed {
+            locked_rate = Some(first.sample_rate);
+            found_at = Some(at);
+            break;
+        }
+    }
+    let (sample_rate, start) = (locked_rate?, found_at?);
+    pos = start;
+
+    let mut total_seconds = 0.0f64;
+    let mut frames = 0usize;
+    loop {
+        refill(&mut file, &mut buf, &mut pos, 16 * 1024, &mut eof);
+        let rem = &buf[pos..];
+        if rem.len() < 7 || is_trailing_tag(rem) {
+            break;
+        }
+        if let Some(f) = adts_frame(rem).filter(|f| f.sample_rate == sample_rate && f.size <= rem.len()) {
+            total_seconds += f.samples as f64 / f.sample_rate as f64;
+            frames += 1;
+            pos += f.size;
+            continue;
+        }
+        let search = rem.len().min(4096);
+        let resync = (1..search).find(|&delta| {
+            adts_frame(&rem[delta..]).is_some_and(|first| {
+                first.sample_rate == sample_rate
+                    && rem
+                        .get(delta + first.size..)
+                        .and_then(adts_frame)
+                        .is_some_and(|second| second.sample_rate == sample_rate)
+            })
+        });
+        match resync {
+            Some(delta) => pos += delta,
+            None => break,
+        }
+    }
+    (frames > 0 && total_seconds > 0.0 && total_seconds.is_finite()).then_some(total_seconds)
 }
 
 // FLAC inside an Ogg file: the second packet holds the tags.
@@ -282,10 +556,43 @@ mod tests {
     fn mp3(rates: &[u8]) -> Vec<u8> {
         let frames = rates.iter().map(|rate| {
             let mut bytes = vec![0xff, 0xfb, rate << 4, 0];
-            bytes.resize(frame(&bytes).unwrap().1, 0);
+            bytes.resize(mpeg_frame(&bytes).unwrap().size, 0);
             bytes
         });
         frames.flatten().collect()
+    }
+
+    // Raw ADTS AAC frames at 44.1 kHz (sr_idx = 4), 1 raw data block (1024 samples) each.
+    fn adts(lengths: &[usize]) -> Vec<u8> {
+        let mut out = Vec::new();
+        for &len in lengths {
+            let mut frame = vec![0u8; len];
+            frame[0] = 0xff;
+            frame[1] = 0xf1; // MPEG-4, layer 0, no CRC (7-byte header)
+            frame[2] = (1 << 6) | (4 << 2); // AAC-LC, 44.1 kHz
+            frame[3] = ((len >> 11) & 0x03) as u8;
+            frame[4] = ((len >> 3) & 0xff) as u8;
+            frame[5] = (((len & 0x07) << 5) | 0x1f) as u8;
+            frame[6] = 0xfc; // 1 raw data block
+            out.extend_from_slice(&frame);
+        }
+        out
+    }
+
+    fn id3v2(payload_len: usize, footer: bool) -> Vec<u8> {
+        let mut tag = Vec::with_capacity(10 + payload_len + if footer { 10 } else { 0 });
+        tag.extend_from_slice(b"ID3");
+        tag.push(4);
+        tag.push(0);
+        tag.push(if footer { 0x10 } else { 0x00 });
+        for shift in [21, 14, 7, 0] {
+            tag.push(((payload_len >> shift) & 0x7f) as u8);
+        }
+        tag.resize(10 + payload_len, 0);
+        if footer {
+            tag.extend_from_slice(b"3DI\x04\x00\x10\x00\x00\x00\x00");
+        }
+        tag
     }
 
     #[test]
@@ -296,5 +603,54 @@ mod tests {
         with_header[36..40].copy_from_slice(b"Xing");
         assert!(steady(&with_header));
         assert!(!steady(b"not a sound file"));
+    }
+
+    #[test]
+    fn vbr_mp3_without_xing_and_stacked_id3_get_exact_duration() {
+        let dir = std::env::temp_dir().join(format!("morph-audio-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let file = dir.join("vbr-no-xing.mp3");
+        // 40 frames at 44.1 kHz (1152 samples each) = 46080 / 44100 ≈ 1.0449 s,
+        // preceded by two stacked ID3v2 tags (one with a footer) and followed by an ID3v1 tag.
+        let mut bytes = id3v2(64, true);
+        bytes.extend_from_slice(&id3v2(32, false));
+        bytes.extend_from_slice(&mp3(&[[9; 20], [5; 20]].concat()));
+        bytes.extend_from_slice(b"TAG");
+        bytes.extend_from_slice(&[0u8; 125]);
+        std::fs::write(&file, &bytes).unwrap();
+        let got = read(&file, true).unwrap().length.expect("vbr mp3 should get exact duration");
+        let expected = (40.0 * 1152.0) / 44100.0;
+        assert!((got - expected).abs() < 0.005, "got {got}, expected {expected}");
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn raw_adts_aac_with_id3_gets_exact_duration() {
+        let dir = std::env::temp_dir().join(format!("morph-audio-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let file = dir.join("raw.aac");
+        // 50 ADTS frames at 44.1 kHz (1024 samples each) = 51200 / 44100 ≈ 1.161 s.
+        let mut bytes = id3v2(32, false);
+        let lengths: Vec<usize> = (0..50).map(|i| 120 + (i % 5) * 17).collect();
+        bytes.extend_from_slice(&adts(&lengths));
+        std::fs::write(&file, &bytes).unwrap();
+        let got = read(&file, true).unwrap().length.expect("raw adts aac should get exact duration");
+        let expected = (50.0 * 1024.0) / 44100.0;
+        assert!((got - expected).abs() < 0.005, "got {got}, expected {expected}");
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn corrupt_audio_returns_no_duration() {
+        let dir = std::env::temp_dir().join(format!("morph-audio-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let bad_mp3 = dir.join("junk.mp3");
+        let bad_aac = dir.join("junk.aac");
+        std::fs::write(&bad_mp3, b"not an mp3 at all").unwrap();
+        std::fs::write(&bad_aac, b"not an aac at all").unwrap();
+        assert_eq!(read(&bad_mp3, true).unwrap().length, None);
+        assert_eq!(read(&bad_aac, true).unwrap().length, None);
+        let _ = std::fs::remove_file(&bad_mp3);
+        let _ = std::fs::remove_file(&bad_aac);
     }
 }

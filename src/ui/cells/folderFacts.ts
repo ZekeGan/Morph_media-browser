@@ -47,6 +47,10 @@ function ask(rowId: string) {
   timer ??= setTimeout(() => void send(), 100)
 }
 
+// Synchronous snapshot of already-fetched facts (e.g. while the right panel finishes reading full track tags, R-657).
+export const cachedFolderFacts = (rowId: string | undefined): FolderFacts | undefined =>
+  rowId ? cache.get(rowId) : undefined
+
 // The facts of a folder once its card is in view (null while not wanted or not yet known).
 export function useFolderFacts(
   rowId: string | undefined,

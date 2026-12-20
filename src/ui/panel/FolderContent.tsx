@@ -100,9 +100,10 @@ export function FolderContent({
   const [galleryResume, setGalleryResume] = useState(false)
   const [galleryImmersive, setGalleryImmersive] = useState(false)
 
-  const [content, setContent] = useState<ContentResult | undefined>(() =>
+  const [loadedContent, setContent] = useState<ContentResult | undefined>(() =>
     contentCache.get(row.rowId)
   )
+  const content = contentRow.current === row.rowId ? loadedContent : contentCache.get(row.rowId)
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)

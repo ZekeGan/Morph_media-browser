@@ -356,7 +356,10 @@ export function MediaBrowser({
     }
   }
   const own = useMemo(() => entries.filter((entry) => entry.kind !== 'folder'), [entries])
-  const albumData = useAlbum(row, album ? own : [])
+  const albumData = useAlbum(row, album ? own : [], {
+    hasMore,
+    totalAudio: hasMore && sample ? sample.audio : undefined,
+  })
   // The album list replaces the picture list for this folder's own tracks; other files (booklet scans, cue sheets)
   // follow under it. Looking through subfolders or at one other type shows the usual list.
   const asAlbum = album && scope === 'current' && (filter === 'all' || filter === 'audio')

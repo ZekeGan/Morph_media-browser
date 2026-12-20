@@ -1344,6 +1344,9 @@
 .album-track-no { color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 .album-track[aria-current='true'] .album-track-no { color: var(--accent); }
 .album-track-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album-track-placeholder { display: inline-block; width: 48%; max-width: 220px; height: 0.9em; border-radius: 4px; background: var(--hover); vertical-align: middle; opacity: 0; animation: album-placeholder-in 160ms ease 120ms forwards; }
+@keyframes album-placeholder-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .album-track-placeholder { animation: none; opacity: 0.6; } }
 .album-track-time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 /* R-405: how far a video was watched, a thin line along the bottom of its thumbnail. */
 .media-thumbnail .video-progress { position: absolute; inset: auto auto 0 0; height: 3px; min-height: 0; background: var(--accent); pointer-events: none; }

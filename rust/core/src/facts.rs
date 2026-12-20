@@ -120,7 +120,8 @@ impl Facts {
         let changed = std::fs::metadata(folder::exact(path))?.last_write_time();
         let Media { mut tracks, videos, size } = media(folder::list(path)?)?;
         tracks.sort_by(|a, b| by_name(a, b));
-        let sig = format!("{changed}:{}:{videos}:{size}", tracks.len());
+        // v2: R-657 adds exact frame-scanned durations for VBR MP3 (without Xing) and raw ADTS AAC.
+        let sig = format!("v2:{changed}:{}:{videos}:{size}", tracks.len());
         let known = self.stored(path)?.filter(|known| known.sig == sig);
         let facts = match known {
             Some(known) => known,
