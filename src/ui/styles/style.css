@@ -730,12 +730,15 @@ button.breadcrumb-current > svg { flex:none; }
 .source-search-sources[data-empty] { color:var(--error); border-color:var(--error); }
 .source-search-menu { max-height:min(72vh, 520px); overflow-y:auto; }
 .source-supported-footer { border-top:1px solid var(--line); padding-top:8px; }
+.source-candidates-failed { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:6px 8px; border:1px solid color-mix(in srgb, var(--mantine-color-orange-6) 32%, var(--line)); border-radius:8px; background:color-mix(in srgb, var(--mantine-color-orange-6) 8%, transparent); }
+.source-candidates-failed-text { flex:1 1 140px; min-width:0; line-height:1.4; }
+.source-candidates-retry { flex-shrink:0; }
 .source-candidates ul { list-style:none; margin:4px 0 0; padding:0; max-height:240px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
 .source-candidates ul:empty { display:none; }
 .source-candidates li+li { border-top:1px solid var(--line); }
-.source-candidates button { display:grid; gap:4px; width:100%; padding:8px 10px; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
-.source-candidates button:hover:not(:disabled), .source-candidates button:focus-visible { background:var(--inset); }
-.source-candidates button:disabled { opacity:.6; cursor:not-allowed; }
+.source-candidates ul button { display:grid; gap:4px; width:100%; padding:8px 10px; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.source-candidates ul button:hover:not(:disabled), .source-candidates ul button:focus-visible { background:var(--inset); }
+.source-candidates ul button:disabled { opacity:.6; cursor:not-allowed; }
 .source-candidates .candidate-title { font-size:13px; font-weight:500; line-height:1.35; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .source-candidates .candidate-meta { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
 .source-candidates .candidate-detail { color:var(--muted); font-size:11.5px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

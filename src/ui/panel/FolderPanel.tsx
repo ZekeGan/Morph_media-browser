@@ -143,8 +143,10 @@ export function FolderPanel({
   }, [row.rowId])
   const parentKind = useParentKind(row)
   const isWork = useIsWork(row)
-  const detectedKind = detectFolderKind(row, sample, parentKind)
-  const isGame = effectiveKind(row, sample, parentKind) === 'game'
+  const kindSample = sample ?? row.contents
+  const detectedKind = detectFolderKind(row, kindSample, parentKind)
+  const folderKind = detectedKind.kind
+  const isGame = folderKind === 'game'
   const kindLabel: Record<string, string> = {
     game: tr('遊戲'),
     book: tr('書籍／漫畫'),
@@ -165,7 +167,7 @@ export function FolderPanel({
     return { name: presetName(preset), source: sourceLabel[source] }
   })()
   const shownPanel = (() => {
-    const choice = panelChoice(project, row, effectiveKind(row, sample, parentKind))
+    const choice = panelChoice(project, row, folderKind)
     const preset = choice && project.panelPresets?.find((p) => p.id === choice.id)
     return preset
       ? { name: presetName(preset), source: sourceLabel[choice!.source] }
@@ -200,9 +202,10 @@ export function FolderPanel({
   // R-509: each image component with where it is shown (card or details); one shown in both is listed once.
   const imageCells = [
     ...rowCells(project, row, isWork).map((cell) => ({ cell, where: 'card' as const })),
-    ...panelCells(project, row, effectiveKind(row, sample, parentKind), (k) =>
-      builtinPanel(project, k)
-    ).map((cell) => ({ cell, where: 'panel' as const })),
+    ...panelCells(project, row, folderKind, (k) => builtinPanel(project, k)).map((cell) => ({
+      cell,
+      where: 'panel' as const,
+    })),
   ].filter(
     (item, index, all) =>
       item.cell.kind === 'image' &&
@@ -851,7 +854,7 @@ export function FolderPanel({
               disabled={disabled}
               fieldDirty={fieldDirty}
               openSignal={importSignal}
-              kind={effectiveKind(row, sample, parentKind)}
+              kind={folderKind}
               run={run}
               setError={setError}
               rightSlot={
@@ -1013,7 +1016,7 @@ export function FolderPanel({
                             video: 'video',
                             general: 'folder',
                           } as const
-                        )[effectiveKind(row, sample, parentKind)] ?? 'folder'
+                        )[folderKind] ?? 'folder'
                       }
                       size={14}
                     />

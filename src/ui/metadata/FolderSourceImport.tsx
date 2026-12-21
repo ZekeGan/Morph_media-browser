@@ -9,7 +9,7 @@ import {
   Text,
   TextInput,
 } from '@mantine/core'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import type {
   ExplorerRequest,
@@ -139,9 +139,16 @@ export function FolderSourceImport({
     reasons: Record<string, string>
     asked: number
   }>()
+  const searchSeqRef = useRef(0)
+  const touchedKindsRef = useRef<Set<FolderKind>>(new Set())
+  const workspaceLoadRef = useRef<Promise<
+    Partial<Record<FolderKind, SearchSourceId[]>> | undefined
+  > | null>(null)
   // R-549: collapsed to a compact action bar by default; opens on click, via todo shortcut, or while active.
   const [expanded, setExpanded] = useState(false)
   useEffect(() => {
+    searchSeqRef.current += 1
+    setSearching(false)
     setSource(row.name)
     setFound(undefined)
     setExpanded(false)
@@ -153,16 +160,31 @@ export function FolderSourceImport({
   const sourceName = (id: string) => metadataSources.find((item) => item.id === id)?.name ?? id
   // R-424: which sources a name search asks. The choice is kept per folder kind on this computer (workspace prefs);
   // until the user has chosen for a kind, the kind's defaults are ticked. TMDB and SteamGridDB need the user's own key.
-  const [saved, setSaved] = useState<SearchSourceId[]>()
+  const [savedByKind, setSavedByKind] = useState<Partial<Record<FolderKind, SearchSourceId[]>>>({})
   const [searchKeys, setSearchKeys] = useState<Record<string, KeyStatus>>()
   useEffect(() => {
     let alive = true
-    setSaved(undefined)
-    void window.desktop
+    const load = window.desktop
       .workspace()
-      // R-649: what the user ticked while this was being read stays.
-      .then((state) => alive && setSaved((now) => now ?? state.prefs.searchSources?.[kind]))
-      .catch(() => {})
+      .then((state) => {
+        const map = state.prefs.searchSources ?? {}
+        if (alive) {
+          // R-649: what the user ticked while this was being read stays; keep other kinds cached so switching avoids
+          // falling back to defaults (which could otherwise query unselected sources).
+          setSavedByKind((prev) => {
+            const merged: Partial<Record<FolderKind, SearchSourceId[]>> = { ...prev }
+            for (const k of Object.keys(map) as FolderKind[]) {
+              if (!touchedKindsRef.current.has(k) && map[k] !== undefined) {
+                merged[k] = map[k]
+              }
+            }
+            return merged
+          })
+        }
+        return map
+      })
+      .catch(() => undefined)
+    workspaceLoadRef.current = load
     void window.explorer
       .request({ action: 'keyStatus' })
       .then((result) => alive && setSearchKeys(result.keys ?? {}))
@@ -171,6 +193,7 @@ export function FolderSourceImport({
       alive = false
     }
   }, [kind])
+  const saved = savedByKind[kind]
   const needsKey = (id: string) =>
     (id === 'tmdb' || id === 'steamgriddb') && !!searchKeys && !searchKeys[id]?.set
   const chosen = (saved ?? defaultSearchSources(kind)).filter((id) => !needsKey(id))
@@ -207,8 +230,21 @@ export function FolderSourceImport({
   const tick = (id: SearchSourceId, on: boolean) =>
     chooseSources(on ? [...chosen, id] : chosen.filter((item) => item !== id))
   const chooseSources = (value: string[]) => {
-    const next = value.filter(isSearchSource)
-    setSaved(next)
+    const next = [...new Set(value.filter(isSearchSource))]
+    touchedKindsRef.current.add(kind)
+    searchSeqRef.current += 1
+    setSearching(false)
+    setSavedByKind((prev) => ({ ...prev, [kind]: next }))
+    setFound((prev) => {
+      if (!prev) return prev
+      const allowed = new Set<string>(next)
+      const failed = prev.failed.filter((id) => allowed.has(id))
+      if (failed.length === prev.failed.length) return prev
+      const reasons = Object.fromEntries(
+        Object.entries(prev.reasons).filter(([id]) => allowed.has(id))
+      )
+      return !prev.list.length && !failed.length ? undefined : { ...prev, failed, reasons }
+    })
     void window.desktop
       .updateWorkspace({ action: 'searchSources', kind, value: next })
       .catch((error) =>
@@ -217,24 +253,40 @@ export function FolderSourceImport({
   }
   const search = async (term = source.trim()) => {
     if (!term) return
+    const seq = ++searchSeqRef.current
     setError('')
     setSearching(true)
     try {
+      let sourcesToAsk = chosen
+      if (
+        savedByKind[kind] === undefined &&
+        !touchedKindsRef.current.has(kind) &&
+        workspaceLoadRef.current
+      ) {
+        const loaded = await workspaceLoadRef.current
+        if (searchSeqRef.current !== seq) return
+        if (loaded?.[kind] !== undefined) {
+          sourcesToAsk = loaded[kind]!.filter((id) => !needsKey(id))
+        }
+      }
+      if (!sourcesToAsk.length) return
       const result = await window.explorer.request({
         action: 'metadataSearch',
         query: term,
-        sources: chosen,
+        sources: sourcesToAsk,
       })
+      if (searchSeqRef.current !== seq) return
       setFound({
         list: result.candidates ?? [],
         failed: result.failedSources ?? [],
         reasons: result.failedReasons ?? {},
-        asked: chosen.length,
+        asked: sourcesToAsk.length,
       })
     } catch (error) {
+      if (searchSeqRef.current !== seq) return
       setError(errorMessage(error instanceof Error ? error.message : String(error)))
     } finally {
-      setSearching(false)
+      if (searchSeqRef.current === seq) setSearching(false)
     }
   }
   // R-562: smart input detects URLs/App IDs automatically; everything else searches by name.
@@ -377,6 +429,8 @@ export function FolderSourceImport({
                           aria-label={tr('清除輸入')}
                           disabled={busy}
                           onClick={() => {
+                            searchSeqRef.current += 1
+                            setSearching(false)
                             setSource('')
                             setPreview(undefined)
                             setFound(undefined)
@@ -523,8 +577,8 @@ export function FolderSourceImport({
                 {found && (
                   <div className="source-candidates">
                     {found.failed.length > 0 && (
-                      <Group gap="xs" align="center" wrap="wrap">
-                        <Text size="xs" c="orange">
+                      <div className="source-candidates-failed" role="status">
+                        <Text size="xs" c="orange" className="source-candidates-failed-text">
                           {(() => {
                             const names = found.failed.map(sourceName).join('、')
                             const kinds = [
@@ -549,13 +603,25 @@ export function FolderSourceImport({
                         </Text>
                         <Button
                           size="compact-xs"
-                          variant="subtle"
-                          disabled={disabled || fieldDirty || busy || searching || !trimmed}
+                          variant="light"
+                          color="orange"
+                          className="source-candidates-retry"
+                          leftSection={<Icon name="refresh" size={12} />}
+                          disabled={
+                            disabled ||
+                            fieldDirty ||
+                            busy ||
+                            searching ||
+                            !trimmed ||
+                            !chosen.length ||
+                            !!detected ||
+                            unknownUrl
+                          }
                           onClick={() => void search(trimmed)}
                         >
                           {tr('再試一次')}
                         </Button>
-                      </Group>
+                      </div>
                     )}
                     {!found.list.length && found.failed.length < found.asked && (
                       <Text size="xs" c="dimmed">

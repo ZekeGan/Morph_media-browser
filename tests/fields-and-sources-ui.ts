@@ -550,6 +550,86 @@ try {
   )
   assert.equal(await searchButton.isDisabled(), false)
 
+  // R-676/R-677 polish: stale in-flight search failures must not leak after changing sources, and retry button keeps compact layout.
+  await page.evaluate(() => {
+    const w = window as any
+    const orig = w.explorer.request
+    w.__origExplorerRequest = orig
+    w.__searchCalls = [] as string[][]
+    w.__heldSearches = [] as (() => void)[]
+    w.explorer.request = async (req: any) => {
+      if (req?.action === 'metadataSearch') {
+        const srcs: string[] = Array.isArray(req.sources) ? [...req.sources] : []
+        w.__searchCalls.push(srcs)
+        if (srcs.includes('bangumi')) {
+          await new Promise<void>((resolve) => w.__heldSearches.push(resolve))
+          return {
+            candidates: [],
+            failedSources: ['bangumi'],
+            failedReasons: { bangumi: 'slow' },
+          }
+        }
+        return {
+          candidates: [],
+          failedSources: srcs,
+          failedReasons: Object.fromEntries(srcs.map((id) => [id, 'busy'])),
+        }
+      }
+      return orig(req)
+    }
+  })
+  // Close popover if open, start a default search (includes bangumi), then switch to MusicBrainz only while it is in flight.
+  await sourcesBtn.click()
+  await searchButton.click()
+  await page.waitForFunction(() => (window as any).__heldSearches.length === 1)
+  await sourcesBtn.click()
+  for (const name of ['VNDB', 'AniList', 'Bangumi']) {
+    await menu.getByRole('checkbox', { name, exact: true }).click()
+  }
+  await page.waitForFunction(
+    () => document.querySelector('.source-search-sources')?.textContent?.trim() === 'MusicBrainz'
+  )
+  // Resolve the old in-flight search (which failed on Bangumi): it must be ignored.
+  await page.evaluate(() => {
+    const w = window as any
+    for (const go of w.__heldSearches) go()
+  })
+  await page.waitForTimeout(150)
+  assert.equal(await page.locator('.source-candidates-failed').count(), 0)
+  // Now search with only MusicBrainz selected: banner shows only MusicBrainz, and retry button is compact (not stretched full-width grid).
+  await sourcesBtn.click()
+  await searchButton.click()
+  const failBanner = page.locator('.source-candidates-failed')
+  await failBanner.waitFor()
+  const failText = (await failBanner.innerText()).trim()
+  assert.ok(
+    failText.includes('MusicBrainz 搜尋失敗'),
+    `expected MusicBrainz failure, got: ${failText}`
+  )
+  assert.ok(!failText.includes('Bangumi'), `must not mention Bangumi: ${failText}`)
+  const retryMetrics = await page.evaluate(() => {
+    const banner = document.querySelector('.source-candidates-failed') as HTMLElement | null
+    const btn = document.querySelector('.source-candidates-retry') as HTMLElement | null
+    if (!banner || !btn) return null
+    const br = banner.getBoundingClientRect()
+    const rr = btn.getBoundingClientRect()
+    return {
+      bannerWidth: br.width,
+      btnWidth: rr.width,
+      display: getComputedStyle(btn).display,
+    }
+  })
+  assert.ok(retryMetrics, 'retry button metrics must exist')
+  assert.notEqual(retryMetrics.display, 'grid')
+  assert.ok(
+    retryMetrics.btnWidth < retryMetrics.bannerWidth * 0.65,
+    `retry button should be compact, got ${retryMetrics.btnWidth} of ${retryMetrics.bannerWidth}`
+  )
+  await page.evaluate(() => {
+    const w = window as any
+    if (w.__origExplorerRequest) w.explorer.request = w.__origExplorerRequest
+  })
+
   assert.deepEqual(errors, [])
   passed = true
   console.log(
