@@ -34,9 +34,8 @@ const MOST: u64 = 256 * 1024 * 1024;
 const HEADER_LIMIT: u64 = 2 * 1024 * 1024 * 1024;
 const LARGEST_COVER: usize = 8 * 1024 * 1024;
 
-/// The tags the album page shows (src/shared/album.ts AudioTags); a file that cannot be read has none.
-pub fn tags(path: &Path) -> Value {
-    let Ok(Ok(audio)) = std::panic::catch_unwind(|| read(path, true)) else { return json!({}) };
+/// Formats parsed audio metadata as JSON (`src/shared/album.ts` AudioTags).
+fn tags_json(audio: Audio) -> Value {
     let mut tags = Map::new();
     let mut put = |name: &str, value: Option<Value>| {
         if let Some(value) = value {
@@ -52,6 +51,22 @@ pub fn tags(path: &Path) -> Value {
     put("disc", audio.disc.filter(|disc| (1..=99).contains(disc)).map(Value::from));
     put("duration", audio.length.filter(|length| length.is_finite()).map(Value::from));
     Value::Object(tags)
+}
+
+/// Returns `Ok(tags)` when the file was opened and read (even if unparsed), or `Err` on I/O failure (e.g. locked file)
+/// so persistent caches never poison entries for temporarily unreadable files (R-678).
+pub fn tags_checked(path: &Path) -> Result<Value, crate::host::Failure> {
+    let audio = match std::panic::catch_unwind(|| read(path, true)) {
+        Ok(Ok(audio)) => audio,
+        Ok(Err(err)) => return Err(err.into()),
+        Err(_) => Audio::default(),
+    };
+    Ok(tags_json(audio))
+}
+
+/// The tags the album page shows (src/shared/album.ts AudioTags); a file that cannot be read has none.
+pub fn tags(path: &Path) -> Value {
+    tags_checked(path).unwrap_or_else(|_| json!({}))
 }
 
 /// The cover inside an audio file: the front cover, or else its first picture, with its type by content. Otherwise the

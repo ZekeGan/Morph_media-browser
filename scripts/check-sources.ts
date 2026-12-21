@@ -1,12 +1,20 @@
-// Website source health check (R-301): asks every metadata source for one known work and prints whether it still
-// answers, and if not, why (the R-300 error kinds). Run by hand or before a release; it is not part of the commit
-// checks because it needs the network. It reads only and never writes to any folder.
-//   pnpm check:sources                  every source
+// Website source health check & live matrix (R-301, R-679): asks every metadata source for one known work (and
+// optionally tests name search + cache hit repeat) and prints a concise table of latency, status, and rate-limit hits.
+// Run by hand or before a release; it is not part of commit checks because it uses the live network.
+//   pnpm check:sources                  every preview source
+//   pnpm check:sources --search         every public search source (+ repeat cache-hit check)
+//   pnpm check:sources --matrix         both preview and search matrices
+//   pnpm check:sources --query "Zelda"  override search query
 //   pnpm check:sources hitomi steam     only these sources
-//   pnpm check:sources hitomi=<url>     another work for a source (for example when the sample was taken down)
-import { type MetadataSourceId, metadataSources } from '../src/shared/sources'
+//   pnpm check:sources hitomi=<url>     another work for a source
+import {
+  type MetadataSourceId,
+  metadataSources,
+  searchableSources,
+  type SearchSourceId,
+} from '../src/shared/sources'
 
-import { metadata, SourceError } from '../tests/support/rust-core'
+import { metadata, searchSources, SourceError } from '../tests/support/rust-core'
 
 // One public, long-lived work per source (ExHentai galleries are read through the same public API as E-Hentai).
 // Sources that need the user's own key (R-285–R-290) are listed as skipped: this check runs without keys.
@@ -39,7 +47,25 @@ const samples: Record<Exclude<MetadataSourceId, 'tmdb' | 'steamgriddb'>, string>
   wikidata: 'https://www.wikidata.org/wiki/Q42',
   web: 'https://www.example.com/',
 }
-const args = process.argv.slice(2)
+const rawArgs = process.argv.slice(2)
+let runPreview = true
+let runSearch = false
+let query = 'Portal 2'
+const args: string[] = []
+for (let i = 0; i < rawArgs.length; i++) {
+  const arg = rawArgs[i]
+  if (arg === '--search') {
+    runSearch = true
+    runPreview = false
+  } else if (arg === '--matrix') {
+    runSearch = true
+    runPreview = true
+  } else if (arg === '--query' && rawArgs[i + 1]) {
+    query = rawArgs[++i]
+  } else {
+    args.push(arg)
+  }
+}
 const overrides = new Map(
   args
     .filter((arg) => arg.includes('='))
@@ -51,30 +77,71 @@ const ids = metadataSources
   .filter((id) => !picked.length || picked.includes(id))
 
 let failed = 0
-for (const id of ids) {
-  const name = metadataSources.find((source) => source.id === id)!.name
-  if (keyed.has(id) && !overrides.has(id)) {
-    console.log(`${name.padEnd(18)} SKIP    needs your own key; not checked`)
-    continue
+if (runPreview) {
+  console.log('=== Preview Matrix ===')
+  for (const id of ids) {
+    const name = metadataSources.find((source) => source.id === id)!.name
+    if (keyed.has(id) && !overrides.has(id)) {
+      console.log(`${name.padEnd(18)} SKIP    needs your own key; not checked`)
+      continue
+    }
+    const url = overrides.get(id) ?? samples[id as keyof typeof samples]
+    const started = Date.now()
+    let line: string
+    try {
+      const result = await metadata(url, id)
+      const firstMs = Date.now() - started
+      const repeatStart = Date.now()
+      await metadata(url, id)
+      const cacheMs = Date.now() - repeatStart
+      const cover = result.cover ? 'cover' : 'no cover'
+      line = `OK      ${result.preview.values.length} fields, ${cover} — ${result.preview.title.slice(0, 42)}  (${firstMs}ms / cache ${cacheMs}ms)`
+    } catch (error) {
+      failed++
+      const kind = error instanceof SourceError ? error.kind : 'other'
+      const wait =
+        error instanceof SourceError && error.retryAfterSec ? ` ~${error.retryAfterSec}s` : ''
+      line = `FAIL    ${kind}${wait}: ${error instanceof Error ? error.message : String(error)}  (${Date.now() - started}ms)`
+    }
+    console.log(`${name.padEnd(18)} ${line}`)
+    console.log(`${''.padEnd(18)} ${url}`)
   }
-  const url = overrides.get(id) ?? samples[id as keyof typeof samples]
-  const started = Date.now()
-  let line: string
-  try {
-    const result = await metadata(url, id)
-    const cover = result.cover ? 'cover' : 'no cover'
-    line = `OK      ${result.preview.values.length} fields, ${cover} — ${result.preview.title.slice(0, 50)}`
-  } catch (error) {
-    failed++
-    const kind = error instanceof SourceError ? error.kind : 'other'
-    line = `FAIL    ${kind}: ${error instanceof Error ? error.message : String(error)}`
+}
+if (runSearch) {
+  console.log(`\n=== Search Matrix (query="${query}") ===`)
+  const searchIds = searchableSources.filter(
+    (id) => !keyed.has(id) && (!picked.length || picked.includes(id))
+  ) as SearchSourceId[]
+  for (const id of searchIds) {
+    const name = metadataSources.find((source) => source.id === id)!.name
+    const started = Date.now()
+    try {
+      const res = await searchSources(query, ['zh-TW', 'ja', 'en'], { sources: [id] })
+      const firstMs = Date.now() - started
+      if (res.failedSources.includes(id)) {
+        failed++
+        console.log(
+          `${name.padEnd(18)} FAIL    ${res.failedReasons[id] ?? 'unknown'}  (${firstMs}ms)`
+        )
+      } else {
+        const repeatStart = Date.now()
+        await searchSources(query, ['zh-TW', 'ja', 'en'], { sources: [id] })
+        const cacheMs = Date.now() - repeatStart
+        console.log(
+          `${name.padEnd(18)} OK      ${String(res.candidates.length).padStart(2)} results  (${firstMs}ms / cache ${cacheMs}ms)`
+        )
+      }
+    } catch (error) {
+      failed++
+      console.log(
+        `${name.padEnd(18)} FAIL    ${error instanceof Error ? error.message : String(error)}  (${Date.now() - started}ms)`
+      )
+    }
   }
-  console.log(`${name.padEnd(18)} ${line}  (${Date.now() - started} ms)`)
-  console.log(`${''.padEnd(18)} ${url}`)
 }
 console.log(
   failed
-    ? `\n${failed} source(s) need a look. Error kinds: offline = can't connect (host moved?), notFound = sample work gone (pass <id>=<url>), restricted = needs access, format = the site changed its reply.`
-    : '\nAll sources answered.'
+    ? `\n${failed} check(s) need a look. Error kinds: offline = can't connect, busy = rate-limited, notFound = sample gone, restricted = needs access, format = reply changed.`
+    : '\nAll checked sources answered cleanly.'
 )
 process.exit(failed ? 1 : 0)

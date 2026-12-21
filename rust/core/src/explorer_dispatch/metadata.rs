@@ -3,7 +3,7 @@ use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde_json::{json, Map, Value};
 
-use crate::host::{Failure, Reply};
+use crate::host::{sentence, Failure, Reply};
 use crate::keys;
 use crate::library;
 use crate::settings;
@@ -26,6 +26,17 @@ fn map_source_error(err: Failure) -> (Option<&'static str>, Failure) {
     match kind {
         "offline" => (Some("offline"), "無法連線到來源網站；網站可能暫時無法使用或已更換網址".into()),
         "busy" => (Some("busy"), "來源網站暫時拒絕過多的請求；請稍等一下再試".into()),
+        other if other.starts_with("busy:") => {
+            if let Some(secs) = other
+                .strip_prefix("busy:")
+                .and_then(|s| s.parse::<u64>().ok())
+                .filter(|n| (1..=60).contains(n))
+            {
+                (Some("busy"), sentence("來源網站暫時拒絕過多的請求；請等約 {0} 秒後再試", &secs.to_string()))
+            } else {
+                (Some("busy"), "來源網站暫時拒絕過多的請求；請稍等一下再試".into())
+            }
+        }
         "slow" => (Some("slow"), "來源網站回應太慢，已逾時；請稍後再試".into()),
         "notFound" => (Some("notFound"), "來源找不到這個作品；請確認網址或 ID 是否正確".into()),
         "restricted" => (Some("restricted"), "來源需要金鑰、登入或成人內容權限才能取得這個作品".into()),

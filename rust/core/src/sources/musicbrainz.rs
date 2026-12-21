@@ -13,8 +13,8 @@ use super::{language, pattern, source, Failure};
 
 const UUID: &str = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
 const RELEASE: &str = "artist-credits+recordings+labels+media+genres+tags+release-groups";
-// R-671: album() already gets artist-credits, genres and tags from release-group, so skip them on release fetches.
-const ALBUM_RELEASE: &str = "recordings+labels+media+release-groups";
+// R-671, R-677: album() fetches release/{chosen} with genres+tags so the 2-request fast path still gets them.
+const ALBUM_RELEASE: &str = "recordings+labels+media+release-groups+genres+tags";
 const DISCS_MAX: usize = 50;
 
 fn is_id(value: &Value) -> Option<String> {
@@ -220,6 +220,20 @@ static ALBUMS: Mutex<Vec<Album>> = Mutex::new(Vec::new());
 const ALBUMS_MAX: usize = 10;
 const ALBUM_KEPT: Duration = Duration::from_secs(15 * 60);
 
+/// R-677: builds a release-group summary from the first release returned by `release?release-group=...&inc=...release-groups+artist-credits`,
+/// saving a full MusicBrainz API round-trip (3 requests -> 2 requests) on multi-release albums.
+fn group_from_releases(id: &str, releases: &[Value]) -> Option<Value> {
+    let first = releases.iter().find(|r| r["release-group"]["id"] == id)?;
+    let mut group = first["release-group"].clone();
+    if clean(&group["title"]).is_empty() {
+        return None;
+    }
+    if list(&group["artist-credit"]).is_empty() && !list(&first["artist-credit"]).is_empty() {
+        group["artist-credit"] = first["artist-credit"].clone();
+    }
+    Some(group)
+}
+
 fn album_data(site: &Site, id: &str, reuse: bool) -> Result<(Value, Vec<Version>), Failure> {
     let albums = || ALBUMS.lock().unwrap_or_else(|broken| broken.into_inner());
     if reuse {
@@ -227,20 +241,49 @@ fn album_data(site: &Site, id: &str, reuse: bool) -> Result<(Value, Vec<Version>
             return Ok((known.group.clone(), known.versions.clone()));
         }
     }
-    // R-671: include +releases on release-group so 0- or 1-release albums skip the separate version-list request.
-    let group = ask(site, &format!("release-group/{id}"), "artist-credits+aliases+genres+tags+releases")?;
-    own(&group, id)?;
-    let versions: Vec<_> = match group["releases"].as_array() {
-        Some(embedded) if embedded.is_empty() => Vec::new(),
-        Some(embedded) if embedded.len() == 1 => embedded.iter().filter_map(Version::read).collect(),
+    // R-677: fetch releases with embedded release-group + artist-credits first (limit=50), so multi-release albums
+    // need only 2 MusicBrainz calls total instead of 3. Fall back to release-group/{id} when empty or not embedded.
+    let found = musicbrainz_turn(|| {
+        site.json(&format!(
+            "https://musicbrainz.org/ws/2/release?release-group={id}&inc=media+labels+release-groups+artist-credits&limit=50&fmt=json"
+        ))
+    });
+    let (group, versions) = match found {
+        Err(err)
+            if err.message.starts_with("source:busy")
+                || err.message == "source:slow"
+                || err.message == "source:offline"
+                || err.message == "source:restricted" =>
+        {
+            return Err(err);
+        }
+        Ok(ref reply) if group_from_releases(id, list(&reply["releases"])).is_some() => {
+            let raw = list(&reply["releases"]);
+            let group = group_from_releases(id, raw).unwrap();
+            let versions: Vec<_> = raw.iter().filter_map(Version::read).collect();
+            (group, versions)
+        }
         _ => {
-            // Without the list the album still previews, as album data only.
-            let found = musicbrainz_turn(|| {
-                site.json(&format!(
-                    "https://musicbrainz.org/ws/2/release?release-group={id}&inc=media+labels&limit=100&fmt=json"
-                ))
-            });
-            list(&found.unwrap_or_default()["releases"]).iter().filter_map(Version::read).collect()
+            let group = ask(site, &format!("release-group/{id}"), "artist-credits+aliases+genres+tags+releases")?;
+            own(&group, id)?;
+            let versions: Vec<_> = match found {
+                Ok(ref reply) if !list(&reply["releases"]).is_empty() => {
+                    list(&reply["releases"]).iter().filter_map(Version::read).collect()
+                }
+                _ => match group["releases"].as_array() {
+                    Some(embedded) if embedded.is_empty() => Vec::new(),
+                    Some(embedded) if embedded.len() == 1 => embedded.iter().filter_map(Version::read).collect(),
+                    _ => {
+                        let listed = musicbrainz_turn(|| {
+                            site.json(&format!(
+                                "https://musicbrainz.org/ws/2/release?release-group={id}&inc=media+labels&limit=100&fmt=json"
+                            ))
+                        });
+                        list(&listed.unwrap_or_default()["releases"]).iter().filter_map(Version::read).collect()
+                    }
+                },
+            };
+            (group, versions)
         }
     };
     let mut albums = albums();
@@ -314,6 +357,10 @@ fn album(site: &mut Site, id: &str, given: Option<Value>) -> Found {
             versions[0] = full;
             more.insert("versions".into(), versions.iter().map(|version| version.json(site.track_count)).collect());
         }
+    }
+    // R-677: when 2-request fast path synthesized `group` from releases (which omits genres/tags), read them from `data`.
+    if list(&group["genres"]).is_empty() && list(&group["tags"]).is_empty() {
+        genres_and_tags(site, &data);
     }
     edition(site, &data, "EDITION_DATE");
     site.words("RELEASE_GROUP_URL", &album_url);

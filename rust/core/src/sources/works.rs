@@ -791,7 +791,7 @@ fn seasons(site: &mut Site, id: &str, data: &Value) {
                 let reply = match tmdb_get(asked, &format!("tv/{id}/season/{n}")) {
                     Ok(val) => val,
                     Err(err) => {
-                        if err.message == "source:busy" {
+                        if err.message.starts_with("source:busy") {
                             stop.store(true, Ordering::Relaxed);
                         }
                         Value::Null

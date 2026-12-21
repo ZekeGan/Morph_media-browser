@@ -363,7 +363,10 @@ const keyErrorText: Record<string, string> = {
 }
 
 export class SourceError extends Error {
-  constructor(readonly kind: SourceErrorKind) {
+  constructor(
+    readonly kind: SourceErrorKind,
+    readonly retryAfterSec?: number
+  ) {
     super(sourceErrorText[kind])
   }
 }
@@ -372,8 +375,12 @@ async function askSource<T>(op: string, args: object): Promise<T> {
   try {
     return await coreOperation<T>(op, { ...args, agent })
   } catch (error) {
-    const kind = /^source:(\w+)$/.exec((error as Error).message)?.[1]
-    if (kind && Object.hasOwn(sourceErrorText, kind)) throw new SourceError(kind as SourceErrorKind)
+    const matched = /^source:(\w+)(?::(\d+))?$/.exec((error as Error).message)
+    const kind = matched?.[1]
+    const secs = matched?.[2] ? Number(matched[2]) : undefined
+    if (kind && Object.hasOwn(sourceErrorText, kind)) {
+      throw new SourceError(kind as SourceErrorKind, secs)
+    }
     if (kind && Object.hasOwn(keyErrorText, kind)) throw new Error(keyErrorText[kind])
     throw error
   }

@@ -561,7 +561,8 @@
         "itch-source.test.ts",
         "keyed-sources-r419.test.ts",
         "source-images.test.ts",
-        "source-search.test.ts"
+        "source-search.test.ts",
+        "source-chaos.test.ts"
       ]
     },
     {

@@ -88,7 +88,10 @@ pub fn open(path: &Path, args: &Value) -> Result<(), Failure> {
         "PRAGMA synchronous=OFF;
         CREATE TABLE IF NOT EXISTS facts(
         folder TEXT PRIMARY KEY, sig TEXT NOT NULL, audio INTEGER NOT NULL, video INTEGER NOT NULL,
-        album TEXT, artist TEXT, year INTEGER, duration REAL);",
+        album TEXT, artist TEXT, year INTEGER, duration REAL);
+        CREATE TABLE IF NOT EXISTS track_tags(
+        folder TEXT NOT NULL, file TEXT NOT NULL, sig TEXT NOT NULL, tags TEXT NOT NULL,
+        PRIMARY KEY(folder, file));",
     )?;
     let facts = Facts {
         db: Mutex::new(Some(db)),
@@ -114,6 +117,15 @@ pub fn read(index: &Path, path: &Path) -> Result<Value, Failure> {
     facts.read(path)
 }
 
+/// R-678: reads one audio file's tags & duration using the persistent `track_tags` SQLite cache in `facts.db`
+/// (keyed by folder + file name + `v2:{size}:{mtime}`). Falls back to direct `audio::tags` if the index is closed.
+pub fn track_tags(index: &Path, file: &Path) -> Value {
+    let Some(facts) = locked(&OPEN).get(index).cloned() else {
+        return audio::tags(file);
+    };
+    facts.track_tags(file)
+}
+
 impl Facts {
     fn read(self: &Arc<Self>, path: &Path) -> Result<Value, Failure> {
         folder::safe_path(path, Path::new(""))?;
@@ -126,6 +138,8 @@ impl Facts {
         let facts = match known {
             Some(known) => known,
             None => {
+                // R-678: prune deleted tracks from track_tags when a folder's file set changes.
+                self.prune_tracks(path, &tracks);
                 let mut fresh = self.tags(path, &tracks);
                 (fresh.sig, fresh.video) = (sig, videos);
                 if tracks.len() > MAX_TRACKS_FOR_LENGTH {
@@ -200,12 +214,113 @@ impl Facts {
         true
     }
 
+    fn track_sig(file: &Path) -> Option<String> {
+        let meta = std::fs::symlink_metadata(folder::exact(file)).ok()?;
+        if !meta.is_file() || meta.file_type().is_symlink() {
+            return None;
+        }
+        Some(format!("v2:{}:{}", meta.file_size(), meta.last_write_time()))
+    }
+
+    fn stored_track(&self, folder_key: &str, name: &str, sig: &str) -> Option<Value> {
+        let db = locked(&self.db);
+        let db = db.as_ref()?;
+        let mut select = db.prepare_cached("SELECT sig, tags FROM track_tags WHERE folder=? AND file=?").ok()?;
+        let (saved_sig, raw): (String, String) = select.query_row((folder_key, name), |r| Ok((r.get(0)?, r.get(1)?))).optional().ok()??;
+        if saved_sig != sig {
+            return None;
+        }
+        serde_json::from_str(&raw).ok()
+    }
+
+    fn store_track(&self, folder_key: &str, name: &str, sig: &str, tags: &Value) {
+        let Ok(raw) = serde_json::to_string(tags) else { return };
+        let db = locked(&self.db);
+        let Some(db) = db.as_ref() else { return };
+        if let Ok(mut insert) = db.prepare_cached("INSERT OR REPLACE INTO track_tags VALUES(?,?,?,?)") {
+            let _ = insert.execute((folder_key, name, sig, raw));
+        };
+    }
+
+    fn prune_tracks(&self, folder: &Path, tracks: &[String]) {
+        let folder_key = folder.to_string_lossy();
+        let keep: std::collections::HashSet<&str> = tracks.iter().map(String::as_str).collect();
+        let db = locked(&self.db);
+        let Some(db) = db.as_ref() else { return };
+        let stale: Vec<String> = db
+            .prepare_cached("SELECT file FROM track_tags WHERE folder=?")
+            .ok()
+            .and_then(|mut stmt| {
+                stmt.query_map([folder_key.as_ref()], |row| row.get::<_, String>(0))
+                    .ok()
+                    .map(|rows| rows.filter_map(Result::ok).filter(|name| !keep.contains(name.as_str())).collect())
+            })
+            .unwrap_or_default();
+        if stale.is_empty() {
+            return;
+        }
+        if let Ok(mut del) = db.prepare_cached("DELETE FROM track_tags WHERE folder=? AND file=?") {
+            for name in stale {
+                let _ = del.execute((folder_key.as_ref(), name));
+            }
+        };
+    }
+
+    fn track_tags(&self, file: &Path) -> Value {
+        let (Some(parent), Some(name)) = (file.parent(), file.file_name()) else {
+            return audio::tags(file);
+        };
+        if folder::safe_path(parent, Path::new(name)).is_err() {
+            return json!({});
+        }
+        let Some(sig) = Self::track_sig(file) else {
+            return audio::tags(file);
+        };
+        let parent_key = parent.to_string_lossy();
+        let name_key = name.to_string_lossy();
+        if let Some(cached) = self.stored_track(&parent_key, &name_key, &sig) {
+            return cached;
+        }
+        match audio::tags_checked(file) {
+            Ok(fresh) => {
+                self.store_track(&parent_key, &name_key, &sig, &fresh);
+                fresh
+            }
+            Err(_) => json!({}),
+        }
+    }
+
     fn length(&self, job: &Job) -> Option<f64> {
         let mut total = 0.0;
+        let folder_key = job.folder.to_string_lossy();
         for track in &job.tracks {
             std::thread::sleep(self.pause);
             if locked(&self.db).is_none() {
                 return None;
+            }
+            if folder::safe_path(&job.folder, Path::new(track)).is_err() {
+                return None;
+            }
+            let file = job.folder.join(track);
+            if let Some(sig) = Self::track_sig(&file) {
+                if let Some(cached) = self.stored_track(&folder_key, track, &sig) {
+                    match cached["duration"].as_f64().filter(|&d| d.is_finite() && d >= 0.0) {
+                        Some(d) => {
+                            total += d;
+                            continue;
+                        }
+                        None => return Some(UNKNOWN),
+                    }
+                }
+                let tags = audio::tags_checked(&file).ok()?;
+                self.store_track(&folder_key, track, &sig, &tags);
+                match tags["duration"].as_f64().filter(|&d| d.is_finite() && d >= 0.0) {
+                    Some(d) => {
+                        total += d;
+                        continue;
+                    }
+                    None => return Some(UNKNOWN),
+                }
             }
             match header(&job.folder, track, true).ok()?.length {
                 Some(length) => total += length,

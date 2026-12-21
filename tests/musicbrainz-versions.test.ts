@@ -52,10 +52,7 @@ function sourceFetch(seen: string[], sameCover = false) {
         genres: [{ name: 'rock' }],
       })
     }
-    if (
-      url ===
-      `https://musicbrainz.org/ws/2/release?release-group=${group}&inc=media+labels&limit=100&fmt=json`
-    ) {
+    if (url.startsWith(`https://musicbrainz.org/ws/2/release?release-group=${group}&`)) {
       return json({ releases })
     }
     const release = /\/ws\/2\/release\/([0-9a-f-]{36})\?/.exec(url)?.[1]
@@ -140,7 +137,7 @@ test('an album preview merges the matching version and lists every version', asy
   assert.deepEqual(
     seen.filter((url) => url.startsWith('https://musicbrainz.org/')),
     [
-      `https://musicbrainz.org/ws/2/release/${digital}?inc=recordings+labels+media+release-groups&fmt=json`,
+      `https://musicbrainz.org/ws/2/release/${digital}?inc=recordings+labels+media+release-groups+genres+tags&fmt=json`,
     ]
   )
   // Album data only: no version values, the album's address and cover.
@@ -260,32 +257,82 @@ test('R-673: identical version and album cover bytes omit albumCover', async () 
   assert.equal(item.preview.albumImage, undefined)
 })
 
-test('R-671: single-release and zero-release MusicBrainz albums skip the version-list request', async () => {
-  const oneGroup = '22222222-2222-3333-4444-000000000001'
-  const oneRelease = '22222222-2222-3333-4444-00000000000a'
+test('R-677: multi-release MusicBrainz album with embedded release-group needs only 2 API requests', async () => {
+  const fastGroup = '44444444-2222-3333-4444-000000000001'
+  const relA = '44444444-2222-3333-4444-00000000000a'
+  const relB = '44444444-2222-3333-4444-00000000000b'
+  const seen: string[] = []
+  const embeddedGroup = {
+    id: fastGroup,
+    title: 'Zelda TOTK OST',
+    'primary-type': 'Album',
+    'first-release-date': '2024-07-31',
+  }
+  const fetcher = (async (input: RequestInfo | URL) => {
+    const url = String(input)
+    seen.push(url)
+    const json = (body: unknown) => new Response(JSON.stringify(body))
+    if (url.startsWith(`https://musicbrainz.org/ws/2/release?release-group=${fastGroup}&`)) {
+      return json({
+        releases: [
+          {
+            ...version(relA, '2024-07-31', 'Official', [10]),
+            'artist-credit': [{ name: 'Nintendo EPD Sound Group' }],
+            'release-group': embeddedGroup,
+          },
+          {
+            ...version(relB, '2024-08-01', 'Official', [12], 'Digital Media'),
+            'artist-credit': [{ name: 'Nintendo EPD Sound Group' }],
+            'release-group': embeddedGroup,
+          },
+        ],
+      })
+    }
+    if (url.startsWith('https://musicbrainz.org/ws/2/release/' + relA)) {
+      return json({
+        ...version(relA, '2024-07-31', 'Official', [10]),
+        title: 'Zelda TOTK OST',
+        'release-group': embeddedGroup,
+        genres: [{ name: 'soundtrack' }],
+        tags: [{ name: 'vgm' }],
+        media: [{ format: 'CD', 'track-count': 10, tracks: [{ title: 'Main Theme' }] }],
+      })
+    }
+    return new Response('', { status: 404 })
+  }) as typeof fetch
+
+  const item = await metadata(
+    'https://musicbrainz.org/release-group/' + fastGroup,
+    fetcher,
+    undefined,
+    {
+      trackCount: 10,
+    }
+  )
+  assert.equal(item.preview.title, 'Zelda TOTK OST')
+  assert.equal(item.preview.version, relA)
+  assert.equal(item.preview.versions?.length, 2)
+  assert.deepEqual(value(item, 'ARTISTS'), ['Nintendo EPD Sound Group'])
+  assert.deepEqual(value(item, 'GENRES'), ['soundtrack'])
+  assert.deepEqual(value(item, 'TAGS'), ['vgm'])
+  const mbUrls = seen.filter((url) => url.startsWith('https://musicbrainz.org/'))
+  assert.equal(mbUrls.length, 2, 'multi-release album completed in 2 MusicBrainz calls')
+  assert.equal(
+    mbUrls.some((url) => url.includes('/ws/2/release-group/')),
+    false,
+    'skipped redundant release-group/{id} call'
+  )
+})
+
+test('R-671, R-677: empty release-group falls back cleanly to album-only preview', async () => {
   const zeroGroup = '33333333-2222-3333-4444-000000000001'
   const seen: string[] = []
   const fetcher = (async (input: RequestInfo | URL) => {
     const url = String(input)
     seen.push(url)
     const json = (body: unknown) => new Response(JSON.stringify(body))
-    if (url.startsWith('https://musicbrainz.org/ws/2/release-group/' + oneGroup)) {
-      return json({
-        id: oneGroup,
-        title: 'Single Release Album',
-        'primary-type': 'Album',
-        'first-release-date': '2020-05-01',
-        'artist-credit': [{ name: 'Solo' }],
-        releases: [{ id: oneRelease, date: '2020-05-01', status: 'Official', country: 'JP' }],
-      })
-    }
-    if (url.startsWith('https://musicbrainz.org/ws/2/release/' + oneRelease)) {
-      return json({
-        ...version(oneRelease, '2020-05-01', 'Official', [8]),
-        title: 'Single Release Album',
-        'release-group': { id: oneGroup },
-        media: [{ format: 'CD', 'track-count': 8, tracks: [{ title: 'Track 1' }] }],
-      })
+    if (url.startsWith(`https://musicbrainz.org/ws/2/release?release-group=${zeroGroup}&`)) {
+      return json({ releases: [] })
     }
     if (url.startsWith('https://musicbrainz.org/ws/2/release-group/' + zeroGroup)) {
       return json({
@@ -299,23 +346,8 @@ test('R-671: single-release and zero-release MusicBrainz albums skip the version
     return new Response('', { status: 404 })
   }) as typeof fetch
 
-  const one = await metadata('https://musicbrainz.org/release-group/' + oneGroup, fetcher)
-  assert.equal(one.preview.version, oneRelease)
-  assert.equal(one.preview.versions?.[0].tracks, 8, 'enriched from the single release fetch')
-  const mbUrls = seen.filter((url) => url.startsWith('https://musicbrainz.org/'))
-  assert.equal(mbUrls.length, 2, 'skipped release?release-group list query')
-  assert.equal(
-    mbUrls.some((url) => url.includes('release?release-group=')),
-    false
-  )
-
-  seen.length = 0
   const zero = await metadata('https://musicbrainz.org/release-group/' + zeroGroup, fetcher)
   assert.equal(zero.preview.title, 'Empty Release Group')
   assert.equal(zero.preview.version, undefined)
-  assert.equal(
-    seen.filter((url) => url.startsWith('https://musicbrainz.org/')).length,
-    1,
-    'zero-release album needs only 1 MusicBrainz API call'
-  )
+  assert.equal(seen.filter((url) => url.startsWith('https://musicbrainz.org/')).length, 2)
 })

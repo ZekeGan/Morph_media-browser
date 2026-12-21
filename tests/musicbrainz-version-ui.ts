@@ -76,6 +76,11 @@ try {
   await drawer
     .getByRole('textbox', { name: '搜尋名稱或貼上網址', exact: true })
     .fill('https://musicbrainz.org/release-group/' + group)
+  // R-676: detected source pill sits outside the input and is never clipped.
+  const pill = drawer.locator('.source-detected-pill')
+  await pill.waitFor({ state: 'visible' })
+  const pillOk = await pill.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+  assert.equal(pillOk, true, 'detected source pill is not clipped')
   await drawer.getByRole('button', { name: '取得預覽', exact: true }).click()
   const menu = drawer.getByRole('textbox', { name: '版本', exact: true })
   await menu.waitFor()

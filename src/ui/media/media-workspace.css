@@ -995,6 +995,214 @@
     background: color-mix(in srgb, var(--muted) 32%, var(--viewer-bg));
 }
 
+/* R-675: zero-occlusion 44px background playback dock bar (music & video). */
+html.has-bg-playback .desktop-shell {
+    height: calc(100vh - 44px);
+}
+
+.playback-background {
+    inset: auto 0 0 0;
+    height: 44px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+    box-shadow: 0 -4px 18px color-mix(in srgb, var(--shadow) 65%, transparent);
+    z-index: 390;
+    display: flex;
+    align-items: center;
+}
+
+/* Keep audio/video elements mounted and decoding while visually hidden in background mode. */
+.playback-background .playback-layout {
+    position: fixed;
+    width: 1px;
+    height: 1px;
+    left: -9999px;
+    top: -9999px;
+    opacity: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.playback-bg-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    height: 100%;
+    padding: 0 14px;
+}
+
+.playback-bg-progress {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--soft);
+    pointer-events: none;
+}
+
+.playback-bg-progress i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.25s linear;
+}
+
+.playback-bg-thumb {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    background: var(--soft);
+    color: var(--muted);
+    overflow: hidden;
+}
+
+.playback-bg-thumb img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.playback-bg-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.playback-bg-meta strong {
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.playback-bg-meta small {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.playback-bg-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+/* R-675: detached floating soft-card undo toast with 8s countdown bar. */
+.playback-undo {
+    position: fixed;
+    z-index: 440;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 256px;
+    max-width: min(360px, calc(100vw - 24px));
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
+    border-radius: calc(var(--radius) + 2px);
+    box-shadow: 0 8px 24px var(--shadow);
+    overflow: hidden;
+    -webkit-app-region: no-drag;
+}
+
+.playback-undo.over-mini {
+    right: 12px;
+    bottom: 382px;
+    width: min(380px, calc(100vw - 24px));
+}
+
+.playback-undo.over-bg {
+    right: 16px;
+    bottom: 56px;
+}
+
+.playback-undo.centered {
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+}
+
+.playback-undo-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+}
+
+.playback-undo-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+}
+
+.playback-undo-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.playback-undo-text strong {
+    font-weight: 600;
+}
+
+.playback-undo-text span {
+    color: var(--muted);
+}
+
+.playback-undo-timer {
+    height: 2.5px;
+    background: var(--soft);
+}
+
+.playback-undo-timer i {
+    display: block;
+    height: 100%;
+    width: 100%;
+    background: var(--accent);
+    transform-origin: left center;
+    animation: playback-undo-countdown 8s linear forwards;
+}
+
+@keyframes playback-undo-countdown {
+    from {
+        transform: scaleX(1);
+    }
+    to {
+        transform: scaleX(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .playback-undo-timer i {
+        animation: none;
+    }
+    .playback-bg-progress i {
+        transition: none;
+    }
+}
+
 .playback-layout>aside.playback-queue-open {
     transform: translateX(0);
     opacity: 1;

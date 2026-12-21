@@ -80,7 +80,11 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Item[]>([])
   const [current, setCurrent] = useState<Item>()
   const [folder, setFolder] = useState<Source>()
-  const [mini, setMini] = useState(false)
+  // R-675: three-state playback shell — full overlay, floating mini window, or zero-occlusion 44px bottom dock bar.
+  const [mode, setMode] = useState<'full' | 'mini' | 'background'>('full')
+  const full = mode === 'full'
+  const mini = mode === 'mini'
+  const background = mode === 'background'
   const [tab, setTab] = useState<string | null>('queue')
   const [showQueue, setShowQueue] = useState(false)
   const [error, setError] = useState('')
@@ -95,7 +99,14 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   const queuePanel = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     if (queuePanel.current) queuePanel.current.inert = !showQueue
-  }, [showQueue, mini, current])
+  }, [showQueue, mode, current])
+  useEffect(() => {
+    const active = !!current && background
+    document.documentElement.classList.toggle('has-bg-playback', active)
+    return () => {
+      document.documentElement.classList.remove('has-bg-playback')
+    }
+  }, [current, background])
   useEffect(() => {
     if (!items.length || !showQueue) setConfirmClear(false)
   }, [items.length, showQueue])
@@ -201,11 +212,11 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   }
   const open = useCallback(async (value: Source, file: MediaEntry) => {
     focus.current = document.activeElement as HTMLElement
-    setMini(false)
+    setMode('full')
     setShowQueue(false)
     await play(value, file)
   }, [])
-  const [undo, setUndo] = useState<{ restore: () => void; count: number }>()
+  const [undo, setUndo] = useState<{ id: number; restore: () => void; count: number }>()
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(undoTimer.current), [])
   const replace = useCallback((value: Source, files: MediaEntry[], start: number, big = false) => {
@@ -218,7 +229,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     setFolder(value)
     focus.current = document.activeElement as HTMLElement
     setShowQueue(false)
-    setMini(!big)
+    setMode(big ? 'full' : 'mini')
     void select(next[Math.min(Math.max(0, start), next.length - 1)])
     const restore = () => {
       itemsRef.current = previous
@@ -226,7 +237,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     }
     clearTimeout(undoTimer.current)
     if (previous.length) {
-      setUndo({ restore, count: previous.length })
+      setUndo({ id: Date.now(), restore, count: previous.length })
       undoTimer.current = setTimeout(() => setUndo(undefined), 8000)
     } else {
       setUndo(undefined)
@@ -234,7 +245,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     return restore
   }, [])
   const openQueue = useCallback(() => {
-    setMini(false)
+    setMode('full')
     setShowQueue(true)
     setTab('queue')
     if (!currentRef.current && itemsRef.current.length) void select(itemsRef.current[0])
@@ -355,14 +366,18 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
       )}
       {current &&
         createPortal(
-          <FocusTrap active={!mini}>
+          <FocusTrap active={full}>
             <div
               className={
                 'global-playback ' +
-                (mini ? 'playback-mini' : 'playback-full media-viewer-shell overlay-frame')
+                (full
+                  ? 'playback-full media-viewer-shell overlay-frame'
+                  : mini
+                    ? 'playback-mini'
+                    : 'playback-background')
               }
-              role={mini ? 'region' : 'dialog'}
-              aria-modal={mini ? undefined : true}
+              role={full ? 'dialog' : 'region'}
+              aria-modal={full ? true : undefined}
               aria-label={tr('播放佇列')}
               style={
                 mini && position
@@ -370,78 +385,95 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                   : undefined
               }
               onKeyDown={(event) => {
-                if (event.key === 'Escape' && !mini) {
+                if (event.key === 'Escape' && full) {
                   event.stopPropagation()
                   // R-554: when the queue drawer is open, Esc closes only the drawer without interrupting playback.
                   if (showQueue) setShowQueue(false)
-                  else setMini(true)
+                  else setMode('mini')
                 }
               }}
             >
-              <header
-                onPointerDown={(event) => {
-                  if (!mini || (event.target as HTMLElement).closest('button')) return
-                  const rect = event.currentTarget.parentElement!.getBoundingClientRect()
-                  drag.current = {
-                    x: event.clientX,
-                    y: event.clientY,
-                    left: rect.left,
-                    top: rect.top,
-                  }
-                  event.currentTarget.setPointerCapture(event.pointerId)
-                }}
-                onPointerMove={(event) => {
-                  const start = drag.current
-                  if (start) {
-                    setPosition(
-                      constrain(
-                        start.left + event.clientX - start.x,
-                        start.top + event.clientY - start.y
+              {!background && (
+                <header
+                  onPointerDown={(event) => {
+                    if (!mini || (event.target as HTMLElement).closest('button')) return
+                    const rect = event.currentTarget.parentElement!.getBoundingClientRect()
+                    drag.current = {
+                      x: event.clientX,
+                      y: event.clientY,
+                      left: rect.left,
+                      top: rect.top,
+                    }
+                    event.currentTarget.setPointerCapture(event.pointerId)
+                  }}
+                  onPointerMove={(event) => {
+                    const start = drag.current
+                    if (start) {
+                      setPosition(
+                        constrain(
+                          start.left + event.clientX - start.x,
+                          start.top + event.clientY - start.y
+                        )
                       )
-                    )
-                  }
-                }}
-                onPointerUp={(event) => {
-                  const start = drag.current
-                  if (start) {
-                    setPosition(
-                      snap(
-                        start.left + event.clientX - start.x,
-                        start.top + event.clientY - start.y
+                    }
+                  }}
+                  onPointerUp={(event) => {
+                    const start = drag.current
+                    if (start) {
+                      setPosition(
+                        snap(
+                          start.left + event.clientX - start.x,
+                          start.top + event.clientY - start.y
+                        )
                       )
-                    )
-                    drag.current = undefined
-                  }
-                }}
-              >
-                <strong title={current.file.name}>{current.file.name}</strong>
-                <small className="media-viewer-source" title={current.row.path}>
-                  {current.project.name} · {current.row.name}
-                </small>
-                <ActionIcon
-                  variant="subtle"
-                  aria-label={tr(mini ? '返回播放佇列' : '縮小播放')}
-                  onClick={() => {
-                    if (mini) setShowQueue(true)
-                    setMini(!mini)
+                      drag.current = undefined
+                    }
                   }}
                 >
-                  <Icon name="layout" />
-                </ActionIcon>
-                {!mini && (
+                  <strong title={current.file.name}>{current.file.name}</strong>
+                  <small className="media-viewer-source" title={current.row.path}>
+                    {current.project.name} · {current.row.name}
+                  </small>
+                  <TipIconButton
+                    label={tr('背景播放')}
+                    tooltipProps={{ zIndex: 450 }}
+                    variant="subtle"
+                    onClick={() => {
+                      setShowQueue(false)
+                      setMode('background')
+                    }}
+                  >
+                    <Icon name="minus" />
+                  </TipIconButton>
                   <ActionIcon
                     variant="subtle"
-                    aria-label={tr('切換媒體佇列')}
-                    aria-pressed={showQueue}
-                    onClick={() => setShowQueue(!showQueue)}
+                    aria-label={tr(mini ? '返回播放佇列' : '縮小播放')}
+                    onClick={() => {
+                      if (mini) {
+                        setShowQueue(true)
+                        setMode('full')
+                      } else {
+                        setMode('mini')
+                      }
+                    }}
                   >
-                    <Icon name="list" />
+                    <Icon name="layout" />
                   </ActionIcon>
-                )}
-                <ActionIcon variant="subtle" aria-label={tr('關閉媒體檢視器')} onClick={stop}>
-                  <Icon name="close" />
-                </ActionIcon>
-              </header>
+                  {full && (
+                    <ActionIcon
+                      variant="subtle"
+                      aria-label={tr('切換媒體佇列')}
+                      aria-pressed={showQueue}
+                      onClick={() => setShowQueue(!showQueue)}
+                    >
+                      <Icon name="list" />
+                    </ActionIcon>
+                  )}
+                  <ActionIcon variant="subtle" aria-label={tr('關閉媒體檢視器')} onClick={stop}>
+                    <Icon name="close" />
+                  </ActionIcon>
+                </header>
+              )}
               <div className="playback-layout">
                 <div
                   ref={body}
@@ -506,7 +538,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     )}
                   </Suspense>
                 </div>
-                {!mini && (
+                {full && (
                   <aside
                     ref={queuePanel}
                     className={showQueue ? 'playback-queue-open' : ''}
@@ -868,25 +900,152 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                   </div>
                 </footer>
               )}
-              {undo && (
-                <div className="album-undo playback-undo" role="status">
-                  <span>{tr('已取代播放佇列（原本 {0} 項）', undo.count)}</span>
-                  <Button
-                    size="compact-xs"
-                    variant="subtle"
-                    onClick={() => {
-                      undo.restore()
-                      clearTimeout(undoTimer.current)
-                      setUndo(undefined)
-                    }}
-                  >
-                    {tr('復原')}
-                  </Button>
+              {background && (
+                <div className="playback-bg-bar">
+                  <div className="playback-bg-progress" aria-hidden="true">
+                    <i
+                      style={{
+                        width:
+                          state.duration > 0
+                            ? `${Math.min(100, (state.time / state.duration) * 100)}%`
+                            : '0%',
+                      }}
+                    />
+                  </div>
+                  <span className="playback-bg-thumb">
+                    <MediaThumb
+                      entry={current.file}
+                      size={16}
+                      priorityCover={rowPriorityCover(current.row)}
+                      fallbackCover={rowFallbackCover(current.row)}
+                    />
+                  </span>
+                  <div className="playback-bg-meta">
+                    <strong title={current.file.name}>{current.file.name}</strong>
+                    <small>
+                      {clock(state.time)} / {clock(state.duration)}
+                      {index >= 0
+                        ? ` · ${tr('第 {0} / {1} 首', String(index + 1), String(items.length))}`
+                        : ''}
+                    </small>
+                  </div>
+                  <div className="playback-bg-actions">
+                    <ActionIcon
+                      variant="subtle"
+                      size="sm"
+                      disabled={index <= 0 || pending}
+                      aria-label={tr('上一個媒體')}
+                      onClick={() => step(-1)}
+                    >
+                      <Icon name="chevron-left" size={16} />
+                    </ActionIcon>
+                    <ActionIcon
+                      variant="light"
+                      size="md"
+                      aria-label={tr(state.paused ? '播放' : '暫停')}
+                      onClick={() => {
+                        const node = media()
+                        const control = body.current?.querySelector<HTMLButtonElement>(
+                          `button[aria-label="${tr(node?.paused ? '播放' : '暫停')}"]`
+                        )
+                        if (control) control.click()
+                        else if (node) {
+                          if (node.paused) void node.play()
+                          else node.pause()
+                        }
+                      }}
+                    >
+                      <Icon name={state.paused ? 'play' : 'pause'} size={16} />
+                    </ActionIcon>
+                    <ActionIcon
+                      variant="subtle"
+                      size="sm"
+                      disabled={index < 0 || index >= items.length - 1 || pending}
+                      aria-label={tr('下一個媒體')}
+                      onClick={() => step(1)}
+                    >
+                      <Icon name="chevron-right" size={16} />
+                    </ActionIcon>
+                    <Button
+                      size="compact-xs"
+                      variant="default"
+                      leftSection={<Icon name="layout" size={13} />}
+                      onClick={() => setMode('mini')}
+                    >
+                      {tr('小視窗')}
+                    </Button>
+                    <TipIconButton
+                      label={tr('返回播放佇列')}
+                      tooltipProps={{ zIndex: 450 }}
+                      size="sm"
+                      variant="subtle"
+                      onClick={() => {
+                        setShowQueue(true)
+                        setMode('full')
+                      }}
+                    >
+                      <Icon name="list" size={15} />
+                    </TipIconButton>
+                    <ActionIcon
+                      variant="subtle"
+                      size="sm"
+                      aria-label={tr('關閉媒體檢視器')}
+                      onClick={stop}
+                    >
+                      <Icon name="close" size={15} />
+                    </ActionIcon>
+                  </div>
                 </div>
               )}
               {error && <p role="alert">{error}</p>}
             </div>
           </FocusTrap>,
+          document.body
+        )}
+      {undo &&
+        createPortal(
+          <div
+            key={undo.id}
+            className={
+              'album-undo playback-undo' +
+              (background ? ' over-bg' : mini && !position ? ' over-mini' : ' centered')
+            }
+            role="status"
+          >
+            <div className="playback-undo-row">
+              <span className="playback-undo-dot" aria-hidden="true" />
+              <span className="playback-undo-text">
+                <strong>{tr('已切換佇列')}</strong>
+                <span> · {tr('原 {0} 項', String(undo.count))}</span>
+              </span>
+              <Button
+                size="compact-xs"
+                variant="light"
+                onClick={() => {
+                  undo.restore()
+                  clearTimeout(undoTimer.current)
+                  setUndo(undefined)
+                }}
+              >
+                {tr('復原')}
+              </Button>
+              <ActionIcon
+                size="xs"
+                variant="subtle"
+                color="gray"
+                aria-label={tr('關閉')}
+                onClick={() => {
+                  clearTimeout(undoTimer.current)
+                  setUndo(undefined)
+                }}
+              >
+                <Icon name="close" size={12} />
+              </ActionIcon>
+            </div>
+            <div className="playback-undo-timer" aria-hidden="true">
+              <i />
+            </div>
+          </div>,
           document.body
         )}
       {menu && folder && (

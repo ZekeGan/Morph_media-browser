@@ -332,6 +332,29 @@ try {
         ;(window as any).backgroundAudio = document.querySelector('audio')
       })
       await page.getByRole('button', { name: '縮小播放', exact: true }).click()
+      // R-675: drop into 44px background dock bar without remounting <audio>, then return to mini player.
+      await page.getByRole('button', { name: '背景播放', exact: true }).click()
+      await page.locator('.playback-bg-bar').waitFor({ state: 'visible' })
+      assert.equal(
+        await page.evaluate(
+          () =>
+            document.documentElement.classList.contains('has-bg-playback') &&
+            document.querySelector('audio') === (window as any).backgroundAudio
+        ),
+        true,
+        'background mode shrinks shell by 44px and keeps the same audio element playing'
+      )
+      await page.getByRole('button', { name: '小視窗', exact: true }).click()
+      await page.locator('.playback-mini').waitFor({ state: 'visible' })
+      assert.equal(
+        await page.evaluate(
+          () =>
+            !document.documentElement.classList.contains('has-bg-playback') &&
+            document.querySelector('audio') === (window as any).backgroundAudio
+        ),
+        true,
+        'returning from background bar to mini keeps the same audio element'
+      )
       await page.getByRole('button', { name: '開啟專案 Audio legacy', exact: true }).first().click()
       const legacyToggle = page.getByRole('button', { name: '切換詳情內容', exact: true })
       await legacyToggle.waitFor()

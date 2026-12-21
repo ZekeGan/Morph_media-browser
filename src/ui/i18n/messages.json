@@ -13235,12 +13235,6 @@
     "ja": "読めるファイルがありません",
     "es": "No hay archivos legibles"
   },
-  "已取代播放佇列（原本 {0} 項）": {
-    "zh-CN": "已取代播放队列（原本 {0} 项）",
-    "en": "Replaced the play queue (was {0})",
-    "ja": "再生キューを置き換えました（元の {0} 件）",
-    "es": "Se reemplazó la cola de reproducción (tenía {0})"
-  },
   "貼齊卡片邊緣": {
     "zh-CN": "贴齐卡片边缘",
     "en": "Bleed to card edge",
@@ -13726,5 +13720,41 @@
     "en": "Optional: only needed for sites that require a key (such as TMDB); stored locally only.",
     "ja": "任意：TMDB などキーが必要なサイトを調べる場合のみ設定してください。この PC 内にのみ保存されます。",
     "es": "Opcional: solo necesario para sitios que piden clave (como TMDB); se guarda solo en este equipo."
+  },
+  "背景播放": {
+    "zh-CN": "后台播放",
+    "en": "Background playback",
+    "ja": "バックグラウンド再生",
+    "es": "Segundo plano"
+  },
+  "小視窗": {
+    "zh-CN": "小窗口",
+    "en": "Mini player",
+    "ja": "ミニ画面",
+    "es": "Mini"
+  },
+  "已切換佇列": {
+    "zh-CN": "已切换队列",
+    "en": "Queue replaced",
+    "ja": "キューを切替",
+    "es": "Cola cambiada"
+  },
+  "原 {0} 項": {
+    "zh-CN": "原 {0} 项",
+    "en": "was {0}",
+    "ja": "元 {0} 件",
+    "es": "antes {0}"
+  },
+  "清除輸入": {
+    "zh-CN": "清除输入",
+    "en": "Clear input",
+    "ja": "入力をクリア",
+    "es": "Limpiar entrada"
+  },
+  "來源網站暫時拒絕過多的請求；請等約 {0} 秒後再試": {
+    "zh-CN": "来源网站暂时拒绝过多的请求；请等约 {0} 秒后再试",
+    "en": "The site is temporarily rate-limiting requests; try again in about {0}s.",
+    "ja": "サイトへのリクエストが多すぎます。約 {0} 秒後にもう一度お試しください。",
+    "es": "El sitio está limitando demasiadas solicitudes; inténtalo de nuevo en unos {0} s."
   }
 }

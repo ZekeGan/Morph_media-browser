@@ -15,7 +15,7 @@ use crate::host::{Answer, Reply};
 const QUERY_MAX: usize = 200;
 const RESULTS_MAX: usize = 10;
 const SEARCH_CACHE_MAX: usize = 128;
-const SEARCH_CACHE_TTL: Duration = Duration::from_secs(5 * 60);
+const SEARCH_CACHE_TTL: Duration = Duration::from_secs(30 * 60);
 
 #[derive(PartialEq, Eq)]
 struct SearchKey {
@@ -638,6 +638,7 @@ pub fn search(args: &Value) -> Answer {
             Err(failure) => {
                 let reason = match failure.message.strip_prefix("source:") {
                     Some("keyRejected") => "restricted",
+                    Some(kind) if kind.starts_with("busy:") => "busy",
                     Some(kind) => kind,
                     None => "offline",
                 };

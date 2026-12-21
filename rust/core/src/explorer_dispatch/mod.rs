@@ -13,7 +13,6 @@ use std::sync::{Arc, LazyLock, Mutex};
 use serde_json::{json, Map, Value};
 use url::Url;
 
-use crate::audio;
 use crate::content;
 use crate::embedded_subtitles::EmbeddedManager;
 use crate::facts;
@@ -468,6 +467,7 @@ impl ExplorerDispatcher {
                 Ok(json!({ "folderFacts": Value::Object(out) }))
             }
             "audioTags" => {
+                let _ = self.ensure_facts_open();
                 let row_id = str_arg(req, "rowId");
                 let mut out = Map::new();
                 let mut seen = HashSet::new();
@@ -478,7 +478,7 @@ impl ExplorerDispatcher {
                     let _audio_guard = locked(&self.audio_lock);
                     let tags = match self.served_file(row_id, file_id) {
                         Ok(served) if served["mime"].as_str().unwrap_or("").starts_with("audio/") => {
-                            audio::tags(Path::new(served["file"].as_str().unwrap_or("")))
+                            facts::track_tags(&self.facts_index, Path::new(served["file"].as_str().unwrap_or("")))
                         }
                         _ => json!({}),
                     };

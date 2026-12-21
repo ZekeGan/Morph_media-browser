@@ -111,13 +111,19 @@ test('R-671: long rate-limit headers trigger per-host cooldown, and repeated sea
   }) as typeof fetch
   await assert.rejects(
     metadata(steam, limited),
-    (err: unknown) => err instanceof SourceError && err.kind === 'busy'
+    (err: unknown) =>
+      err instanceof SourceError &&
+      err.kind === 'busy' &&
+      typeof err.retryAfterSec === 'number' &&
+      err.retryAfterSec > 0 &&
+      err.retryAfterSec <= 30
   )
   assert.equal(calls, 1, 'long rate-limit header fails fast without sleeping')
   // Passing the same fetcher preserves cooldown across calls: 0 extra network requests.
   await assert.rejects(
     metadata(steam, limited),
-    (err: unknown) => err instanceof SourceError && err.kind === 'busy'
+    (err: unknown) =>
+      err instanceof SourceError && err.kind === 'busy' && typeof err.retryAfterSec === 'number'
   )
   assert.equal(calls, 1, 'host in cooldown fails immediately without hitting network')
 

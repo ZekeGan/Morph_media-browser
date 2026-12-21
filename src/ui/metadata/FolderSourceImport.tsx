@@ -369,17 +369,22 @@ export function FolderSourceImport({
                     aria-label={tr('搜尋名稱或貼上網址')}
                     placeholder={tr('輸入作品名稱、網址或 Steam App ID')}
                     error={unknownUrl ? tr('無法辨識這個網址的來源') : undefined}
-                    rightSectionWidth={detectedName ? 94 : undefined}
                     rightSection={
-                      detectedName ? (
-                        <Badge
-                          size="xs"
-                          color="teal"
-                          variant="light"
-                          leftSection={<Icon name="check" size={10} />}
+                      source ? (
+                        <button
+                          type="button"
+                          className="source-search-clear"
+                          aria-label={tr('清除輸入')}
+                          disabled={busy}
+                          onClick={() => {
+                            setSource('')
+                            setPreview(undefined)
+                            setFound(undefined)
+                            setError('')
+                          }}
                         >
-                          {detectedName}
-                        </Badge>
+                          <Icon name="close" size={12} />
+                        </button>
                       ) : undefined
                     }
                     value={source}
@@ -389,114 +394,131 @@ export function FolderSourceImport({
                     }}
                     className="source-search-input"
                   />
-                  <Popover position="bottom-end" withArrow shadow="md" width={350}>
-                    <Popover.Target>
-                      <Button
-                        size="xs"
-                        variant="default"
-                        className="source-search-sources"
-                        color={chosen.length ? undefined : 'red'}
-                        disabled={busy}
-                        rightSection={<Icon name="chevron-down" size={12} />}
-                        aria-label={tr(
-                          '搜尋的來源：{0}',
-                          chosen.map(sourceName).join('、') || tr('未選來源')
-                        )}
-                        data-empty={chosen.length ? undefined : ''}
-                        title={chosen.map(sourceName).join('、') || tr('未選來源')}
-                      >
-                        <span className="source-search-sources-text">{chosenLabel}</span>
-                      </Button>
-                    </Popover.Target>
-                    <Popover.Dropdown className="source-search-menu">
-                      {sourceGroups.map((group) => (
-                        <div key={group.label} className="source-search-group">
-                          <Text size="xs" fw={600}>
-                            {group.label}
-                          </Text>
-                          <Group gap="xs" mt={4} mb={8}>
-                            {group.ids.map((id) => (
-                              <Checkbox
-                                key={id}
-                                size="xs"
-                                label={
-                                  needsKey(id)
-                                    ? tr('{0}（需要金鑰）', sourceName(id))
-                                    : sourceName(id)
-                                }
-                                checked={chosen.includes(id)}
-                                disabled={needsKey(id)}
-                                onChange={(event) => tick(id, event.currentTarget.checked)}
-                              />
-                            ))}
-                          </Group>
-                        </div>
-                      ))}
-                      <Group gap="xs" mb={8}>
-                        {keyless.length > 0 && (
-                          <Button
-                            size="compact-xs"
-                            variant="subtle"
-                            onClick={() =>
-                              window.dispatchEvent(
-                                new CustomEvent('morph:open-settings', {
-                                  detail: { tab: 'keys', site: keyless[0] },
-                                })
-                              )
-                            }
-                          >
-                            {tr('設定金鑰')}
-                          </Button>
-                        )}
-                        <Button
-                          size="compact-xs"
-                          variant="subtle"
-                          onClick={() => chooseSources(defaultSearchSources(kind))}
+                  <div className="source-search-bar">
+                    <div className="source-search-bar-left">
+                      {detectedName && (
+                        <Badge
+                          size="sm"
+                          color="teal"
+                          variant="light"
+                          className="source-detected-pill"
+                          leftSection={<Icon name="check" size={11} />}
                         >
-                          {tr('還原此類型預設')}
-                        </Button>
-                      </Group>
-                      <div className="source-supported-footer">
-                        <Text size="xs" fw={600} c="dimmed" mb={4}>
-                          {tr('支援的網站')}
-                        </Text>
-                        <dl className="source-site-list">
-                          {[...new Set(metadataSources.map((item) => item.group))].map((group) => (
-                            <div key={group}>
-                              <dt>{tr(group)}</dt>
-                              <dd>
-                                {metadataSources
-                                  .filter((item) => item.group === group)
-                                  .map((item) => item.name)
-                                  .join('、')}
-                              </dd>
+                          {detectedName}
+                        </Badge>
+                      )}
+                      <Popover position="bottom-start" withArrow shadow="md" width={350}>
+                        <Popover.Target>
+                          <Button
+                            size="xs"
+                            variant="default"
+                            className="source-search-sources"
+                            color={chosen.length ? undefined : 'red'}
+                            disabled={busy}
+                            rightSection={<Icon name="chevron-down" size={12} />}
+                            aria-label={tr(
+                              '搜尋的來源：{0}',
+                              chosen.map(sourceName).join('、') || tr('未選來源')
+                            )}
+                            data-empty={chosen.length ? undefined : ''}
+                            title={chosen.map(sourceName).join('、') || tr('未選來源')}
+                          >
+                            <span className="source-search-sources-text">{chosenLabel}</span>
+                          </Button>
+                        </Popover.Target>
+                        <Popover.Dropdown className="source-search-menu">
+                          {sourceGroups.map((group) => (
+                            <div key={group.label} className="source-search-group">
+                              <Text size="xs" fw={600}>
+                                {group.label}
+                              </Text>
+                              <Group gap="xs" mt={4} mb={8}>
+                                {group.ids.map((id) => (
+                                  <Checkbox
+                                    key={id}
+                                    size="xs"
+                                    label={
+                                      needsKey(id)
+                                        ? tr('{0}（需要金鑰）', sourceName(id))
+                                        : sourceName(id)
+                                    }
+                                    checked={chosen.includes(id)}
+                                    disabled={needsKey(id)}
+                                    onChange={(event) => tick(id, event.currentTarget.checked)}
+                                  />
+                                ))}
+                              </Group>
                             </div>
                           ))}
-                          <div>
-                            <dt>{tr('經 VNDB')}</dt>
-                            <dd>
-                              Getchu、{tr('批評空間')}、Melonbooks、{tr('虎之穴')}、FANZA
-                            </dd>
+                          <Group gap="xs" mb={8}>
+                            {keyless.length > 0 && (
+                              <Button
+                                size="compact-xs"
+                                variant="subtle"
+                                onClick={() =>
+                                  window.dispatchEvent(
+                                    new CustomEvent('morph:open-settings', {
+                                      detail: { tab: 'keys', site: keyless[0] },
+                                    })
+                                  )
+                                }
+                              >
+                                {tr('設定金鑰')}
+                              </Button>
+                            )}
+                            <Button
+                              size="compact-xs"
+                              variant="subtle"
+                              onClick={() => chooseSources(defaultSearchSources(kind))}
+                            >
+                              {tr('還原此類型預設')}
+                            </Button>
+                          </Group>
+                          <div className="source-supported-footer">
+                            <Text size="xs" fw={600} c="dimmed" mb={4}>
+                              {tr('支援的網站')}
+                            </Text>
+                            <dl className="source-site-list">
+                              {[...new Set(metadataSources.map((item) => item.group))].map(
+                                (group) => (
+                                  <div key={group}>
+                                    <dt>{tr(group)}</dt>
+                                    <dd>
+                                      {metadataSources
+                                        .filter((item) => item.group === group)
+                                        .map((item) => item.name)
+                                        .join('、')}
+                                    </dd>
+                                  </div>
+                                )
+                              )}
+                              <div>
+                                <dt>{tr('經 VNDB')}</dt>
+                                <dd>
+                                  Getchu、{tr('批評空間')}、Melonbooks、{tr('虎之穴')}、FANZA
+                                </dd>
+                              </div>
+                            </dl>
                           </div>
-                        </dl>
-                      </div>
-                    </Popover.Dropdown>
-                  </Popover>
-                  <Button
-                    type="submit"
-                    size="xs"
-                    loading={detected ? busy : searching}
-                    disabled={
-                      disabled ||
-                      fieldDirty ||
-                      busy ||
-                      !trimmed ||
-                      unknownUrl ||
-                      (detected ? missingKey : !chosen.length)
-                    }
-                  >
-                    {detected || unknownUrl ? tr('取得預覽') : tr('搜尋')}
-                  </Button>
+                        </Popover.Dropdown>
+                      </Popover>
+                    </div>
+                    <Button
+                      type="submit"
+                      size="xs"
+                      loading={detected ? busy : searching}
+                      disabled={
+                        disabled ||
+                        fieldDirty ||
+                        busy ||
+                        !trimmed ||
+                        unknownUrl ||
+                        (detected ? missingKey : !chosen.length)
+                      }
+                    >
+                      {detected || unknownUrl ? tr('取得預覽') : tr('搜尋')}
+                    </Button>
+                  </div>
                 </form>
                 {found && (
                   <div className="source-candidates">
@@ -551,16 +573,24 @@ export function FolderSourceImport({
                               void loadPreview(item.url)
                             }}
                           >
-                            <span className="candidate-title">{item.title}</span>
-                            {item.detail && <span className="candidate-detail">{item.detail}</span>}
-                            {item.adult && (
-                              <Badge variant="light" size="sm" color="red">
-                                {tr('成人')}
-                              </Badge>
-                            )}
-                            <Badge variant="light" size="sm">
-                              {sourceName(item.provider)}
-                            </Badge>
+                            <span className="candidate-title" title={item.title}>
+                              {item.title}
+                            </span>
+                            <span className="candidate-meta">
+                              <span className="candidate-detail" title={item.detail ?? ''}>
+                                {item.detail ?? ''}
+                              </span>
+                              <span className="candidate-badges">
+                                {item.adult && (
+                                  <Badge variant="light" size="xs" color="red">
+                                    {tr('成人')}
+                                  </Badge>
+                                )}
+                                <Badge variant="light" size="xs">
+                                  {sourceName(item.provider)}
+                                </Badge>
+                              </span>
+                            </span>
                           </button>
                         </li>
                       ))}

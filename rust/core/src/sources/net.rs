@@ -20,6 +20,8 @@ use super::{source, Failure};
 use crate::host::{Answer, Reply};
 
 pub const TIME: Duration = Duration::from_secs(15);
+// R-677: MusicBrainz enforces a strict sliding-window rate limit; give it a longer budget so patient retries succeed.
+pub const MB_TIME: Duration = Duration::from_secs(25);
 const TOO_LARGE: &str = "來源回應過大";
 const PRIVATE: &str = "不允許本機或內網位址";
 
@@ -46,7 +48,12 @@ pub struct Request {
 
 impl Request {
     pub fn new(url: Url, headers: Vec<(&'static str, String)>) -> Self {
-        let until = Instant::now() + TIME;
+        let budget = if url.host_str().is_some_and(|h| h.eq_ignore_ascii_case("musicbrainz.org")) {
+            MB_TIME
+        } else {
+            TIME
+        };
+        let until = Instant::now() + budget;
         Request { url, headers, body: None, redirects: false, addresses: None, until }
     }
 
@@ -352,16 +359,26 @@ fn cooldown_key(url: &Url) -> String {
     )
 }
 
-fn in_cooldown(key: &str) -> bool {
+fn cooldown_secs(key: &str) -> Option<u64> {
     let mut map = COOLDOWNS.lock().unwrap_or_else(|broken| broken.into_inner());
     let now = Instant::now();
     match map.get(key) {
-        Some(&until) if until > now => true,
+        Some(&until) if until > now => {
+            let ms = until.saturating_duration_since(now).as_millis() as u64;
+            Some(ms.div_ceil(1000).max(1))
+        }
         Some(_) => {
             map.remove(key);
-            false
+            None
         }
-        None => false,
+        None => None,
+    }
+}
+
+fn busy_failure(secs: Option<u64>) -> Failure {
+    match secs.filter(|&s| s > 0) {
+        Some(s) => format!("source:busy:{s}").into(),
+        None => source("busy"),
     }
 }
 
@@ -388,10 +405,11 @@ fn set_cooldown(key: String, ms: u64) {
         .or_insert(until);
 }
 
-/// R-671: per-host minimum interval (scaled by `PACE` so unit tests stay fast).
+/// R-671, R-677: per-host minimum interval (scaled by `PACE` so unit tests stay fast).
 fn host_pace_ms(host: &str) -> u64 {
     let base = match host {
-        "musicbrainz.org" => 1150,
+        "musicbrainz.org" => 1500,
+        "coverartarchive.org" => 500,
         "itunes.apple.com" | "nhentai.net" | "api.syosetu.com" => 1100,
         "api.mangadex.org" | "openlibrary.org" | "api.deezer.com" | "graphql.anilist.co" | "api.vndb.org" => 300,
         _ => return 0,
@@ -474,13 +492,21 @@ fn explicit_busy_wait_ms(response: &Response) -> Option<u64> {
     None
 }
 
-fn backoff_wait_ms(attempt: u32) -> u64 {
+fn backoff_wait_ms(attempt: u32, host: &str) -> u64 {
     let base = BUSY.load(Ordering::Relaxed);
     let most = BUSY_MOST.load(Ordering::Relaxed);
-    let scaled = match attempt {
-        0 => base,
-        1 => base.saturating_mul(3) / 2,
-        _ => base.saturating_mul(5) / 2,
+    let scaled = if host == "musicbrainz.org" && base >= 1000 {
+        match attempt {
+            0 => 2500,
+            1 => 5000,
+            _ => 8000,
+        }
+    } else {
+        match attempt {
+            0 => base,
+            1 => base.saturating_mul(3) / 2,
+            _ => base.saturating_mul(5) / 2,
+        }
     };
     let jitter = if base >= 4 {
         JITTER.fetch_add(1, Ordering::Relaxed).wrapping_mul(2_654_435_761) % (base / 4 + 1)
@@ -491,15 +517,16 @@ fn backoff_wait_ms(attempt: u32) -> u64 {
 }
 
 /// Asks a source, retrying busy (429/503) up to 3 times with backoff/headers and per-host cooldown, and once on
-/// dropped GET / 502 / 504 (R-461, R-570, R-671). A failure says why (see `source`).
+/// dropped GET / 502 / 504 (R-461, R-570, R-671, R-677). A failure says why (see `source`).
 pub fn ask(request: &Request) -> Result<Response, Failure> {
     let key = cooldown_key(&request.url);
+    let host = request.url.host_str().unwrap_or("").to_ascii_lowercase();
     let get = request.body.is_none();
     let mut busy_retries = 0u32;
     let mut dropped_retried = false;
     loop {
-        if in_cooldown(&key) {
-            return Err(source("busy"));
+        if let Some(secs) = cooldown_secs(&key) {
+            return Err(busy_failure(Some(secs)));
         }
         match send_paced(request) {
             Err(Broken::Offline) if !dropped_retried && get && !request.late() => {
@@ -524,27 +551,32 @@ pub fn ask(request: &Request) -> Result<Response, Failure> {
                         let effective = wait_ms.max(1000).min(most);
                         // A wait longer than the remaining budget (or production max wait) fails fast and sets host cooldown.
                         let exceeds_cap = most >= 1000 && wait_ms > most;
-                        if wait_ms >= left_ms || effective >= left_ms || wait_ms > TIME.as_millis() as u64 || exceeds_cap {
-                            set_cooldown(key, wait_ms);
-                            return Err(source("busy"));
+                        let max_budget = if host == "musicbrainz.org" { MB_TIME } else { TIME }.as_millis() as u64;
+                        if wait_ms >= left_ms || effective >= left_ms || wait_ms > max_budget || exceeds_cap {
+                            set_cooldown(key.clone(), wait_ms);
+                            return Err(busy_failure(cooldown_secs(&key)));
                         }
                     }
                     if busy_retries >= MAX_BUSY_RETRIES {
                         if let Some(wait_ms) = explicit {
-                            set_cooldown(key, wait_ms);
+                            set_cooldown(key.clone(), wait_ms);
+                            return Err(busy_failure(cooldown_secs(&key)));
                         }
                         return Err(source("busy"));
                     }
                     let pause = match explicit {
                         Some(wait_ms) => wait_ms.max(1000).min(most),
-                        None => backoff_wait_ms(busy_retries),
+                        None => backoff_wait_ms(busy_retries, &host),
                     };
                     if pause >= left_ms {
                         return Err(source("busy"));
                     }
                     busy_retries += 1;
                     request.wait(pause);
-                    if request.late() || in_cooldown(&key) {
+                    if let Some(secs) = cooldown_secs(&key) {
+                        return Err(busy_failure(Some(secs)));
+                    }
+                    if request.late() {
                         return Err(source("busy"));
                     }
                     continue;
@@ -737,13 +769,14 @@ mod tests {
         assert_eq!(send(&request()).err(), Some(Broken::Offline), "a redirect nobody asked for");
         seen.join().unwrap();
 
-        // A busy site whose wait outlasts the time is still "busy", and not asked again.
+        // A busy site whose wait outlasts the time is still "busy" (with cooldown seconds), and not asked again.
         let (port, seen) = serve(vec![plain(
             "HTTP/1.1 503 Busy\nRetry-After: 5\nContent-Length: 0\nConnection: close\n\n",
         )]);
         let mut request = Request::new(Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap(), vec![]);
         request.until = Instant::now() + Duration::from_millis(700);
-        assert_eq!(ask(&request).err().unwrap().message, "source:busy");
+        let busy_msg = ask(&request).err().unwrap().message;
+        assert!(busy_msg == "source:busy:5" || busy_msg == "source:busy:4", "{busy_msg}");
         assert_eq!(seen.join().unwrap().len(), 1);
 
         let silent = TcpListener::bind("127.0.0.1:0").unwrap();

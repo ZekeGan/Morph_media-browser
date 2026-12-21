@@ -168,3 +168,47 @@ test('R-653: damaged sound files neither stop the program nor hold it up', async
   )
   assert.equal((await facts.read(root)).audio, 7, 'it still answers')
 })
+
+test('R-678: audioTags persists per-track tags & duration in media-facts.sqlite and refreshes on file change', async (t) => {
+  const { openExplorer, openLibrary, testFolder } = await import('./support/workspace')
+  const root = await testFolder(t, 'facts-r678')
+  const album = path.join(root, 'Album')
+  await fs.mkdir(album)
+  const trackPath = path.join(album, '01.wav')
+  await fs.writeFile(trackPath, wav(1, { IPRD: 'Persistent Album', IART: 'Band' }))
+
+  const lib = await openLibrary(root)
+  await lib.create(album, { name: 'Album', depth: { mode: 'through', level: 1 } })
+  const row = lib.snapshot().rows[0]
+
+  const explorer1 = openExplorer(root, lib)
+  const list1 = await explorer1.request({ action: 'content', rowId: row.rowId })
+  const fileId = list1.content!.entries[0].id
+  const first = await explorer1.request({
+    action: 'audioTags',
+    rowId: row.rowId,
+    fileIds: [fileId],
+  })
+  assert.equal(first.audioTags?.[fileId]?.album, 'Persistent Album')
+  assert.equal(first.audioTags?.[fileId]?.duration, 1)
+
+  // Reopen a fresh Explorer instance reading the same SQLite facts DB.
+  const explorer2 = openExplorer(root, lib)
+  const list2 = await explorer2.request({ action: 'content', rowId: row.rowId })
+  const fileId2 = list2.content!.entries[0].id
+  const second = await explorer2.request({
+    action: 'audioTags',
+    rowId: row.rowId,
+    fileIds: [fileId2],
+  })
+  assert.equal(second.audioTags?.[fileId2]?.duration, 1)
+
+  // Modify file size & duration: cache signature invalidates and reports the new 2-second length.
+  await fs.writeFile(trackPath, wav(2, { IPRD: 'Persistent Album', IART: 'Band' }))
+  const third = await explorer2.request({
+    action: 'audioTags',
+    rowId: row.rowId,
+    fileIds: [fileId2],
+  })
+  assert.equal(third.audioTags?.[fileId2]?.duration, 2)
+})

@@ -173,7 +173,8 @@ fn download(rules: &Rules, agent: &str, address: &str, referer: Option<&str>) ->
         }
         let mut request = Request::new(url.clone(), headers.clone());
         request.redirects = rules.covers_from_archive;
-        let response = net::send(&request).ok()?;
+        // R-677: route cover downloads through net::ask so transient 429/503/drops on Cover Art Archive retry cleanly.
+        let response = net::ask(&request).ok()?;
         if !response.redirects() {
             let bytes = body(response, PICTURE_LIMIT).ok()?;
             let mime = crate::picture_type::by_content(&bytes)
@@ -228,7 +229,7 @@ fn words(list: &Value) -> Vec<String> {
 
 const PREVIEW_CACHE_MAX: usize = 32;
 const PREVIEW_CACHE_BYTES: usize = 32 * 1024 * 1024;
-const PREVIEW_CACHE_TTL: Duration = Duration::from_secs(10 * 60);
+const PREVIEW_CACHE_TTL: Duration = Duration::from_secs(30 * 60);
 
 #[derive(PartialEq, Eq)]
 struct PreviewKey {
