@@ -23,11 +23,14 @@
 
 ## 已核定（未做）
 
+- **R-673** MusicBrainz 專輯預覽比對版本封面與專輯代表封面位元組，相同時自動去重只顯示一張 ｜小｜一般｜無｜領域：metadata｜依賴：無
+  採方案 A：在 rust/core/src/sources/mod.rs 抓完 cover 與 albumCover 後比對 bytes，完全相同時省略 albumCover 只顯示「同時保存封面圖片」；僅於兩張圖確實不同（如初回盤 vs 通常盤）時才並列兩張供選擇。
+
 - **R-672** 移除 FANZA（DMM Affiliate API）金鑰來源，保留 FANZA 遊戲網址經 VNDB 查詢 ｜小｜安全邊界｜無｜領域：metadata｜依賴：無
   DMM Web Service 需加入販賣者／聯盟推廣計畫且門檻過高，依 R-321 原則移除 FANZA API 金鑰設定列、搜尋器與轉接器；保留貼上 FANZA／DMM 遊戲網址自動經 VNDB 查詢（R-293），既有資料夾已匯入的 fanza-* 欄位完全保留照常顯示，既有設定檔舊金鑰於下次保存時清掉。
 
 - **R-671** 外部來源按主機節流排程、限流標頭冷卻期與短期記憶體快取（減少 429/503） ｜中｜安全邊界｜無｜領域：metadata｜依賴：無
-  推廣 musicbrainz_turn 為通用 per-host 節流（MusicBrainz 1150ms、iTunes/nhentai/なろう 1000-1500ms、MangaDex/Open Library/Deezer 250-400ms）；TMDB 影集抓各季改限並發（最多同時 4 條）；補讀 X-RateLimit-Retry-After／X-RateLimit-Reset 並記錄主機冷卻期；搜尋與預覽加短期記憶體 LRU/TTL 快取。
+  推廣 musicbrainz_turn 為通用 per-host 節流（MusicBrainz 1150ms、iTunes/nhentai/なろう 1000-1500ms、MangaDex/Open Library/Deezer 250-400ms）；TMDB 影集抓各季改限並發（最多同時 4 條）；遇 429/503（含 MusicBrainz 的 `X-RateLimit-Zone: global`＋`Retry-After: 1` 全域負載保護）由單次重試改為 15 秒期限內最多 3～4 次退避重試（尊循 Retry-After 並加微幅抖動）；補讀 X-RateLimit-Retry-After／X-RateLimit-Reset 並記錄主機冷卻期；搜尋與預覽加短期記憶體 LRU/TTL 快取。
 
 ## 已登記（未核定）
 
