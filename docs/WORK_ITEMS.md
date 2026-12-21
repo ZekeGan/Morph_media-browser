@@ -13,24 +13,6 @@
 
 ## 待查收
 
-- **R-671** 外部來源按主機節流排程、限流標頭冷卻期與短期記憶體快取（減少 429/503） ｜中｜安全邊界｜無｜領域：metadata｜依賴：無
-  驗收：typecheck/lint/format/check:static 4/4；pnpm test:rust 71/71；pnpm test 501/501；pnpm test:ui:changed 20/20（含 audio-playback-ui、media-feedback-ui、keys-ui、fields-and-sources-ui、musicbrainz-version-ui）；獨立安全審查 6 項全修正並重測通過
-
-- **R-672** 移除 FANZA（DMM Affiliate API）金鑰來源，保留 FANZA 遊戲網址經 VNDB 查詢 ｜小｜安全邊界｜無｜領域：metadata｜依賴：無
-  驗收：typecheck/lint/format/check:static 4/4；pnpm test:rust 71/71；pnpm test 501/501；pnpm test:ui:changed 20/20（含 audio-playback-ui、media-feedback-ui、keys-ui、fields-and-sources-ui、musicbrainz-version-ui）；獨立安全審查 6 項全修正並重測通過
-
-- **R-673** MusicBrainz 專輯預覽比對版本封面與專輯代表封面位元組，相同時自動去重只顯示一張 ｜小｜一般｜無｜領域：metadata｜依賴：無
-  驗收：typecheck/lint/format/check:static 4/4；pnpm test:rust 71/71；pnpm test 501/501；pnpm test:ui:changed 20/20（含 audio-playback-ui、media-feedback-ui、keys-ui、fields-and-sources-ui、musicbrainz-version-ui）；獨立安全審查 6 項全修正並重測通過
-
-- **R-674** 音樂播放佇列 UI 改版（柔和卡片、播放遮罩、網格保留曲名、清空佇列）與專輯共用封面三層備援 ｜中｜一般｜無｜領域：media｜依賴：無
-  驗收：typecheck/lint/format/check:static 4/4；pnpm test:rust 71/71；pnpm test 501/501；pnpm test:ui:changed 20/20（含 audio-playback-ui、media-feedback-ui、keys-ui、fields-and-sources-ui、musicbrainz-version-ui）；獨立安全審查 6 項全修正並重測通過
-
-- **R-617** 將具官方公開搜尋 API 的 URL 來源加入名稱搜尋（MangaDex、Kitsu、MangaUpdates、Google Books、Open Library、小説家になろう、Apple Music、Deezer、SteamGridDB、Wikidata、Wikimedia Commons） ｜中｜安全邊界｜無｜領域：metadata｜依賴：無
-  驗收：開啟任一資料夾設定「資料 → 從網站匯入…」，點開來源按鈕確認 20 個搜尋來源依「一般／需要金鑰／成人向」分組且不溢出版面（SteamGridDB 未填金鑰時停用）；依資料夾類型確認精簡預設勾選（一般 4、遊戲 3、書籍 4、音樂 3、影片 2）且勾選新來源（如 MangaDex、Apple Music、Open Library、Wikidata 等）搜尋並點候選可正常進入對應預覽。
-
-- **R-625** 小說閱讀器預讀相鄰章節檔，換檔幾乎不用等 ｜小｜一般｜無｜領域：novel、reader｜依賴：R-634
-  驗收：開啟多檔 Markdown 章節小說或小型 TXT（≤512 KB）書架，停在某章約 0.2 秒後由目錄或下一章切到相鄰前後章節應幾乎瞬間顯示（0 次阻塞 IPC，實測 200 段 Markdown 由 53–58 ms 降至 27–33 ms）；離開閱讀器後預讀快取自動清空不留記憶體，大型 TXT（>512 KB）與 EPUB 不會預讀。
-
 ## 進行中
 
 ## 已核定（未做）

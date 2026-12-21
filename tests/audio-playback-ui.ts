@@ -394,6 +394,21 @@ try {
         true,
         'R-674: image grid view keeps truncated track titles visible'
       )
+      const gridBox = await queueRows.first().evaluate((card) => {
+        const c = card.getBoundingClientRect()
+        const p = card.querySelector('.playback-item-preview')!.getBoundingClientRect()
+        const t = card.querySelector('.playback-item-text')!.getBoundingClientRect()
+        return {
+          cardH: c.height,
+          previewH: p.height,
+          textH: t.height,
+          textInside: t.top >= p.bottom - 1 && t.bottom <= c.bottom + 1,
+        }
+      })
+      assert.ok(gridBox.previewH >= 90, 'grid preview keeps full height: ' + gridBox.previewH)
+      assert.ok(gridBox.textH >= 24, 'grid title row keeps full height: ' + gridBox.textH)
+      assert.ok(gridBox.cardH >= 120, 'grid card is not compressed: ' + gridBox.cardH)
+      assert.equal(gridBox.textInside, true, 'grid title is not clipped outside card')
       await page.screenshot({ path: path.join(root, 'queue-images.png') })
       await page.getByRole('button', { name: '清單模式', exact: true }).click()
       await page.getByRole('button', { name: 'fixture.mp4', exact: true }).click()
