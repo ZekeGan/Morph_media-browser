@@ -1,13 +1,11 @@
-import { Button } from '@mantine/core'
 import { useEffect, useRef, useState } from 'react'
 
 import { trackClock } from '../../shared/album'
 import type { NovelBook } from '../../shared/explorer'
-import type { Cell, FolderRow, Project } from '../../shared/model'
+import type { Cell, FolderRow } from '../../shared/model'
 
 import { t as tr } from '../i18n'
 import { usePodcast } from '../media/AlbumView'
-import { VideoPlayButton } from '../media/VideoHeader'
 import { cachedFolderFacts, useFolderFacts } from './folderFacts'
 import { usePanelContent } from './panelContext'
 
@@ -126,34 +124,4 @@ export function MediaInfo({ cell, row }: { cell: Cell; row?: FolderRow }) {
       break
   }
   return <span ref={ref}>{text ?? dash}</span>
-}
-
-// 播放影片／繼續觀看 and 繼續閱讀 as buttons. They only work where the page has read the folder.
-export function MediaButton({
-  cell,
-  row,
-  project,
-}: {
-  cell: Cell
-  row?: FolderRow
-  project?: Project
-}) {
-  const content = usePanelContent()
-  if (cell.kind === 'video-play') {
-    return content && row && project ? (
-      <VideoPlayButton row={row} project={project} entries={content.entries} />
-    ) : (
-      <span className="muted">{tr('播放影片')}</span>
-    )
-  }
-  const readOn = content?.readOn
-  if (!readOn) return <span className="muted">{tr('繼續閱讀')}</span>
-  return (
-    <span className="book-actions">
-      <Button size="compact-sm" onClick={readOn.open}>
-        {readOn.label}
-      </Button>
-      {readOn.detail && <small>{readOn.detail}</small>}
-    </span>
-  )
 }

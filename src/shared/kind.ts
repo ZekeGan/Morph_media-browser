@@ -12,7 +12,6 @@ export const isFolderKind = (value: unknown): value is FolderKind =>
 // What a project keeps per kind (content templates, kind layouts) is keyed by template kind: music and video share
 // `media`, so the project format did not change when the folder kinds were split (R-387).
 export type TemplateKind = 'game' | 'book' | 'media' | 'general'
-export const templateKinds: TemplateKind[] = ['game', 'book', 'media', 'general']
 
 export const templateKind = (kind: FolderKind): TemplateKind =>
   kind === 'music' || kind === 'video' ? 'media' : kind

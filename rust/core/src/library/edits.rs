@@ -1,6 +1,6 @@
 // Changes of one folder's record that the window asks for (R-646): reading places, the folder's type, the game page's
 // buttons, its pictures and the values of its fields. Each reads the record as it is now, checks the change, writes
-// it and reads the folder again, as src/backend/explorer-dispatch.ts did before. The request comes as the window sent
+// it and reads the folder again. The request comes as the window sent
 // it; what only the backend knows (a file's name) comes beside it.
 use std::sync::Arc;
 
@@ -87,7 +87,7 @@ pub(super) fn templates(project: Option<&Value>) -> Vec<Value> {
     }
 }
 
-/// src/shared/modelValidation.ts localeProfileId
+/// The id of a Locale Emulator profile.
 pub(super) fn locale_profile(value: &Value) -> bool {
     value.as_str().is_some_and(|text| {
         text.split('-').map(str::len).eq([8, 4, 4, 4, 12])

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import ts from 'typescript'
 
 import { cellColors } from '../src/ui/cells/cellStyle'
-import { fieldTypeLabel, setLocale, t as tr } from '../src/ui/i18n'
+import { setLocale, t as tr } from '../src/ui/i18n'
 import { catalog } from '../src/ui/i18n/catalog'
 import { defaultCells } from './support/model-fixtures'
 
@@ -50,10 +50,6 @@ test('every UI message has complete translations and preserves substitution valu
     assert.equal(tr(userName), userName)
   }
   setLocale('zh-TW')
-  assert.equal(fieldTypeLabel('boolean'), '是／否')
-  assert.equal(fieldTypeLabel('enum'), '單選')
-  assert.equal(fieldTypeLabel('custom-format'), 'custom-format')
-  assert.equal(fieldTypeLabel('constructor'), 'constructor')
   assert.equal(tr('應用程式設定'), '應用程式設定')
 })
 test('translations contain no corrupted characters', () => {

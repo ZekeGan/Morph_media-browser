@@ -166,7 +166,7 @@ impl Track {
         !self.graphic || self.frame.is_some()
     }
 
-    /// As src/backend/mkv-subtitles.ts's EmbeddedTrack.
+    /// The track as the window reads it.
     pub fn to_json(&self) -> Value {
         let cues: Vec<Value> =
             self.cues.iter().map(|cue| json!({ "start": cue.start, "end": cue.end, "text": cue.text })).collect();

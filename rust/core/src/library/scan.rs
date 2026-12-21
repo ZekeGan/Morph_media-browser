@@ -302,7 +302,7 @@ impl Job<'_> {
                     rows.push(walked.row);
                     if walked.visited {
                         progress.visited += 1;
-                        if progress.visited % 20 == 0 {
+                        if progress.visited.is_multiple_of(20) {
                             (self.event)(progress.json());
                         }
                     }

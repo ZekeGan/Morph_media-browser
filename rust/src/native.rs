@@ -417,7 +417,7 @@ impl ExplorerHost for TauriExplorerHost {
     }
 }
 
-/// R-662: page-side image decoding fallback (AVIF/BMP/ICO) over Tauri events instead of sidecar SSE.
+/// R-662: page-side image decoding fallback (AVIF/BMP/ICO) over Tauri events.
 const MAX_PAGE_DECODE: usize = 64;
 static PAGE_DECODE: LazyLock<Mutex<HashMap<String, mpsc::Sender<Result<Vec<u8>, Failure>>>>> =
     LazyLock::new(Mutex::default);
@@ -732,7 +732,7 @@ pub fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
         "openUrl" => {
             let url = text(args, "url");
             let scheme = url.split(':').next().unwrap_or("").to_ascii_lowercase();
-            // The sidecar only opens web pages and Steam (R-307); nothing else reaches the shell from here.
+            // The app only opens web pages and Steam (R-307); nothing else reaches the shell from here.
             if !["http", "https", "steam"].contains(&scheme.as_str()) {
                 return Err("網址無法開啟".into());
             }
@@ -837,14 +837,16 @@ pub mod windows_native {
                 .checked_mul(height as usize)
                 .and_then(|n| n.checked_mul(4))
                 .ok_or_else(|| "無影片縮圖".to_string())?;
-            let mut header = BITMAPINFO::default();
-            header.bmiHeader = BITMAPINFOHEADER {
-                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: width,
-                biHeight: -height,
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
+            let mut header = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: width,
+                    biHeight: -height,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
                 ..Default::default()
             };
             let mut pixels = vec![0u8; byte_len];

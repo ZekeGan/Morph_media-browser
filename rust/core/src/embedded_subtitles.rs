@@ -1,4 +1,4 @@
-// R-661: embedded MKV/WebM subtitle manager, mirroring src/backend/embedded-subtitles.ts.
+// R-661: embedded MKV/WebM subtitle manager.
 // Keeps up to 6 parsed track lists in memory, caches finished/failed reads via subtitle_files.rs,
 // runs at most one background mkv::read at a time, and supports early partial cue/picture responses.
 use std::collections::{HashMap, VecDeque};

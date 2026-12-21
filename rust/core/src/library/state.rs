@@ -212,7 +212,8 @@ impl State {
             .structure
             .iter()
             .zip(structure.iter())
-            .filter_map(|(row, value)| row.listed.then(|| value.clone()))
+            .filter(|(row, _)| row.listed)
+            .map(|(_, value)| value.clone())
             .collect();
         json!({
             "projects": projects,

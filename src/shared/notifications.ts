@@ -11,13 +11,6 @@ export interface Notice {
   detail?: string
 }
 
-export function completionNotice(completed: number, issues: number, message: string): Notice {
-  return {
-    level: issues === 0 ? 'success' : completed > 0 ? 'warning' : 'error',
-    message,
-  }
-}
-
 // Errors turned into text start with "Error: "; users should only see the cause.
 export function errorMessage(text: string): string {
   return text.replace(/^(?:Error: )+/, '')

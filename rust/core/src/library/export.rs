@@ -483,7 +483,12 @@ impl Written<'_> {
             }
             Ok(())
         };
-        self.done.iter().rev().fold(true, |whole, item| one(item).is_ok() && whole)
+        // Every step is tried, also after one failed.
+        let mut whole = true;
+        for item in self.done.iter().rev() {
+            whole &= one(item).is_ok();
+        }
+        whole
     }
 }
 

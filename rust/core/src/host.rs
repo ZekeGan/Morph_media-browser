@@ -1,4 +1,4 @@
-// One request of the Node backend: {"id","op","args"}. Its answer is one JSON line, {"id","ok","value"} or
+// One request of a unit test (tests/support/core.ts): {"id","op","args"}. Its answer is one JSON line, {"id","ok","value"} or
 // {"id","ok":false,"error"}; an answer with "bytes" (it may have a value too) is followed by that many raw bytes. Long work may send
 // {"id","event"} lines before its answer.
 use std::panic::{catch_unwind, AssertUnwindSafe};

@@ -1,5 +1,4 @@
-// R-660: dispatches `library:request` directly in Rust (replaces src/backend/library-dispatch.ts and the
-// library:request branch of src/backend/backend.ts).
+// R-660: dispatches `library:request` for the window host and for unit tests.
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};

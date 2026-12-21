@@ -7,6 +7,9 @@ edition = "2021"
 publish = false
 links = "morph_archive"
 
+[lints]
+workspace = true
+
 [dependencies]
 base64 = "0.22"
 bzip2-sys = { version = "0.1", features = ["static"] }

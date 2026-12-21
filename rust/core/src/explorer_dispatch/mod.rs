@@ -181,8 +181,8 @@ impl ExplorerDispatcher {
 
     pub fn close(&self) {
         self.embedded.abort_all();
-        let _ = search::close(&self.search_index);
-        let _ = facts::close(&self.facts_index);
+        search::close(&self.search_index);
+        facts::close(&self.facts_index);
         let mut archives = locked(&self.archives);
         while let Some(item) = archives.pop_front() {
             if let Some(mem) = item.index["memory"].as_str() {

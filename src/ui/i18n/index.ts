@@ -57,18 +57,3 @@ export function t(source: string, ...values: unknown[]): string {
     Number(index) < values.length ? String(values[Number(index)]) : placeholder
   )
 }
-
-export function fieldTypeLabel(type: string): string {
-  const labels = {
-    string: '文字',
-    tags: '標籤',
-    number: '數字',
-    datetime: '日期時間',
-    boolean: '是／否',
-    enum: '單選',
-    url: '網址',
-    date: '日期',
-  } as Record<string, string>
-  const label = Object.hasOwn(labels, type) ? labels[type] : undefined
-  return label ? t(label) : type
-}

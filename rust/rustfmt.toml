@@ -1,0 +1,3 @@
+# Closest to how this code was written (R-684).
+max_width = 120
+use_small_heuristics = "Max"

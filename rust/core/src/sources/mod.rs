@@ -1,7 +1,7 @@
 // Website sources (R-643): a pasted address becomes a preview, a name becomes a list of candidates, and the address
 // of a picture becomes the picture. `net` is the only way out, `site` holds what the code of one website may do, and
 // the websites themselves are in `works`, `vndb`, `musicbrainz`, `ehentai` and `steam`. Nothing here writes a file.
-// A failure is a sentence for the window, or "source:<kind>", which src/backend/sources.ts words.
+// A failure is a sentence for the window, or "source:<kind>", which explorer_dispatch/metadata.rs words.
 pub mod address;
 mod ehentai;
 mod language;

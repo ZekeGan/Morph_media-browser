@@ -1,5 +1,5 @@
-// R-646: the bytes of a file the page plays or shows, by HTTP range. The backend has checked the file
-// (src/backend/explorer-stream.ts) and sends the bytes on a part at a time, as the page reads them.
+// R-646: the bytes of a file the page plays or shows, by HTTP range. The media server has checked the file
+// (media_server/http.rs) and sends the bytes on a part at a time, as the page reads them.
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};

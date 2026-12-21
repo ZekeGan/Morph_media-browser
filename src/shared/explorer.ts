@@ -666,8 +666,6 @@ export interface FolderFacts {
   duration?: number
 }
 
-export const newDetails = (): FolderDetails => ({ schemaVersion: 1 })
-
 export const defaultSubtitle = (): SubtitlePrefs => ({
   offset: 0,
   size: 24,

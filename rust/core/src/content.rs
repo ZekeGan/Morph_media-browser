@@ -1,5 +1,5 @@
 // What a folder holds directly, in batches (R-492), and the files of a folder and the folders below it in one list (the
-// overview). R-646: was src/backend/explorer-content.ts and explorer-overview.ts; the backend gives each file its address.
+// overview); explorer_dispatch gives each file its address.
 // Only reads: nothing is followed through a link, the record's subtitles are only named.
 use std::cmp::Ordering;
 use std::collections::HashSet;
@@ -43,7 +43,7 @@ pub fn by_name(a: &str, b: &str) -> Ordering {
     NAMES.compare(a, b).then_with(|| a.encode_utf16().cmp(b.encode_utf16()))
 }
 
-/// What a file is shown as and served as, from its extension only (src/backend/media-files.ts).
+/// What a file is shown as and served as, from its extension only.
 fn media_type(name: &str) -> (&'static str, &'static str) {
     if let Some(mime) = picture_type::by_name(name) {
         return ("image", mime);

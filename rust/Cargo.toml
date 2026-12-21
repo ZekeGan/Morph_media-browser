@@ -1,6 +1,12 @@
 [workspace]
 members = ["core"]
 
+# Shape of a signature is left to the reader; everything else clippy says is an error in CI.
+[workspace.lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"
+wrong_self_convention = "allow"
+
 [package]
 name = "morph"
 # The app's version is in package.json (tauri.conf.json points there).
@@ -8,6 +14,9 @@ version = "0.0.0"
 description = "M:orph"
 license = "GPL-3.0-or-later"
 edition = "2021"
+
+[lints]
+workspace = true
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

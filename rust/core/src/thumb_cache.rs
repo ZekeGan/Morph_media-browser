@@ -1,7 +1,7 @@
 // R-646: the thumbnails kept in the app's folder (<root>/thumbnails), read, written and trimmed here; which thumbnail is
-// made next, and by whom, is still decided by the backend (src/backend/explorer-stream.ts).
+// made next, and by whom, is decided by media_server/thumb_queue.rs.
 // A thumbnail is named by its file, the file's size and time, and what it was made at, so a changed file or a new size
-// makes a new one; the names are the same as the backend made before, so thumbnails already kept stay in use.
+// makes a new one; the names are the same as older versions made, so thumbnails already kept stay in use.
 use std::fs::{self, FileTimes, OpenOptions};
 use std::io::Write;
 use std::os::windows::fs::OpenOptionsExt;

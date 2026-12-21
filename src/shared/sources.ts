@@ -241,9 +241,6 @@ export const defaultSearchSources = (
           ? ['tmdb', 'anilist']
           : ['vndb', 'musicbrainz', 'anilist', 'bangumi']
 
-// E-Hentai and ExHentai are one site with the same galleries: they share stored field ids (eh-…).
-export const sourceFamily = (id?: string) => (id === 'exh' ? 'eh' : id)
-
 export function sourceForUrl(source: string): MetadataSourceId | undefined {
   if (/^\d+$/.test(source.trim())) return 'steam'
   let url: URL

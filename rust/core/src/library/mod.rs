@@ -1,5 +1,5 @@
 // The collection (R-645): which projects are linked, what their folders' records say, and every change of those records.
-// The backend keeps a copy of the state for the window (src/backend/library.ts) and asks one change after the other; what
+// library_dispatch.rs gives the window its copy of the state and asks one change after the other; what
 // only reads a record may be asked at any time, also while a scan runs.
 //
 // The records are the data; nothing here is kept anywhere else. A record is never made by looking at a folder, only by a
@@ -90,9 +90,9 @@ pub struct Library {
     cancelled: AtomicU64,
     /// How often it was asked to stop: the scan at the end of another change only minds what comes while it runs.
     cancels: AtomicU64,
-    /// Monotonic turn counter for requests issued directly from Rust (kept ahead of any turn sent by the sidecar).
+    /// Monotonic turn counter for the requests of the window.
     turn: AtomicU64,
-    /// Monotonic snapshot generation shared across Rust dispatch and sidecar mirror (R-448).
+    /// Monotonic snapshot generation (R-448).
     generation: AtomicU64,
     state: Mutex<Arc<State>>,
     /// The state the backend was last told, to tell it only what is new after that.

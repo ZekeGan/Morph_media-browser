@@ -64,7 +64,7 @@ fn script_setting(bytes: &[u8]) -> Option<String> {
     let mut data = bytes;
     if bytes.starts_with(b"RENPY RPC2") {
         let mut script = None;
-        for slot in bytes[10..].chunks_exact(12).take(16) {
+        for slot in bytes[10..].as_chunks::<12>().0.iter().take(16) {
             match u32_at(slot, 0) {
                 0 => break,
                 1 => {
@@ -340,7 +340,7 @@ fn index_entry(bytes: &[u8], wanted: impl Fn(&str) -> bool) -> Option<(i64, i64)
 // not read and nothing is kept for each.
 fn entry_of(pickle: &Pickle, dictionary: usize, wanted: impl Fn(&str) -> bool) -> Option<(i64, i64)> {
     let mut found: Option<(&[u8], usize)> = None;
-    for pair in pickle.made[dictionary].chunks_exact(2) {
+    for pair in pickle.made[dictionary].as_chunks::<2>().0 {
         let (Item::Text { start, end }, Item::List(list)) = (pair[0], pair[1]) else { continue };
         if end - start > LONGEST_NAME {
             continue;

@@ -20,8 +20,10 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests scripts",
     "lint:fix": "eslint --fix src tests scripts",
+    "lint:rust": "node scripts/prepare-tauri.mjs && cargo clippy --locked --workspace --all-targets --manifest-path rust/Cargo.toml -- -D warnings",
     "format": "prettier --write \"{src,tests,scripts}/**/*.{ts,tsx,mjs}\"",
     "format:check": "prettier --check \"{src,tests,scripts}/**/*.{ts,tsx,mjs}\"",
+    "format:rust": "cargo fmt --all --manifest-path rust/Cargo.toml",
     "check:static": "node scripts/check-static.mjs",
     "test": "node scripts/run-unit-tests.mjs",
     "test:rust": "cargo test --locked --manifest-path rust/Cargo.toml -p morph-core",
@@ -49,7 +51,6 @@
     "prepare": "node scripts/setup-hooks.mjs"
   },
   "devDependencies": {
-    "@dagrejs/dagre": "^3.1.4",
     "@mantine/core": "8.3.18",
     "@mantine/hooks": "8.3.18",
     "@stylistic/eslint-plugin": "^6.1.0",

@@ -1,11 +1,11 @@
 // R-628 / R-660..R-663: runs in the page before the app (Tauri initialization script) and provides
 // window.media, window.desktop, window.explorer directly over Tauri commands and the Rust HTTP media server.
-// The host sets window.__MORPH_SIDECAR__ = { mediaToken, mediaPort, decodePort, test } just above this script;
+// The host sets window.__MORPH_HOST__ = { mediaToken, mediaPort, decodePort, viewPort, test } just above this script;
 // the window opens while startup scans run (R-633), so backend_ready resolves once the stores are open.
 ;(() => {
   if (window.top !== window) return
-  const { mediaToken, mediaPort, decodePort, viewPort, test } = window.__MORPH_SIDECAR__
-  delete window.__MORPH_SIDECAR__
+  const { mediaToken, mediaPort, decodePort, viewPort, test } = window.__MORPH_HOST__
+  delete window.__MORPH_HOST__
   const media = `http://127.0.0.1:${mediaPort}`
   const decodeOrigin = `http://127.0.0.1:${decodePort}`
   const mediaBase = `${media}/m/${mediaToken}/`
@@ -160,8 +160,8 @@
     }
   }
 
-  // A dropped file carries no path, and the page does not get one: WebView2 hands the file to the host, which tells
-  // the sidecar the path under this id.
+  // A dropped file carries no path, and the page does not get one: WebView2 hands the file to the host, which keeps
+  // the path under this id.
   function handOver(file) {
     const id = crypto.randomUUID()
     try {

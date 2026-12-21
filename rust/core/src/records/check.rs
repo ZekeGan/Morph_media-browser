@@ -1,4 +1,4 @@
-// What a folder's and a project's record may hold (src/shared/modelValidation.ts). A record that does not pass is never
+// What a folder's and a project's record may hold (tests/support/modelValidation.ts has the same rules, compared by tests/record-rules.test.ts). A record that does not pass is never
 // used and never written over. What is not known here stays as it is.
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;

@@ -1,4 +1,4 @@
-// The host's file work without a window, for unit tests (src/backend/core.ts): the same lines on stdin and stdout.
+// The host's file work without a window, for unit tests (tests/support/core.ts): the same lines on stdin and stdout.
 use std::io::{BufRead, Write};
 
 use morph_core::host::{Answer, Reply};

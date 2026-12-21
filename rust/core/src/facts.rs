@@ -394,7 +394,7 @@ struct Media {
     size: u64,
 }
 
-// By extension only: the audio and video types of src/backend/media-files.ts.
+// By extension only: the audio and video types.
 fn media(entries: impl Iterator<Item = std::io::Result<Entry>>) -> std::io::Result<Media> {
     let mut media = Media::default();
     for entry in entries {

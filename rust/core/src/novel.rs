@@ -1,6 +1,6 @@
 // R-282, R-646: text books for the novel reader, read only. A TXT or Markdown file is decoded and cut into chapters; an
 // EPUB gives its chapters as text for the window to rebuild from a short list of allowed elements, and nothing in it
-// is ever run. The rules are those of the TypeScript this replaced (src/backend/novel.ts until R-646), so lengths,
+// is ever run. The rules are those of the TypeScript this replaced (R-646), so lengths,
 // cuts and white space are taken as JavaScript takes them: in UTF-16 units.
 use std::collections::HashMap;
 use std::path::Path;
@@ -539,7 +539,7 @@ fn read_epub(path: &Path) -> Result<Value, Failure> {
     if chapters.is_empty() {
         return Err("EPUB 沒有可讀的章節".into());
     }
-    // Pictures are served through the read-only archive stream; the sidecar numbers them in page order.
+    // Pictures are served through the read-only archive stream, numbered in page order.
     let images: Vec<&Value> =
         book.index["images"].as_array().into_iter().flatten().map(|image| &image["name"]).collect();
     let mut found =

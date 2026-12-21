@@ -7,7 +7,6 @@ import {
   type AlbumTrack,
   type AudioTags,
   discNumber,
-  sameQueue,
   shuffled,
   trackClock,
   trackKey,
@@ -105,7 +104,4 @@ test('clock, shuffle and queue comparison', () => {
   const mixed = shuffled(list, () => 0)
   assert.deepEqual([...mixed].sort(), list, 'every item stays')
   assert.deepEqual(list, [1, 2, 3, 4], 'the original is not changed')
-  assert.equal(sameQueue(['a', 'b'], ['a', 'b']), true)
-  assert.equal(sameQueue(['a', 'b'], ['b', 'a']), false)
-  assert.equal(sameQueue(['a'], ['a', 'b']), false)
 })

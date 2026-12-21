@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Clean-up: code nothing used, the unused `@dagrejs/dagre` package and comments naming removed files are gone; Rust code is formatted by rustfmt and checked by clippy on commit and in CI (R-684).
 - Docs: one spec per area (frame and projects, browsing, files, detail panel, media playback) replaces WORKSPACE_REVISION and MEDIA_WORKSPACE, and UX_PRINCIPLES keeps principles only; the manga spec now matches how immersive reading works (R-682). Commits are stopped when a living document uses a retired name (R-683).
 - Docs: removed or corrected spec text that no longer matches the app (retired project categories, page size, Dagre, the Node backend, old settings pages, Mac launch design, solved investigations), trimmed the open-decisions page to what is still open, and marked superseded decisions in the index.
 - Unified loading feedback: the top bar now covers only library-wide work (scans, creating or linking a project, backups and restores, clearing info, batch type changes) and its button no longer spins as well; smaller actions spin only the button that was pressed instead of every button in the panel; spinners, the bar and skeletons appear after 250 ms and stay at least 300 ms (R-680).

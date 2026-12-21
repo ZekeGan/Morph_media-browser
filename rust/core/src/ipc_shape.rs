@@ -1,4 +1,4 @@
-// Runtime shape checks for IPC requests from the window (mirrors src/backend/ipc-requests.ts).
+// Runtime shape checks for IPC requests from the window.
 // Every channel checks that the action is known and each field has the expected primitive type before work starts.
 use serde_json::{Map, Value};
 

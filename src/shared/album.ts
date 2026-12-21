@@ -142,7 +142,3 @@ export function trackClock(seconds: number | undefined): string {
   const rest = String(total % 60).padStart(2, '0')
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`
 }
-
-// Whether the queue is exactly this list of tracks, in this order (so a click only moves within it).
-export const sameQueue = (queue: string[], wanted: string[]) =>
-  queue.length === wanted.length && queue.every((key, index) => key === wanted[index])

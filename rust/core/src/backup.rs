@@ -283,7 +283,7 @@ pub fn export(root: &Path, args: &Value) -> Result<PathBuf, Failure> {
     Ok(target)
 }
 
-// --- Full backup orchestration (R-660, mirrors src/backend/backup.ts) ---
+// --- Full backup orchestration (R-660) ---
 
 struct BackupPlan {
     dir: PathBuf,

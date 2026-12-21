@@ -12,6 +12,9 @@ else
     pnpm exec eslint $lint_files
   fi
 fi
+if git diff --cached --name-only --diff-filter=ACM | grep -q '\.rs$'; then
+  pnpm format:rust --check
+fi
 # Shared static checks (UI names, i18n, layers, areas, doc file refs, unused i18n keys).
 node scripts/check-static.mjs
 docs=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.md$' || true)
