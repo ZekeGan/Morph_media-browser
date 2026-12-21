@@ -52,6 +52,7 @@ import { metadataSources } from '../../shared/sources'
 import { useIsWork, useParentKind } from '../browse/folderKind'
 import { HelpLabel } from '../common/HelpTip'
 import { Icon } from '../common/icons'
+import { usePendingAction } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
 import { commonFieldNames } from '../editor/commonFields'
 import { fieldSource, fieldSourceGroups, rowFieldAttributes } from '../editor/fieldSources'
@@ -99,6 +100,7 @@ export function FolderPanel({
   useLocale()
 
   const [error, setError] = useState('')
+  const { pending, spinning, runPending } = usePendingAction()
   const [privateValues, setPrivate] = useState(false)
   const [values, setValues] = useState<Record<string, unknown>>({})
   const [newOptions, setNewOptions] = useState<Record<string, string>>({})
@@ -963,14 +965,17 @@ export function FolderPanel({
                   <Button
                     size="compact-sm"
                     variant="filled"
-                    disabled={busy || fieldDirty}
+                    loading={spinning === 'commonFields'}
+                    disabled={(busy && pending !== 'commonFields') || fieldDirty}
                     onClick={() =>
-                      void act({
-                        action: 'saveProject',
-                        project: syncPresetDraft(
-                          addCommonFields(presetDraft(project), commonFieldNames())
-                        ),
-                      })
+                      void runPending('commonFields', () =>
+                        act({
+                          action: 'saveProject',
+                          project: syncPresetDraft(
+                            addCommonFields(presetDraft(project), commonFieldNames())
+                          ),
+                        })
+                      )
                     }
                   >
                     {tr('加入常用欄位')}
@@ -990,7 +995,11 @@ export function FolderPanel({
                   <Button variant="default" disabled={busy} onClick={() => setValues({})}>
                     {tr('放棄')}
                   </Button>
-                  <Button disabled={disabled} loading={busy} onClick={() => void save()}>
+                  <Button
+                    disabled={disabled && pending !== 'save'}
+                    loading={spinning === 'save'}
+                    onClick={() => void runPending('save', save)}
+                  >
                     {tr('保存')}
                     {privateValues ? tr('此專案資料') : tr('欄位資料')}
                   </Button>

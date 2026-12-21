@@ -27,6 +27,7 @@ import type { Notice } from '../shared/notifications'
 
 import type { CardLayoutTarget } from './browse/BrowseToolbar'
 import { RefreshContext } from './browse/refresh'
+import { isGlobalTask, useSteadyLoading } from './common/loadingFeedback'
 import { usePlayback } from './media/Playback'
 import { describeError } from './notices/errors'
 import { Toasts } from './notices/Toasts'
@@ -85,7 +86,6 @@ export function App() {
   const [selectedRowId, setSelectedRowId] = useState<string>()
   const [isBusy, setIsBusy] = useState(false)
   const [busyAction, setBusyAction] = useState<string | null>(null)
-  const [showSlowBusy, setShowSlowBusy] = useState(false)
   const busyRef = useRef(false)
   const scanActiveRef = useRef(false)
   scanActiveRef.current = snapshot.progress.active
@@ -187,37 +187,21 @@ export function App() {
     if (!isBusy) closeIfIdle()
   }, [isBusy, closeIfIdle])
 
-  // R-606: show a subtle top bar and progress toast when a non-scan busy request takes longer than 400ms.
-  useEffect(() => {
-    if (!isBusy || snapshot.progress.active) {
-      setShowSlowBusy(false)
-      return
-    }
-    const timer = window.setTimeout(() => setShowSlowBusy(true), 400)
-    return () => window.clearTimeout(timer)
-  }, [isBusy, snapshot.progress.active])
+  // R-680: the top bar is only for work on the whole library or many folders, scans included; anything smaller is
+  // shown by the button or panel that started it.
+  const showGlobalTask = useSteadyLoading(snapshot.progress.active || isGlobalTask(busyAction))
 
-  const busyMessage = (() => {
+  const globalTaskMessage = (() => {
+    if (snapshot.progress.active) return tr('正在掃描資料夾…')
     switch (busyAction) {
       case 'createBackup':
         return tr('正在建立備份…')
       case 'restoreBackup':
         return tr('正在還原備份…')
-      case 'exportBackup':
-        return tr('正在匯出備份…')
-      case 'previewBackup':
-      case 'locateBackup':
-        return tr('正在讀取備份…')
-      case 'deleteBackup':
-        return tr('正在刪除備份…')
-      case 'cleanupPreview':
       case 'cleanup':
         return tr('正在清理資料夾…')
-      case 'removeProjectPreview':
-      case 'fullRemovalPreview':
       case 'removeProject':
       case 'fullRemoval':
-      case 'unlink':
         return tr('正在移除專案資訊…')
       case 'folderKinds':
         return tr('正在變更類型…')
@@ -562,15 +546,15 @@ export function App() {
 
   return (
     <>
-      {showSlowBusy && !snapshot.progress.active && (
-        <div className="app-busy-bar" role="progressbar" aria-label={busyMessage} />
+      {showGlobalTask && (
+        <div className="app-busy-bar" role="progressbar" aria-label={globalTaskMessage} />
       )}
       <Toasts
         notice={notice}
         version={noticeVersion}
         close={dismissNotice}
         progress={
-          snapshot.progress.active ? (
+          showGlobalTask && snapshot.progress.active ? (
             <>
               {tr('掃描 ') +
                 snapshot.progress.visited +
@@ -630,8 +614,8 @@ export function App() {
                   snapshot.progress.errors
                 )
               : isBusy
-                ? showSlowBusy
-                  ? busyMessage
+                ? showGlobalTask && isGlobalTask(busyAction)
+                  ? globalTaskMessage
                   : tr('處理中…')
                 : unsaved
                   ? tr('尚未保存')
@@ -939,7 +923,7 @@ export function App() {
             )}
             <Button
               color="red"
-              loading={isBusy}
+              disabled={isBusy}
               onClick={async () => {
                 if (
                   await requestLibrary({

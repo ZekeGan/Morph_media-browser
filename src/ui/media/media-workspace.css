@@ -1848,7 +1848,9 @@ html.has-bg-playback .desktop-shell {
 .statusbar .status-problems { color: var(--muted); }
 .statusbar .status-problems.has-problems { color: var(--mantine-color-orange-5, #f08c00); font-weight: 600; }
 
-.panel-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 14px 4px; }
+/* R-680: appears only when the wait lasts, like every other loading sign (loadingFeedback.ts). */
+.panel-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 14px 4px; animation: skeleton-appear .15s .25s both; }
+@keyframes skeleton-appear { from { opacity: 0; } }
 .panel-skeleton i { display: block; height: 14px; border-radius: 6px; background: var(--soft); animation: skeleton-pulse 1.1s ease-in-out infinite; }
 .panel-skeleton > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
 .panel-skeleton > div i { height: 96px; }

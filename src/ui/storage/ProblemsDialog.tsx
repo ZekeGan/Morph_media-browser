@@ -5,6 +5,7 @@ import type { ExplorerRequest, ExplorerResponse } from '../../shared/explorer'
 import type { FolderRow, LinkedProject, Request, Response, Snapshot } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { usePendingAction } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { pendingCount, problemCount, problemItems, splitMessages } from './problemCounts'
@@ -74,15 +75,7 @@ export function ProblemsDialog({
   const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({})
   const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({})
   const [confirmKey, setConfirmKey] = useState<string | null>(null)
-  const [pending, setPending] = useState<string | null>(null)
-  const runPending = async <T,>(key: string, fn: () => Promise<T>): Promise<T> => {
-    setPending(key)
-    try {
-      return await fn()
-    } finally {
-      setPending((current) => (current === key ? null : current))
-    }
-  }
+  const { pending, spinning, runPending } = usePendingAction()
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
   useEffect(() => {
@@ -258,8 +251,7 @@ export function ProblemsDialog({
               <Button
                 size="compact-xs"
                 color={confirm.color}
-                loading={pending === 'confirm:' + key}
-                disabled={busy && pending !== 'confirm:' + key}
+                disabled={busy}
                 onClick={() => {
                   setConfirmKey(null)
                   confirm.onConfirm()
@@ -493,7 +485,7 @@ export function ProblemsDialog({
                         size="compact-sm"
                         color="orange"
                         variant="light"
-                        loading={pending === 'confirm:' + row.rowId}
+                        loading={spinning === 'confirm:' + row.rowId}
                         disabled={busy && pending !== 'confirm:' + row.rowId}
                         onClick={() =>
                           setConfirmKey((current) => (current === row.rowId ? null : row.rowId))
@@ -524,7 +516,7 @@ export function ProblemsDialog({
                       <Button
                         size="compact-sm"
                         variant="default"
-                        loading={pending === 'confirm:' + row.rowId}
+                        loading={spinning === 'confirm:' + row.rowId}
                         disabled={busy && pending !== 'confirm:' + row.rowId}
                         onClick={() =>
                           setConfirmKey((current) => (current === row.rowId ? null : row.rowId))
@@ -555,7 +547,7 @@ export function ProblemsDialog({
                       <Button
                         size="compact-sm"
                         variant="default"
-                        loading={pending === 'resume:' + row.rowId}
+                        loading={spinning === 'resume:' + row.rowId}
                         disabled={busy && pending !== 'resume:' + row.rowId}
                         onClick={() =>
                           void runPending('resume:' + row.rowId, () =>
@@ -589,7 +581,7 @@ export function ProblemsDialog({
                       <>
                         <Button
                           size="compact-sm"
-                          loading={pending === 'root:' + row.rowId}
+                          loading={spinning === 'root:' + row.rowId}
                           disabled={busy && pending !== 'root:' + row.rowId}
                           onClick={() =>
                             void runPending('root:' + row.rowId, () =>
@@ -607,7 +599,7 @@ export function ProblemsDialog({
                         <Button
                           size="compact-sm"
                           variant="default"
-                          loading={pending === 'not-game:' + row.rowId}
+                          loading={spinning === 'not-game:' + row.rowId}
                           disabled={busy && pending !== 'not-game:' + row.rowId}
                           onClick={() =>
                             void runPending('not-game:' + row.rowId, () =>
@@ -689,9 +681,8 @@ export function ProblemsDialog({
             size="xs"
             variant="default"
             leftSection={<Icon name="refresh" size={14} />}
-            loading={pending === 'scan'}
-            disabled={busy && pending !== 'scan'}
-            onClick={() => void runPending('scan', () => act({ action: 'scan' }))}
+            disabled={busy}
+            onClick={() => void act({ action: 'scan' })}
           >
             {tr('重新掃描')}
           </Button>

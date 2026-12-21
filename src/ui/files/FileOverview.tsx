@@ -19,6 +19,7 @@ import type { FolderRow, Project } from '../../shared/model'
 import { useRefreshNonce } from '../browse/refresh'
 import { iconLabel } from '../common/IconLabel'
 import { Icon } from '../common/icons'
+import { useSteadyLoading } from '../common/loadingFeedback'
 import { t as tr, useLocale } from '../i18n'
 import { FileMenu } from '../media/FileMenu'
 import { usePlayback } from '../media/Playback'
@@ -61,6 +62,7 @@ export function FileOverview({
   const [entries, setEntries] = useState<OverviewEntry[]>([])
   const [notices, setNotices] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
+  const listSpinning = useSteadyLoading(loading)
   const reload = useRefreshNonce()
   const [filter, setFilter] = useState('all')
   const [view, setView] = useState({ top: 0, height: 500, width: 600 })
@@ -285,7 +287,7 @@ export function FileOverview({
         <Text size="xs" c="dimmed">
           {tr('已找到 {0} 個檔案', entries.length)} · {tr('目前已納入且允許瀏覽的範圍')}
         </Text>
-        {loading && <Loader size="xs" />}
+        {listSpinning && <Loader size="xs" />}
       </Group>
       {!!notices.length && (
         <Alert color="orange" className="file-overview-notices">

@@ -20,6 +20,7 @@ import type { LinkedProject, Snapshot } from '../../shared/model'
 import { stabilizeQuery, type StableQuery } from '../../shared/query'
 
 import { Icon } from '../common/icons'
+import { useSteadyLoading } from '../common/loadingFeedback'
 import { t as tr, useLocale } from '../i18n'
 
 import './search-dialog.css'
@@ -55,6 +56,8 @@ export function SearchDialog({
   const [savedOpen, setSavedOpen] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const searchSpinning = useSteadyLoading(opened && busy)
+  const saveSpinning = useSteadyLoading(saving)
   const [saveError, setSaveError] = useState('')
   const queryInput = useRef<HTMLInputElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
@@ -359,7 +362,7 @@ export function SearchDialog({
                 <Button size="sm" variant="default" disabled={saving} onClick={cancelSave}>
                   {tr('取消保存')}
                 </Button>
-                <Button size="sm" type="submit" disabled={!canSave} loading={saving}>
+                <Button size="sm" type="submit" disabled={!canSave} loading={saveSpinning}>
                   {tr('保存到目前專案')}
                 </Button>
               </Group>
@@ -464,7 +467,7 @@ export function SearchDialog({
             {query.trim() ? tr('搜尋結果') : tr('可搜尋的資料夾')}
           </Text>
           <Group gap="xs">
-            {busy && <Loader size="xs" />}
+            {searchSpinning && <Loader size="xs" />}
             <Badge color="gray" variant="light">
               {busy ? tr('搜尋中…') : tr('{0} 個資料夾', result?.total ?? 0)}
             </Badge>

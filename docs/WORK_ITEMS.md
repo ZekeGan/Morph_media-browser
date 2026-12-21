@@ -13,20 +13,8 @@
 
 ## 待查收
 
-- **R-679** 全來源通用極端情境／混沌契約測試套件（19 搜尋＋27 預覽來源）與一鍵實站抽測矩陣 ｜中｜安全邊界｜無｜領域：metadata｜依賴：無
-  驗收：typecheck/lint/format/check:static 4/4；pnpm test:rust 71/71；pnpm test 507/507（含 source-chaos.test.ts 全來源混沌與 media-facts.test.ts SQLite 快取）；pnpm test:ui:changed 22/22；獨立安全審查 4 項全修正並重測通過
-
-- **R-678** 專輯曲目標籤與總長度持久化 SQLite 快取（facts.db track_tags 表，檔案無變動時免掃描秒出） ｜中｜一般｜無｜領域：media｜依賴：無
-  驗收：typecheck/lint/format/check:static 4/4；pnpm test:rust 71/71；pnpm test 507/507（含 source-chaos.test.ts 全來源混沌與 media-facts.test.ts SQLite 快取）；pnpm test:ui:changed 22/22；獨立安全審查 4 項全修正並重測通過
-
-- **R-677** MusicBrainz 多版本專輯降為 2 請求、1500ms 節流與 25s 退避、封面下載重試與限流冷卻倒數提示 ｜中｜安全邊界｜無｜領域：metadata｜依賴：無
-  驗收：typecheck/lint/format/check:static 4/4；pnpm test:rust 71/71；pnpm test 507/507（含 source-chaos.test.ts 全來源混沌與 media-facts.test.ts SQLite 快取）；pnpm test:ui:changed 22/22；獨立安全審查 4 項全修正並重測通過
-
-- **R-676** 來源搜尋輸入列與候選清單窄寬版面修正（獨立滿寬輸入框、不截斷來源徽章、兩行候選卡） ｜小｜一般｜無｜領域：metadata｜依賴：無
-  驗收：typecheck/lint/format/check:static 4/4；pnpm test:rust 71/71；pnpm test 507/507（含 source-chaos.test.ts 全來源混沌與 media-facts.test.ts SQLite 快取）；pnpm test:ui:changed 22/22；獨立安全審查 4 項全修正並重測通過
-
-- **R-675** 三態背景播放列（44px 底部零遮擋控制列，音樂與影片共用）與獨立浮動「已取代佇列」復原膠囊 ｜中｜一般｜無｜領域：media｜依賴：無
-  驗收：typecheck/lint/format/check:static 4/4；pnpm test:rust 71/71；pnpm test 507/507（含 source-chaos.test.ts 全來源混沌與 media-facts.test.ts SQLite 快取）；pnpm test:ui:changed 22/22；獨立安全審查 4 項全修正並重測通過
+- **R-680** 統一載入回饋分層（L0-L3）：頂部進度條專責全域長任務（含掃描）、消除雙重與連坐轉圈、按鈕與局部載入防閃爍延遲並寫入 UI_RULES ｜中｜一般｜無｜領域：shell、notices、panel、editor、backup、project｜依賴：無
+  驗收：①按右上角重新整理：掃描較久時頂部有進度條，通知只有筆數與取消、不轉圈 ②應用程式設定→建立備份：頂部進度條，按鈕只停用不轉圈 ③新增專案→選擇資料夾：「完成建立」不跟著轉圈 ④改資料夾欄位後保存：只有保存鈕轉圈，很快完成時完全不閃
 
 ## 進行中
 

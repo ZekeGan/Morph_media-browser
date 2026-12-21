@@ -33,6 +33,7 @@ import {
 import { matchCenterGap } from '../browse/useWidthDrag'
 import { BrandMark } from '../common/BrandMark'
 import { Icon } from '../common/icons'
+import { useSteadyLoading } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { usePlayback } from '../media/Playback'
@@ -77,6 +78,7 @@ export function DesktopShell(props: Props) {
   const [workspace, setWorkspace] = useState<WorkspaceState>({ prefs: defaultWorkspace() })
   const [ready, setReady] = useState(false)
   const [saving, setSaving] = useState(false)
+  const saveSpinning = useSteadyLoading(saving)
   const [error, setError] = useState('')
   const [liveWidth, setLiveWidth] = useState<number>()
   // R-500: the width being dragged to and the frame waiting to write it.
@@ -961,6 +963,7 @@ export function DesktopShell(props: Props) {
         <form
           onSubmit={async (e) => {
             e.preventDefault()
+            if (saving) return
             if (
               await mutate(
                 form?.id
@@ -987,7 +990,7 @@ export function DesktopShell(props: Props) {
               <Button variant="default" onClick={closeForm}>
                 {tr('取消')}
               </Button>
-              <Button type="submit" loading={saving} disabled={!name.trim()}>
+              <Button type="submit" loading={saveSpinning} disabled={!name.trim()}>
                 {tr('保存群組')}
               </Button>
             </Group>

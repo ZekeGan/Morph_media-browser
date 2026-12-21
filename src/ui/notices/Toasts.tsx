@@ -27,7 +27,7 @@ export function Toasts({
     <Portal>
       <div className="app-toasts" aria-live="polite">
         {progress && (
-          <Notification withCloseButton={false} loading title={tr('處理進度')}>
+          <Notification withCloseButton={false} title={tr('處理進度')}>
             {progress}
           </Notification>
         )}

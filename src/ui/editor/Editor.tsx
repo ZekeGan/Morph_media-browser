@@ -37,6 +37,7 @@ import { CellContent } from '../cells/Card'
 import { cellHasContent, cellHints, cellLabels } from '../cells/cellRegistry'
 import { cellColors } from '../cells/cellStyle'
 import { Icon } from '../common/icons'
+import { usePendingAction } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { commonFieldNames } from './commonFields'
@@ -123,6 +124,7 @@ export function Editor({
       rows[0]?.rowId
   )
   const [error, setError] = useState('')
+  const { pending, spinning, runPending } = usePendingAction()
   const [tab, setTab] = useState<InspectorTab>(() => {
     try {
       const saved = localStorage.getItem(TAB_KEY)
@@ -812,10 +814,13 @@ export function Editor({
           </TipIconButton>
           <Button
             size="xs"
-            loading={busy}
-            onClick={async () => {
-              if (await save(presetUi ? syncPresetDraft(draft) : draft)) close()
-            }}
+            loading={spinning === 'save'}
+            disabled={busy && pending !== 'save'}
+            onClick={() =>
+              void runPending('save', async () => {
+                if (await save(presetUi ? syncPresetDraft(draft) : draft)) close()
+              })
+            }
           >
             {tr('儲存')}
           </Button>
@@ -882,30 +887,36 @@ export function Editor({
                 </Button>
                 <Button
                   color="red"
-                  loading={busy}
-                  onClick={async () => {
-                    const result = await act({ action: 'deleteField', token: fieldDeletion.token })
-                    if (result?.recoveryPath) {
-                      const saved = result.snapshot.projects.find(
-                        (ref) => ref.projectId === project.projectId
-                      )?.project
-                      if (saved) {
-                        const base = fromSaved ? fromSaved(saved) : saved
-                        const next = presetUi
-                          ? presetDraft(base)
-                          : {
-                              ...base,
-                              cells: base.cells,
-                            }
-                        setDraft(next)
-                        setInitial(structuredClone(next))
-                        setPast([])
-                        setFuture([])
-                        setSelected('')
+                  loading={spinning === 'deleteField'}
+                  disabled={busy && pending !== 'deleteField'}
+                  onClick={() =>
+                    void runPending('deleteField', async () => {
+                      const result = await act({
+                        action: 'deleteField',
+                        token: fieldDeletion.token,
+                      })
+                      if (result?.recoveryPath) {
+                        const saved = result.snapshot.projects.find(
+                          (ref) => ref.projectId === project.projectId
+                        )?.project
+                        if (saved) {
+                          const base = fromSaved ? fromSaved(saved) : saved
+                          const next = presetUi
+                            ? presetDraft(base)
+                            : {
+                                ...base,
+                                cells: base.cells,
+                              }
+                          setDraft(next)
+                          setInitial(structuredClone(next))
+                          setPast([])
+                          setFuture([])
+                          setSelected('')
+                        }
                       }
-                    }
-                    setFieldDeletion(undefined)
-                  }}
+                      setFieldDeletion(undefined)
+                    })
+                  }
                 >
                   {tr('確認刪除欄位及資料')}
                 </Button>
@@ -949,19 +960,22 @@ export function Editor({
       >
         <Stack>
           <Button
-            disabled={busy}
-            onClick={async () => {
-              const synced = syncPresetDraft(draft)
-              const saved = await save(synced)
-              if (saved) {
-                const updated: Project = { ...synced, revision: saved.revision }
-                setInitial(updated)
-                setDraft(selectPreset(updated, pendingPreset!))
-                setPast([])
-                setFuture([])
-                setPendingPreset(undefined)
-              }
-            }}
+            loading={spinning === 'saveAndSwitch'}
+            disabled={busy && pending !== 'saveAndSwitch'}
+            onClick={() =>
+              void runPending('saveAndSwitch', async () => {
+                const synced = syncPresetDraft(draft)
+                const saved = await save(synced)
+                if (saved) {
+                  const updated: Project = { ...synced, revision: saved.revision }
+                  setInitial(updated)
+                  setDraft(selectPreset(updated, pendingPreset!))
+                  setPast([])
+                  setFuture([])
+                  setPendingPreset(undefined)
+                }
+              })
+            }
           >
             {tr('保存後切換')}
           </Button>

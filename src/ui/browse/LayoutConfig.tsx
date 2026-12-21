@@ -28,6 +28,7 @@ import { sortRows } from '../../shared/search'
 
 import { Card } from '../cells/Card'
 import { Icon } from '../common/icons'
+import { usePendingAction } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
 import { layoutName } from '../editor/layoutName'
 import { t as tr, useLocale } from '../i18n'
@@ -422,8 +423,11 @@ export function LayoutConfig({
         bases.panel && list.some((p) => p.id === bases.panel) ? bases.panel : undefined,
     }
   }
+  const { pending, spinning, runPending } = usePendingAction()
   const apply = async () => {
-    if (await save(drafted())) close()
+    await runPending('save', async () => {
+      if (await save(drafted())) close()
+    })
   }
   // A copy of the panel layout this folder shows now (or its built-in one), named after the folder, made its own
   // layout and opened in the editor; unsaved changes in the window are saved with it.
@@ -997,7 +1001,11 @@ export function LayoutConfig({
         <Button variant="default" onClick={close} disabled={busy}>
           {tr('取消')}
         </Button>
-        <Button onClick={() => void apply()} loading={busy} disabled={!changes}>
+        <Button
+          onClick={() => void apply()}
+          loading={spinning === 'save'}
+          disabled={(busy && pending !== 'save') || !changes}
+        >
           {tr('保存')}
         </Button>
       </Group>

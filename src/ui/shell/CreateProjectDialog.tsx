@@ -94,7 +94,7 @@ export function CreateProjectDialog({
                 <Button variant="default" disabled={busy} onClick={close}>
                   {tr('取消')}
                 </Button>
-                <Button loading={busy} onClick={() => void link(rootChoice!.token)}>
+                <Button disabled={busy} onClick={() => void link(rootChoice!.token)}>
                   {tr('接回原本的專案')}
                 </Button>
               </Group>
@@ -134,8 +134,7 @@ export function CreateProjectDialog({
                   {tr('取消')}
                 </Button>
                 <Button
-                  loading={busy}
-                  disabled={!rootChoice || !input.name.trim()}
+                  disabled={busy || !rootChoice || !input.name.trim()}
                   onClick={() => void create()}
                 >
                   {tr('完成建立')}

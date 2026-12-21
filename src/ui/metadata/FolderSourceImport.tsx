@@ -33,6 +33,7 @@ import {
 } from '../../shared/sources'
 
 import { Icon } from '../common/icons'
+import { useSteadyLoading } from '../common/loadingFeedback'
 import { importedFieldLabels } from '../editor/importedFieldLabels'
 import { t as tr } from '../i18n'
 
@@ -132,7 +133,10 @@ export function FolderSourceImport({
   const imageLabel = (image: { n?: number }) => tr('截圖 {0}', image.n ?? 0)
   // R-562: single smart input holds either a search keyword (defaults to folder name) or a pasted URL/App ID.
   const [searching, setSearching] = useState(false)
+  const [previewing, setPreviewing] = useState(false)
   const [applying, setApplying] = useState(false)
+  const lookupSpinning = useSteadyLoading(searching || previewing)
+  const applySpinning = useSteadyLoading(applying)
   const [found, setFound] = useState<{
     list: MetadataCandidate[]
     failed: string[]
@@ -330,13 +334,14 @@ export function FolderSourceImport({
       return
     }
     const before = release !== undefined ? preview : undefined
+    setPreviewing(true)
     const result = await run({
       action: 'metadataPreview',
       source: address,
       provider,
       ...(release !== undefined ? { release } : {}),
       ...(row.contents?.audio ? { trackCount: row.contents.audio } : {}),
-    })
+    }).finally(() => setPreviewing(false))
     if (result?.preview) {
       const next = result.preview
       const all = next.values.filter((v) => !noteKeys.includes(v.key)).map((v) => v.key)
@@ -560,11 +565,10 @@ export function FolderSourceImport({
                     <Button
                       type="submit"
                       size="xs"
-                      loading={detected ? busy : searching}
+                      loading={lookupSpinning}
                       disabled={
-                        disabled ||
+                        ((disabled || busy) && !previewing) ||
                         fieldDirty ||
-                        busy ||
                         !trimmed ||
                         unknownUrl ||
                         (detected ? missingKey : !chosen.length)
@@ -939,7 +943,7 @@ export function FolderSourceImport({
                     </Button>
                     <Button
                       size="xs"
-                      loading={applying}
+                      loading={applySpinning}
                       disabled={
                         (disabled && !applying) ||
                         fieldDirty ||
@@ -949,6 +953,7 @@ export function FolderSourceImport({
                           !images.length)
                       }
                       onClick={async () => {
+                        if (applying) return
                         setApplying(true)
                         try {
                           if (

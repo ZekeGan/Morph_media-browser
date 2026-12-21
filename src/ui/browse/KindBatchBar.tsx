@@ -1,4 +1,4 @@
-import { Loader, Select, Text } from '@mantine/core'
+import { Select, Text } from '@mantine/core'
 import { useState } from 'react'
 
 import type { ExplorerRequest, ExplorerResponse } from '../../shared/explorer'
@@ -44,7 +44,6 @@ export function KindBatchBar({
         placeholder={tr('指定類型…')}
         value={null}
         disabled={busy || pending || !writable.length}
-        rightSection={pending ? <Loader size={12} /> : undefined}
         data={[
           { value: 'auto', label: tr('自動偵測') },
           ...folderKinds.map((kind) => ({ value: kind, label: labels[kind] })),

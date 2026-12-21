@@ -607,12 +607,14 @@
       "id": "notices",
       "name": "通知與錯誤提示",
       "docs": [
-        "specs/UI_RULES.md#保存焦點與狀態"
+        "specs/UI_RULES.md#保存焦點與狀態",
+        "specs/UI_RULES.md#載入回饋"
       ],
       "code": [
         "src/ui/App.tsx",
         "src/ui/useSnapshot*",
         "src/ui/useDrafts*",
+        "src/ui/common/loadingFeedback*",
         "src/ui/notices/Toasts*",
         "src/ui/notices/errors*",
         "src/ui/notices/ErrorBoundary*",
@@ -621,10 +623,12 @@
       "ui": [
         "notifications-ui",
         "shell-checks-ui",
-        "close-during-scan-ui"
+        "close-during-scan-ui",
+        "loading-feedback-ui"
       ],
       "tests": [
-        "error-message.test.ts"
+        "error-message.test.ts",
+        "loading-feedback.test.ts"
       ]
     },
     {

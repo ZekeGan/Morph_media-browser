@@ -13451,24 +13451,6 @@
     "ja": "バックアップを復元中…",
     "es": "Restaurando copia de seguridad…"
   },
-  "正在匯出備份…": {
-    "zh-CN": "正在导出备份…",
-    "en": "Exporting backup…",
-    "ja": "バックアップを書き出し中…",
-    "es": "Exportando copia de seguridad…"
-  },
-  "正在讀取備份…": {
-    "zh-CN": "正在读取备份…",
-    "en": "Reading backup…",
-    "ja": "バックアップを読み込み中…",
-    "es": "Leyendo copia de seguridad…"
-  },
-  "正在刪除備份…": {
-    "zh-CN": "正在删除备份…",
-    "en": "Deleting backup…",
-    "ja": "バックアップを削除中…",
-    "es": "Eliminando copia de seguridad…"
-  },
   "正在清理資料夾…": {
     "zh-CN": "正在清理文件夹…",
     "en": "Cleaning folder data…",
@@ -13756,5 +13738,11 @@
     "en": "The site is temporarily rate-limiting requests; try again in about {0}s.",
     "ja": "サイトへのリクエストが多すぎます。約 {0} 秒後にもう一度お試しください。",
     "es": "El sitio está limitando demasiadas solicitudes; inténtalo de nuevo en unos {0} s."
+  },
+  "正在掃描資料夾…": {
+    "zh-CN": "正在扫描文件夹…",
+    "en": "Scanning folders…",
+    "ja": "フォルダーをスキャンしています…",
+    "es": "Escaneando carpetas…"
   }
 }

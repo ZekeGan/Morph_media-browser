@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import type { ExplorerRequest, ExplorerResponse } from '../../shared/explorer'
 import type { FolderRow } from '../../shared/model'
 
+import { useSteadyLoading } from '../common/loadingFeedback'
 import { t as tr, useLocale } from '../i18n'
 
 type Preview = NonNullable<ExplorerResponse['imagePreview']>
@@ -22,6 +23,8 @@ export function ImageUrlImport({
   const [url, setUrl] = useState('')
   const [preview, setPreview] = useState<Preview>()
   const [busy, setBusy] = useState<'preview' | 'save'>()
+  const previewSpinning = useSteadyLoading(busy === 'preview')
+  const saveSpinning = useSteadyLoading(busy === 'save')
   const [error, setError] = useState('')
   const latest = useRef(0)
   const load = async () => {
@@ -83,9 +86,9 @@ export function ImageUrlImport({
         <Button
           variant="default"
           size="xs"
-          loading={busy === 'preview'}
+          loading={previewSpinning}
           disabled={disabled || !url.trim() || busy === 'save'}
-          onClick={() => void load()}
+          onClick={() => busy || void load()}
         >
           {tr('取得預覽')}
         </Button>
@@ -108,9 +111,9 @@ export function ImageUrlImport({
           </figcaption>
           <Button
             size="xs"
-            loading={busy === 'save'}
+            loading={saveSpinning}
             disabled={disabled}
-            onClick={() => void apply()}
+            onClick={() => busy || void apply()}
           >
             {tr('設為封面')}
           </Button>

@@ -12,6 +12,7 @@ import { isNewerFormat } from '../../shared/upgrade'
 
 import { HelpTip } from '../common/HelpTip'
 import { Icon } from '../common/icons'
+import { usePendingAction } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
 import { evidenceText } from '../game/BoundaryFlag'
 import { t as tr } from '../i18n'
@@ -221,15 +222,7 @@ export function FolderAdvanced({
   const [confirmAction, setConfirmAction] = useState<'copyIdentity' | 'restore' | null>(null)
   const [rawOpen, setRawOpen] = useState(false)
   const [copiedJson, setCopiedJson] = useState(false)
-  const [pending, setPending] = useState<string | null>(null)
-  const runPending = async <T,>(key: string, fn: () => Promise<T>): Promise<T> => {
-    setPending(key)
-    try {
-      return await fn()
-    } finally {
-      setPending((current) => (current === key ? null : current))
-    }
-  }
+  const { pending, spinning, runPending } = usePendingAction()
 
   useEffect(() => {
     setConfirmAction(null)
@@ -255,10 +248,10 @@ export function FolderAdvanced({
   const previewCleanup = async (scope: 'folder' | 'private' | 'tree') => {
     setCleanupResult(undefined)
     setRestart(false)
-    const result = await runPending('preview:' + scope, () =>
-      act({ action: 'cleanupPreview', rowId: row.rowId, scope })
-    )
-    if (result?.preview) setCleanup(result.preview)
+    await runPending('preview:' + scope, async () => {
+      const result = await act({ action: 'cleanupPreview', rowId: row.rowId, scope })
+      if (result?.preview) setCleanup(result.preview)
+    })
   }
 
   return (
@@ -283,8 +276,11 @@ export function FolderAdvanced({
                     <Button
                       size="compact-xs"
                       variant="default"
-                      disabled={busy}
-                      onClick={() => void act({ action: 'resume', rowId: row.rowId })}
+                      loading={spinning === 'resume'}
+                      disabled={busy && pending !== 'resume'}
+                      onClick={() =>
+                        void runPending('resume', () => act({ action: 'resume', rowId: row.rowId }))
+                      }
                     >
                       {tr('重新啟用記錄')}
                     </Button>
@@ -294,7 +290,8 @@ export function FolderAdvanced({
                       size="compact-xs"
                       color="orange"
                       variant="light"
-                      disabled={busy}
+                      loading={spinning === 'copyIdentity'}
+                      disabled={busy && pending !== 'copyIdentity'}
                       onClick={() =>
                         setConfirmAction((current) =>
                           current === 'copyIdentity' ? null : 'copyIdentity'
@@ -308,7 +305,8 @@ export function FolderAdvanced({
                     <Button
                       size="compact-xs"
                       variant="default"
-                      disabled={busy}
+                      loading={spinning === 'restore'}
+                      disabled={busy && pending !== 'restore'}
                       onClick={() =>
                         setConfirmAction((current) => (current === 'restore' ? null : 'restore'))
                       }
@@ -341,10 +339,12 @@ export function FolderAdvanced({
                       <Button
                         size="compact-xs"
                         color="orange"
-                        loading={busy}
+                        disabled={busy}
                         onClick={() => {
                           setConfirmAction(null)
-                          void act({ action: 'copyIdentity', rowId: row.rowId })
+                          void runPending('copyIdentity', () =>
+                            act({ action: 'copyIdentity', rowId: row.rowId })
+                          )
                         }}
                       >
                         {tr('確定另配新 ID')}
@@ -367,10 +367,12 @@ export function FolderAdvanced({
                       <Button
                         size="compact-xs"
                         color="orange"
-                        loading={busy}
+                        disabled={busy}
                         onClick={() => {
                           setConfirmAction(null)
-                          void act({ action: 'restore', rowId: row.rowId })
+                          void runPending('restore', () =>
+                            act({ action: 'restore', rowId: row.rowId })
+                          )
                         }}
                       >
                         {tr('確定恢復')}
@@ -430,7 +432,7 @@ export function FolderAdvanced({
                 size="compact-xs"
                 variant="default"
                 color="red"
-                loading={pending === 'preview:folder'}
+                loading={spinning === 'preview:folder'}
                 disabled={(busy && pending !== 'preview:folder') || fieldDirty || row.readonly}
                 onClick={() => void previewCleanup('folder')}
               >
@@ -441,7 +443,7 @@ export function FolderAdvanced({
                 size="compact-xs"
                 variant="default"
                 color="red"
-                loading={pending === 'preview:tree'}
+                loading={spinning === 'preview:tree'}
                 disabled={(busy && pending !== 'preview:tree') || fieldDirty || row.readonly}
                 onClick={() => void previewCleanup('tree')}
               >
@@ -452,7 +454,7 @@ export function FolderAdvanced({
                   size="compact-xs"
                   variant="subtle"
                   color="red"
-                  loading={pending === 'preview:private'}
+                  loading={spinning === 'preview:private'}
                   disabled={(busy && pending !== 'preview:private') || fieldDirty}
                   onClick={() => void previewCleanup('private')}
                 >
@@ -522,16 +524,13 @@ export function FolderAdvanced({
                   <Button
                     size="compact-xs"
                     color="red"
-                    loading={pending === 'cleanup'}
-                    disabled={(busy && pending !== 'cleanup') || fieldDirty}
+                    disabled={busy || fieldDirty}
                     onClick={async () => {
-                      const result = await runPending('cleanup', () =>
-                        act({
-                          action: 'cleanup',
-                          token: cleanup.token,
-                          restart,
-                        })
-                      )
+                      const result = await act({
+                        action: 'cleanup',
+                        token: cleanup.token,
+                        restart,
+                      })
                       if (result?.cleanup) {
                         setCleanupResult(result.cleanup)
                         setCleanup(undefined)

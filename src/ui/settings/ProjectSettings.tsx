@@ -11,6 +11,7 @@ import type {
 } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { usePendingAction } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 
@@ -88,15 +89,7 @@ export function ProjectSettings({
     setFullPreview(undefined)
     setAlsoShared(false)
   }
-  const [pending, setPending] = useState<string | null>(null)
-  const runPending = async <T,>(key: string, fn: () => Promise<T>): Promise<T> => {
-    setPending(key)
-    try {
-      return await fn()
-    } finally {
-      setPending((current) => (current === key ? null : current))
-    }
-  }
+  const { pending, spinning, runPending } = usePendingAction()
   const planDelete = async () => {
     resetDelete()
     setResult(undefined)
@@ -115,11 +108,13 @@ export function ProjectSettings({
     if (!dirty || busy || !project.name.trim()) return
     // The saved copy has a new revision; the draft follows it so the inline controls clear and the next save
     // is not refused as a conflict.
-    const response = await runPending('save', () => act({ action: 'saveProject', project }))
-    const stored = response?.snapshot.projects.find(
-      (linked) => linked.projectId === project.projectId
-    )?.project
-    if (stored) change(structuredClone(stored))
+    await runPending('save', async () => {
+      const response = await act({ action: 'saveProject', project })
+      const stored = response?.snapshot.projects.find(
+        (linked) => linked.projectId === project.projectId
+      )?.project
+      if (stored) change(structuredClone(stored))
+    })
   }
   const copyText = async (value: string, mark: (done: boolean) => void) => {
     try {
@@ -159,7 +154,7 @@ export function ProjectSettings({
             </Button>
             <Button
               size="sm"
-              loading={pending === 'save'}
+              loading={spinning === 'save'}
               disabled={(busy && pending !== 'save') || !project.name.trim()}
               onClick={() => void save()}
             >
@@ -257,15 +252,14 @@ export function ProjectSettings({
             <Button
               size="xs"
               variant="default"
-              loading={pending === 'unlink'}
+              loading={spinning === 'unlink'}
               disabled={(busy && pending !== 'unlink') || dirty}
               style={{ flexShrink: 0 }}
-              onClick={async () => {
-                const ok = await runPending('unlink', () =>
-                  act({ action: 'unlink', projectId: project.projectId })
-                )
-                if (ok) close()
-              }}
+              onClick={() =>
+                void runPending('unlink', async () => {
+                  if (await act({ action: 'unlink', projectId: project.projectId })) close()
+                })
+              }
             >
               {tr('從清單移除')}
             </Button>
@@ -279,7 +273,7 @@ export function ProjectSettings({
                 size="xs"
                 variant="light"
                 color="red"
-                loading={pending === 'planDelete'}
+                loading={spinning === 'planDelete'}
                 disabled={(busy && pending !== 'planDelete') || dirty}
                 style={{ flexShrink: 0 }}
                 onClick={() => void planDelete()}
@@ -441,14 +435,11 @@ export function ProjectSettings({
                 <Button
                   size="xs"
                   color="red"
-                  loading={pending === 'confirmDelete'}
-                  disabled={(busy && pending !== 'confirmDelete') || dirty}
+                  disabled={busy || dirty}
                   onClick={async () => {
-                    const response = await runPending('confirmDelete', () =>
-                      deleteShared
-                        ? act({ action: 'fullRemoval', token: fullPreview.token })
-                        : act({ action: 'removeProject', token: preview!.token })
-                    )
+                    const response = await (deleteShared
+                      ? act({ action: 'fullRemoval', token: fullPreview.token })
+                      : act({ action: 'removeProject', token: preview!.token }))
                     resetDelete()
                     if (response?.removal) {
                       setResult(response.removal)

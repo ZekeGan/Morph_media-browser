@@ -8,6 +8,7 @@ import type { Cell, FolderRow, Project } from '../../shared/model'
 import { latestNovel } from '../../shared/novel'
 
 import { Icon, type IconName } from '../common/icons'
+import { useSteadyLoading } from '../common/loadingFeedback'
 import { t as tr } from '../i18n'
 import { hasSavedVideoPlace, playCardAlbum, playCardVideo } from '../media/cardPlay'
 import { usePlayback } from '../media/Playback'
@@ -108,6 +109,7 @@ export function CardActionCell({
 }) {
   const [linkError, setLinkError] = useState('')
   const [loading, setLoading] = useState(false)
+  const spinning = useSteadyLoading(loading)
   const content = usePanelContent()
   const playback = usePlayback()
   const videoPlaces = useVideoPlaces()
@@ -212,10 +214,10 @@ export function CardActionCell({
         tooltip={tooltip}
         variant={isShuffle ? 'default' : 'filled'}
         disabled={!canPlay}
-        loading={loading}
+        loading={spinning}
         preview={preview}
         onTrigger={async () => {
-          if (!row || !project || !playback) return
+          if (loading || !row || !project || !playback) return
           if (content?.album?.ordered.length) {
             const list = isShuffle ? shuffled(content.album.ordered) : content.album.ordered
             playback.replace({ row, project, entries: content.entries }, list, 0)
@@ -251,10 +253,10 @@ export function CardActionCell({
         tooltip={tooltip}
         variant="filled"
         disabled={!canPlay}
-        loading={loading}
+        loading={spinning}
         preview={preview}
         onTrigger={async () => {
-          if (!row || !project || !playback) return
+          if (loading || !row || !project || !playback) return
           setLoading(true)
           try {
             await playCardVideo(row, project, playback, videoPlaces)
