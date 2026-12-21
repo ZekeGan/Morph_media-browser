@@ -18,8 +18,8 @@ importers:
         specifier: 8.3.18
         version: 8.3.18(react@19.3.1)
       '@stylistic/eslint-plugin':
-        specifier: ^6.0.1
-        version: 6.0.1(eslint@10.17.0(jiti@2.4.2))
+        specifier: ^6.1.0
+        version: 6.1.0(eslint@10.17.0(jiti@2.4.2))
       '@tauri-apps/cli':
         specifier: ^2.13.0
         version: 2.13.0
@@ -638,8 +638,8 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@stylistic/eslint-plugin@6.0.1':
-    resolution: {integrity: sha512-7nyi2RmGIuzBYGq5C8cFaoQsh+COfo6oHMWCygzg2iaqJJ4RDThaKCMYRkkOUAQWv80R7sbBbpuKZfulH7bFcw==}
+  '@stylistic/eslint-plugin@6.1.0':
+    resolution: {integrity: sha512-U6X+5shXSFpniAR4Pi4O+ccDxscyky6obXKd+O5P8pGPkGwo4vTdsXynA0ldCi4lwpEPdDLtZbAsci+AnpMvXw==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
     peerDependencies:
       eslint: ^9.0.0 || ^10.0.0
@@ -2074,7 +2074,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@stylistic/eslint-plugin@6.0.1(eslint@10.17.0(jiti@2.4.2))':
+  '@stylistic/eslint-plugin@6.1.0(eslint@10.17.0(jiti@2.4.2))':
     dependencies:
       '@eslint-community/eslint-utils': 4.10.1(eslint@10.17.0(jiti@2.4.2))
       '@typescript-eslint/types': 8.74.0
