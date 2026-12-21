@@ -1,2 +1,8 @@
 # Pure formatting / ESLint readability pass (R-525, no behavior change)
 da2195d7fa0b9806d45f36267c52df4db740dc01
+# rustfmt over the Rust code (R-684, no behavior change)
+ebae4a2c998ff1795e27d286be39bb0463c27991
+# rust/ renamed to src-tauri/ (R-685, only paths)
+90dc0d5f1cbd22c0df462f6edfb19d9ed0bb114d
+# Unused code and stale comments removed (R-684, no behavior change)
+54dc9e86dc078c3138de26be5e7598035c8c1571

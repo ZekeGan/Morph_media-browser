@@ -18,6 +18,10 @@ edition = "2021"
 [lints]
 workspace = true
 
+# The program (src/main.rs) only starts this; a different name keeps their build files apart.
+[lib]
+name = "morph_app_lib"
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

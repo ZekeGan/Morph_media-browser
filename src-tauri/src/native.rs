@@ -207,7 +207,7 @@ impl AppBackend {
     }
 }
 
-/// Dropped files from WebView2 (src-tauri/src/main.rs listen_for_drops): path never goes to the renderer.
+/// Dropped files from WebView2 (window.rs listen_for_drops): path never goes to the renderer.
 struct DropStore {
     entries: Mutex<HashMap<String, (String, Instant)>>,
     cond: Condvar,
@@ -534,7 +534,7 @@ fn answer_test_net(question: &Value) {
 }
 
 pub fn test_host(answers: Option<Value>) -> Result<Value, String> {
-    if crate::test_data().is_none() {
+    if crate::window::test_data().is_none() {
         return Err("forbidden".into());
     }
     let mut install_net = false;
@@ -678,7 +678,7 @@ fn message(app: &AppHandle, args: &Value, buttons: MessageDialogButtons) -> bool
 }
 
 pub fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
-    if crate::test_data().is_some() {
+    if crate::window::test_data().is_some() {
         let mut state = TEST_HOST.lock().unwrap();
         state.log.push(json!({ "op": op, "args": args }));
         if let Some(answer) = state.answers.get(op).cloned() {
@@ -689,7 +689,7 @@ pub fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
             return Ok(answer);
         }
     }
-    if crate::quiet_test() {
+    if crate::window::quiet_test() {
         // Nobody can answer a dialog in a UI test: choosing is cancelled, "discard changes?" is accepted.
         match op {
             "chooseFolder" | "chooseFile" | "notice" | "reveal" | "openUrl" | "clipboard" => return Ok(Value::Null),

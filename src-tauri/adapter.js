@@ -133,7 +133,7 @@
     return { maximized: await win.isMaximized(), visible: (await win.isVisible()) && !(await win.isMinimized()) }
   }
 
-  // The host asks before the window closes (src-tauri/src/main.rs): busy work and unsaved changes may keep it.
+  // The host asks before the window closes (src-tauri/src/window.rs): busy work and unsaved changes may keep it.
   let closing = false
   window.__MORPH_CLOSE_REQUESTED__ = async () => {
     void invoke('close_seen')

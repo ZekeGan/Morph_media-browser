@@ -55,17 +55,17 @@ flowchart TB
   classDef source fill:#FAEEDA,stroke:#854F0B,color:#633806
   class Rec source
 ```
-`src/ui/main.tsx → PlaybackProvider → App → DesktopShell / BrowseWorkspace → window.media / explorer / desktop → adapter.js → src-tauri/src/main.rs → src-tauri/core/`
+`src/ui/main.tsx → PlaybackProvider → App → DesktopShell / BrowseWorkspace → window.media / explorer / desktop → adapter.js → src-tauri/src/commands.rs → src-tauri/core/`
 
 Renderer 負責畫面、草稿與互動；`src-tauri/adapter.js` 只暴露受控 API；Rust 外殼與 `src-tauri/core` 驗證請求與呼叫來源、執行檔案及系統操作。頁面在 WebView2 的程序沙箱裡，沒有 Node；Tauri 只給它操作自己視窗的權限（`src-tauri/capabilities/default.json`）。不能讓 renderer 任意讀路徑、執行命令或繞過後端的身分／邊界檢查。唯一由畫面帶入的檔案是拖入字幕：路徑由 WebView2 直接交給 Rust 外殼，renderer 只能交出 File，看不到也無法指定路徑字串。
 
-所有後端邏輯皆實作於 `src-tauri/core`（不依賴 Tauri，用 `pnpm test:rust` 單獨測試），由 `src-tauri/src/main.rs` 與 `src-tauri/src/native.rs` 直接在同一個程序裡啟動並呼叫（R-660～R-664 已完全移除 Node 側車與打包內的 `node.exe`）。寫檔只在兩個地方：收藏的記錄由 `src-tauri/core/src/library` 讀寫（R-645），程式自己的檔案（設定、金鑰、備份、縮圖快取）由 `files`、`settings`、`keys`、`backup`、`thumb_cache`（R-644、R-646）。跨多筆記錄的修改先存副本與「未完成」清單，中途停止時下次啟動自動復原（規則見 [STORAGE_OPTIONS](STORAGE_OPTIONS.md#中途停止時的復原)）。單元測試沒有視窗，改由 `src-tauri/core/src/main.rs` 編出的 `morph-core.exe` 回答同樣的訊息：
+所有後端邏輯皆實作於 `src-tauri/core`（不依賴 Tauri，用 `pnpm test:rust` 單獨測試），由外殼（`src-tauri/src/`）直接在同一個程序裡啟動並呼叫。外殼照 Tauri 的慣例：`main.rs` 只是進入點，`lib.rs` 組起整個程式，`startup.rs` 開後端，`window.rs` 建視窗並限制頁面能做的事，`commands.rs` 是頁面可呼叫的全部指令，`native.rs` 是對話框與系統操作（R-660～R-664 已完全移除 Node 側車與打包內的 `node.exe`）。寫檔只在兩個地方：收藏的記錄由 `src-tauri/core/src/library` 讀寫（R-645），程式自己的檔案（設定、金鑰、備份、縮圖快取）由 `files`、`settings`、`keys`、`backup`、`thumb_cache`（R-644、R-646）。跨多筆記錄的修改先存副本與「未完成」清單，中途停止時下次啟動自動復原（規則見 [STORAGE_OPTIONS](STORAGE_OPTIONS.md#中途停止時的復原)）。單元測試沒有視窗，改由 `src-tauri/core/src/main.rs` 編出的 `morph-core.exe` 回答同樣的訊息：
 
 ```mermaid
 flowchart LR
   R["renderer · src/ui/<br/>(WebView2)"]
   A["adapter.js<br/>window.media · explorer · desktop"]
-  H["Rust shell · rust<br/>window · dialogs · startup · lockfile"]
+  H["Rust shell · src-tauri/src<br/>commands · window · startup & lockfile · dialogs"]
   C["src-tauri/core<br/>HTTP media server · thumbnail queue & warm · file ranges · audio tags & covers<br/>ZIP · MKV subtitles · novels · folder contents<br/>collection records · scan · clean-up · export · backup<br/>game detection · hidden attribute<br/>search index · album facts (SQLite)<br/>website sources (HTTPS)<br/>settings · website keys (DPAPI)"]
   X["second morph.exe<br/>libarchive: RAR · 7z"]
   R <--> A
@@ -86,7 +86,7 @@ flowchart LR
 
 | 範圍 | 主要檔案／符號 | 責任 |
 | --- | --- | --- |
-| 啟動／IPC／協定／系統操作 | [main](../../src-tauri/src/main.rs)、[native](../../src-tauri/src/native.rs)、[adapter](../../src-tauri/adapter.js)、[app_data](../../src-tauri/core/src/app_data.rs)（R-663、R-664：全數由 Rust 外殼執行，已移除 Node 側車） | 視窗、userData 啟動遷移與互斥鎖、來源驗證、原生對話框、受控媒體串流 |
+| 啟動／IPC／協定／系統操作 | [lib](../../src-tauri/src/lib.rs)、[commands](../../src-tauri/src/commands.rs)、[startup](../../src-tauri/src/startup.rs)、[window](../../src-tauri/src/window.rs)、[native](../../src-tauri/src/native.rs)、[adapter](../../src-tauri/adapter.js)、[app_data](../../src-tauri/core/src/app_data.rs)（R-663、R-664：全數由 Rust 外殼執行，已移除 Node 側車） | 視窗、userData 啟動遷移與互斥鎖、來源驗證、原生對話框、受控媒體串流 |
 | IPC 請求檢查與 library 分派 | [ipc_shape](../../src-tauri/core/src/ipc_shape.rs)、[library_dispatch](../../src-tauri/core/src/library_dispatch.rs)（R-660） | 每個 IPC 入口先驗證呼叫來源（主視窗與受信任來源），再檢查請求形狀（動作在允許清單、各欄位型別）；巢狀內容由寫入端驗證。`library:request` 的 34 種請求由 Rust 外殼直接轉成 `library`、`backup` 與原生對話框呼叫，資料夾選擇以短期代號交給 renderer；`tests/support/` 的測試輔助程式亦直接呼叫 `morph-core` |
 | 專案與可攜記錄 | [library](../../src-tauri/core/src/library/mod.rs) | 已連結的專案、記錄與狀態；一次只做一個修改，讀取與取消不必等它。同層模組：[狀態](../../src-tauri/core/src/library/state.rs)、[掃描](../../src-tauri/core/src/library/scan.rs)、[專案設定](../../src-tauri/core/src/library/project.rs)、[單一資料夾](../../src-tauri/core/src/library/row.rs)、[畫面的記錄修改](../../src-tauri/core/src/library/edits.rs)、[遊戲按鈕與外部程式](../../src-tauri/core/src/library/targets.rs)、[外來資料](../../src-tauri/core/src/library/imports.rs)、[可開啟的檔案](../../src-tauri/core/src/library/served.rs)（以上 R-646）、[清理與復原](../../src-tauri/core/src/library/cleanup.rs)、[移除](../../src-tauri/core/src/library/removal.rs)、[欄位維護](../../src-tauri/core/src/library/fields.rs)、[匯出匯入](../../src-tauri/core/src/library/export.rs)；移除與欄位維護共用 [maintenance](../../src-tauri/core/src/library/maintenance.rs) 的副本、回滾與中斷復原 |
 | 讀寫單一記錄／路徑 | [record_files](../../src-tauri/core/src/library/record_files.rs)、[folder](../../src-tauri/core/src/folder.rs) | 資料目錄的位置與改名、讀取即升級、檢查版本後原子替換並留 `.bak`、路徑範圍與連結檢查、隱藏目錄 |
