@@ -506,7 +506,7 @@ try {
   await button('從網站匯入…').click()
   const sourcesBtn = page.locator('.source-search-sources')
   await sourcesBtn.waitFor()
-  assert.equal((await sourcesBtn.innerText()).trim(), 'VNDB +6')
+  assert.equal((await sourcesBtn.innerText()).trim(), 'VNDB +3')
   const searchButton = button('搜尋')
   assert.equal(await searchButton.isDisabled(), false)
   assert.equal(await page.getByRole('textbox', { name: '搜尋的來源', exact: true }).count(), 0)
@@ -515,20 +515,29 @@ try {
   await menu.getByText('需要金鑰', { exact: true }).waitFor()
   await menu.getByText('成人向', { exact: true }).waitFor()
   assert.equal(await menu.getByRole('checkbox', { name: /^TMDB/ }).isDisabled(), true)
+  assert.equal(await menu.getByRole('checkbox', { name: /^SteamGridDB/ }).isDisabled(), true)
   await page.screenshot({ path: path.join(base, 'shot', 'r443-sources.png') })
+  await menu.getByRole('checkbox', { name: 'MangaDex', exact: true }).click()
+  await page.waitForFunction(
+    () => document.querySelector('.source-search-sources')?.textContent?.trim() === 'VNDB +4'
+  )
+  await menu.getByRole('checkbox', { name: 'MangaDex', exact: true }).click()
+  await page.waitForFunction(
+    () => document.querySelector('.source-search-sources')?.textContent?.trim() === 'VNDB +3'
+  )
   await menu.getByRole('checkbox', { name: 'VNDB', exact: true }).click()
   await page.waitForFunction(
-    () => document.querySelector('.source-search-sources')?.textContent?.trim() === 'MusicBrainz +5'
+    () => document.querySelector('.source-search-sources')?.textContent?.trim() === 'MusicBrainz +2'
   )
   await page.waitForFunction(() => (window as any).__heldReads.length > 0)
   await page.evaluate(() => (window as any).__letRead())
   await page.waitForTimeout(300)
-  assert.equal((await sourcesBtn.innerText()).trim(), 'MusicBrainz +5')
+  assert.equal((await sourcesBtn.innerText()).trim(), 'MusicBrainz +2')
   await page.waitForFunction(async () => {
     const saved = (await window.desktop.workspace()).prefs.searchSources?.general
     return !!saved && !saved.includes('vndb') && saved.includes('musicbrainz')
   })
-  for (const name of ['MusicBrainz', 'AniList', 'Bangumi', 'Steam', 'DLsite', 'nhentai']) {
+  for (const name of ['MusicBrainz', 'AniList', 'Bangumi']) {
     await menu.getByRole('checkbox', { name, exact: true }).click()
   }
   await page.waitForFunction(
@@ -537,7 +546,7 @@ try {
   assert.equal(await searchButton.isDisabled(), true)
   await menu.getByRole('button', { name: '還原此類型預設', exact: true }).click()
   await page.waitForFunction(
-    () => document.querySelector('.source-search-sources')?.textContent?.trim() === 'VNDB +6'
+    () => document.querySelector('.source-search-sources')?.textContent?.trim() === 'VNDB +3'
   )
   assert.equal(await searchButton.isDisabled(), false)
 

@@ -18,8 +18,7 @@ M:orph：Windows 優先的資料夾檢視器（Tauri＋Rust 後端＋React＋Vit
 ## 起手式（省 Context）
 
 - 讀 `pnpm status`（或 WORK_ITEMS 的相關章節）與 `git status --short`；再從 [docs/README.md](docs/README.md) 的定位表**只取該領域那一列**。平常開發不讀 `README.md` 與 `docs/guides/README.*.md`；要改 README 時只讀目標語系檔與 [README_GUIDE](docs/guides/README_GUIDE.md)。
-- 大檔按章節或符號讀（先 `rg` 再 `Read` 指定範圍）；搜尋排除 `-g "!docs/{archive,history,design,decisions}" -g "!graphify-out" -g "!.test-output"`。決策只在追溯原因時讀：先看 [DECISIONS](docs/DECISIONS.md) 索引，再開對應月份的一段。
-- 結構問題（呼叫端、依賴、影響範圍）先查 `graphify explain|path|query`（INFERRED 邊需回原始碼核對）；程式改動後跑 `graphify update .`。`graphify-out/` 不提交。
+- 大檔按章節或符號讀（先 `rg` 再 `Read` 指定範圍）；搜尋排除 `-g "!docs/{archive,history,design,decisions}" -g "!.test-output"`。決策只在追溯原因時讀：先看 [DECISIONS](docs/DECISIONS.md) 索引，再開對應月份的一段。
 
 ## 修改原則
 

@@ -9,12 +9,11 @@ use crate::format::{not_newer, Format};
 use crate::host::Failure;
 use crate::shape::{different, entries, is_key, key, one_of, text_up_to, whole, ANY, FOLDER_KINDS};
 use crate::sources::values::{length, trim};
+use crate::sources::SEARCH_SOURCES;
 
 const LOCALES: [&str; 5] = ["zh-TW", "ja", "zh-CN", "en", "es"];
 const THEMES: [&str; 3] = ["dark", "glass", "paper"];
 const PLAY_ORDERS: [&str; 4] = ["stop", "next", "all", "one"];
-const SEARCH_SOURCES: [&str; 9] =
-    ["vndb", "musicbrainz", "anilist", "bangumi", "steam", "tmdb", "dlsite", "fanza", "nhentai"];
 const VIEWS: [&str; 3] = ["CARD", "TABLE", "TREE"];
 const SCOPES: [&str; 2] = ["current", "descendants"];
 const MAX_PROJECTS: usize = 50_000;
@@ -46,7 +45,7 @@ pub fn languages(value: &Value) -> bool {
 
 /// R-424: known search sources; none is kept too (the user ticked nothing).
 pub fn search_sources(value: &Value) -> bool {
-    known_list(value, &SEARCH_SOURCES, SEARCH_SOURCES.len())
+    known_list(value, SEARCH_SOURCES, SEARCH_SOURCES.len())
 }
 
 pub fn group_name(value: &Value) -> Result<&str, Failure> {

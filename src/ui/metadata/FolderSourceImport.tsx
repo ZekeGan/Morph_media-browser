@@ -172,7 +172,9 @@ export function FolderSourceImport({
     }
   }, [kind])
   const needsKey = (id: string) =>
-    (id === 'tmdb' || id === 'fanza') && !!searchKeys && !searchKeys[id]?.set
+    (id === 'tmdb' || id === 'steamgriddb' || id === 'fanza') &&
+    !!searchKeys &&
+    !searchKeys[id]?.set
   const chosen = (saved ?? defaultSearchSources(kind)).filter((id) => !needsKey(id))
   const keyless = searchableSources.filter(needsKey)
   // R-443: the button says which sources are ticked (the first name, then "+N"); its tooltip lists them all.
@@ -180,8 +182,28 @@ export function FolderSourceImport({
     ? sourceName(chosen[0]) + (chosen.length > 1 ? ' +' + (chosen.length - 1) : '')
     : tr('未選來源')
   const sourceGroups: { label: string; ids: SearchSourceId[] }[] = [
-    { label: tr('一般'), ids: ['vndb', 'musicbrainz', 'anilist', 'bangumi', 'steam', 'dlsite'] },
-    { label: tr('需要金鑰'), ids: ['tmdb', 'fanza'] },
+    {
+      label: tr('一般'),
+      ids: [
+        'vndb',
+        'musicbrainz',
+        'anilist',
+        'bangumi',
+        'steam',
+        'dlsite',
+        'mangadex',
+        'kitsu',
+        'mangaupdates',
+        'googlebooks',
+        'openlibrary',
+        'narou',
+        'itunes',
+        'deezer',
+        'wikidata',
+        'commons',
+      ],
+    },
+    { label: tr('需要金鑰'), ids: ['tmdb', 'steamgriddb', 'fanza'] },
     { label: tr('成人向'), ids: ['nhentai'] },
   ]
   const tick = (id: SearchSourceId, on: boolean) =>
@@ -371,7 +393,7 @@ export function FolderSourceImport({
                     }}
                     className="source-search-input"
                   />
-                  <Popover position="bottom-end" withArrow shadow="md" width={310}>
+                  <Popover position="bottom-end" withArrow shadow="md" width={350}>
                     <Popover.Target>
                       <Button
                         size="xs"

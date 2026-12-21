@@ -123,9 +123,23 @@ function searchFetcher(
   }) as typeof fetch
 }
 
+const originalSources = [
+  'vndb',
+  'musicbrainz',
+  'anilist',
+  'bangumi',
+  'steam',
+  'tmdb',
+  'dlsite',
+  'fanza',
+  'nhentai',
+] as const
+
 test('R-418: a name search merges the five sources, in the preferred languages, with addresses built from checked IDs', async () => {
   const seen: { url: string; body: any }[] = []
-  const result = await searchSources('  Ever17  ', searchFetcher(seen), ['ja', 'zh-TW'])
+  const result = await searchSources('  Ever17  ', searchFetcher(seen), ['ja', 'zh-TW'], {
+    sources: originalSources,
+  })
   assert.deepEqual(result.failedSources, [])
   assert.deepEqual(
     result.candidates.map((c) => [c.provider, c.title, c.detail, c.url]),
@@ -172,7 +186,14 @@ test('R-418: a name search merges the five sources, in the preferred languages, 
 
 test('R-418: one failing source is reported and the rest still answer; the query and result counts are capped', async () => {
   const seen: { url: string; body: any }[] = []
-  const result = await searchSources('x'.repeat(500), searchFetcher(seen, ['musicbrainz.org']), [])
+  const result = await searchSources(
+    'x'.repeat(500),
+    searchFetcher(seen, ['musicbrainz.org']),
+    [],
+    {
+      sources: originalSources,
+    }
+  )
   assert.deepEqual(result.failedSources, ['musicbrainz'])
   assert.deepEqual(
     result.candidates.map((c) => c.provider),
@@ -186,7 +207,7 @@ test('R-418: one failing source is reported and the rest still answer; the query
       : json({}, 500)) as typeof fetch
   const capped = await searchSources('game', many)
   assert.equal(capped.candidates.length, 10)
-  assert.equal(capped.failedSources.length, 6)
+  assert.equal(capped.failedSources.length, 16)
   await assert.rejects(searchSources('   ', many))
 })
 
@@ -195,7 +216,9 @@ const adultOf = (list: { adult?: boolean; url: string }[]) =>
 
 test('C-143: AniList, Bangumi, DLsite, nhentai and FANZA candidates are marked adult; Bangumi NSFW needs a token', async () => {
   const plain: { url: string; body: any; headers?: Headers }[] = []
-  const without = await searchSources('Ever17', searchFetcher(plain, [], true), ['ja'])
+  const without = await searchSources('Ever17', searchFetcher(plain, [], true), ['ja'], {
+    sources: originalSources,
+  })
   const anilist = plain.find((r) => r.url.includes('anilist'))!
   assert.doesNotMatch(anilist.body.query, /isAdult:false/)
   assert.match(anilist.body.query, /isAdult/)
@@ -216,6 +239,7 @@ test('C-143: AniList, Bangumi, DLsite, nhentai and FANZA candidates are marked a
 
   const seen: { url: string; body: any; headers?: Headers }[] = []
   const keyed = await searchSources('Ever17', searchFetcher(seen, [], true), ['ja'], {
+    sources: originalSources,
     keyFor: async (site): Promise<Record<string, string> | undefined> =>
       site === 'bangumi'
         ? { token: 'bgm-token' }
@@ -246,20 +270,31 @@ test('C-143: every search request stays on its own fixed host', async () => {
     return json({})
   }) as typeof fetch
   await searchSources('x', fetcher, [], {
-    keyFor: async () => ({ token: 't', apiId: 'a', affiliateId: 'b' }),
+    keyFor: async () => ({ token: 't', apiId: 'a', affiliateId: 'b', apiKey: 'k' }),
   })
   assert.deepEqual(
     [...hosts.keys()].sort(),
     [
       'api.bgm.tv',
+      'api.deezer.com',
       'api.dmm.com',
+      'api.mangadex.org',
+      'api.mangaupdates.com',
+      'api.syosetu.com',
       'api.themoviedb.org',
       'api.vndb.org',
+      'commons.wikimedia.org',
       'graphql.anilist.co',
+      'itunes.apple.com',
+      'kitsu.io',
       'musicbrainz.org',
       'nhentai.net',
+      'openlibrary.org',
       'store.steampowered.com',
       'www.dlsite.com',
+      'www.googleapis.com',
+      'www.steamgriddb.com',
+      'www.wikidata.org',
     ].sort()
   )
 })
@@ -353,18 +388,397 @@ test('R-424: only the chosen sources are asked; an empty choice is rejected; a k
 
 test('R-424: the search request accepts only known source ids', async () => {
   const base = { action: 'metadataSearch', query: 'Ever17' }
-  assert.equal(await isExplorerRequest({ ...base, sources: ['vndb', 'dlsite'] }), true)
+  assert.equal(
+    await isExplorerRequest({ ...base, sources: ['vndb', 'dlsite', 'mangadex', 'steamgriddb'] }),
+    true
+  )
+  assert.equal(await isExplorerRequest({ ...base, sources: [...searchableSources] }), true)
   assert.equal(await isExplorerRequest({ ...base, sources: [] }), true)
   assert.equal(await isExplorerRequest({ ...base, sources: ['vndb', 'nope'] }), false)
-  assert.equal(await isExplorerRequest({ ...base, sources: ['eh'] }), false)
+  for (const excluded of [
+    'eh',
+    'exh',
+    'pixiv',
+    'hitomi',
+    'booth',
+    'kakuyomu',
+    'itch',
+    'danbooru',
+  ]) {
+    assert.equal(await isExplorerRequest({ ...base, sources: [excluded] }), false, excluded)
+  }
   assert.equal(await isExplorerRequest({ ...base, sources: 'vndb' }), false)
-  assert.equal(await isExplorerRequest({ ...base, sources: new Array(10).fill('vndb') }), false)
+  assert.equal(
+    await isExplorerRequest({
+      ...base,
+      sources: new Array(searchableSources.length + 1).fill('vndb'),
+    }),
+    false
+  )
 })
 
-test('R-424: the default ticks follow the folder kind', () => {
+test('R-424, R-617: the default ticks stay compact (2-4 primary sources) per folder kind', () => {
   assert.deepEqual(defaultSearchSources('game'), ['vndb', 'steam', 'dlsite'])
   assert.deepEqual(defaultSearchSources('video'), ['tmdb', 'anilist'])
-  assert.deepEqual(defaultSearchSources('music'), ['musicbrainz'])
+  assert.deepEqual(defaultSearchSources('music'), ['musicbrainz', 'itunes', 'deezer'])
   assert.deepEqual(defaultSearchSources('book'), ['anilist', 'bangumi', 'nhentai', 'dlsite'])
-  assert.deepEqual(defaultSearchSources('general'), [...searchableSources])
+  assert.deepEqual(defaultSearchSources('general'), ['vndb', 'musicbrainz', 'anilist', 'bangumi'])
+})
+
+const r617Sources = [
+  'mangadex',
+  'kitsu',
+  'mangaupdates',
+  'googlebooks',
+  'openlibrary',
+  'narou',
+  'itunes',
+  'deezer',
+  'steamgriddb',
+  'wikidata',
+  'commons',
+] as const
+
+test('R-617: all 11 new public-API sources return checked candidates with matching preview URLs', async () => {
+  const seen: { url: string; body: any; headers: Headers }[] = []
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    const parsed = new URL(url)
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined
+    const headers = new Headers(init?.headers)
+    seen.push({ url, body, headers })
+    assert.equal(init?.redirect, 'error')
+    if (parsed.hostname === 'api.mangadex.org') {
+      return json({
+        data: [
+          {
+            id: uuid.toUpperCase(),
+            attributes: {
+              title: { en: 'Berserk' },
+              altTitles: [{ ja: 'ベルセルク' }],
+              year: 1989,
+              contentRating: 'suggestive',
+            },
+          },
+          {
+            id: '11111111-2222-3333-4444-555555555555',
+            attributes: { title: { en: 'Mature Manga' }, contentRating: 'pornographic' },
+          },
+          { id: 'bad-id', attributes: { title: { en: 'Drop' } } },
+        ],
+      })
+    }
+    if (parsed.hostname === 'kitsu.io') {
+      assert.equal(headers.get('Accept'), 'application/vnd.api+json')
+      if (parsed.pathname.endsWith('/anime')) {
+        return json({
+          data: [
+            {
+              id: '1',
+              attributes: {
+                slug: 'cowboy-bebop',
+                canonicalTitle: 'Cowboy Bebop',
+                titles: { ja_jp: 'カウボーイビバップ', en: 'Cowboy Bebop' },
+                startDate: '1998-04-03',
+                subtype: 'TV',
+                nsfw: false,
+              },
+            },
+            { id: 'bad', attributes: { slug: '../evil', canonicalTitle: 'Drop' } },
+          ],
+        })
+      }
+      return json({
+        data: [
+          {
+            id: '42',
+            attributes: {
+              slug: '86',
+              canonicalTitle: 'R18 Manga',
+              titles: {},
+              startDate: '2015-01-01',
+              subtype: 'manga',
+              nsfw: true,
+            },
+          },
+        ],
+      })
+    }
+    if (parsed.hostname === 'api.mangaupdates.com') {
+      return json({
+        results: [
+          {
+            record: {
+              series_id: 51239621230,
+              title: 'Berserk &amp; Co',
+              year: '1989',
+              type: 'Manga',
+              genres: [{ genre: 'Action' }],
+            },
+          },
+          {
+            series_id: 88,
+            record: { title: 'Adult Series', type: 'Doujinshi', genres: [{ genre: 'Hentai' }] },
+          },
+          { record: { series_id: 0, title: 'Zero' } },
+        ],
+      })
+    }
+    if (parsed.hostname === 'www.googleapis.com') {
+      return json({
+        items: [
+          {
+            id: 'zyTCAlFPjgYC',
+            volumeInfo: {
+              title: 'The Google Story',
+              authors: ['David A. Vise'],
+              publishedDate: '2005-11-15',
+              maturityRating: 'NOT_MATURE',
+            },
+          },
+          {
+            id: 'abcDEF123',
+            volumeInfo: { title: 'Mature Book', maturityRating: 'MATURE' },
+          },
+          { id: 'bad/id!', volumeInfo: { title: 'Drop' } },
+        ],
+      })
+    }
+    if (parsed.hostname === 'openlibrary.org') {
+      return json({
+        docs: [
+          {
+            key: '/works/OL45804W',
+            title: 'Fantastic Mr. Fox',
+            author_name: ['Roald Dahl'],
+            first_publish_year: 1970,
+          },
+          { key: '/authors/OL1A', title: 'Drop author' },
+        ],
+      })
+    }
+    if (parsed.hostname === 'api.syosetu.com') {
+      if (parsed.pathname.includes('novel18api')) {
+        return json([
+          { allcount: 1 },
+          {
+            ncode: 'N1234AB',
+            title: 'R18 Novel',
+            writer: 'Author18',
+            general_firstup: '2021-02-03 00:00:00',
+          },
+        ])
+      }
+      return json([
+        { allcount: 1 },
+        {
+          ncode: 'N9669BK',
+          title: '無職転生',
+          writer: '理不尽な孫の手',
+          general_firstup: '2012-11-22 17:00:00',
+        },
+        { ncode: 'bad', title: 'Drop' },
+      ])
+    }
+    if (parsed.hostname === 'itunes.apple.com') {
+      return json({
+        results: [
+          {
+            wrapperType: 'collection',
+            collectionId: 697194953,
+            collectionName: 'Discovery',
+            artistName: 'Daft Punk',
+            releaseDate: '2001-03-07T08:00:00Z',
+          },
+          { wrapperType: 'track', collectionId: 999, collectionName: 'Skip Track' },
+        ],
+      })
+    }
+    if (parsed.hostname === 'api.deezer.com') {
+      return json({
+        data: [
+          { id: 302127, title: 'Discovery', artist: { name: 'Daft Punk' } },
+          { id: 0, title: 'Zero' },
+        ],
+      })
+    }
+    if (parsed.hostname === 'www.steamgriddb.com') {
+      assert.equal(headers.get('Authorization'), 'Bearer sgdb-key')
+      return json({
+        success: true,
+        data: [
+          { id: 1254, name: 'Portal 2', release_date: 1303171200 },
+          { id: -5, name: 'Drop' },
+        ],
+      })
+    }
+    if (parsed.hostname === 'www.wikidata.org') {
+      return json({
+        search: [
+          { id: 'Q42', label: 'ダグラス・アダムズ', description: 'イギリスのSF作家' },
+          { id: 'P31', label: 'Drop property' },
+        ],
+      })
+    }
+    if (parsed.hostname === 'commons.wikimedia.org') {
+      return json({
+        query: {
+          search: [
+            { pageid: 12345, title: 'File:Example.jpg' },
+            { pageid: 0, title: 'File:Drop.jpg' },
+          ],
+        },
+      })
+    }
+    return new Response('', { status: 404 })
+  }) as typeof fetch
+
+  const result = await searchSources('Berserk', fetcher, ['ja', 'en'], {
+    sources: r617Sources,
+    keyFor: async (site) =>
+      site === 'steamgriddb'
+        ? { apiKey: 'sgdb-key' }
+        : site === 'googlebooks'
+          ? { apiKey: 'gb-key' }
+          : undefined,
+  })
+  assert.deepEqual(result.failedSources, [])
+  assert.deepEqual(
+    result.candidates.map((c) => [c.provider, c.title, c.detail, c.url, !!c.adult]),
+    [
+      ['mangadex', 'ベルセルク', '1989', 'https://mangadex.org/title/' + uuid, false],
+      [
+        'mangadex',
+        'Mature Manga',
+        undefined,
+        'https://mangadex.org/title/11111111-2222-3333-4444-555555555555',
+        true,
+      ],
+      ['kitsu', 'カウボーイビバップ', '1998 · TV', 'https://kitsu.app/anime/cowboy-bebop', false],
+      ['kitsu', 'R18 Manga', '2015 · manga', 'https://kitsu.app/manga/42', true],
+      [
+        'mangaupdates',
+        'Berserk & Co',
+        '1989 · Manga',
+        'https://www.mangaupdates.com/series/njeqwry',
+        false,
+      ],
+      ['mangaupdates', 'Adult Series', 'Doujinshi', 'https://www.mangaupdates.com/series/2g', true],
+      [
+        'googlebooks',
+        'The Google Story',
+        '2005 · David A. Vise',
+        'https://books.google.com/books?id=zyTCAlFPjgYC',
+        false,
+      ],
+      [
+        'googlebooks',
+        'Mature Book',
+        undefined,
+        'https://books.google.com/books?id=abcDEF123',
+        true,
+      ],
+      [
+        'openlibrary',
+        'Fantastic Mr. Fox',
+        '1970 · Roald Dahl',
+        'https://openlibrary.org/works/OL45804W',
+        false,
+      ],
+      ['narou', '無職転生', '2012 · 理不尽な孫の手', 'https://ncode.syosetu.com/n9669bk/', false],
+      ['narou', 'R18 Novel', '2021 · Author18', 'https://novel18.syosetu.com/n1234ab/', true],
+      [
+        'itunes',
+        'Discovery',
+        '2001 · Daft Punk',
+        'https://music.apple.com/jp/album/697194953',
+        false,
+      ],
+      ['deezer', 'Discovery', 'Daft Punk', 'https://www.deezer.com/album/302127', false],
+      ['steamgriddb', 'Portal 2', '2011', 'https://www.steamgriddb.com/game/1254', false],
+      [
+        'wikidata',
+        'ダグラス・アダムズ',
+        'イギリスのSF作家',
+        'https://www.wikidata.org/wiki/Q42',
+        false,
+      ],
+      ['commons', 'Example.jpg', undefined, 'https://commons.wikimedia.org/?curid=12345', false],
+    ]
+  )
+  for (const candidate of result.candidates) {
+    assert.equal(sourceForUrl(candidate.url), candidate.provider, candidate.url)
+  }
+  const sent = (host: string) => seen.find((s) => new URL(s.url).hostname === host)!
+  assert.match(sent('www.googleapis.com').url, /&key=gb-key$/)
+  assert.match(sent('itunes.apple.com').url, /&country=jp&lang=ja_jp$/)
+  assert.match(sent('www.wikidata.org').url, /&language=ja&uselang=ja&search=Berserk$/)
+})
+
+test('R-617: SteamGridDB skips without key and encodes dot segments; Google Books works keyless; Deezer quota is busy; dual-endpoint sources tolerate partial failure', async () => {
+  const seen: string[] = []
+  const fetcher = (async (input: RequestInfo | URL) => {
+    const url = String(input)
+    seen.push(url)
+    const parsed = new URL(url)
+    if (parsed.hostname === 'www.googleapis.com') {
+      return json({ items: [{ id: 'zyTCAlFPjgYC', volumeInfo: { title: 'Keyless Book' } }] })
+    }
+    if (parsed.hostname === 'api.deezer.com') {
+      return json({ error: { type: 'Exception', message: 'Quota limit exceeded', code: 4 } })
+    }
+    if (parsed.hostname === 'api.syosetu.com') {
+      return parsed.pathname.includes('novel18api')
+        ? json({}, 500)
+        : json([{ allcount: 1 }, { ncode: 'N9669BK', title: 'General Only' }])
+    }
+    if (parsed.hostname === 'www.steamgriddb.com') {
+      return json({ success: true, data: [] })
+    }
+    return json({})
+  }) as typeof fetch
+
+  const keyless = await searchSources('..', fetcher, [], {
+    sources: ['steamgriddb', 'googlebooks', 'deezer', 'narou'],
+    keyFor: async () => undefined,
+  })
+  assert.equal(
+    seen.some((u) => u.includes('steamgriddb')),
+    false,
+    'SteamGridDB is skipped without key'
+  )
+  assert.doesNotMatch(
+    seen.find((u) => u.includes('googleapis'))!,
+    /key=/,
+    'Google Books works without key'
+  )
+  assert.deepEqual(keyless.failedSources, ['deezer'])
+  assert.equal(keyless.failedReasons.deezer, 'busy')
+  assert.deepEqual(
+    keyless.candidates.map((c) => [c.provider, c.title]),
+    [
+      ['googlebooks', 'Keyless Book'],
+      ['narou', 'General Only'],
+    ]
+  )
+
+  seen.length = 0
+  for (const bad of ['..', '../../games/id/1', '..\\secret']) {
+    const dot = await searchSources(bad, fetcher, [], {
+      sources: ['steamgriddb'],
+      keyFor: async () => ({ apiKey: 'k' }),
+    })
+    assert.deepEqual(dot.candidates, [])
+    assert.deepEqual(dot.failedSources, [])
+  }
+  assert.equal(seen.length, 0, 'dot-segment queries are skipped instead of traversing the API path')
+
+  await searchSources('Fate/stay night', fetcher, [], {
+    sources: ['steamgriddb'],
+    keyFor: async () => ({ apiKey: 'k' }),
+  })
+  assert.equal(
+    seen[0],
+    'https://www.steamgriddb.com/api/v2/search/autocomplete/Fate%2Fstay%20night'
+  )
 })

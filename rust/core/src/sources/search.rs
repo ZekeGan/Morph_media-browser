@@ -5,8 +5,8 @@ use serde_json::{json, Map, Value};
 use url::Url;
 
 use super::site::Site;
-use super::values::{cut, escape, filled, given, list, one_line, text, whole};
-use super::{language, net, pattern, source, website, words, Failure};
+use super::values::{clean, cut, escape, filled, given, list, one_line, text, utc, whole};
+use super::{language, net, pattern, source, website, words, works, Failure, UUID_PATTERN};
 use crate::host::{Answer, Reply};
 
 const QUERY_MAX: usize = 200;
@@ -14,7 +14,31 @@ const RESULTS_MAX: usize = 10;
 
 type Searcher = fn(&Site, &str) -> Result<Vec<Value>, Failure>;
 
-const SEARCHERS: [(&str, Searcher); 9] = [
+/// All sources that support name search (R-418, R-617); shared with IPC and settings validation.
+pub const SEARCH_SOURCES: &[&str] = &[
+    "vndb",
+    "musicbrainz",
+    "anilist",
+    "bangumi",
+    "steam",
+    "tmdb",
+    "dlsite",
+    "fanza",
+    "nhentai",
+    "mangadex",
+    "kitsu",
+    "mangaupdates",
+    "googlebooks",
+    "openlibrary",
+    "narou",
+    "itunes",
+    "deezer",
+    "steamgriddb",
+    "wikidata",
+    "commons",
+];
+
+const SEARCHERS: [(&str, Searcher); 20] = [
     ("vndb", vndb),
     ("musicbrainz", musicbrainz),
     ("anilist", anilist),
@@ -24,6 +48,17 @@ const SEARCHERS: [(&str, Searcher); 9] = [
     ("dlsite", dlsite),
     ("fanza", fanza),
     ("nhentai", nhentai),
+    ("mangadex", mangadex),
+    ("kitsu", kitsu),
+    ("mangaupdates", mangaupdates),
+    ("googlebooks", googlebooks),
+    ("openlibrary", openlibrary),
+    ("narou", narou),
+    ("itunes", itunes),
+    ("deezer", deezer),
+    ("steamgriddb", steamgriddb),
+    ("wikidata", wikidata),
+    ("commons", commons),
 ];
 
 // A text on one line; nothing for anything else.
@@ -35,9 +70,72 @@ fn name(value: &Value) -> String {
     line(value, 200)
 }
 
+fn clean_name(value: &Value) -> String {
+    cut(&one_line(&clean(value)), 200).to_string()
+}
+
 fn year(value: &Value) -> String {
+    if let Some(n) = whole(value).filter(|y| (1000..=9999).contains(y)) {
+        return n.to_string();
+    }
     let text = line(value, 20);
     text.get(..4).filter(|year| year.bytes().all(|b| b.is_ascii_digit())).unwrap_or("").to_string()
+}
+
+fn to_base36(mut n: u64) -> String {
+    const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+    if n == 0 {
+        return "0".into();
+    }
+    let mut out = Vec::new();
+    while n > 0 {
+        out.push(DIGITS[(n % 36) as usize]);
+        n /= 36;
+    }
+    out.reverse();
+    String::from_utf8(out).unwrap_or_default()
+}
+
+fn merge_pair(
+    first: Result<Vec<Value>, Failure>,
+    second: Result<Vec<Value>, Failure>,
+) -> Result<Vec<Value>, Failure> {
+    match (first, second) {
+        (Ok(a), Ok(b)) => {
+            let (mut a, mut b) = (a.into_iter(), b.into_iter());
+            let mut out = Vec::with_capacity(RESULTS_MAX);
+            while out.len() < RESULTS_MAX {
+                let before = out.len();
+                if let Some(item) = a.next() {
+                    out.push(item);
+                }
+                if out.len() < RESULTS_MAX {
+                    if let Some(item) = b.next() {
+                        out.push(item);
+                    }
+                }
+                if out.len() == before {
+                    break;
+                }
+            }
+            Ok(out)
+        }
+        (Ok(items), Err(_)) | (Err(_), Ok(items)) => Ok(items.into_iter().take(RESULTS_MAX).collect()),
+        (Err(err), Err(_)) => Err(err),
+    }
+}
+
+fn pair(
+    site: &Site,
+    a: impl FnOnce(&Site) -> Result<Vec<Value>, Failure> + Send,
+    b: impl FnOnce(&Site) -> Result<Vec<Value>, Failure> + Send,
+) -> Result<Vec<Value>, Failure> {
+    std::thread::scope(|scope| {
+        let second = scope.spawn(move || b(site));
+        let first = a(site);
+        let second = second.join().unwrap_or_else(|_| Err(source("format")));
+        merge_pair(first, second)
+    })
 }
 
 fn rows(value: &Value) -> impl Iterator<Item = &Value> {
@@ -94,7 +192,7 @@ fn musicbrainz(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
     let found = net::musicbrainz_turn(|| site.json(&url))?;
     let one = |item: &Value| {
         let id = item["id"].as_str()?;
-        let known = pattern("^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$").is_match(id);
+        let known = pattern(UUID_PATTERN).is_match(id);
         let detail = [year(&item["first-release-date"]), line(&item["artist-credit"][0]["name"], 100)];
         let url = format!("https://musicbrainz.org/release-group/{id}");
         known.then(|| candidate(name(&item["title"]), &detail, url, false))
@@ -123,9 +221,7 @@ fn anilist(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
             _ => String::new(),
         });
         let title = first(&[first(&own.collect::<Vec<_>>()), romaji, english, native]);
-        let year = whole(&item["startDate"]["year"]).filter(|year| *year != 0);
-        let year = year.map_or(String::new(), |year| year.to_string());
-        Some(candidate(title, &[year], format!("https://anilist.co/{kind}/{id}/"), item["isAdult"] == true))
+        Some(candidate(title, &[year(&item["startDate"]["year"])], format!("https://anilist.co/{kind}/{id}/"), item["isAdult"] == true))
     };
     Ok(rows(&found["data"]["Page"]["media"]).filter_map(one).collect())
 }
@@ -152,17 +248,11 @@ fn bangumi(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
 
 // The country only changes prices, so it follows the first preferred language.
 fn steam(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
-    let country = match site.languages.first().map_or("", String::as_str) {
-        "zh-TW" => "TW",
-        "zh-CN" => "CN",
-        "ja" => "JP",
-        "es" => "ES",
-        _ => "US",
-    };
     let found = site.json(&format!(
-        "https://store.steampowered.com/api/storesearch/?term={}&l={}&cc={country}",
+        "https://store.steampowered.com/api/storesearch/?term={}&l={}&cc={}",
         escape(query),
-        language::steam(site.languages)
+        language::steam(site.languages),
+        language::country(site.languages),
     ))?;
     let one = |item: &Value| {
         let id = id(&item["id"], u32::MAX.into())?;
@@ -173,17 +263,12 @@ fn steam(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
 
 // R-419: movies and series, only for a user who has set a TMDB key.
 fn tmdb(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
-    let token = site.key("token");
     let url = format!(
         "https://api.themoviedb.org/3/search/multi?include_adult=false&language={}&query={}",
         language::tmdb(site.languages),
         escape(query)
     );
-    let found = if token.starts_with("eyJ") {
-        site.json_with(&url, &[("authorization", format!("Bearer {token}"))])?
-    } else {
-        site.json(&format!("{url}&api_key={}", escape(token)))?
-    };
+    let found = works::tmdb_json(site, &url)?;
     let one = |item: &Value| {
         let kind = item["media_type"].as_str().filter(|kind| matches!(*kind, "movie" | "tv"))?;
         let id = Some(text(&item["id"])).filter(|id| pattern("^[1-9][0-9]{0,9}$").is_match(id))?;
@@ -250,6 +335,221 @@ fn nhentai(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
     Ok(rows(&found["result"]).filter_map(one).collect())
 }
 
+// R-617: additional sources with official public search APIs.
+fn mangadex(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
+    let url = format!(
+        "https://api.mangadex.org/manga?title={}&limit={RESULTS_MAX}\
+         &contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic",
+        escape(query)
+    );
+    let found = site.json(&url)?;
+    let one = |item: &Value| {
+        let id = item["id"].as_str()?.to_ascii_lowercase();
+        if !pattern(UUID_PATTERN).is_match(&id) {
+            return None;
+        }
+        let a = &item["attributes"];
+        let title = cut(&one_line(&works::mangadex_title(a, site.languages)), 200).to_string();
+        let adult = matches!(a["contentRating"].as_str(), Some("erotica" | "pornographic"));
+        Some(candidate(title, &[year(&a["year"])], format!("https://mangadex.org/title/{id}"), adult))
+    };
+    Ok(rows(&found["data"]).filter_map(one).collect())
+}
+
+fn kitsu_kind(site: &Site, kind: &str, query: &str) -> Result<Vec<Value>, Failure> {
+    let url = format!("https://kitsu.io/api/edge/{kind}?filter[text]={}&page[limit]={RESULTS_MAX}", escape(query));
+    let found = site.json(&url)?;
+    let one = |item: &Value| {
+        let a = &item["attributes"];
+        let slug = a["slug"]
+            .as_str()
+            .filter(|slug| {
+                pattern("(?i)^[a-z0-9-]{1,100}$").is_match(slug) && !slug.bytes().all(|b| b.is_ascii_digit())
+            })
+            .map(str::to_ascii_lowercase);
+        let key = slug.or_else(|| {
+            let raw = text(&item["id"]);
+            pattern("^[1-9][0-9]{0,11}$").is_match(&raw).then_some(raw)
+        })?;
+        let title = cut(&one_line(&works::kitsu_title(a, site.languages)), 200).to_string();
+        let detail = [year(&a["startDate"]), line(&a["subtype"], 40)];
+        Some(candidate(title, &detail, format!("https://kitsu.app/{kind}/{key}"), a["nsfw"] == true))
+    };
+    Ok(rows(&found["data"]).filter_map(one).collect())
+}
+
+fn kitsu(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
+    pair(site, |site| kitsu_kind(site, "anime", query), |site| kitsu_kind(site, "manga", query))
+}
+
+fn mangaupdates(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
+    let found = site.post(
+        "https://api.mangaupdates.com/v1/series/search",
+        json!({ "search": query, "perpage": RESULTS_MAX }),
+    )?;
+    let one = |item: &Value| {
+        let record = if item["record"].is_object() { &item["record"] } else { item };
+        let series_id = id(given(&[&record["series_id"], &item["series_id"]]), 9_007_199_254_740_991)?;
+        let short = to_base36(series_id as u64);
+        let detail = [year(&record["year"]), line(&record["type"], 40)];
+        let adult = list(&record["genres"])
+            .iter()
+            .any(|genre| matches!(genre["genre"].as_str(), Some("Adult" | "Hentai")));
+        Some(candidate(clean_name(&record["title"]), &detail, format!("https://www.mangaupdates.com/series/{short}"), adult))
+    };
+    Ok(rows(&found["results"]).filter_map(one).collect())
+}
+
+fn googlebooks(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
+    let key = works::googlebooks_key(site, '&');
+    let url = format!(
+        "https://www.googleapis.com/books/v1/volumes?q={}&maxResults={RESULTS_MAX}{key}",
+        escape(query)
+    );
+    let found = site.json(&url)?;
+    let one = |item: &Value| {
+        let id = item["id"].as_str().filter(|id| pattern("^[A-Za-z0-9_-]{6,20}$").is_match(id))?;
+        let v = &item["volumeInfo"];
+        let detail = [year(&v["publishedDate"]), line(&v["authors"][0], 100)];
+        let adult = v["maturityRating"] == "MATURE";
+        Some(candidate(name(&v["title"]), &detail, format!("https://books.google.com/books?id={id}"), adult))
+    };
+    Ok(rows(&found["items"]).filter_map(one).collect())
+}
+
+fn openlibrary(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
+    let url = format!(
+        "https://openlibrary.org/search.json?q={}&limit={RESULTS_MAX}&fields=key,title,author_name,first_publish_year",
+        escape(query)
+    );
+    let found = site.json(&url)?;
+    let one = |item: &Value| {
+        let key = item["key"].as_str().filter(|key| pattern("^/(?:works|books)/OL[1-9][0-9]{0,12}[WM]$").is_match(key))?;
+        let detail = [year(&item["first_publish_year"]), line(&item["author_name"][0], 100)];
+        Some(candidate(name(&item["title"]), &detail, format!("https://openlibrary.org{key}"), false))
+    };
+    Ok(rows(&found["docs"]).filter_map(one).collect())
+}
+
+fn narou_site(site: &Site, api: &str, home: &str, adult: bool, query: &str) -> Result<Vec<Value>, Failure> {
+    let url = format!(
+        "https://api.syosetu.com/{api}/api/?out=json&lim={RESULTS_MAX}&of=t-n-w-gf&word={}",
+        escape(query)
+    );
+    let found = site.json(&url)?;
+    let one = |item: &Value| {
+        let ncode = item["ncode"]
+            .as_str()
+            .filter(|code| pattern("(?i)^n[0-9]{4}[a-z]{1,3}$").is_match(code))?
+            .to_ascii_lowercase();
+        let detail = [year(&item["general_firstup"]), line(&item["writer"], 100)];
+        Some(candidate(name(&item["title"]), &detail, format!("https://{home}.syosetu.com/{ncode}/"), adult))
+    };
+    // Index 0 holds {"allcount": N}; novels start at index 1.
+    Ok(list(&found).iter().skip(1).take(RESULTS_MAX).filter_map(one).collect())
+}
+
+fn narou(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
+    pair(
+        site,
+        |site| narou_site(site, "novelapi", "ncode", false, query),
+        |site| narou_site(site, "novel18api", "novel18", true, query),
+    )
+}
+
+fn itunes(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
+    let country = language::country(site.languages).to_ascii_lowercase();
+    let lang = language::itunes(site.languages).map_or(String::new(), |lang| format!("&lang={lang}"));
+    let url = format!(
+        "https://itunes.apple.com/search?term={}&media=music&entity=album&limit={RESULTS_MAX}&country={country}{lang}",
+        escape(query)
+    );
+    let found = site.json(&url)?;
+    let one = |item: &Value| {
+        if item["wrapperType"] != "collection" {
+            return None;
+        }
+        let id = id(&item["collectionId"], 999_999_999_999_999)?;
+        let detail = [year(&item["releaseDate"]), line(&item["artistName"], 100)];
+        Some(candidate(name(&item["collectionName"]), &detail, format!("https://music.apple.com/{country}/album/{id}"), false))
+    };
+    Ok(rows(&found["results"]).filter_map(one).collect())
+}
+
+fn deezer(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
+    let url = format!("https://api.deezer.com/search/album?q={}&limit={RESULTS_MAX}", escape(query));
+    let found = site.json(&url)?;
+    if !found["error"].is_null() {
+        return Err(source(if whole(&found["error"]["code"]) == Some(4) { "busy" } else { "offline" }));
+    }
+    let one = |item: &Value| {
+        let id = id(&item["id"], 999_999_999_999_999)?;
+        let detail = [line(&item["artist"]["name"], 100)];
+        Some(candidate(name(&item["title"]), &detail, format!("https://www.deezer.com/album/{id}"), false))
+    };
+    Ok(rows(&found["data"]).filter_map(one).collect())
+}
+
+// Only with the user's own API key.
+fn steamgriddb(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
+    const PREFIX: &str = "/api/v2/search/autocomplete/";
+    if query.split(['/', '\\']).any(|seg| matches!(seg, "." | "..")) {
+        return Ok(Vec::new());
+    }
+    let url = format!("https://www.steamgriddb.com{PREFIX}{}", escape(query));
+    let safe = Url::parse(&url).ok().is_some_and(|parsed| {
+        parsed.query().is_none()
+            && parsed.fragment().is_none()
+            && parsed.path().strip_prefix(PREFIX).is_some_and(|rest| !rest.is_empty() && !rest.contains('/'))
+    });
+    if !safe {
+        return Ok(Vec::new());
+    }
+    let found = site.json_with(&url, &works::steamgriddb_auth(site))?;
+    if found["success"] == false {
+        return Err(source("offline"));
+    }
+    let one = |item: &Value| {
+        let id = id(&item["id"], 9_999_999_999)?;
+        let released = item["release_date"].as_f64().and_then(utc).map(|d| d[..4].to_string()).unwrap_or_default();
+        Some(candidate(name(&item["name"]), &[released], format!("https://www.steamgriddb.com/game/{id}"), false))
+    };
+    Ok(rows(&found["data"]).filter_map(one).collect())
+}
+
+fn wikidata(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
+    let lang = language::wikidata(site.languages);
+    let url = format!(
+        "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&type=item&limit={RESULTS_MAX}\
+         &language={lang}&uselang={lang}&search={}",
+        escape(query)
+    );
+    let found = site.json(&url)?;
+    let one = |item: &Value| {
+        let id = item["id"].as_str().filter(|id| pattern("^Q[1-9][0-9]{0,11}$").is_match(id))?;
+        let title = first(&[name(&item["label"]), id.to_string()]);
+        let detail = [line(&item["description"], 100)];
+        Some(candidate(title, &detail, format!("https://www.wikidata.org/wiki/{id}"), false))
+    };
+    Ok(rows(&found["search"]).filter_map(one).collect())
+}
+
+fn commons(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
+    let url = format!(
+        "https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&list=search\
+         &srnamespace=6&srlimit={RESULTS_MAX}&srsearch={}",
+        escape(query)
+    );
+    let found = site.json(&url)?;
+    let one = |item: &Value| {
+        let id = id(&item["pageid"], 999_999_999_999)?;
+        let raw = name(&item["title"]);
+        let title = raw.strip_prefix("File:").unwrap_or(&raw).to_string();
+        Some(candidate(title, &[], format!("https://commons.wikimedia.org/?curid={id}"), false))
+    };
+    Ok(rows(&found["query"]["search"]).filter_map(one).collect())
+}
+
 /// `keys`: by source. A source that needs the user's key is left out without a word when there is none; FANZA needs
 /// both parts of its key. `sources`: ask only these.
 pub fn search(args: &Value) -> Answer {
@@ -273,6 +573,7 @@ pub fn search(args: &Value) -> Answer {
             && match *id {
                 "fanza" => has("fanza", "apiId") && has("fanza", "affiliateId"),
                 "tmdb" => has("tmdb", "token"),
+                "steamgriddb" => has("steamgriddb", "apiKey"),
                 _ => true,
             }
     });
@@ -316,4 +617,22 @@ pub fn search(args: &Value) -> Answer {
         }
     }
     Ok(Reply::Json(json!({ "candidates": candidates, "failedSources": failed, "failedReasons": reasons })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_source_ids_match_searchers_and_helpers_handle_edges() {
+        let ids: Vec<_> = SEARCHERS.iter().map(|(id, _)| *id).collect();
+        assert_eq!(ids.as_slice(), SEARCH_SOURCES);
+        assert_eq!(to_base36(51_239_621_230), "njeqwry");
+        assert_eq!(to_base36(88), "2g");
+        assert_eq!((year(&json!(1989)), year(&json!(0)), year(&json!("2024-05-01"))), ("1989".into(), "".into(), "2024".into()));
+        let merged = merge_pair(Ok(vec![json!(1), json!(2)]), Ok(vec![json!(10), json!(20)])).unwrap();
+        assert_eq!(merged, vec![json!(1), json!(10), json!(2), json!(20)]);
+        assert_eq!(merge_pair(Ok(vec![json!(1)]), Err(source("offline"))).unwrap(), vec![json!(1)]);
+        assert!(merge_pair(Err(source("offline")), Err(source("slow"))).is_err());
+    }
 }

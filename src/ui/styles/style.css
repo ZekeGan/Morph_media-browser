@@ -723,6 +723,7 @@ button.breadcrumb-current > svg { flex:none; }
 .source-search-sources .mantine-Button-label { overflow:hidden; }
 .source-search-sources-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .source-search-sources[data-empty] { color:var(--error); border-color:var(--error); }
+.source-search-menu { max-height:min(72vh, 520px); overflow-y:auto; }
 .source-supported-footer { border-top:1px solid var(--line); padding-top:8px; }
 .source-candidates ul { list-style:none; margin:4px 0 0; padding:0; max-height:220px; overflow:auto; border:1px solid var(--line); border-radius:6px; }
 .source-candidates ul:empty { display:none; }

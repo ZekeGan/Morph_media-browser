@@ -16,7 +16,6 @@ export default [
       '.local-backups/**',
       '.next/**',
       '.codex-remote-attachments/**',
-      'graphify-out/**',
       'docs/**',
     ],
   },

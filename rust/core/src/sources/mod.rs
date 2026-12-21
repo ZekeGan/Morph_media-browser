@@ -24,7 +24,7 @@ use url::Url;
 
 use crate::host::{sentence, Answer, Failure, Reply};
 use net::Request;
-pub use search::search;
+pub use search::{search, SEARCH_SOURCES};
 use site::{plain, Rules, Site, Work};
 use values::{clean_text, cut, tags, trim};
 
@@ -38,6 +38,8 @@ const NO_COVER: &str = "封面無法取得；可略過或手動匯入";
 fn source(kind: &str) -> Failure {
     format!("source:{kind}").into()
 }
+
+pub(super) const UUID_PATTERN: &str = "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$";
 
 /// Regular expressions are written in the code, so there are few; each is made once.
 fn pattern(expression: &str) -> Regex {

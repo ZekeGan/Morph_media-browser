@@ -54,18 +54,9 @@ fn nullable(v: &Value, check: impl Fn(&Value) -> bool) -> bool {
     v.is_null() || check(v)
 }
 
+use crate::sources::SEARCH_SOURCES as SEARCHABLE_SOURCES;
+
 const MEDIA_SORT_FIELDS: &[&str] = &["name", "kind", "size", "modified"];
-const SEARCHABLE_SOURCES: &[&str] = &[
-    "vndb",
-    "musicbrainz",
-    "anilist",
-    "bangumi",
-    "steam",
-    "tmdb",
-    "dlsite",
-    "fanza",
-    "nhentai",
-];
 const FOLDER_KINDS: &[&str] = &["game", "book", "music", "video", "general"];
 
 fn is_media_sort(v: &Value) -> bool {

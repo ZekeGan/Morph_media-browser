@@ -75,6 +75,26 @@ pub fn itunes(languages: &[String]) -> Option<String> {
     dlsite(languages).map(str::to_lowercase)
 }
 
+pub fn country(languages: &[String]) -> &'static str {
+    match first(languages) {
+        "zh-TW" => "TW",
+        "zh-CN" => "CN",
+        "ja" => "JP",
+        "es" => "ES",
+        _ => "US",
+    }
+}
+
+pub fn wikidata(languages: &[String]) -> &'static str {
+    match first(languages) {
+        "zh-TW" => "zh-hant",
+        "zh-CN" => "zh-hans",
+        "ja" => "ja",
+        "es" => "es",
+        _ => "en",
+    }
+}
+
 /// The script a text is written in, when it is none of the preferred languages (R-420). Kana is Japanese, Hangul
 /// Korean, Han alone Chinese or Japanese; Latin letters count only for a description, as a Latin title is often a name.
 pub fn foreign_script(text: &str, description: bool, languages: &[String]) -> Option<&'static str> {
@@ -119,6 +139,8 @@ mod tests {
         assert_eq!((tmdb(&languages(&["ja"])), tmdb(&[])), ("ja-JP", "en-US"));
         assert_eq!((steam(&languages(&["zh-TW"])), steam(&[])), ("tchinese", "english"));
         assert_eq!((dlsite(&languages(&["es"])), itunes(&languages(&["es"]))), (Some("es_ES"), Some("es_es".into())));
+        assert_eq!((country(&languages(&["zh-TW"])), country(&[])), ("TW", "US"));
+        assert_eq!((wikidata(&languages(&["zh-CN"])), wikidata(&[])), ("zh-hans", "en"));
     }
 
     #[test]

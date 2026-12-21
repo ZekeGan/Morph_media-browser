@@ -162,7 +162,7 @@ impl ExplorerDispatcher {
         host: &dyn ExplorerHost,
     ) -> Result<Value, Failure> {
         let mut keys_map = Map::new();
-        for site in ["tmdb", "fanza", "bangumi"] {
+        for site in ["tmdb", "fanza", "bangumi", "steamgriddb", "googlebooks"] {
             keys_map.insert(site.into(), self.key_for(site));
         }
         let mut args = json!({

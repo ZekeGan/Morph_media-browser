@@ -459,7 +459,7 @@ export async function searchSources(
   failedReasons: Partial<Record<MetadataSourceId, SourceErrorKind>>
 }> {
   const keys: Record<string, Record<string, string>> = {}
-  for (const site of ['tmdb', 'fanza', 'bangumi']) {
+  for (const site of ['tmdb', 'fanza', 'bangumi', 'steamgriddb', 'googlebooks']) {
     keys[site] = (await options.keyFor?.(site).catch(() => undefined)) ?? {}
   }
   return askSource('sourceSearch', { query, languages, sources: options.sources, keys })

@@ -207,7 +207,7 @@ export const metadataSources = [
 
 export type MetadataSourceId = (typeof metadataSources)[number]['id']
 
-// R-424: the sources a name search can ask, and the ones ticked first for each kind of folder (until the user chooses).
+// R-424, R-617: the sources a name search can ask, and the ones ticked first for each kind of folder (until the user chooses).
 export const searchableSources = [
   'vndb',
   'musicbrainz',
@@ -218,6 +218,17 @@ export const searchableSources = [
   'dlsite',
   'fanza',
   'nhentai',
+  'mangadex',
+  'kitsu',
+  'mangaupdates',
+  'googlebooks',
+  'openlibrary',
+  'narou',
+  'itunes',
+  'deezer',
+  'steamgriddb',
+  'wikidata',
+  'commons',
 ] as const
 
 export type SearchSourceId = (typeof searchableSources)[number]
@@ -233,10 +244,10 @@ export const defaultSearchSources = (
     : kind === 'book'
       ? ['anilist', 'bangumi', 'nhentai', 'dlsite']
       : kind === 'music'
-        ? ['musicbrainz']
+        ? ['musicbrainz', 'itunes', 'deezer']
         : kind === 'video'
           ? ['tmdb', 'anilist']
-          : [...searchableSources]
+          : ['vndb', 'musicbrainz', 'anilist', 'bangumi']
 
 // E-Hentai and ExHentai are one site with the same galleries: they share stored field ids (eh-…).
 export const sourceFamily = (id?: string) => (id === 'exh' ? 'eh' : id)

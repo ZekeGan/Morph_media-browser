@@ -13,6 +13,9 @@
 
 ## 待查收
 
+- **R-617** 將具官方公開搜尋 API 的 URL 來源加入名稱搜尋（MangaDex、Kitsu、MangaUpdates、Google Books、Open Library、小説家になろう、Apple Music、Deezer、SteamGridDB、Wikidata、Wikimedia Commons） ｜中｜安全邊界｜無｜領域：metadata｜依賴：無
+  驗收：開啟任一資料夾設定「資料 → 從網站匯入…」，點開來源按鈕確認 20 個搜尋來源依「一般／需要金鑰／成人向」分組且不溢出版面（SteamGridDB 未填金鑰時停用）；依資料夾類型確認精簡預設勾選（一般 4、遊戲 3、書籍 4、音樂 3、影片 2）且勾選新來源（如 MangaDex、Apple Music、Open Library、Wikidata 等）搜尋並點候選可正常進入對應預覽。
+
 - **R-625** 小說閱讀器預讀相鄰章節檔，換檔幾乎不用等 ｜小｜一般｜無｜領域：novel、reader｜依賴：R-634
   驗收：開啟多檔 Markdown 章節小說或小型 TXT（≤512 KB）書架，停在某章約 0.2 秒後由目錄或下一章切到相鄰前後章節應幾乎瞬間顯示（0 次阻塞 IPC，實測 200 段 Markdown 由 53–58 ms 降至 27–33 ms）；離開閱讀器後預讀快取自動清空不留記憶體，大型 TXT（>512 KB）與 EPUB 不會預讀。
 
@@ -20,8 +23,11 @@
 
 ## 已核定（未做）
 
-- **R-617** 將具官方公開搜尋 API 的 URL 來源加入名稱搜尋（MangaDex、Kitsu、MangaUpdates、Google Books、Open Library、小説家になろう、Apple Music、Deezer、SteamGridDB、Wikidata、Wikimedia Commons） ｜中｜安全邊界｜無｜領域：metadata｜依賴：無
-  排在 R-625 之後（C-155），與其他項目無關，可隨時調整；實作時可順手收斂 `rust/core/src/sources/` 的重複提取樣板。依資料夾類型維持精簡預設勾選（2–4 個主力來源），其餘新增來源於設定的名稱搜尋來源清單供使用者自選；固定 host 白名單與現有安全邊界一致。不含需登入或無公開 JSON API 的來源（ExHentai、Pixiv、Hitomi.la、BOOTH、カクヨム、itch.io、Danbooru、E-Hentai）。
+- **R-672** 移除 FANZA（DMM Affiliate API）金鑰來源，保留 FANZA 遊戲網址經 VNDB 查詢 ｜小｜安全邊界｜無｜領域：metadata｜依賴：無
+  DMM Web Service 需加入販賣者／聯盟推廣計畫且門檻過高，依 R-321 原則移除 FANZA API 金鑰設定列、搜尋器與轉接器；保留貼上 FANZA／DMM 遊戲網址自動經 VNDB 查詢（R-293），既有資料夾已匯入的 fanza-* 欄位完全保留照常顯示，既有設定檔舊金鑰於下次保存時清掉。
+
+- **R-671** 外部來源按主機節流排程、限流標頭冷卻期與短期記憶體快取（減少 429/503） ｜中｜安全邊界｜無｜領域：metadata｜依賴：無
+  推廣 musicbrainz_turn 為通用 per-host 節流（MusicBrainz 1150ms、iTunes/nhentai/なろう 1000-1500ms、MangaDex/Open Library/Deezer 250-400ms）；TMDB 影集抓各季改限並發（最多同時 4 條）；補讀 X-RateLimit-Retry-After／X-RateLimit-Reset 並記錄主機冷卻期；搜尋與預覽加短期記憶體 LRU/TTL 快取。
 
 ## 已登記（未核定）
 

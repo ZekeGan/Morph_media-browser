@@ -31,6 +31,48 @@ fn in_order<'a>(titles: &'a Value, languages: &[&str]) -> Option<&'a str> {
     languages.iter().find_map(|language| filled(&titles[*language]))
 }
 
+pub(super) fn mangadex_title(a: &Value, languages: &[String]) -> String {
+    let mut all = language::entries(&a["title"]);
+    all.extend(list(&a["altTitles"]).iter().flat_map(language::entries));
+    let title = language::pick(&all, languages)
+        .or_else(|| in_order(&a["title"], &["en", "ja-ro", "ja"]))
+        .or_else(|| all.first().map(|(_, title)| *title));
+    clean_text(title.unwrap_or(""))
+}
+
+pub(super) fn kitsu_title(a: &Value, languages: &[String]) -> String {
+    // Kitsu names its titles en, en_jp (romaji), ja_jp, zh_cn…
+    let named = |code| match code {
+        "ja_jp" => "ja",
+        "en_us" => "en",
+        other => other,
+    };
+    let titles: Vec<_> = language::entries(&a["titles"]).into_iter().map(|(code, title)| (named(code), title)).collect();
+    match language::pick(&titles, languages) {
+        Some(title) => clean_text(title),
+        None if !a["canonicalTitle"].is_null() => clean(&a["canonicalTitle"]),
+        None => clean_text(in_order(&a["titles"], &["en", "en_jp"]).unwrap_or("")),
+    }
+}
+
+pub(super) fn googlebooks_key(site: &Site, sep: char) -> String {
+    let key = site.key("apiKey");
+    if key.is_empty() { String::new() } else { format!("{sep}key={}", escape(key)) }
+}
+
+pub(super) fn steamgriddb_auth(site: &Site) -> [(&'static str, String); 1] {
+    [("authorization", format!("Bearer {}", site.key("apiKey")))]
+}
+
+// A Read Access Token (a JWT) goes in the Authorization header, an API key in the query.
+pub(super) fn tmdb_json(site: &Site, url: &str) -> Result<Value, Failure> {
+    let token = site.key("token");
+    if token.starts_with("eyJ") {
+        return site.json_with(url, &[("authorization", format!("Bearer {token}"))]);
+    }
+    site.json(&format!("{url}&api_key={}", escape(token)))
+}
+
 // --- Manga and anime ---
 
 pub fn bangumi(site: &mut Site) -> Found {
@@ -123,15 +165,10 @@ pub fn mangadex(site: &mut Site) -> Found {
     site.number("RELEASE_YEAR", &a["year"]);
     site.text("STATUS", &a["status"]);
     site.text("AGE_CATEGORY", &a["contentRating"]);
-    let alternative: Vec<_> = others.iter().flat_map(language::entries).collect();
-    let title = language::pick_from(&a["title"], site.languages)
-        .or_else(|| language::pick(&alternative, site.languages))
-        .or_else(|| in_order(&a["title"], &["en", "ja-ro", "ja"]))
-        .or_else(|| language::entries(&a["title"]).first().map(|(_, title)| *title));
     let covers = related("cover_art", "fileName");
     let file = covers[0].as_str().filter(|file| pattern(r"^[A-Za-z0-9_.-]+$").is_match(file));
     work(
-        clean_text(title.unwrap_or("")),
+        mangadex_title(a, site.languages),
         format!("https://mangadex.org/title/{id}"),
         file.map(|file| format!("https://uploads.mangadex.org/covers/{id}/{file}.512.jpg")),
     )
@@ -156,18 +193,7 @@ pub fn kitsu(site: &mut Site) -> Found {
     site.number("CHAPTER_COUNT", &a["chapterCount"]);
     let genres = list(&reply["included"]).iter().filter(|item| item["type"] == "categories");
     site.list("GENRES", &genres.map(|item| item["attributes"]["title"].clone()).collect());
-    // Kitsu names its titles en, en_jp (romaji), ja_jp, zh_cn…
-    let named = |code| match code {
-        "ja_jp" => "ja",
-        "en_us" => "en",
-        other => other,
-    };
-    let titles: Vec<_> = language::entries(&a["titles"]).into_iter().map(|(code, title)| (named(code), title)).collect();
-    let title = match language::pick(&titles, site.languages) {
-        Some(title) => clean_text(title),
-        None if !a["canonicalTitle"].is_null() => clean(&a["canonicalTitle"]),
-        None => clean_text(in_order(&a["titles"], &["en", "en_jp"]).unwrap_or("")),
-    };
+    let title = kitsu_title(a, site.languages);
     let poster = &a["posterImage"];
     work(
         title,
@@ -611,8 +637,7 @@ pub fn googlebooks(site: &mut Site) -> Found {
         None => site.parts(r"^/books/edition/[^/]*/([A-Za-z0-9_-]{6,20})/?$")?.remove(1),
     };
     // Without a key the anonymous quota is shared by everyone and often used up (429).
-    let key = site.key("apiKey");
-    let key = if key.is_empty() { String::new() } else { format!("?key={}", escape(key)) };
+    let key = googlebooks_key(site, '?');
     let data = site.json(&format!("https://www.googleapis.com/books/v1/volumes/{id}{key}"))?;
     found(data["id"] == id.as_str())?;
     let v = &data["volumeInfo"];
@@ -740,14 +765,9 @@ pub fn deezer(site: &mut Site) -> Found {
 const TMDB_SEASONS_MAX: usize = 30;
 const TMDB_EPISODES_MAX: usize = 500;
 
-// A Read Access Token (a JWT) goes in the Authorization header, an API key in the query.
 fn tmdb_get(site: &Site, path: &str) -> Result<Value, Failure> {
-    let token = site.key("token");
     let url = format!("https://api.themoviedb.org/3/{path}?language={}", language::tmdb(site.languages));
-    if token.starts_with("eyJ") {
-        return site.json_with(&url, &[("authorization", format!("Bearer {token}"))]);
-    }
-    site.json(&format!("{url}&api_key={}", escape(token)))
+    tmdb_json(site, &url)
 }
 
 pub fn tmdb(site: &mut Site) -> Found {
@@ -802,7 +822,7 @@ fn seasons(site: &mut Site, id: &str, data: &Value) {
 // Only the name and the first grid picture.
 pub fn steamgriddb(site: &mut Site) -> Found {
     let id = site.parts(r"^/game/([0-9]{1,10})(?:/[^/]*)?/?$")?.remove(1);
-    let key = [("authorization", format!("Bearer {}", site.key("apiKey")))];
+    let key = steamgriddb_auth(site);
     let game = site.json_with(&format!("https://www.steamgriddb.com/api/v2/games/id/{id}"), &key)?;
     let data = &game["data"];
     found(text(&data["id"]) == id)?;
@@ -865,7 +885,7 @@ pub fn commons(site: &mut Site) -> Found {
 pub fn wikidata(site: &mut Site) -> Found {
     const NUMBER: &str = "^[1-9][0-9]{0,11}$";
     const IDS: [(&str, &str, &str); 6] = [
-        ("MUSICBRAINZ_ARTIST_ID", "P434", "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"),
+        ("MUSICBRAINZ_ARTIST_ID", "P434", super::UUID_PATTERN),
         ("VNDB_ID", "P3180", "^v?[1-9][0-9]{0,11}$"),
         ("STEAM_APP_ID", "P1733", "^[1-9][0-9]{0,9}$"),
         ("ANILIST_ID", "P8729", NUMBER),
