@@ -36,8 +36,12 @@ pub fn text<'a>(source: &'a str, locale: &str) -> &'a str {
 
         ("請等候目前的操作完成，再關閉程式。", "ja") => "現在の処理が終わってから閉じてください。",
         ("請等候目前的操作完成，再關閉程式。", "zh-CN") => "请等候当前操作完成，再关闭程序。",
-        ("請等候目前的操作完成，再關閉程式。", "en") => "Wait for the current operation to finish, then close the app.",
-        ("請等候目前的操作完成，再關閉程式。", "es") => "Espera a que termine la operación en curso y luego cierra la aplicación.",
+        ("請等候目前的操作完成，再關閉程式。", "en") => {
+            "Wait for the current operation to finish, then close the app."
+        }
+        ("請等候目前的操作完成，再關閉程式。", "es") => {
+            "Espera a que termine la operación en curso y luego cierra la aplicación."
+        }
 
         ("繼續等待", "ja") => "待機を続ける",
         ("繼續等待", "zh-CN") => "继续等待",
@@ -49,10 +53,18 @@ pub fn text<'a>(source: &'a str, locale: &str) -> &'a str {
         ("要放棄尚未保存的變更嗎？", "en") => "Discard unsaved changes?",
         ("要放棄尚未保存的變更嗎？", "es") => "¿Descartar los cambios sin guardar?",
 
-        ("返回可繼續編輯；放棄後會關閉或重新載入畫面。", "ja") => "戻ると編集を続けられます。破棄すると画面を閉じるか再読み込みします。",
-        ("返回可繼續編輯；放棄後會關閉或重新載入畫面。", "zh-CN") => "返回可继续编辑；放弃后会关闭或重新加载界面。",
-        ("返回可繼續編輯；放棄後會關閉或重新載入畫面。", "en") => "Go back to keep editing, or discard to close or reload the window.",
-        ("返回可繼續編輯；放棄後會關閉或重新載入畫面。", "es") => "Vuelve para seguir editando o descarta para cerrar o recargar la ventana.",
+        ("返回可繼續編輯；放棄後會關閉或重新載入畫面。", "ja") => {
+            "戻ると編集を続けられます。破棄すると画面を閉じるか再読み込みします。"
+        }
+        ("返回可繼續編輯；放棄後會關閉或重新載入畫面。", "zh-CN") => {
+            "返回可继续编辑；放弃后会关闭或重新加载界面。"
+        }
+        ("返回可繼續編輯；放棄後會關閉或重新載入畫面。", "en") => {
+            "Go back to keep editing, or discard to close or reload the window."
+        }
+        ("返回可繼續編輯；放棄後會關閉或重新載入畫面。", "es") => {
+            "Vuelve para seguir editando o descarta para cerrar o recargar la ventana."
+        }
 
         ("返回編輯", "ja") => "編集に戻る",
         ("返回編輯", "zh-CN") => "返回编辑",

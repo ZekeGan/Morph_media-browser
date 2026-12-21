@@ -19,9 +19,10 @@ fn plain(code: &str) -> String {
 
 /// The first text in a preferred language; inside one language the closest code first.
 pub fn pick<'a>(entries: &[(&str, &'a str)], languages: &[String]) -> Option<&'a str> {
-    languages.iter().flat_map(|locale| codes(locale)).find_map(|code| {
-        entries.iter().find(|(written, _)| plain(written) == code).map(|(_, text)| *text)
-    })
+    languages
+        .iter()
+        .flat_map(|locale| codes(locale))
+        .find_map(|code| entries.iter().find(|(written, _)| plain(written) == code).map(|(_, text)| *text))
 }
 
 /// From an object of code → text.

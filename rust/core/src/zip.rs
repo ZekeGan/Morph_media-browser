@@ -80,9 +80,8 @@ pub fn index(path: &Path, with_texts: bool) -> Result<Value, Failure> {
     }
     let tail_at = meta.len() - length;
     let tail = read(&mut file, length, tail_at)?;
-    let ends_here = |&at: &usize| {
-        u32_at(&tail, at) == 0x0605_4b50 && at + 22 + usize::from(u16_at(&tail, at + 20)) == tail.len()
-    };
+    let ends_here =
+        |&at: &usize| u32_at(&tail, at) == 0x0605_4b50 && at + 22 + usize::from(u16_at(&tail, at + 20)) == tail.len();
     let end = (0..=tail.len() - 22).rev().find(ends_here).ok_or("找不到 ZIP 目錄")?;
     let count = u16_at(&tail, end + 10);
     let (central_size, central) = (u32_at(&tail, end + 12), u32_at(&tail, end + 16));
@@ -114,17 +113,13 @@ pub fn index(path: &Path, with_texts: bool) -> Result<Value, Failure> {
         let [packed, size, offset] = [20, 24, 42].map(|at| u32_at(&directory, cursor + at));
         let [name_length, extra, comment] = [28, 30, 32].map(|at| usize::from(u16_at(&directory, cursor + at)));
         let next = cursor + 46 + name_length + extra + comment;
-        if next > directory.len()
-            || u16_at(&directory, cursor + 34) != 0
-            || [packed, size, offset].contains(&u32::MAX)
+        if next > directory.len() || u16_at(&directory, cursor + 34) != 0 || [packed, size, offset].contains(&u32::MAX)
         {
             return Err("ZIP 項目損壞或不支援".into());
         }
         let [packed, size, offset] = [packed, size, offset].map(u64::from);
         let raw = &directory[cursor + 46..cursor + 46 + name_length];
-        let name = decode_name(raw, flags & 2048 != 0)
-            .filter(|name| safe_name(name))
-            .ok_or("壓縮檔包含不安全路徑")?;
+        let name = decode_name(raw, flags & 2048 != 0).filter(|name| safe_name(name)).ok_or("壓縮檔包含不安全路徑")?;
         if !names.insert(name.clone()) {
             return Err("壓縮檔包含重複路徑".into());
         }

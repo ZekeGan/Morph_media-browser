@@ -28,9 +28,7 @@ pub fn find_with(parent: &Path, rename: impl Fn(&Path, &Path) -> Result<()>) -> 
     let (target, legacy) = (parent.join("morph"), parent.join("media-viewer"));
     let unchanged = json!({ "dir": target, "migrated": false });
     let conflict = json!({ "dir": target, "migrated": false, "conflict": true });
-    let failed = |dir: &Path, error: &std::io::Error| {
-        json!({ "dir": dir, "migrated": false, "fallbackReason": error.to_string() })
-    };
+    let failed = |dir: &Path, error: &std::io::Error| json!({ "dir": dir, "migrated": false, "fallbackReason": error.to_string() });
     // is_dir says no for a link.
     let present = match look(&legacy).and_then(|old| Ok((old, look(&target)?))) {
         Ok((Some(old), present)) if old.is_dir() => present,
@@ -38,8 +36,8 @@ pub fn find_with(parent: &Path, rename: impl Fn(&Path, &Path) -> Result<()>) -> 
         Err(error) => return failed(&target, &error),
     };
     if let Some(present) = present {
-        let empty = present.is_dir()
-            && std::fs::read_dir(exact(&target)).is_ok_and(|mut entries| entries.next().is_none());
+        let empty =
+            present.is_dir() && std::fs::read_dir(exact(&target)).is_ok_and(|mut entries| entries.next().is_none());
         if !empty {
             return conflict;
         }
@@ -72,10 +70,7 @@ pub struct LockFile {
 
 /// Acquires `<user_data>/lockfile` with exclusive Windows share mode (`share_mode(0)`, matching Electron/libuv
 /// `UV_FS_O_EXLOCK`), retrying up to 15 times (200 ms each) unless `cancelled` becomes true.
-pub fn lock_user_data(
-    user_data: &Path,
-    cancelled: &AtomicBool,
-) -> std::result::Result<LockFile, LockError> {
+pub fn lock_user_data(user_data: &Path, cancelled: &AtomicBool) -> std::result::Result<LockFile, LockError> {
     #[cfg(not(windows))]
     compile_error!("lock_user_data requires Windows share_mode(0)");
 
@@ -88,41 +83,25 @@ pub fn lock_user_data(
         match std::fs::symlink_metadata(exact(user_data)) {
             Ok(meta) => {
                 if !meta.is_dir() || meta.file_attributes() & REPARSE_POINT != 0 {
-                    return Err(LockError {
-                        in_use: false,
-                        message: "userData is not a regular directory".into(),
-                    });
+                    return Err(LockError { in_use: false, message: "userData is not a regular directory".into() });
                 }
             }
             Err(error) if gone(&error) => {
-                std::fs::create_dir_all(exact(user_data)).map_err(|e| LockError {
-                    in_use: false,
-                    message: e.to_string(),
-                })?;
-                let meta = std::fs::symlink_metadata(exact(user_data)).map_err(|e| LockError {
-                    in_use: false,
-                    message: e.to_string(),
-                })?;
+                std::fs::create_dir_all(exact(user_data))
+                    .map_err(|e| LockError { in_use: false, message: e.to_string() })?;
+                let meta = std::fs::symlink_metadata(exact(user_data))
+                    .map_err(|e| LockError { in_use: false, message: e.to_string() })?;
                 if !meta.is_dir() || meta.file_attributes() & REPARSE_POINT != 0 {
-                    return Err(LockError {
-                        in_use: false,
-                        message: "userData is not a regular directory".into(),
-                    });
+                    return Err(LockError { in_use: false, message: "userData is not a regular directory".into() });
                 }
             }
             Err(error) => {
                 return Err(LockError { in_use: false, message: error.to_string() });
             }
         }
-        let resolved = real(user_data).map_err(|e| LockError {
-            in_use: false,
-            message: e.to_string(),
-        })?;
+        let resolved = real(user_data).map_err(|e| LockError { in_use: false, message: e.to_string() })?;
         if key(&resolved) != key(user_data) {
-            return Err(LockError {
-                in_use: false,
-                message: "userData traverses a link".into(),
-            });
+            return Err(LockError { in_use: false, message: "userData traverses a link".into() });
         }
 
         let lock_path = user_data.join("lockfile");
@@ -152,8 +131,8 @@ pub fn lock_user_data(
                 Ok(file) => return Ok(LockFile { _file: file }),
                 Err(error) => {
                     let code = error.raw_os_error();
-                    let in_use = matches!(code, Some(5 | 32 | 33))
-                        || error.kind() == std::io::ErrorKind::PermissionDenied;
+                    let in_use =
+                        matches!(code, Some(5 | 32 | 33)) || error.kind() == std::io::ErrorKind::PermissionDenied;
                     if in_use && attempt < 15 {
                         std::thread::sleep(Duration::from_millis(200));
                         continue;

@@ -28,7 +28,8 @@ impl Rules {
     fn allow(&self, url: &Url) -> bool {
         let host = url.host_str().unwrap_or("");
         let own = self.host_ending.and_then(|ending| host.strip_suffix(ending)).is_some_and(|name| {
-            (1..=63).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            (1..=63).contains(&name.len())
+                && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         });
         plain(url) && (own || self.hosts.contains(&host))
     }
@@ -108,7 +109,11 @@ impl Site<'_> {
         net::ask(&request).map_err(|failure| {
             // A refused key says so, instead of the general "needs access".
             let refused = !self.keys.is_empty() && failure.message == source("restricted").message;
-            if refused { source("keyRejected") } else { failure }
+            if refused {
+                source("keyRejected")
+            } else {
+                failure
+            }
         })
     }
 

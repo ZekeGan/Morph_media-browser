@@ -53,11 +53,7 @@ struct Picture {
 /// the first frame of an animation, transparency on black.
 pub fn thumbnail(file: &Path, edge: u32) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    stream::open_safe(file)
-        .map_err(|e| e.message)?
-        .take(MAX_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(text)?;
+    stream::open_safe(file).map_err(|e| e.message)?.take(MAX_BYTES + 1).read_to_end(&mut bytes).map_err(text)?;
     if bytes.len() as u64 > MAX_BYTES {
         return Err("the file is too large".into());
     }
@@ -103,11 +99,7 @@ pub fn view_sized(file: &Path, max_w: Option<u32>, max_h: Option<u32>) -> Result
         return Ok(None);
     }
     let mut bytes = Vec::new();
-    stream::open_safe(file)
-        .map_err(|e| e.message)?
-        .take(MAX_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(text)?;
+    stream::open_safe(file).map_err(|e| e.message)?.take(MAX_BYTES + 1).read_to_end(&mut bytes).map_err(text)?;
     if bytes.len() as u64 > MAX_BYTES {
         return Ok(None);
     }
@@ -273,10 +265,7 @@ fn fitted_box(
     }
     let swapped = matches!(
         orientation,
-        Orientation::Rotate90
-            | Orientation::Rotate270
-            | Orientation::Rotate90FlipH
-            | Orientation::Rotate270FlipH
+        Orientation::Rotate90 | Orientation::Rotate270 | Orientation::Rotate90FlipH | Orientation::Rotate270FlipH
     );
     let (uw, uh) = if swapped { (height, width) } else { (width, height) };
     let mut scale = 1.0_f64;
@@ -310,8 +299,7 @@ fn jpeg_box(bytes: &[u8], max_w: Option<u32>, max_h: Option<u32>) -> Result<Opti
     if info.coding_process == CodingProcess::Lossless || !(grey || info.pixel_format == PixelFormat::RGB24) {
         return Ok(None);
     }
-    let orientation =
-        decoder.exif_data().and_then(Orientation::from_exif_chunk).unwrap_or(Orientation::NoTransforms);
+    let orientation = decoder.exif_data().and_then(Orientation::from_exif_chunk).unwrap_or(Orientation::NoTransforms);
     let Some(size) = fitted_box(width, height, orientation, max_w, max_h, VIEW_JPEG_SCALE_LIMIT) else {
         return Ok(None);
     };
@@ -399,8 +387,7 @@ fn jpeg(bytes: &[u8], edge: u32) -> Result<Picture> {
     } else {
         RgbImage::from_raw(width, height, pixels).map(DynamicImage::ImageRgb8)
     };
-    let orientation =
-        decoder.exif_data().and_then(Orientation::from_exif_chunk).unwrap_or(Orientation::NoTransforms);
+    let orientation = decoder.exif_data().and_then(Orientation::from_exif_chunk).unwrap_or(Orientation::NoTransforms);
     Ok(Picture { image: fit(image.ok_or("unexpected pixel count")?, size)?, orientation, icc: decoder.icc_profile() })
 }
 
@@ -482,18 +469,12 @@ mod tests {
             fitted_box(4000, 3000, Orientation::NoTransforms, None, Some(960), VIEW_JPEG_SCALE_LIMIT),
             Some((1280, 960))
         );
-        assert_eq!(
-            fitted_box(4000, 1000, Orientation::NoTransforms, None, Some(960), VIEW_JPEG_SCALE_LIMIT),
-            None
-        );
+        assert_eq!(fitted_box(4000, 1000, Orientation::NoTransforms, None, Some(960), VIEW_JPEG_SCALE_LIMIT), None);
         assert_eq!(
             fitted_box(4000, 3000, Orientation::Rotate90, None, Some(1000), VIEW_JPEG_SCALE_LIMIT),
             Some((1000, 750))
         );
-        assert_eq!(
-            fitted_box(1200, 1100, Orientation::NoTransforms, None, Some(960), VIEW_JPEG_SCALE_LIMIT),
-            None
-        );
+        assert_eq!(fitted_box(1200, 1100, Orientation::NoTransforms, None, Some(960), VIEW_JPEG_SCALE_LIMIT), None);
         assert_eq!(
             fitted_box(2000, 8000, Orientation::NoTransforms, Some(960), None, VIEW_JPEG_SCALE_LIMIT),
             Some((960, 3840))

@@ -81,8 +81,7 @@ pub fn answer(request: &Value, own: impl Fn(&str, &Value) -> Answer, send: &dyn 
         Ok(Some(reply)) => Ok(reply),
         Err(failure) => Err(failure),
     };
-    let result = catch_unwind(AssertUnwindSafe(work))
-        .unwrap_or_else(|_| Err(format!("{op} failed").into()));
+    let result = catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err(format!("{op} failed").into()));
     match result {
         Ok(Reply::Json(value)) => {
             let mut message = json!({ "id": id, "ok": true });
@@ -130,7 +129,8 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         },
         "fileRange" => Reply::Json(stream::range(&path_arg(args, "path")?, args["range"].as_str())?),
         "fileRead" => {
-            let (start, length, identity) = (args["start"].as_u64(), args["length"].as_u64(), args["identity"].as_str());
+            let (start, length, identity) =
+                (args["start"].as_u64(), args["length"].as_u64(), args["identity"].as_str());
             let (Some(start), Some(length), Some(identity)) = (start, length, identity) else {
                 return Err("invalid range".into());
             };
@@ -142,13 +142,9 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "thumbCount" => Reply::Json(thumb_cache::count(&path_arg(args, "root")?)?),
         "zipIndex" => Reply::Json(zip::index(&path_arg(args, "path")?, args["texts"] == true)?),
         "novelRead" => Reply::Json(novel::read(&path_arg(args, "path")?)?),
-        "zipEntry" => {
-            Reply::Bytes(zip::entry(&path_arg(args, "path")?, &args["index"], &args["entry"])?)
-        }
+        "zipEntry" => Reply::Bytes(zip::entry(&path_arg(args, "path")?, &args["index"], &args["entry"])?),
         "archiveOpen" => Reply::Json(foreign::open(&path_arg(args, "path")?)?),
-        "archiveEntry" => {
-            Reply::Bytes(foreign::entry(&path_arg(args, "path")?, &args["index"], &args["entry"])?)
-        }
+        "archiveEntry" => Reply::Bytes(foreign::entry(&path_arg(args, "path")?, &args["index"], &args["entry"])?),
         "archiveClose" => {
             foreign::close(args["memory"].as_str().unwrap_or(""));
             Reply::Json(Value::Null)
@@ -162,9 +158,7 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "detectGame" => Reply::Json(game::detect_game(&path_arg(args, "path")?, args["sources"] == true)?),
         "scanFolder" => Reply::Json(scan::folder(&path_arg(args, "path")?, args)?),
         "steamApp" => Reply::Json(json!(game_extras::steam_app(&path_arg(args, "path")?))),
-        "engineSave" => {
-            Reply::Json(game_extras::engine_save(&path_arg(args, "path")?, args, &path_arg(args, "home")?))
-        }
+        "engineSave" => Reply::Json(game_extras::engine_save(&path_arg(args, "path")?, args, &path_arg(args, "home")?)),
         "bundledFiles" => Reply::Json(game_extras::bundled(&path_arg(args, "path")?)),
         "localeProfiles" => Reply::Json(game_extras::locale_profiles(&path_arg(args, "path")?)),
         "hiddenNames" => Reply::Json(hidden::names(&path_arg(args, "path")?)?),
@@ -203,9 +197,10 @@ fn run(op: &str, args: &Value, event: &dyn Fn(Value)) -> Result<Option<Reply>, F
         "library" => Reply::Json(library::request(args, event)?),
         "recordFile" => Reply::Json(library::record_file(&path_arg(args, "path")?, args)?),
         // R-646: a program chosen for the app settings; a relative path is refused there with its own words.
-        "programPath" => {
-            Reply::Json(library::program(&PathBuf::from(args["path"].as_str().unwrap_or("")), args["kind"].as_str().unwrap_or(""))?)
-        }
+        "programPath" => Reply::Json(library::program(
+            &PathBuf::from(args["path"].as_str().unwrap_or("")),
+            args["kind"].as_str().unwrap_or(""),
+        )?),
         "backupStart" => Reply::Json(backup::start(&path_arg(args, "path")?, args)?),
         "backupFinish" => Reply::Json(backup::finish(&path_arg(args, "path")?, args)?),
         "backupOpen" => Reply::Json(backup::open(&path_arg(args, "path")?, args)?),

@@ -33,9 +33,9 @@ pub fn play_order(value: &Value) -> bool {
 }
 
 fn known_list(value: &Value, known: &[&str], most: usize) -> bool {
-    value.as_array().is_some_and(|list| {
-        list.len() <= most && list.iter().all(|value| one_of(value, known)) && different(list)
-    })
+    value
+        .as_array()
+        .is_some_and(|list| list.len() <= most && list.iter().all(|value| one_of(value, known)) && different(list))
 }
 
 /// R-381: up to five different interface languages; none means "follow the interface".
@@ -108,9 +108,9 @@ fn media(value: &Value) -> bool {
 fn sort_keys(value: &Value) -> bool {
     value.as_array().is_some_and(|list| {
         list.len() <= 5
-            && list.iter().all(|sort| {
-                text_up_to(&sort["field"], 300) && sort["field"] != "" && sort["asc"].is_boolean()
-            })
+            && list
+                .iter()
+                .all(|sort| text_up_to(&sort["field"], 300) && sort["field"] != "" && sort["asc"].is_boolean())
     })
 }
 
@@ -255,9 +255,8 @@ fn check(v: &Object, format: &Format) -> Result<(), Failure> {
     if at("collapsed").get("unclassified").is_some_and(|v| !v.is_boolean()) {
         return wrong("未分類設定不合法");
     }
-    let section = |id: &Value| {
-        id.as_str().is_some_and(|id| id == "favorites" || id == "unclassified" || ids.contains(id))
-    };
+    let section =
+        |id: &Value| id.as_str().is_some_and(|id| id == "favorites" || id == "unclassified" || ids.contains(id));
     if !may(v, "sections", |v| v.as_array().is_some_and(|list| different(list) && list.iter().all(section))) {
         return wrong("群組順序不合法");
     }

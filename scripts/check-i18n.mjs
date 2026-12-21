@@ -86,7 +86,11 @@ for (const dir of ['src/ui', 'src/shared']) {
 for (const entry of fs.readdirSync(path.join(root, 'rust/core/src'), { recursive: true })) {
   if (!entry.endsWith('.rs') || entry === 'native_text.rs') continue
   const file = path.join(root, 'rust/core/src', entry)
-  const source = fs.readFileSync(file, 'utf8').replace(/.*i18n-ignore.*/g, '')
+  const source = fs
+    .readFileSync(file, 'utf8')
+    // A mark alone on its line covers the next one: rustfmt moves a mark that ends a long line.
+    .replace(/^\s*\/\/ i18n-ignore.*\r?\n.*$/gm, '')
+    .replace(/.*i18n-ignore.*/g, '')
   for (const [, text] of source.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) {
     if (han.test(text) && !keys.has(squash(text))) {
       mainMessages.push({ file: slash(file), text: squash(text) })

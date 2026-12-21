@@ -119,10 +119,7 @@ fn to_base36(mut n: u64) -> String {
     String::from_utf8(out).unwrap_or_default()
 }
 
-fn merge_pair(
-    first: Result<Vec<Value>, Failure>,
-    second: Result<Vec<Value>, Failure>,
-) -> Result<Vec<Value>, Failure> {
+fn merge_pair(first: Result<Vec<Value>, Failure>, second: Result<Vec<Value>, Failure>) -> Result<Vec<Value>, Failure> {
     match (first, second) {
         (Ok(a), Ok(b)) => {
             let (mut a, mut b) = (a.into_iter(), b.into_iter());
@@ -207,10 +204,8 @@ fn vndb(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
 }
 
 fn musicbrainz(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
-    let url = format!(
-        "https://musicbrainz.org/ws/2/release-group?fmt=json&limit={RESULTS_MAX}&query={}",
-        escape(query)
-    );
+    let url =
+        format!("https://musicbrainz.org/ws/2/release-group?fmt=json&limit={RESULTS_MAX}&query={}", escape(query));
     // It waits its turn with the previews (R-461).
     let found = net::musicbrainz_turn(|| site.json(&url))?;
     let one = |item: &Value| {
@@ -226,10 +221,8 @@ fn musicbrainz(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
 fn anilist(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
     let asked = "query($s:String,$n:Int){Page(perPage:$n){media(search:$s){id type isAdult title{romaji english \
                  native} startDate{year}}}}";
-    let found = site.post(
-        "https://graphql.anilist.co",
-        json!({ "query": asked, "variables": { "s": query, "n": RESULTS_MAX } }),
-    )?;
+    let found = site
+        .post("https://graphql.anilist.co", json!({ "query": asked, "variables": { "s": query, "n": RESULTS_MAX } }))?;
     let one = |item: &Value| {
         let kind = match item["type"].as_str()? {
             "ANIME" => "anime",
@@ -244,7 +237,12 @@ fn anilist(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
             _ => String::new(),
         });
         let title = first(&[first(&own.collect::<Vec<_>>()), romaji, english, native]);
-        Some(candidate(title, &[year(&item["startDate"]["year"])], format!("https://anilist.co/{kind}/{id}/"), item["isAdult"] == true))
+        Some(candidate(
+            title,
+            &[year(&item["startDate"]["year"])],
+            format!("https://anilist.co/{kind}/{id}/"),
+            item["isAdult"] == true,
+        ))
     };
     Ok(rows(&found["data"]["Page"]["media"]).filter_map(one).collect())
 }
@@ -306,8 +304,7 @@ fn tmdb(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
 // DLsite has no documented search; its product.json answers a keyword with work records (roughly the newest 50 that
 // match, not ranked), so titles that hold the query come first. The shop must be one the preview accepts.
 fn dlsite(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
-    let found =
-        site.json(&format!("https://www.dlsite.com/maniax/api/=/product.json?keyword={}", escape(query)))?;
+    let found = site.json(&format!("https://www.dlsite.com/maniax/api/=/product.json?keyword={}", escape(query)))?;
     let one = |item: &Value| {
         let id = item["workno"].as_str().filter(|id| pattern("^[A-Z]{2}[0-9]{5,8}$").is_match(id))?;
         let shop = item["site_id"].as_str().map(|shop| if shop == "aix" { "ai" } else { shop })?;
@@ -385,29 +382,28 @@ fn kitsu(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
 }
 
 fn mangaupdates(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
-    let found = site.post(
-        "https://api.mangaupdates.com/v1/series/search",
-        json!({ "search": query, "perpage": RESULTS_MAX }),
-    )?;
+    let found =
+        site.post("https://api.mangaupdates.com/v1/series/search", json!({ "search": query, "perpage": RESULTS_MAX }))?;
     let one = |item: &Value| {
         let record = if item["record"].is_object() { &item["record"] } else { item };
         let series_id = id(given(&[&record["series_id"], &item["series_id"]]), 9_007_199_254_740_991)?;
         let short = to_base36(series_id as u64);
         let detail = [year(&record["year"]), line(&record["type"], 40)];
-        let adult = list(&record["genres"])
-            .iter()
-            .any(|genre| matches!(genre["genre"].as_str(), Some("Adult" | "Hentai")));
-        Some(candidate(clean_name(&record["title"]), &detail, format!("https://www.mangaupdates.com/series/{short}"), adult))
+        let adult =
+            list(&record["genres"]).iter().any(|genre| matches!(genre["genre"].as_str(), Some("Adult" | "Hentai")));
+        Some(candidate(
+            clean_name(&record["title"]),
+            &detail,
+            format!("https://www.mangaupdates.com/series/{short}"),
+            adult,
+        ))
     };
     Ok(rows(&found["results"]).filter_map(one).collect())
 }
 
 fn googlebooks(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
     let key = works::googlebooks_key(site, '&');
-    let url = format!(
-        "https://www.googleapis.com/books/v1/volumes?q={}&maxResults={RESULTS_MAX}{key}",
-        escape(query)
-    );
+    let url = format!("https://www.googleapis.com/books/v1/volumes?q={}&maxResults={RESULTS_MAX}{key}", escape(query));
     let found = site.json(&url)?;
     let one = |item: &Value| {
         let id = item["id"].as_str().filter(|id| pattern("^[A-Za-z0-9_-]{6,20}$").is_match(id))?;
@@ -426,7 +422,8 @@ fn openlibrary(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
     );
     let found = site.json(&url)?;
     let one = |item: &Value| {
-        let key = item["key"].as_str().filter(|key| pattern("^/(?:works|books)/OL[1-9][0-9]{0,12}[WM]$").is_match(key))?;
+        let key =
+            item["key"].as_str().filter(|key| pattern("^/(?:works|books)/OL[1-9][0-9]{0,12}[WM]$").is_match(key))?;
         let detail = [year(&item["first_publish_year"]), line(&item["author_name"][0], 100)];
         Some(candidate(name(&item["title"]), &detail, format!("https://openlibrary.org{key}"), false))
     };
@@ -434,10 +431,8 @@ fn openlibrary(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
 }
 
 fn narou_site(site: &Site, api: &str, home: &str, adult: bool, query: &str) -> Result<Vec<Value>, Failure> {
-    let url = format!(
-        "https://api.syosetu.com/{api}/api/?out=json&lim={RESULTS_MAX}&of=t-n-w-gf&word={}",
-        escape(query)
-    );
+    let url =
+        format!("https://api.syosetu.com/{api}/api/?out=json&lim={RESULTS_MAX}&of=t-n-w-gf&word={}", escape(query));
     let found = site.json(&url)?;
     let one = |item: &Value| {
         let ncode = item["ncode"]
@@ -473,7 +468,12 @@ fn itunes(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
         }
         let id = id(&item["collectionId"], 999_999_999_999_999)?;
         let detail = [year(&item["releaseDate"]), line(&item["artistName"], 100)];
-        Some(candidate(name(&item["collectionName"]), &detail, format!("https://music.apple.com/{country}/album/{id}"), false))
+        Some(candidate(
+            name(&item["collectionName"]),
+            &detail,
+            format!("https://music.apple.com/{country}/album/{id}"),
+            false,
+        ))
     };
     Ok(rows(&found["results"]).filter_map(one).collect())
 }
@@ -660,7 +660,10 @@ mod tests {
         assert_eq!(ids.as_slice(), SEARCH_SOURCES);
         assert_eq!(to_base36(51_239_621_230), "njeqwry");
         assert_eq!(to_base36(88), "2g");
-        assert_eq!((year(&json!(1989)), year(&json!(0)), year(&json!("2024-05-01"))), ("1989".into(), "".into(), "2024".into()));
+        assert_eq!(
+            (year(&json!(1989)), year(&json!(0)), year(&json!("2024-05-01"))),
+            ("1989".into(), "".into(), "2024".into())
+        );
         let merged = merge_pair(Ok(vec![json!(1), json!(2)]), Ok(vec![json!(10), json!(20)])).unwrap();
         assert_eq!(merged, vec![json!(1), json!(10), json!(2), json!(20)]);
         assert_eq!(merge_pair(Ok(vec![json!(1)]), Err(source("offline"))).unwrap(), vec![json!(1)]);

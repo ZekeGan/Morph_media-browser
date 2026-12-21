@@ -46,24 +46,15 @@ impl ExplorerDispatcher {
                 return Err(err.into());
             }
         } else if let Some(file) = plan["launch"].as_str() {
-            let args: Vec<String> = plan["args"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|v| v.as_str().map(String::from))
-                .collect();
+            let args: Vec<String> =
+                plan["args"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(String::from)).collect();
             let played = plan["played"].as_str().map(String::from);
             host.launch(file, &args, played, self.settings_store.clone())?;
         }
         Ok(())
     }
 
-    fn choose_program(
-        &self,
-        kind: &str,
-        clear: bool,
-        host: &dyn ExplorerHost,
-    ) -> Result<Value, Failure> {
+    fn choose_program(&self, kind: &str, clear: bool, host: &dyn ExplorerHost) -> Result<Value, Failure> {
         if clear {
             settings::set_program(&self.settings_store, kind, None)?;
             return Ok(json!({}));
@@ -271,18 +262,9 @@ mod tests {
             external_player_args(r"C:\Program Files\DAUM\PotPlayer\PotPlayerMini64.exe", file, Some(3725.9)),
             vec![file, "/seek=01:02:05"]
         );
-        assert_eq!(
-            external_player_args(r"C:\p\PotPlayerMini.exe", file, Some(65.0)),
-            vec![file, "/seek=00:01:05"]
-        );
-        assert_eq!(
-            external_player_args(r"C:\p\potplayer.exe", file, Some(5.0)),
-            vec![file, "/seek=00:00:05"]
-        );
-        assert_eq!(
-            external_player_args(r"C:\tools\mpv\mpv.exe", file, Some(90.5)),
-            vec!["--start=90.5", file]
-        );
+        assert_eq!(external_player_args(r"C:\p\PotPlayerMini.exe", file, Some(65.0)), vec![file, "/seek=00:01:05"]);
+        assert_eq!(external_player_args(r"C:\p\potplayer.exe", file, Some(5.0)), vec![file, "/seek=00:00:05"]);
+        assert_eq!(external_player_args(r"C:\tools\mpv\mpv.exe", file, Some(90.5)), vec!["--start=90.5", file]);
         assert_eq!(external_player_args(r"C:\Program Files\VLC\vlc.exe", file, Some(90.0)), vec![file]);
         assert_eq!(external_player_args(r"C:\tools\mpv\mpvnet.exe", file, Some(90.0)), vec![file]);
         assert_eq!(external_player_args(r"D:\x\mpv.exe.bat", file, Some(90.0)), vec![file]);

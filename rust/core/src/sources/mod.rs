@@ -92,18 +92,15 @@ fn website(provider: &str) -> Option<(Rules, Adapter)> {
         ),
         "openlibrary" => (to(&["openlibrary.org"], &["covers.openlibrary.org"]), works::openlibrary),
         "commons" => (to(&["commons.wikimedia.org"], &["upload.wikimedia.org"]), works::commons),
-        "wikidata" => {
-            (to(&["www.wikidata.org", "commons.wikimedia.org"], &["upload.wikimedia.org"]), works::wikidata)
-        }
+        "wikidata" => (to(&["www.wikidata.org", "commons.wikimedia.org"], &["upload.wikimedia.org"]), works::wikidata),
         "dlsite" => (to(&["www.dlsite.com"], &["img.dlsite.jp"]), works::dlsite),
         "pixiv" => (Rules { referer: true, ..to(&["www.pixiv.net"], &["i.pximg.net"]) }, works::pixiv),
         // ltn.hitomi.la lost its DNS record in 2026-11; the gallery data moved here (R-297). It may move again.
         "hitomi" => (Rules { referer: true, ..to(&["ltn.gold-usergeneratedcontent.net"], &[]) }, works::hitomi),
         "tmdb" => (Rules { needs_key: true, ..to(&["api.themoviedb.org"], &["image.tmdb.org"]) }, works::tmdb),
-        "steamgriddb" => (
-            Rules { needs_key: true, ..to(&["www.steamgriddb.com"], &["cdn2.steamgriddb.com"]) },
-            works::steamgriddb,
-        ),
+        "steamgriddb" => {
+            (Rules { needs_key: true, ..to(&["www.steamgriddb.com"], &["cdn2.steamgriddb.com"]) }, works::steamgriddb)
+        }
         "booth" => (to(&["booth.pm"], &["booth.pximg.net"]), works::booth),
         "nhentai" => (to(&["nhentai.net"], &["t1.nhentai.net"]), works::nhentai),
         "itch" => (
@@ -144,10 +141,9 @@ fn website(provider: &str) -> Option<(Rules, Adapter)> {
             works::deezer,
         ),
         "danbooru" => (to(&["danbooru.donmai.us"], &["cdn.donmai.us"]), works::danbooru),
-        "googlebooks" => (
-            to(&["www.googleapis.com"], &["books.google.com", "books.googleusercontent.com"]),
-            works::googlebooks,
-        ),
+        "googlebooks" => {
+            (to(&["www.googleapis.com"], &["books.google.com", "books.googleusercontent.com"]), works::googlebooks)
+        }
         "eh" | "exh" => (to(&["api.e-hentai.org"], &["ehgt.org"]), ehentai::ehentai),
         "steam" => (to(&["store.steampowered.com"], steam::PICTURE_HOSTS), steam::steam),
         _ => return None,
@@ -255,10 +251,8 @@ pub(super) fn key_fingerprint(keys: &Map<String, Value>) -> String {
     if keys.is_empty() {
         return String::new();
     }
-    let mut pairs: Vec<(&str, &str)> = keys
-        .iter()
-        .filter_map(|(k, v)| v.as_str().filter(|s| !s.is_empty()).map(|s| (k.as_str(), s)))
-        .collect();
+    let mut pairs: Vec<(&str, &str)> =
+        keys.iter().filter_map(|(k, v)| v.as_str().filter(|s| !s.is_empty()).map(|s| (k.as_str(), s))).collect();
     if pairs.is_empty() {
         return String::new();
     }
@@ -387,7 +381,8 @@ pub fn preview(args: &Value) -> Answer {
 // R-420: a title or description that is in none of the preferred languages gets a notice (it never blocks the import).
 // The value is "<preferred ids>|<script>"; the import window words it in the interface language.
 fn language_notice(title: &str, values: &[Value], languages: &[String]) -> Option<Value> {
-    let description = values.iter().find(|value| value["key"] == "DESCRIPTION").and_then(|found| found["value"].as_str());
+    let description =
+        values.iter().find(|value| value["key"] == "DESCRIPTION").and_then(|found| found["value"].as_str());
     let script = language::foreign_script(description.unwrap_or(title), description.is_some(), languages)?;
     Some(json!({ "key": "LANGUAGE_NOTICE", "type": "string", "value": format!("{}|{script}", languages.join(",")) }))
 }

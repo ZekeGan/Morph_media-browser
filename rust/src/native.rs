@@ -196,12 +196,7 @@ impl AppBackend {
     }
 
     pub fn close_request(&self) -> &'static str {
-        let lib = self
-            .library_store
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
-            .unwrap_or_default();
+        let lib = self.library_store.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default();
         self.activity.close_request(&lib)
     }
 
@@ -218,10 +213,8 @@ struct DropStore {
     cond: Condvar,
 }
 
-static DROPS: LazyLock<DropStore> = LazyLock::new(|| DropStore {
-    entries: Mutex::new(HashMap::new()),
-    cond: Condvar::new(),
-});
+static DROPS: LazyLock<DropStore> =
+    LazyLock::new(|| DropStore { entries: Mutex::new(HashMap::new()), cond: Condvar::new() });
 
 pub fn remember_drop(id: String, path: String) {
     let now = Instant::now();
@@ -260,9 +253,7 @@ static PROTOCOLS: LazyLock<Mutex<HashMap<String, (bool, Instant)>>> = LazyLock::
 fn protocol_ready(scheme: &str) -> bool {
     let valid = !scheme.is_empty()
         && scheme.as_bytes()[0].is_ascii_alphabetic()
-        && scheme
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'.' | b'-'));
+        && scheme.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'.' | b'-'));
     if !valid {
         return false;
     }
@@ -331,10 +322,7 @@ impl ExplorerHost for TauriExplorerHost {
     }
 
     fn home_dir(&self) -> PathBuf {
-        std::env::var_os("USERPROFILE")
-            .or_else(|| std::env::var_os("HOME"))
-            .map(PathBuf::from)
-            .unwrap_or_default()
+        std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_default()
     }
 
     fn choose(&self, kind: &str, initial_path: Option<&str>) -> Result<Option<String>, Failure> {
@@ -385,10 +373,7 @@ impl ExplorerHost for TauriExplorerHost {
         settings_store: String,
     ) -> Result<(), Failure> {
         let mut cmd = Command::new(file);
-        cmd.args(args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
+        cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         if let Some(parent) = Path::new(file).parent() {
             cmd.current_dir(parent);
         }
@@ -475,11 +460,7 @@ impl MediaHost for TauriMediaHost {
             }
             map.insert(id.clone(), tx);
         }
-        if self
-            .app
-            .emit_to("main", "page:decodeImage", json!({ "id": id, "url": url, "edge": edge }))
-            .is_err()
-        {
+        if self.app.emit_to("main", "page:decodeImage", json!({ "id": id, "url": url, "edge": edge })).is_err() {
             PAGE_DECODE.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
             return Err("圖片解碼器尚未就緒".into());
         }
@@ -675,9 +656,7 @@ fn file_dialog(app: &AppHandle, args: &Value) -> FileDialogBuilder<tauri::Wry> {
 }
 
 fn chosen(path: Option<tauri_plugin_dialog::FilePath>) -> Value {
-    path.and_then(|path| path.into_path().ok())
-        .map(|path| json!(path.to_string_lossy()))
-        .unwrap_or(Value::Null)
+    path.and_then(|path| path.into_path().ok()).map(|path| json!(path.to_string_lossy())).unwrap_or(Value::Null)
 }
 
 fn message(app: &AppHandle, args: &Value, buttons: MessageDialogButtons) -> bool {
@@ -724,11 +703,15 @@ pub fn run(app: &AppHandle, op: &str, args: &Value) -> Result<Value, String> {
         "chooseFile" => Ok(chosen(file_dialog(app, args).blocking_pick_file())),
         "clipboard" => app.clipboard().write_text(text(args, "text")).map(|_| Value::Null).map_err(|e| e.to_string()),
         // Electron's shell.openPath answers with an error message instead of failing.
-        "openPath" => Ok(json!(match app.opener().open_path(path_arg(args, "path")?.to_string_lossy(), None::<&str>) {
-            Ok(()) => String::new(),
-            Err(error) => error.to_string(),
-        })),
-        "reveal" => app.opener().reveal_item_in_dir(path_arg(args, "path")?).map(|_| Value::Null).map_err(|e| e.to_string()),
+        "openPath" => {
+            Ok(json!(match app.opener().open_path(path_arg(args, "path")?.to_string_lossy(), None::<&str>) {
+                Ok(()) => String::new(),
+                Err(error) => error.to_string(),
+            }))
+        }
+        "reveal" => {
+            app.opener().reveal_item_in_dir(path_arg(args, "path")?).map(|_| Value::Null).map_err(|e| e.to_string())
+        }
         "openUrl" => {
             let url = text(args, "url");
             let scheme = url.split(':').next().unwrap_or("").to_ascii_lowercase();
@@ -766,13 +749,11 @@ pub mod windows_native {
     use windows::core::HSTRING;
     use windows::Win32::Foundation::SIZE;
     use windows::Win32::Graphics::Gdi::{
-        DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
-        BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ,
+        DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+        DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ,
     };
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
-    use windows::Win32::UI::Shell::{
-        IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_THUMBNAILONLY,
-    };
+    use windows::Win32::UI::Shell::{IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_THUMBNAILONLY};
 
     const MAX_THUMB_SIDE: i32 = 4096;
 
@@ -813,8 +794,7 @@ pub mod windows_native {
             let com_hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
             let _com = ComGuard(com_hr.is_ok());
             let factory: IShellItemImageFactory =
-                SHCreateItemFromParsingName(&HSTRING::from(file.as_os_str()), None)
-                    .map_err(|e| e.to_string())?;
+                SHCreateItemFromParsingName(&HSTRING::from(file.as_os_str()), None).map_err(|e| e.to_string())?;
             let bitmap = BitmapGuard(
                 factory
                     .GetImage(SIZE { cx: edge, cy: edge }, SIIGBF_THUMBNAILONLY)

@@ -10,8 +10,8 @@ use super::record_files::{read_folder, save_folder};
 use super::state::Row;
 use super::Job;
 use crate::host::{words, Failure};
-use crate::records::{array, cells, check, fields, truthy};
 use crate::records::export::word;
+use crate::records::{array, cells, check, fields, truthy};
 use crate::sources::values::{cut, length, trim};
 
 const CONFLICT: &str = "版本衝突；還沒保存的修改保留，重新載入後比較";
@@ -21,9 +21,35 @@ const KINDS: [&str; 5] = ["game", "book", "music", "video", "general"];
 const EXTRAS: [&str; 3] = ["steam", "store", "save"];
 /// The websites a record's values can come from (src/shared/sources.ts); "fanza" stays so old records can still remove its fields (R-672).
 const SOURCES: [&str; 29] = [
-    "eh", "exh", "hitomi", "nhentai", "bangumi", "anilist", "dlsite", "steam", "vndb", "itch", "musicbrainz",
-    "openlibrary", "pixiv", "commons", "wikidata", "mangadex", "kitsu", "mangaupdates", "narou", "itunes", "deezer",
-    "danbooru", "googlebooks", "booth", "kakuyomu", "tmdb", "steamgriddb", "fanza", "web",
+    "eh",
+    "exh",
+    "hitomi",
+    "nhentai",
+    "bangumi",
+    "anilist",
+    "dlsite",
+    "steam",
+    "vndb",
+    "itch",
+    "musicbrainz",
+    "openlibrary",
+    "pixiv",
+    "commons",
+    "wikidata",
+    "mangadex",
+    "kitsu",
+    "mangaupdates",
+    "narou",
+    "itunes",
+    "deezer",
+    "danbooru",
+    "googlebooks",
+    "booth",
+    "kakuyomu",
+    "tmdb",
+    "steamgriddb",
+    "fanza",
+    "web",
 ];
 
 /// What the window sees after a change: the folder read again, or a scan, when the change alters what it shows.
@@ -179,7 +205,9 @@ impl Job<'_> {
             folder_kind(request)?;
         }
         let rows = rows_of(request)?;
-        if action != "folderKinds" && !(action == "batch" && matches!(request["mode"].as_str(), Some("replace" | "add" | "remove"))) {
+        if action != "folderKinds"
+            && !(action == "batch" && matches!(request["mode"].as_str(), Some("replace" | "add" | "remove")))
+        {
             return Err("批次範圍不合法".into());
         }
         let (mut saved, mut failed) = (0, Vec::new());
@@ -376,7 +404,9 @@ impl Job<'_> {
                         d["shownExtras"] = json!(shown);
                     }
                 } else {
-                    if project.is_none() || !templates(project.as_ref()).iter().any(|known| known["id"] == request["templateId"]) {
+                    if project.is_none()
+                        || !templates(project.as_ref()).iter().any(|known| known["id"] == request["templateId"])
+                    {
                         return Err("任務版型不存在".into());
                     }
                     let mut hidden: Vec<Value> = Vec::new();
@@ -402,7 +432,8 @@ impl Job<'_> {
             "saveFolder" => put(d, "saveFolder", request.get("folder")),
             "novelProgress" => {
                 // Only the known fields are kept; anything else the window sent is dropped.
-                let progress = request.get("progress").filter(|progress| progress.is_object()).ok_or("閱讀進度不合法")?;
+                let progress =
+                    request.get("progress").filter(|progress| progress.is_object()).ok_or("閱讀進度不合法")?;
                 let mut place = json!({});
                 for key in ["chapter", "position", "percent", "updated"] {
                     put(&mut place, key, progress.get(key));
@@ -442,7 +473,8 @@ impl Job<'_> {
             }
             "targetLocale" => {
                 let target = d.get_mut("targets").and_then(|targets| targets.get_mut(key_of(&request["templateId"])));
-                let target = target.filter(|target| target["kind"] == "exe").ok_or("只有 EXE 操作可以用日文語系啟動")?;
+                let target =
+                    target.filter(|target| target["kind"] == "exe").ok_or("只有 EXE 操作可以用日文語系啟動")?;
                 if request["value"] == true || locale_profile(&request["value"]) {
                     target["localeEmulator"] = request["value"].clone();
                 } else {
@@ -490,7 +522,9 @@ impl Job<'_> {
             return Err(words("欄位 {0} 的值與格式 {1} 不符", &[name.unwrap_or(""), &kind]));
         }
         let old = array(&record["attributes"]).iter().find(|old| old["attributeId"] == value["attributeId"]);
-        if old.is_some_and(|old| old["type"] != value["type"] && !fields::date_or_text(old["type"].as_str().unwrap_or(""), kind)) {
+        if old.is_some_and(|old| {
+            old["type"] != value["type"] && !fields::date_or_text(old["type"].as_str().unwrap_or(""), kind)
+        }) {
             return Err("不能改變既有欄位的格式".into());
         }
         Ok(())
@@ -536,7 +570,8 @@ impl Job<'_> {
             }
             if value["type"] == "enum" {
                 let options = defined.and_then(|field| field["options"].as_array());
-                let listed = value["value"].is_null() || options.is_none_or(|options| options.contains(&value["value"]));
+                let listed =
+                    value["value"].is_null() || options.is_none_or(|options| options.contains(&value["value"]));
                 if !listed {
                     return Err("單選值不在選項內".into());
                 }
@@ -554,7 +589,9 @@ impl Job<'_> {
             drop_key(&mut new, "sourceRecord");
             // R-538: a shared value imported from a website keeps where it came from and its original value when it is
             // changed by hand, as long as that original value still fits the field's type.
-            if let Some(origin) = old.as_ref().filter(|_| !private).and_then(|old| old.get("sourceRecord")).filter(|known| truthy(known)) {
+            if let Some(origin) =
+                old.as_ref().filter(|_| !private).and_then(|old| old.get("sourceRecord")).filter(|known| truthy(known))
+            {
                 let old = old.as_ref().unwrap();
                 let kind = new["type"].as_str().unwrap_or("");
                 if old["source"] != "manual" {
@@ -609,7 +646,8 @@ impl Job<'_> {
     /// R-339 / R-538: a known website's own fields (its id prefix) go, but not values changed by hand; those lose what the
     /// website said, so no copy of it stays behind.
     fn remove_source(&self, id: &str, revision: f64, request: &Value) -> Result<Then, Failure> {
-        let provider = request["provider"].as_str().filter(|provider| SOURCES.contains(provider)).ok_or("來源不存在")?;
+        let provider =
+            request["provider"].as_str().filter(|provider| SOURCES.contains(provider)).ok_or("來源不存在")?;
         let (row, mut record) = self.record(id, revision)?;
         let prefix = format!("{provider}-");
         let mut changed = false;

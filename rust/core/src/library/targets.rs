@@ -44,7 +44,9 @@ fn by_text(a: &str, b: &str) -> Ordering {
 fn suggestions(root: &Path) -> Vec<Value> {
     let mut found = array(&game_extras::bundled(root)).to_vec();
     let text = |item: &Value, key: &str| item[key].as_str().unwrap_or("").to_string();
-    found.sort_by(|a, b| by_text(&text(a, "role"), &text(b, "role")).then_with(|| by_text(&text(a, "name"), &text(b, "name"))));
+    found.sort_by(|a, b| {
+        by_text(&text(a, "role"), &text(b, "role")).then_with(|| by_text(&text(a, "name"), &text(b, "name")))
+    });
     found.truncate(20);
     found
 }
@@ -56,7 +58,8 @@ pub fn target_path(root: &Path, file: &str, kind: &str) -> Result<Value, Failure
     if !given.is_absolute() || file.contains('\0') {
         return Err("目標路徑不合法".into());
     }
-    let drive: PathBuf = given.components().take_while(|part| matches!(part, Component::Prefix(_) | Component::RootDir)).collect();
+    let drive: PathBuf =
+        given.components().take_while(|part| matches!(part, Component::Prefix(_) | Component::RootDir)).collect();
     check(&drive, given)?;
     let target = real(given)?;
     let meta = std::fs::metadata(folder::exact(&target))?;
@@ -97,15 +100,29 @@ fn steam_id(root: &Path, record: &Value) -> Option<String> {
         Value::Number(number) => crate::sources::values::text(&Value::Number(number.clone())),
         _ => return None,
     };
-    let digits = id.len() <= 10 && id.starts_with(|c: char| ('1'..='9').contains(&c)) && id.bytes().all(|b| b.is_ascii_digit());
+    let digits =
+        id.len() <= 10 && id.starts_with(|c: char| ('1'..='9').contains(&c)) && id.bytes().all(|b| b.is_ascii_digit());
     (digits && id.parse::<u64>().is_ok_and(|number| number <= 4_294_967_295)).then_some(id)
 }
 
 /// R-310, R-316: the work's page on a store, from what a website import saved. HTTPS only.
 fn store(record: &Value) -> Option<(String, &'static str)> {
     const SITES: [(&str, &str); 4] = [("steam", "Steam"), ("dlsite", "DLsite"), ("fanza", "FANZA"), ("booth", "BOOTH")];
-    let site_of = |id: &str| SITES.iter().find(|(site, _)| id.split_once('-').is_some_and(|(prefix, _)| prefix == *site)).map(|(_, name)| *name);
-    let order = |id: &str| if id == "steam-store_url" { 0 } else if id.ends_with("-store_url") { 1 } else { 2 };
+    let site_of = |id: &str| {
+        SITES
+            .iter()
+            .find(|(site, _)| id.split_once('-').is_some_and(|(prefix, _)| prefix == *site))
+            .map(|(_, name)| *name)
+    };
+    let order = |id: &str| {
+        if id == "steam-store_url" {
+            0
+        } else if id.ends_with("-store_url") {
+            1
+        } else {
+            2
+        }
+    };
     let mut found: Vec<&Value> = array(&record["attributes"])
         .iter()
         .filter(|known| {
@@ -211,7 +228,8 @@ impl Library {
                     // The extension is read from the real file, the same one the type check looked at.
                     "exe" if ending(&real(&file)?) == ".swf" => {
                         // R-320: an .swf game opens in the Flash player chosen in the app settings (never run by M:orph).
-                        let player = programs["flashPlayer"].as_str().ok_or("尚未設定 Flash 播放器；請到應用程式設定指定")?;
+                        let player =
+                            programs["flashPlayer"].as_str().ok_or("尚未設定 Flash 播放器；請到應用程式設定指定")?;
                         let mut all = vec![json!(file)];
                         all.extend(args);
                         json!({ "launch": player, "args": all, "played": played })
@@ -409,7 +427,10 @@ impl Job<'_> {
         let kind = template["kind"].as_str().unwrap_or("");
         let args = program_args(&request["args"]);
         let bad_locale = request.get("localeEmulator").is_some_and(|locale| !locale.is_boolean());
-        if args.is_none() || (matches!(kind, "url" | "folder" | "shortcut" | "file") && !args.is_some_and(Vec::is_empty)) || bad_locale {
+        if args.is_none()
+            || (matches!(kind, "url" | "folder" | "shortcut" | "file") && !args.is_some_and(Vec::is_empty))
+            || bad_locale
+        {
             return Err("參數不合法".into());
         }
         let root = row.path.clone();
@@ -421,7 +442,10 @@ impl Job<'_> {
             "shortcut" => {
                 // Picked from the folder's own list, never through a dialog that may resolve the shortcut to its target.
                 let name = request["shortcut"].as_str().filter(|name| {
-                    !name.is_empty() && !name.contains(['\\', '/', '\0']) && folder::ends(name, &[".lnk", ".url"]) && name.len() > 4
+                    !name.is_empty()
+                        && !name.contains(['\\', '/', '\0'])
+                        && folder::ends(name, &[".lnk", ".url"])
+                        && name.len() > 4
                 });
                 let name = name.ok_or("請選擇資料夾內的捷徑（.lnk／.url）")?;
                 target_path(&root, &root.join(name).to_string_lossy(), "file")?;
@@ -444,7 +468,9 @@ impl Job<'_> {
                 };
                 let selected = target_path(&root, first, wanted)?;
                 // A bundled document is opened from inside the game folder only (R-306).
-                if kind == "file" && (selected["relative"] != true || !document(selected["path"].as_str().unwrap_or(""))) {
+                if kind == "file"
+                    && (selected["relative"] != true || !document(selected["path"].as_str().unwrap_or("")))
+                {
                     return Err("請選擇遊戲資料夾內的說明文件（PDF、HTML、TXT、MD、RTF）".into());
                 }
                 if kind == "file-app" {
@@ -459,8 +485,16 @@ impl Job<'_> {
                         Value::Null
                     } else {
                         match request.get("localeEmulator") {
-                            Some(given) => if given == true { json!(true) } else { Value::Null },
-                            None => existing.filter(|known| known["kind"] == "exe").map_or(Value::Null, |known| known["localeEmulator"].clone()),
+                            Some(given) => {
+                                if given == true {
+                                    json!(true)
+                                } else {
+                                    Value::Null
+                                }
+                            }
+                            None => existing
+                                .filter(|known| known["kind"] == "exe")
+                                .map_or(Value::Null, |known| known["localeEmulator"].clone()),
                         }
                     };
                     let args = if kind == "file" { json!([]) } else { request["args"].clone() };
@@ -484,7 +518,8 @@ impl Job<'_> {
     /// game has not used yet, or a new one.
     pub fn add_suggestion(&mut self, id: &str, revision: f64, name: &Value) -> Result<(), Failure> {
         let (row, mut record) = self.record(id, revision)?;
-        let suggestion = suggestions(&row.path).into_iter().find(|item| item["name"] == *name).ok_or("這個檔案不在建議清單裡")?;
+        let suggestion =
+            suggestions(&row.path).into_iter().find(|item| item["name"] == *name).ok_or("這個檔案不在建議清單裡")?;
         let config = suggestion["role"] == "config";
         let kind = if config { "exe" } else { "file" };
         let file = row.path.join(suggestion["name"].as_str().unwrap_or(""));

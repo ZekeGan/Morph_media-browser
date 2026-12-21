@@ -7,9 +7,8 @@ use super::values::{cut, entities, length, list, number, numeric, text, trim, ut
 use super::works::Found;
 use super::{pattern, source};
 
-const NAMESPACES: [&str; 11] = [
-    "language", "parody", "character", "artist", "group", "cosplayer", "female", "male", "mixed", "other", "reclass",
-];
+const NAMESPACES: [&str; 11] =
+    ["language", "parody", "character", "artist", "group", "cosplayer", "female", "male", "mixed", "other", "reclass"];
 
 /// The texts of a list that are of a fair length, as they are.
 pub fn short(values: &Value) -> Vec<&str> {

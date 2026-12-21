@@ -445,9 +445,7 @@ impl Reader<'_> {
         let Some(found) = self.source.header(at)?.filter(|found| found.size.is_some()) else { return Ok(Ok(None)) };
         let limit = found.end(u64::MAX);
         Ok(Ok(match found.id {
-            id::SIMPLE_BLOCK => {
-                self.block(found.data, limit - found.data)?.map(|block| (time, block, entry.duration))
-            }
+            id::SIMPLE_BLOCK => self.block(found.data, limit - found.data)?.map(|block| (time, block, entry.duration)),
             id::BLOCK_GROUP => self.group(found.data, limit)?.map(|(block, duration)| {
                 let duration = if duration > 0.0 { duration } else { entry.duration };
                 (time, block, duration)

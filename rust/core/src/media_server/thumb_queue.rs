@@ -30,11 +30,7 @@ struct ThumbJobOutcome {
 
 impl ThumbJobOutcome {
     fn new() -> Arc<Self> {
-        Arc::new(Self {
-            result: Mutex::new(None),
-            cond: Condvar::new(),
-            waiters: AtomicUsize::new(0),
-        })
+        Arc::new(Self { result: Mutex::new(None), cond: Condvar::new(), waiters: AtomicUsize::new(0) })
     }
 
     fn finish(&self, outcome: Result<Vec<u8>, Failure>) {
@@ -49,10 +45,8 @@ impl ThumbJobOutcome {
         let mut slot = self.result.lock().unwrap_or_else(|e| e.into_inner());
         while slot.is_none() {
             if let Some(sock) = peer {
-                let (next, _) = self
-                    .cond
-                    .wait_timeout(slot, Duration::from_millis(120))
-                    .unwrap_or_else(|e| e.into_inner());
+                let (next, _) =
+                    self.cond.wait_timeout(slot, Duration::from_millis(120)).unwrap_or_else(|e| e.into_inner());
                 slot = next;
                 if slot.is_none() && client_disconnected(sock) {
                     return Err("cancelled".into());
@@ -111,16 +105,9 @@ pub(super) struct ThumbQueue {
 
 impl ThumbQueue {
     pub(super) fn new() -> Arc<Self> {
-        let workers = std::thread::available_parallelism()
-            .map(|n| (n.get() / 2).clamp(2, 4))
-            .unwrap_or(2);
+        let workers = std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(2, 4)).unwrap_or(2);
         let queue = Arc::new(Self {
-            state: Mutex::new(QueueState {
-                items: Vec::new(),
-                burst_id: 0,
-                burst_at: None,
-                stopped: false,
-            }),
+            state: Mutex::new(QueueState { items: Vec::new(), burst_id: 0, burst_at: None, stopped: false }),
             cond: Condvar::new(),
             inflight: Mutex::new(HashMap::new()),
             foreground_active: AtomicUsize::new(0),
@@ -130,9 +117,7 @@ impl ThumbQueue {
         });
         for _ in 0..workers {
             let q = Arc::clone(&queue);
-            let _ = std::thread::Builder::new()
-                .name("morph-thumb".into())
-                .spawn(move || q.worker_loop());
+            let _ = std::thread::Builder::new().name("morph-thumb".into()).spawn(move || q.worker_loop());
         }
         queue
     }
@@ -200,10 +185,8 @@ impl ThumbQueue {
             let spawned = std::thread::Builder::new().name("morph-trim".into()).spawn(move || {
                 let _guard = TrimGuard(q);
                 let _ = catch_unwind(AssertUnwindSafe(|| {
-                    let _ = thumb_cache::trim(
-                        &root,
-                        &json!({ "files": THUMB_CACHE_FILES, "bytes": THUMB_CACHE_BYTES }),
-                    );
+                    let _ =
+                        thumb_cache::trim(&root, &json!({ "files": THUMB_CACHE_FILES, "bytes": THUMB_CACHE_BYTES }));
                 }));
             });
             if spawned.is_err() {
@@ -323,11 +306,7 @@ impl ThumbQueue {
             }
             st.burst_at = Some(now);
             let burst = st.burst_id;
-            st.items.push(PendingThumb {
-                burst,
-                small: image_size <= THUMB_SMALL_BYTES,
-                work,
-            });
+            st.items.push(PendingThumb { burst, small: image_size <= THUMB_SMALL_BYTES, work });
             self.cond.notify_one();
         }
 
@@ -377,10 +356,7 @@ impl ThumbQueue {
         }
         let bytes = if is_rust_thumb_mime(mime) {
             thumbnail::thumbnail(file, THUMB_EDGE)
-                .or_else(|_| {
-                    host.decode_image_cancelable(decode_url, THUMB_EDGE, cancelled)
-                        .map_err(|e| e.message)
-                })
+                .or_else(|_| host.decode_image_cancelable(decode_url, THUMB_EDGE, cancelled).map_err(|e| e.message))
                 .map_err(Failure::from)?
         } else {
             host.decode_image_cancelable(decode_url, THUMB_EDGE, cancelled)?

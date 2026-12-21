@@ -5,9 +5,10 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use super::record_files::{migrate, next_revision, project_file, read_folder, read_project, save_folder,
-    used_dir, FOLDER_FILE};
 use super::edits::inner;
+use super::record_files::{
+    migrate, next_revision, project_file, read_folder, read_project, save_folder, used_dir, FOLDER_FILE,
+};
 use super::state::Row;
 use super::{in_app_bundle, is_protected, token, Job, Library};
 use crate::files;
@@ -134,8 +135,8 @@ impl Job<'_> {
                 Some(found["attributeId"].as_str().unwrap_or(cell).to_string())
             }
         };
-        let media = picture_type::by_content(&bytes)
-            .ok_or("圖片格式未支援，請使用 PNG、JPEG、GIF、WebP、BMP、AVIF 或 ICO")?;
+        let media =
+            picture_type::by_content(&bytes).ok_or("圖片格式未支援，請使用 PNG、JPEG、GIF、WebP、BMP、AVIF 或 ICO")?;
         if record["revision"].as_f64() != Some(revision) {
             return Err("版本衝突，請重新載入後再選圖".into());
         }

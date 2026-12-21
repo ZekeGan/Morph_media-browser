@@ -33,9 +33,8 @@ pub fn word(name: &str) -> bool {
 }
 
 pub fn picture(name: &str) -> bool {
-    name.split_once('.').is_some_and(|(name, kind)| {
-        word(name) && ["png", "jpg", "webp", "gif", "bmp", "avif", "ico"].contains(&kind)
-    })
+    name.split_once('.')
+        .is_some_and(|(name, kind)| word(name) && ["png", "jpg", "webp", "gif", "bmp", "avif", "ico"].contains(&kind))
 }
 
 pub fn subtitle(name: &str) -> bool {

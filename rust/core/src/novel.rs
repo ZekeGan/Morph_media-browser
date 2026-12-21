@@ -72,9 +72,8 @@ pub fn decode_text(bytes: &[u8]) -> (String, &'static str) {
         let japanese = name == "shift_jis" || name == "euc-jp";
         // R-656: GBK's common characters read as Hangul in EUC-KR, and its other ones as Hanja. Korean books use
         // Hanja seldom, so read as Korean they count against it; otherwise Simplified Chinese came out as Korean.
-        let score = -bad * 50
-            + if japanese { kana * 2 } else { 0 }
-            + if name == "euc-kr" { hangul * 2 - cjk * 2 } else { cjk };
+        let score =
+            -bad * 50 + if japanese { kana * 2 } else { 0 } + if name == "euc-kr" { hangul * 2 - cjk * 2 } else { cjk };
         if score > best.2 {
             best = (encoding, name, score);
         }
@@ -265,9 +264,7 @@ fn ends_name(unit: Option<&u16>) -> bool {
     match unit {
         None => true,
         Some(&unit) => {
-            unit == u16::from(b'/')
-                || unit == u16::from(b'>')
-                || char::from_u32(u32::from(unit)).is_some_and(space)
+            unit == u16::from(b'/') || unit == u16::from(b'>') || char::from_u32(u32::from(unit)).is_some_and(space)
         }
     }
 }
@@ -437,8 +434,7 @@ impl Book<'_> {
     // A text file of the book, when it is there and no larger than the limit.
     fn read(&self, name: &str, limit: usize) -> Result<Option<Vec<u16>>, Failure> {
         let found = self.index["texts"].as_array().into_iter().flatten().find(|entry| entry["name"] == name);
-        let Some(entry) = found.filter(|entry| entry["size"].as_u64().is_some_and(|size| size <= limit as u64))
-        else {
+        let Some(entry) = found.filter(|entry| entry["size"].as_u64().is_some_and(|size| size <= limit as u64)) else {
             return Ok(None);
         };
         let bytes = zip::entry(self.path, &self.index, entry)?;
@@ -485,9 +481,10 @@ fn read_epub(path: &Path) -> Result<Value, Failure> {
     let isbn = elements(&opf, "dc:identifier", false).iter().find_map(|element| isbn_of(&plain(&element.inner)));
     // The cover: an EPUB 3 item marked cover-image, else the EPUB 2 <meta name="cover" content="item id">.
     let cover_meta = tags(&opf, "meta").into_iter().find(|tag| attribute(tag, "name").as_deref() == Some("cover"));
-    let cover = manifest.items.iter().find(|item| has_word(&item.properties, "cover-image")).cloned().or_else(|| {
-        cover_meta.and_then(|tag| manifest.get(&attribute(&tag, "content").unwrap_or_default()).cloned())
-    });
+    let cover =
+        manifest.items.iter().find(|item| has_word(&item.properties, "cover-image")).cloned().or_else(|| {
+            cover_meta.and_then(|tag| manifest.get(&attribute(&tag, "content").unwrap_or_default()).cloned())
+        });
     // Chapter names from the EPUB 3 navigation document, else the EPUB 2 NCX.
     let mut names: HashMap<String, String> = HashMap::new();
     let nav = manifest.items.iter().find(|item| has_word(&item.properties, "nav"));
@@ -614,7 +611,8 @@ mod tests {
         let sjis = [
             0x82, 0xb1, 0x82, 0xf1, 0x82, 0xc9, 0x82, 0xbf, 0x82, 0xcd, 0x81, 0x41, 0x90, 0xa2, 0x8a, 0x45, 0x81, 0x42,
         ];
-        assert_eq!(decode_text(&sjis), ("こんにちは、世界。".to_owned(), "shift_jis")); // i18n-ignore: sample text
+        // i18n-ignore: sample text
+        assert_eq!(decode_text(&sjis), ("こんにちは、世界。".to_owned(), "shift_jis"));
     }
 
     // R-656: books in each East Asian encoding are read in their own; GBK used to be taken for EUC-KR.
@@ -630,7 +628,8 @@ mod tests {
             "这本书讲的是一个年离开家乡，在大城市里努力工作，最后找到自己梦想的故事。公司今年的收入比去年增加了不，但是成本也在。", // i18n-ignore: sample text
         ];
         let traditional = "第一章 回家\n天色漸漸暗了下來，他一個人走在回家的路上。街邊的小店已經開始點燈。"; // i18n-ignore: sample text
-        let japanese = "第一章　帰り道\n空はだんだん暗くなって、彼は一人で家への道を歩いていた。店の灯りがともり始めた。"; // i18n-ignore: sample text
+        let japanese =
+            "第一章　帰り道\n空はだんだん暗くなって、彼は一人で家への道を歩いていた。店の灯りがともり始めた。"; // i18n-ignore: sample text
         let korean = "제1장 집으로\n하늘이 점점 어두워지고, 그는 혼자서 집으로 가는 길을 걷고 있었다. 가게에 불이 켜지기 시작했다."; // i18n-ignore: sample text
         let guess = |text: &str, encoding: &'static Encoding| {
             let bytes = encoding.encode(text).0;
@@ -645,13 +644,16 @@ mod tests {
         assert_eq!(guess(japanese, SHIFT_JIS), "shift_jis");
         assert_eq!(guess(japanese, EUC_JP), "euc-jp");
         assert_eq!(guess(korean, EUC_KR), "euc-kr");
-        assert_eq!(guess(&format!("{korean} 서울(漢陽)의 학교(學校)에 갔다."), EUC_KR), "euc-kr", "a little Hanja"); // i18n-ignore: sample text
+        // i18n-ignore: sample text
+        assert_eq!(guess(&format!("{korean} 서울(漢陽)의 학교(學校)에 갔다."), EUC_KR), "euc-kr", "a little Hanja");
     }
 
     #[test]
     fn cuts_chapters_at_headings_and_long_texts_into_parts() {
-        let chapters =
-            split_chapters("前書き\n\n第一章　出会い\n本文一\n\n第2話 再会\n本文二\nChapter 3\n本文三\n第一章は良い章だった。"); // i18n-ignore: sample text
+        let chapters = split_chapters(
+            // i18n-ignore: sample text
+            "前書き\n\n第一章　出会い\n本文一\n\n第2話 再会\n本文二\nChapter 3\n本文三\n第一章は良い章だった。",
+        );
         let titles: Vec<&str> = chapters.iter().map(|chapter| chapter.title.as_str()).collect(); // i18n-ignore: sample text
         assert_eq!(titles, ["", "第一章　出会い", "第2話 再会", "Chapter 3"]); // i18n-ignore: sample text
         assert!(chapters[3].text.contains("第一章は良い章だった"), "a sentence is not a heading"); // i18n-ignore: sample text
@@ -664,7 +666,7 @@ mod tests {
         // A character outside the BMP counts as two: 20 fit the 40 after a heading, 21 do not.
         assert!(is_heading(&format!("第1章 {}", "😀".repeat(19)))); // i18n-ignore: sample text
         assert!(!is_heading(&format!("第1章 {}", "😀".repeat(21)))); // i18n-ignore: sample text
-        // U+FEFF is white space to JavaScript, U+0085 is not.
+                                                                     // U+FEFF is white space to JavaScript, U+0085 is not.
         assert_eq!(trim("\u{feff} 第一章 \u{feff}"), "第一章"); // i18n-ignore: sample text
         assert_eq!(trim("\u{85}x"), "\u{85}x");
         assert!(is_heading("Chapter\u{feff}7") && !is_heading("Chapter\u{85}7"));

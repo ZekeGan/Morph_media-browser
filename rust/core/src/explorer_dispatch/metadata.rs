@@ -27,10 +27,8 @@ fn map_source_error(err: Failure) -> (Option<&'static str>, Failure) {
         "offline" => (Some("offline"), "無法連線到來源網站；網站可能暫時無法使用或已更換網址".into()),
         "busy" => (Some("busy"), "來源網站暫時拒絕過多的請求；請稍等一下再試".into()),
         other if other.starts_with("busy:") => {
-            if let Some(secs) = other
-                .strip_prefix("busy:")
-                .and_then(|s| s.parse::<u64>().ok())
-                .filter(|n| (1..=60).contains(n))
+            if let Some(secs) =
+                other.strip_prefix("busy:").and_then(|s| s.parse::<u64>().ok()).filter(|n| (1..=60).contains(n))
             {
                 (Some("busy"), sentence("來源網站暫時拒絕過多的請求；請等約 {0} 秒後再試", &secs.to_string()))
             } else {
@@ -93,11 +91,7 @@ impl ExplorerDispatcher {
                 return Err((None, "來源網址與選定來源不符或未支援".into()));
             }
         }
-        let site_keys = if key_site_sample(provider).is_some() {
-            self.key_for(provider)
-        } else {
-            json!({})
-        };
+        let site_keys = if key_site_sample(provider).is_some() { self.key_for(provider) } else { json!({}) };
         let mut args = json!({
             "source": trimmed,
             "provider": provider,
@@ -114,12 +108,8 @@ impl ExplorerDispatcher {
         if bypass_cache {
             args["bypassCache"] = json!(true);
         }
-        let reply = if hold {
-            library::hold_preview(&args)
-        } else {
-            sources::preview(&args)
-        }
-        .map_err(map_source_error)?;
+        let reply =
+            if hold { library::hold_preview(&args) } else { sources::preview(&args) }.map_err(map_source_error)?;
 
         let (value, bytes) = match reply {
             Reply::Both(v, b) => (v, b),
@@ -170,11 +160,7 @@ impl ExplorerDispatcher {
         Ok(preview)
     }
 
-    pub(super) fn dispatch_metadata_search(
-        &self,
-        req: &Value,
-        host: &dyn ExplorerHost,
-    ) -> Result<Value, Failure> {
+    pub(super) fn dispatch_metadata_search(&self, req: &Value, host: &dyn ExplorerHost) -> Result<Value, Failure> {
         let mut keys_map = Map::new();
         for site in ["tmdb", "bangumi", "steamgriddb", "googlebooks"] {
             keys_map.insert(site.into(), self.key_for(site));
@@ -195,12 +181,7 @@ impl ExplorerDispatcher {
         }
     }
 
-    pub(super) fn dispatch_keys(
-        &self,
-        action: &str,
-        req: &Value,
-        host: &dyn ExplorerHost,
-    ) -> Result<Value, Failure> {
+    pub(super) fn dispatch_keys(&self, action: &str, req: &Value, host: &dyn ExplorerHost) -> Result<Value, Failure> {
         match action {
             "keyStatus" => {
                 let status = keys::request(&self.user_data, &json!({ "do": "status" }))?;
@@ -225,9 +206,7 @@ impl ExplorerDispatcher {
                     return Err("沒有這個網站".into());
                 };
                 let mut result = "ok";
-                if let Err((kind, err)) =
-                    self.fetch_metadata_preview(sample, None, None, None, false, true, host)
-                {
+                if let Err((kind, err)) = self.fetch_metadata_preview(sample, None, None, None, false, true, host) {
                     if matches!(kind, Some("restricted") | Some("keyRejected")) || err.message == KEY_REJECTED {
                         result = "failed";
                     } else if matches!(kind, Some("offline") | Some("busy") | Some("slow")) {
@@ -242,11 +221,7 @@ impl ExplorerDispatcher {
         }
     }
 
-    pub(super) fn dispatch_image_url_preview(
-        &self,
-        req: &Value,
-        host: &dyn ExplorerHost,
-    ) -> Result<Value, Failure> {
+    pub(super) fn dispatch_image_url_preview(&self, req: &Value, host: &dyn ExplorerHost) -> Result<Value, Failure> {
         let args = json!({
             "url": str_arg(req, "url"),
             "agent": user_agent(&host.version()),
@@ -267,11 +242,7 @@ impl ExplorerDispatcher {
         }))
     }
 
-    pub(super) fn dispatch_metadata_preview(
-        &self,
-        req: &Value,
-        host: &dyn ExplorerHost,
-    ) -> Result<Value, Failure> {
+    pub(super) fn dispatch_metadata_preview(&self, req: &Value, host: &dyn ExplorerHost) -> Result<Value, Failure> {
         let preview = self
             .fetch_metadata_preview(
                 str_arg(req, "source"),

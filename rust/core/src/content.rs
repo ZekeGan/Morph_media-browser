@@ -137,7 +137,8 @@ const PAGE_TIME: Duration = Duration::from_secs(120);
 fn cursor_parts(cursor: &str) -> Option<(&str, usize)> {
     let (token, offset) = cursor.split_once(':')?;
     let word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
-    if token.is_empty() || !token.chars().all(word) || offset.is_empty() || !offset.bytes().all(|b| b.is_ascii_digit()) {
+    if token.is_empty() || !token.chars().all(word) || offset.is_empty() || !offset.bytes().all(|b| b.is_ascii_digit())
+    {
         return None;
     }
     // At most a safe integer of JavaScript.
@@ -149,7 +150,9 @@ pub fn request(args: &Value) -> Result<Value, Failure> {
     // Given, also as null: only a key that is left out counts as not given.
     let (limit, cursor, sort) = (args.get("limit"), args.get("cursor"), args.get("sort"));
     if limit.is_some_and(|limit| !whole(limit, 1.0, 500.0))
-        || cursor.is_some_and(|cursor| cursor.as_str().is_none_or(|text| text.encode_utf16().count() > 150) || limit.is_none())
+        || cursor.is_some_and(|cursor| {
+            cursor.as_str().is_none_or(|text| text.encode_utf16().count() > 150) || limit.is_none()
+        })
         || sort.is_some_and(|sort| !sort_valid(sort))
     {
         return Err("內容分批設定不合法".into());
@@ -369,7 +372,8 @@ pub fn overview(args: &Value) -> Result<Value, Failure> {
     let mut plan = if truthy(&args["cursor"]) {
         let mut plans = locked(&PLANS);
         // A plan is taken only when it belongs to this request: another one leaves it as it is.
-        let fits = |plan: &Plan| plan.root == root.id && plan.folder_id == root.record()["folderId"] && plan.scope == scope;
+        let fits =
+            |plan: &Plan| plan.root == root.id && plan.folder_id == root.record()["folderId"] && plan.scope == scope;
         let cursor = args["cursor"].as_str();
         let at = plans.iter().position(|(token, plan)| Some(token.as_str()) == cursor && fits(plan));
         at.map(|at| plans.remove(at).1).ok_or("檔案總覽已過期，請重新整理")?
@@ -381,7 +385,8 @@ pub fn overview(args: &Value) -> Result<Value, Failure> {
             .iter()
             .filter(|row| row.project == root.project && (row.id == root.id || (scope == "descendants" && below(row))))
             .collect();
-        let mut allowed: Vec<&Arc<Row>> = candidates.iter().copied().filter(|row| row.usable() && !row.duplicate).collect();
+        let mut allowed: Vec<&Arc<Row>> =
+            candidates.iter().copied().filter(|row| row.usable() && !row.duplicate).collect();
         if candidates.len() != allowed.len() {
             notices.push("只列出目前已納入且允許瀏覽的範圍；缺失記錄或保護區域未列入".into());
         }
@@ -404,13 +409,9 @@ pub fn overview(args: &Value) -> Result<Value, Failure> {
         let row = structure.iter().find(|row| row.id == id);
         let result = match row {
             None => Err("資料夾已離開允許範圍".into()),
-            Some(_) => content(
-                &reader,
-                &id,
-                Some(limit - entries.len()),
-                plan.content_cursor.as_deref(),
-                plan.sort.as_ref(),
-            ),
+            Some(_) => {
+                content(&reader, &id, Some(limit - entries.len()), plan.content_cursor.as_deref(), plan.sort.as_ref())
+            }
         };
         match result {
             Ok(mut result) => {
@@ -509,7 +510,8 @@ mod tests {
 
     #[test]
     fn empty_sizes_go_last_and_ties_go_by_name() {
-        let file = |name: &str, size: f64| Listed { name: name.into(), kind: "image", id: id_of(name), size, modified: 0.0 };
+        let file =
+            |name: &str, size: f64| Listed { name: name.into(), kind: "image", id: id_of(name), size, modified: 0.0 };
         let mut files = [file("b", 2.0), file("a", 2.0), file("none", 0.0), file("c", 9.0)];
         sorted(&mut files, &json!({ "field": "size", "asc": false }));
         let names: Vec<&str> = files.iter().map(|file| file.name.as_str()).collect();

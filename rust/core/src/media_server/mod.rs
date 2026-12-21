@@ -193,27 +193,9 @@ impl MediaServer {
             warm: WarmCoord::new(),
         });
 
-        spawn_accept_loop(
-            media_listener,
-            media_port,
-            PortKind::Media,
-            MAX_MEDIA_CONNECTIONS,
-            Arc::clone(&shared),
-        );
-        spawn_accept_loop(
-            decode_listener,
-            decode_port,
-            PortKind::Decode,
-            MAX_DECODE_CONNECTIONS,
-            Arc::clone(&shared),
-        );
-        spawn_accept_loop(
-            view_listener,
-            view_port,
-            PortKind::View,
-            MAX_VIEW_CONNECTIONS,
-            Arc::clone(&shared),
-        );
+        spawn_accept_loop(media_listener, media_port, PortKind::Media, MAX_MEDIA_CONNECTIONS, Arc::clone(&shared));
+        spawn_accept_loop(decode_listener, decode_port, PortKind::Decode, MAX_DECODE_CONNECTIONS, Arc::clone(&shared));
+        spawn_accept_loop(view_listener, view_port, PortKind::View, MAX_VIEW_CONNECTIONS, Arc::clone(&shared));
         spawn_warm_worker(Arc::clone(&shared));
 
         Ok(Self { media_port, decode_port, view_port, shared })
@@ -264,12 +246,7 @@ impl MediaServer {
             let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
                 break;
             };
-            let (next, _) = self
-                .shared
-                .warm
-                .cond
-                .wait_timeout(st, rem)
-                .unwrap_or_else(|e| e.into_inner());
+            let (next, _) = self.shared.warm.cond.wait_timeout(st, rem).unwrap_or_else(|e| e.into_inner());
             st = next;
         }
     }

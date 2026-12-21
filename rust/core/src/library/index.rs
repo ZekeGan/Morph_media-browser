@@ -26,7 +26,8 @@ pub fn sync(index: &Path, args: &Value) -> Result<(), Failure> {
         None => opened(args)?.state(),
     };
     let mut fields = Fields::default();
-    let projects: HashMap<&str, &Linked> = state.projects.iter().map(|linked| (linked.id.as_str(), &**linked)).collect();
+    let projects: HashMap<&str, &Linked> =
+        state.projects.iter().map(|linked| (linked.id.as_str(), &**linked)).collect();
     let mut with_rows: HashSet<&str> = HashSet::new();
     let mut rows = Vec::new();
     for row in state.shown_rows() {
@@ -37,7 +38,10 @@ pub fn sync(index: &Path, args: &Value) -> Result<(), Failure> {
         }
     }
     // What the project says about a field counts, not what one folder says.
-    projects.values().filter(|linked| with_rows.contains(linked.id.as_str())).for_each(|linked| fields.add_project(linked));
+    projects
+        .values()
+        .filter(|linked| with_rows.contains(linked.id.as_str()))
+        .for_each(|linked| fields.add_project(linked));
     let context = context(&state, fields.list);
     search::sync(index, context, &rows, args["force"] == true)
 }
@@ -124,7 +128,8 @@ fn indexed(row: &Row, linked: Option<&Linked>, fields: &mut Fields) -> search::R
         let binding = bindings.iter().find(|binding| same(binding, item));
         let name = text(binding.map_or(&item["key"], |binding| &binding["alias"]));
         // Text in a date field is indexed as the date it reads as, so comparing dates finds it (R-240).
-        let date = binding.and_then(|binding| binding["type"].as_str()).filter(|kind| matches!(*kind, "date" | "datetime"));
+        let date =
+            binding.and_then(|binding| binding["type"].as_str()).filter(|kind| matches!(*kind, "date" | "datetime"));
         let value = date.and_then(|kind| read_date(&item["value"], kind));
         let field = text(&item["attributeId"]);
         values.push(Entry {

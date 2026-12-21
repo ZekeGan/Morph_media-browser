@@ -31,16 +31,12 @@ fn store_link(url: &Url) -> Option<Value> {
     };
     let host = url.host_str()?;
     match host {
-        "www.getchu.com" | "getchu.com" => {
-            id("getchu", query("id").filter(|_| url.path() == "/soft.phtml"), 10)
-        }
+        "www.getchu.com" | "getchu.com" => id("getchu", query("id").filter(|_| url.path() == "/soft.phtml"), 10),
         "dl.getchu.com" => id("getchudl", in_path("^/i/item([0-9]+)/?$"), 10),
         "erogamescape.dyndns.org" | "erogamescape.org" => {
             id("egs", query("game").filter(|_| url.path().ends_with("/toukei_kaiseki/game.php")), 10)
         }
-        "www.melonbooks.co.jp" => {
-            id("melonjp", query("product_id").filter(|_| url.path() == "/detail/detail.php"), 10)
-        }
+        "www.melonbooks.co.jp" => id("melonjp", query("product_id").filter(|_| url.path() == "/detail/detail.php"), 10),
         "ec.toranoana.shop" | "ec.toranoana.jp" => {
             id("toranoana", in_path("^/(?:tora|joshi)/ec/item/0*([0-9]{1,12})/?$"), 12)
         }
@@ -176,11 +172,7 @@ pub fn vndb(site: &mut Site) -> Found {
     } else {
         Some(store_link(&site.input).ok_or(STORE_MISSING)?)
     };
-    let id = if store.is_some() {
-        String::new()
-    } else {
-        site.parts("^/([vr][1-9][0-9]{0,11})/?$")?.remove(1)
-    };
+    let id = if store.is_some() { String::new() } else { site.parts("^/([vr][1-9][0-9]{0,11})/?$")?.remove(1) };
     if id.starts_with('r') {
         return release(site, &id);
     }
@@ -250,7 +242,10 @@ mod tests {
 
     #[test]
     fn the_engine_most_releases_use_is_taken() {
-        assert_eq!(engine(&json!([{ "engine": "A" }, { "engine": " B " }, { "engine": "B" }, {}])).as_deref(), Some("B"));
+        assert_eq!(
+            engine(&json!([{ "engine": "A" }, { "engine": " B " }, { "engine": "B" }, {}])).as_deref(),
+            Some("B")
+        );
         assert_eq!(engine(&json!([{ "engine": "A" }, { "engine": "B" }])).as_deref(), Some("A"));
         assert_eq!(engine(&Value::Null), None);
     }

@@ -48,14 +48,9 @@ impl ExplorerDispatcher {
         }
         let token = chosen["token"].as_str().unwrap_or("").to_string();
         let text = chosen["text"].as_str().unwrap_or("");
-        let name = real_file
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        locked(&self.externals).insert(
-            format!("{row_id}/{token}"),
-            ExternalSubtitle { row_id: row_id.to_string(), file: real_file },
-        );
+        let name = real_file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        locked(&self.externals)
+            .insert(format!("{row_id}/{token}"), ExternalSubtitle { row_id: row_id.to_string(), file: real_file });
         Ok(json!({
             "subtitle": {
                 "token": token,
@@ -98,9 +93,7 @@ impl ExplorerDispatcher {
         let on_prog: Arc<dyn Fn(Value) + Send + Sync> =
             Arc::new(move |progress| host_cb.on_subtitle_progress(progress));
         match action {
-            "embeddedSubtitles" => {
-                self.embedded.list(file_path, size, mtime_ms, row_id, file_id, early, on_prog)
-            }
+            "embeddedSubtitles" => self.embedded.list(file_path, size, mtime_ms, row_id, file_id, early, on_prog),
             "embeddedSubtitle" => self.embedded.text(
                 file_path,
                 size,
@@ -130,10 +123,7 @@ impl ExplorerDispatcher {
         let noop = |_: Value| {};
         let row_id = str_arg(req, "rowId");
         let mut portable = false;
-        let mut token = opt_str(req, "fileId")
-            .or_else(|| opt_str(req, "externalToken"))
-            .unwrap_or("")
-            .to_string();
+        let mut token = opt_str(req, "fileId").or_else(|| opt_str(req, "externalToken")).unwrap_or("").to_string();
         let file_path = if let Some(fid) = opt_str(req, "fileId") {
             let served = self.served_file(row_id, fid)?;
             let path = PathBuf::from(served["file"].as_str().unwrap_or(""));
@@ -143,9 +133,8 @@ impl ExplorerDispatcher {
             portable = true;
             path
         } else {
-            let ext = locked(&self.externals)
-                .get(&format!("{row_id}/{token}"))
-                .map(|e| (e.row_id.clone(), e.file.clone()));
+            let ext =
+                locked(&self.externals).get(&format!("{row_id}/{token}")).map(|e| (e.row_id.clone(), e.file.clone()));
             let Some((ext_row, path)) = ext.filter(|(r, _)| r == row_id) else {
                 return Err("外部字幕未授權".into());
             };
@@ -167,10 +156,7 @@ impl ExplorerDispatcher {
             portable = true;
             let _ = content::request(&json!({ "store": self.library_store, "rowId": row_id }));
         }
-        let name = file_path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let name = file_path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         Ok(json!({
             "subtitle": { "token": token, "name": name, "text": text, "portable": portable },
             "snapshot": lib.snapshot(),

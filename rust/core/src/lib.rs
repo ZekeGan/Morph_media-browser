@@ -3,8 +3,8 @@
 // backend's requests through `host`; unit tests talk to the same code in the small program of main.rs.
 pub mod app_data;
 mod audio;
-mod content;
 pub mod backup;
+mod content;
 mod embedded_subtitles;
 pub mod explorer_dispatch;
 mod facts;
@@ -28,8 +28,8 @@ mod mkv_tracks;
 pub mod native_text;
 mod novel;
 mod packed;
-mod probe;
 mod picture_type;
+mod probe;
 mod query;
 mod records;
 mod renpy;

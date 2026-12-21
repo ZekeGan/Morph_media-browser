@@ -111,7 +111,8 @@ pub fn rules(args: &Value) -> Result<Value, Failure> {
         "unifyTarget" => json!(fields::unify_target(array(&value).iter().filter_map(Value::as_str))),
         "dateOrText" => json!(fields::date_or_text(value.as_str().unwrap_or(""), field)),
         "stabilize" => {
-            let known: Vec<Field> = serde_json::from_value(args["fields"].clone()).map_err(|error| error.to_string())?;
+            let known: Vec<Field> =
+                serde_json::from_value(args["fields"].clone()).map_err(|error| error.to_string())?;
             query::stabilize(value.as_str().unwrap_or(""), &known.iter().collect::<Vec<_>>())?
         }
         _ => return Err("unknown rule".into()),

@@ -59,10 +59,7 @@ fn query_param(query: &str, name: &str) -> Option<String> {
 }
 
 fn parsed_dim(query: &str, name: &str) -> Option<u32> {
-    query_param(query, name)
-        .and_then(|v| v.parse::<u32>().ok())
-        .filter(|&v| v > 0)
-        .map(|v| v.clamp(320, 4096))
+    query_param(query, name).and_then(|v| v.parse::<u32>().ok()).filter(|&v| v > 0).map(|v| v.clamp(320, 4096))
 }
 
 fn valid_header_piece(s: &str) -> bool {
@@ -130,12 +127,7 @@ struct HttpResponse {
 enum ResponseBody {
     Empty,
     Bytes(Vec<u8>),
-    Stream {
-        file: PathBuf,
-        identity: String,
-        start: u64,
-        end: u64,
-    },
+    Stream { file: PathBuf, identity: String, start: u64, end: u64 },
 }
 
 fn reason_phrase(status: u16) -> &'static str {
@@ -162,10 +154,8 @@ fn empty_response(status: u16) -> HttpResponse {
 }
 
 fn bytes_response(status: u16, content_type: &str, cache: &str, bytes: Vec<u8>) -> HttpResponse {
-    let mut headers = vec![
-        ("Content-Type".into(), content_type.into()),
-        ("X-Content-Type-Options".into(), "nosniff".into()),
-    ];
+    let mut headers =
+        vec![("Content-Type".into(), content_type.into()), ("X-Content-Type-Options".into(), "nosniff".into())];
     if !cache.is_empty() {
         headers.push(("Cache-Control".into(), cache.into()));
     }
@@ -179,11 +169,7 @@ enum LineRead {
     Closed,
 }
 
-fn read_bounded_line(
-    reader: &mut BufReader<TcpStream>,
-    max_bytes: usize,
-    deadline: Option<Instant>,
-) -> LineRead {
+fn read_bounded_line(reader: &mut BufReader<TcpStream>, max_bytes: usize, deadline: Option<Instant>) -> LineRead {
     let mut buf = Vec::new();
     loop {
         if let Some(limit) = deadline {
@@ -336,9 +322,7 @@ fn handle_connection(stream: TcpStream, local_port: u16, port_kind: PortKind, sh
         }
 
         // Reject any request body framing on this read-only server so keep-alive can never desync/smuggle.
-        if headers.contains_key("transfer-encoding")
-            || headers.get("content-length").is_some_and(|v| v != "0")
-        {
+        if headers.contains_key("transfer-encoding") || headers.get("content-length").is_some_and(|v| v != "0") {
             let _ = write_response(&mut writer, empty_response(400), None, false, false);
             return;
         }
@@ -346,11 +330,7 @@ fn handle_connection(stream: TcpStream, local_port: u16, port_kind: PortKind, sh
         let conn_tokens = headers.get("connection").map(String::as_str).unwrap_or("");
         let has_close = conn_tokens.split(',').any(|t| t.trim().eq_ignore_ascii_case("close"));
         let has_keep = conn_tokens.split(',').any(|t| t.trim().eq_ignore_ascii_case("keep-alive"));
-        let keep_alive = if version.eq_ignore_ascii_case("HTTP/1.1") {
-            !has_close
-        } else {
-            has_keep && !has_close
-        };
+        let keep_alive = if version.eq_ignore_ascii_case("HTTP/1.1") { !has_close } else { has_keep && !has_close };
 
         // DNS rebinding guard: Host must match exact 127.0.0.1:<local_port>.
         if headers.get("host").map(String::as_str) != Some(expected_host.as_str()) {
@@ -358,15 +338,10 @@ fn handle_connection(stream: TcpStream, local_port: u16, port_kind: PortKind, sh
             return;
         }
 
-        let origin = headers
-            .get("origin")
-            .filter(|o| shared.allowed_origins.contains(o.as_str()))
-            .map(String::as_str);
+        let origin = headers.get("origin").filter(|o| shared.allowed_origins.contains(o.as_str())).map(String::as_str);
 
         if method == "OPTIONS" {
-            if write_response(&mut writer, empty_response(200), origin, false, keep_alive).is_err()
-                || !keep_alive
-            {
+            if write_response(&mut writer, empty_response(200), origin, false, keep_alive).is_err() || !keep_alive {
                 return;
             }
             continue;
@@ -384,15 +359,8 @@ fn handle_connection(stream: TcpStream, local_port: u16, port_kind: PortKind, sh
 
         let is_head = method == "HEAD";
         let range = headers.get("range").map(String::as_str);
-        let response = route_media(
-            shared,
-            &raw_path[shared.media_prefix.len()..],
-            query,
-            range,
-            is_head,
-            port_kind,
-            &writer,
-        );
+        let response =
+            route_media(shared, &raw_path[shared.media_prefix.len()..], query, range, is_head, port_kind, &writer);
         let can_keep = keep_alive && response.status < 400;
         let ok = write_response(&mut writer, response, origin, is_head, can_keep).is_ok();
         if !ok || !can_keep {
@@ -408,17 +376,13 @@ fn write_response(
     is_head: bool,
     keep_alive: bool,
 ) -> std::io::Result<()> {
-    let no_body_status =
-        res.status == 204 || res.status == 304 || (100..200).contains(&res.status);
+    let no_body_status = res.status == 204 || res.status == 304 || (100..200).contains(&res.status);
     let content_len = match &res.body {
         ResponseBody::Empty => None,
         ResponseBody::Bytes(b) => Some(b.len() as u64),
         ResponseBody::Stream { start, end, .. } => Some(end.saturating_sub(*start) + 1),
     };
-    let has_explicit_cl = res
-        .headers
-        .iter()
-        .any(|(k, _)| k.eq_ignore_ascii_case("content-length"));
+    let has_explicit_cl = res.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("content-length"));
 
     let mut head = format!("HTTP/1.1 {} {}\r\nVary: Origin\r\n", res.status, reason_phrase(res.status));
     if let Some(orig) = origin.filter(|o| valid_header_piece(o)) {
@@ -499,8 +463,12 @@ fn route_media(
 
     match (host_kind, parts.len()) {
         ("audio-cover", 2) => handle_audio_cover(shared, &store, &parts[0], &parts[1]),
-        ("file", 2) => handle_stream(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, false, port_kind, peer),
-        ("thumb", 2) => handle_stream(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, true, port_kind, peer),
+        ("file", 2) => handle_stream(
+            shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, false, port_kind, peer,
+        ),
+        ("thumb", 2) => handle_stream(
+            shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, true, port_kind, peer,
+        ),
         ("cover", 1) => handle_folder_cover(shared, &store, &user_data, &parts[0], query, range, is_head, peer),
         ("nth", 2) => handle_nth_image(shared, &store, &user_data, &parts[0], &parts[1], query, range, is_head, peer),
         ("archive", 4) => handle_archive(shared, &store, &parts[0], &parts[1], &parts[2], &parts[3], query, port_kind),
@@ -574,7 +542,11 @@ fn handle_stream(
         return bytes_response(200, "image/jpeg", cache, bytes);
     }
 
-    if !(mime.starts_with("image/") || mime.starts_with("video/") || mime.starts_with("audio/") || mime == "application/pdf") {
+    if !(mime.starts_with("image/")
+        || mime.starts_with("video/")
+        || mime.starts_with("audio/")
+        || mime == "application/pdf")
+    {
         return empty_response(415);
     }
     // R-634 / R-669 / R-670: deliver viewport-sized image copies when the reader asks for ?w= / ?h= so Chromium never
@@ -598,13 +570,7 @@ fn handle_stream(
     serve_ranged_file(&file, mime, range, is_head, cache_ctrl)
 }
 
-fn serve_ranged_file(
-    file: &Path,
-    mime: &str,
-    range: Option<&str>,
-    is_head: bool,
-    cache_control: &str,
-) -> HttpResponse {
+fn serve_ranged_file(file: &Path, mime: &str, range: Option<&str>, is_head: bool, cache_control: &str) -> HttpResponse {
     let Ok(info) = stream::range(file, range) else {
         return empty_response(404);
     };
@@ -618,16 +584,9 @@ fn serve_ranged_file(
         };
     }
     let start = info["start"].as_u64().unwrap_or(0);
-    let end = info["end"]
-        .as_i64()
-        .or_else(|| info["end"].as_f64().map(|v| v as i64))
-        .unwrap_or(-1);
+    let end = info["end"].as_i64().or_else(|| info["end"].as_f64().map(|v| v as i64)).unwrap_or(-1);
     let identity = info["identity"].as_str().unwrap_or("").to_string();
-    let content_len = if size == 0 || end < start as i64 {
-        0
-    } else {
-        (end as u64) - start + 1
-    };
+    let content_len = if size == 0 || end < start as i64 { 0 } else { (end as u64) - start + 1 };
 
     let mut headers = vec![
         ("Content-Type".into(), mime.into()),
@@ -695,12 +654,8 @@ fn handle_folder_cover(
 
     // 2. Folder file list: check first audio track's embedded cover via library::served_file (reparse-safe).
     let Ok(names_val) = content::files(&row.path) else { return empty_response(404) };
-    let names: Vec<String> = names_val
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|v| v.as_str().map(String::from))
-        .collect();
+    let names: Vec<String> =
+        names_val.as_array().into_iter().flatten().filter_map(|v| v.as_str().map(String::from)).collect();
 
     if let Some(track) = names.iter().find(|n| audio_mime(n).is_some()) {
         if let Some(mime) = audio_mime(track) {
@@ -772,11 +727,7 @@ fn handle_folder_cover(
             !ext.is_empty() && matches!(stem.to_ascii_lowercase().as_str(), "cover" | "folder" | "front" | "artist")
         })
         .collect();
-    let chosen_name = if named.len() == 1 {
-        Some(named[0])
-    } else {
-        images.first().copied()
-    };
+    let chosen_name = if named.len() == 1 { Some(named[0]) } else { images.first().copied() };
     let Some(name) = chosen_name else { return empty_response(404) };
     let Some(mime) = image_mime(name) else { return empty_response(404) };
     let Ok(id_val) = library::serve_file(&json!({
@@ -789,7 +740,19 @@ fn handle_folder_cover(
     };
     let id = id_val.as_str().unwrap_or("");
     if full {
-        return handle_stream(shared, store, user_data, row_id, id, query, range, is_head, false, PortKind::Media, peer);
+        return handle_stream(
+            shared,
+            store,
+            user_data,
+            row_id,
+            id,
+            query,
+            range,
+            is_head,
+            false,
+            PortKind::Media,
+            peer,
+        );
     }
     let small = handle_stream(shared, store, user_data, row_id, id, query, range, is_head, true, PortKind::Media, peer);
     if (200..300).contains(&small.status) {

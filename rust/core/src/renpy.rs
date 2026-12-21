@@ -222,11 +222,19 @@ impl Pickle<'_> {
     }
 
     fn list(&self) -> Option<usize> {
-        if let Item::List(at) = self.top() { Some(at) } else { None }
+        if let Item::List(at) = self.top() {
+            Some(at)
+        } else {
+            None
+        }
     }
 
     fn dictionary(&self) -> Option<usize> {
-        if let Item::Dictionary(at) = self.top() { Some(at) } else { None }
+        if let Item::Dictionary(at) = self.top() {
+            Some(at)
+        } else {
+            None
+        }
     }
 }
 

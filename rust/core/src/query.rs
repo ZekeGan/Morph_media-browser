@@ -249,7 +249,11 @@ pub fn describe(groups: &[Vec<Term>]) -> String {
         let key = term.key.as_ref().map_or(String::new(), |key| format!("{key}:"));
         format!("{}{key}{}", if term.exclude { "NOT " } else { "" }, json!(term.value))
     });
-    if described.is_empty() { "全部資料夾".into() } else { described }
+    if described.is_empty() {
+        "全部資料夾".into()
+    } else {
+        described
+    }
 }
 
 // A number as JavaScript writes it.
@@ -262,7 +266,11 @@ fn number(number: &serde_json::Number) -> String {
         return value.to_string();
     }
     let text = format!("{value:e}");
-    if text.contains("e-") { text } else { text.replace('e', "e+") }
+    if text.contains("e-") {
+        text
+    } else {
+        text.replace('e', "e+")
+    }
 }
 
 fn raw(value: &Value) -> String {
@@ -305,8 +313,7 @@ mod tests {
 
     #[test]
     fn answers_as_the_window_does() {
-        let cases: Value =
-            serde_json::from_str(include_str!("../../../tests/fixtures/search-queries.json")).unwrap();
+        let cases: Value = serde_json::from_str(include_str!("../../../tests/fixtures/search-queries.json")).unwrap();
         let list = |name: &str| cases[name].as_array().filter(|list| !list.is_empty()).unwrap();
         let fields: Vec<Field> = serde_json::from_value(cases["fields"].clone()).unwrap();
         let fields: Vec<&Field> = fields.iter().collect();

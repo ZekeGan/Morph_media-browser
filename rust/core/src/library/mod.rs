@@ -167,21 +167,12 @@ impl Library {
     }
 
     pub fn run_op(&self, action: &str, args: &Value, event: Event) -> Result<Value, Failure> {
-        let turn = if action == "cancel" {
-            self.turn.load(std::sync::atomic::Ordering::SeqCst)
-        } else {
-            self.reserve_turn()
-        };
+        let turn =
+            if action == "cancel" { self.turn.load(std::sync::atomic::Ordering::SeqCst) } else { self.reserve_turn() };
         self.run_op_with_turn(action, turn, args, event)
     }
 
-    pub fn run_op_with_turn(
-        &self,
-        action: &str,
-        turn: u64,
-        args: &Value,
-        event: Event,
-    ) -> Result<Value, Failure> {
+    pub fn run_op_with_turn(&self, action: &str, turn: u64, args: &Value, event: Event) -> Result<Value, Failure> {
         let mut payload = args.clone();
         if let Some(obj) = payload.as_object_mut() {
             obj.insert("do".into(), json!(action));
@@ -441,10 +432,16 @@ fn run(library: &Library, args: &Value, event: Event) -> Result<Value, Failure> 
         "refresh" => return library.refresh(text("rowId")).map(|()| Value::Null),
         // R-646: what game buttons open or start, and the game page's own buttons; nothing is written.
         "launch" => return library.launch(text("rowId"), text("templateId"), args),
-        "extra" => return library.extra(text("rowId"), text("extra"), args["steamReady"] == true, &path_arg(args, "home")?),
+        "extra" => {
+            return library.extra(text("rowId"), text("extra"), args["steamReady"] == true, &path_arg(args, "home")?)
+        }
         "extras" => return library.extras(text("rowId"), args, &path_arg(args, "home")?),
         "availability" => {
-            return Ok(library.availability(&value(args, "rowIds")?, args["steamReady"] == true, &path_arg(args, "home")?))
+            return Ok(library.availability(
+                &value(args, "rowIds")?,
+                args["steamReady"] == true,
+                &path_arg(args, "home")?,
+            ))
         }
         "shortcuts" => return library.shortcuts(text("rowId")),
         _ => {}
@@ -493,7 +490,9 @@ fn run(library: &Library, args: &Value, event: Event) -> Result<Value, Failure> 
         "fieldDatesPreview" => return job.preview_field_dates(text("projectId"), text("attributeId")),
         "fieldDates" => return job.make_field_dates(text("token")),
         "export" => return job.export(text("projectId"), &real(&path_arg(args, "to")?)?, text("appVersion")),
-        "importPreview" => return job.preview_import(&real(&path_arg(args, "from")?)?, &real(&path_arg(args, "root")?)?),
+        "importPreview" => {
+            return job.preview_import(&real(&path_arg(args, "from")?)?, &real(&path_arg(args, "root")?)?)
+        }
         "import" => return job.import(text("token"), args["overwrite"] == true),
         _ => Err("unknown request".into()),
     };

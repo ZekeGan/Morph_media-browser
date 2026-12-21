@@ -8,8 +8,9 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 
 use super::maintenance::{about, at, part, shown};
-use super::record_files::{data_dir, ensure_folder, exists, known_folder, legacy_data_dir, project_file, read_folder,
-    read_project, used_dir};
+use super::record_files::{
+    data_dir, ensure_folder, exists, known_folder, legacy_data_dir, project_file, read_folder, read_project, used_dir,
+};
 use super::state::{name_of, Linked, Progress, Row};
 use super::{boundary, in_app_bundle, is_protected, Job, ENDED, TOO_MANY};
 use crate::files;
@@ -197,7 +198,9 @@ impl Walk<'_> {
         };
         let there = |path: PathBuf| exists(&path).unwrap_or(false);
         if known.record.is_some() && there(data_dir(dir)) && there(legacy_data_dir(dir)) {
-            walked.problems.push(about("{0}：同時存在 .morph 與舊版 .media-viewer，目前以 .morph 為準，舊資料夾保留未刪", dir));
+            walked
+                .problems
+                .push(about("{0}：同時存在 .morph 與舊版 .media-viewer，目前以 .morph 為準，舊資料夾保留未刪", dir));
         }
         walked.visited = true;
         if !walked.row.readonly {
@@ -252,7 +255,8 @@ impl Job<'_> {
             let mut next = project.clone();
             next["excludedRelativePaths"] = keep.into();
             let revision = super::record_files::next_revision(&mut next);
-            let saved = project_file(&linked.root, &linked.id).and_then(|file| files::save(&file, &next, Some(revision)));
+            let saved =
+                project_file(&linked.root, &linked.id).and_then(|file| files::save(&file, &next, Some(revision)));
             match saved {
                 Ok(()) => *project = next,
                 Err(failure) => problems.push(failure.message),
@@ -390,7 +394,8 @@ impl Job<'_> {
         // After an error the row keeps the protection it had.
         let mut found = None;
         let sources = key(&row.path) != key(&root);
-        match if is("root") { Ok(Looked::default()) } else { look(&row.path, !open, sources, open || saved.is_none()) } {
+        match if is("root") { Ok(Looked::default()) } else { look(&row.path, !open, sources, open || saved.is_none()) }
+        {
             Ok(seen) => {
                 looked = seen;
                 if !open {

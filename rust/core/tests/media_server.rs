@@ -122,7 +122,9 @@ fn http_security_range_and_media_routes() {
     // 1. DNS rebinding guard: wrong Host -> 421
     let (st, _, _) = send_raw(
         mp,
-        &format!("GET /m/{token}/file/{row_id}/{file_id} HTTP/1.1\r\nHost: evil.local:{mp}\r\nConnection: close\r\n\r\n"),
+        &format!(
+            "GET /m/{token}/file/{row_id}/{file_id} HTTP/1.1\r\nHost: evil.local:{mp}\r\nConnection: close\r\n\r\n"
+        ),
     );
     assert_eq!(st, 421);
 
@@ -142,23 +144,25 @@ fn http_security_range_and_media_routes() {
 
     // 4. Oversized request line -> 400 without OOM
     let huge = "A".repeat(16 * 1024 + 256);
-    let (st, _, _) = send_raw(
-        mp,
-        &format!("GET /{huge} HTTP/1.1\r\nHost: 127.0.0.1:{mp}\r\nConnection: close\r\n\r\n"),
-    );
+    let (st, _, _) =
+        send_raw(mp, &format!("GET /{huge} HTTP/1.1\r\nHost: 127.0.0.1:{mp}\r\nConnection: close\r\n\r\n"));
     assert_eq!(st, 400);
 
     // 5. Wrong token -> 403
     let (st, _, _) = send_raw(
         mp,
-        &format!("GET /m/wrongtoken/file/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{mp}\r\nConnection: close\r\n\r\n"),
+        &format!(
+            "GET /m/wrongtoken/file/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{mp}\r\nConnection: close\r\n\r\n"
+        ),
     );
     assert_eq!(st, 403);
 
     // 6. POST -> 405
     let (st, _, _) = send_raw(
         mp,
-        &format!("POST /m/{token}/file/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{mp}\r\nConnection: close\r\n\r\n"),
+        &format!(
+            "POST /m/{token}/file/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{mp}\r\nConnection: close\r\n\r\n"
+        ),
     );
     assert_eq!(st, 405);
 
@@ -180,7 +184,9 @@ fn http_security_range_and_media_routes() {
     // 8. Full GET /file/ returns complete PNG body (C-1 regression test)
     let (st, hdrs, body) = send_raw(
         mp,
-        &format!("GET /m/{token}/file/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{mp}\r\nConnection: close\r\n\r\n"),
+        &format!(
+            "GET /m/{token}/file/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{mp}\r\nConnection: close\r\n\r\n"
+        ),
     );
     assert_eq!(st, 200);
     assert_eq!(hdrs.get("content-type").map(String::as_str), Some("image/png"));
@@ -205,7 +211,9 @@ fn http_security_range_and_media_routes() {
 
     let (st, hdrs, body) = send_raw(
         mp,
-        &format!("HEAD /m/{token}/file/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{mp}\r\nConnection: close\r\n\r\n"),
+        &format!(
+            "HEAD /m/{token}/file/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{mp}\r\nConnection: close\r\n\r\n"
+        ),
     );
     assert_eq!(st, 200);
     assert_eq!(hdrs.get("content-length").map(String::as_str), Some(png.len().to_string().as_str()));
@@ -214,7 +222,9 @@ fn http_security_range_and_media_routes() {
     // 10. Thumb route generates JPEG, caches, and respects ?v=
     let (st, hdrs, body) = send_raw(
         mp,
-        &format!("GET /m/{token}/thumb/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{mp}\r\nConnection: close\r\n\r\n"),
+        &format!(
+            "GET /m/{token}/thumb/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{mp}\r\nConnection: close\r\n\r\n"
+        ),
     );
     assert_eq!(st, 200);
     assert_eq!(hdrs.get("content-type").map(String::as_str), Some("image/jpeg"));
@@ -245,13 +255,17 @@ fn http_security_range_and_media_routes() {
     // 12. decode_port allows /file/ and blocks /thumb/ & /cover/
     let (st, _, body) = send_raw(
         dp,
-        &format!("GET /m/{token}/file/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{dp}\r\nConnection: close\r\n\r\n"),
+        &format!(
+            "GET /m/{token}/file/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{dp}\r\nConnection: close\r\n\r\n"
+        ),
     );
     assert_eq!(st, 200);
     assert_eq!(body, png);
     let (st, _, _) = send_raw(
         dp,
-        &format!("GET /m/{token}/thumb/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{dp}\r\nConnection: close\r\n\r\n"),
+        &format!(
+            "GET /m/{token}/thumb/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{dp}\r\nConnection: close\r\n\r\n"
+        ),
     );
     assert_eq!(st, 403);
     let (st, _, _) = send_raw(
@@ -264,7 +278,9 @@ fn http_security_range_and_media_routes() {
     let vp = server.view_port();
     let (st, hdrs, body) = send_raw(
         vp,
-        &format!("GET /m/{token}/file/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{vp}\r\nConnection: close\r\n\r\n"),
+        &format!(
+            "GET /m/{token}/file/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{vp}\r\nConnection: close\r\n\r\n"
+        ),
     );
     assert_eq!(st, 200);
     assert_eq!(body, png);
@@ -275,7 +291,9 @@ fn http_security_range_and_media_routes() {
     );
     let (st, _, _) = send_raw(
         vp,
-        &format!("GET /m/{token}/thumb/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{vp}\r\nConnection: close\r\n\r\n"),
+        &format!(
+            "GET /m/{token}/thumb/{row_id}/{file_id} HTTP/1.1\r\nHost: 127.0.0.1:{vp}\r\nConnection: close\r\n\r\n"
+        ),
     );
     assert_eq!(st, 403);
     let (st, _, _) = send_raw(
@@ -289,10 +307,7 @@ fn http_security_range_and_media_routes() {
     warm.warm_thumbnails(vec![row_id.clone()]).unwrap();
     let deadline = std::time::Instant::now() + Duration::from_secs(5);
     loop {
-        let count = morph_core::thumb_cache::count(&user_data)
-            .ok()
-            .and_then(|v| v.as_u64())
-            .unwrap_or(0);
+        let count = morph_core::thumb_cache::count(&user_data).ok().and_then(|v| v.as_u64()).unwrap_or(0);
         if count >= 2 {
             break;
         }

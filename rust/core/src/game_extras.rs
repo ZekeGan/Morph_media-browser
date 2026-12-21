@@ -163,9 +163,9 @@ pub fn engine_save(root: &Path, args: &Value, home: &Path) -> Value {
 /// R-306: settings tools and manuals at the top of the game folder. Installers, uninstallers and runtime redistributables
 /// are left out; nothing is run or added until the user picks it.
 pub fn bundled(root: &Path) -> Value {
-    const INSTALLERS: [&str; 9] = [
-        "unins", "vcredist", "vc_redist", "dxsetup", "dxwebsetup", "directx", "dotnet", "oalinst", "physx",
-    ];
+    const INSTALLERS: [&str; 9] =
+        ["unins", "vcredist", "vc_redist", "dxsetup", "dxwebsetup", "directx", "dotnet", "oalinst", "physx"];
+    #[rustfmt::skip]
     const MANUALS: [&str; 9] = [
         "readme", "manual", "説明書", "マニュアル", "説明", "はじめに", "お読みください", "使用說明", "說明書", // i18n-ignore
     ];
@@ -232,10 +232,5 @@ fn is_guid(text: &str) -> bool {
 }
 
 fn xml_text(value: &str) -> String {
-    value
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
+    value.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
 }

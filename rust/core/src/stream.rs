@@ -37,8 +37,11 @@ fn opened(path: &Path) -> Result<(File, String), Failure> {
     let file = open_safe(path)?;
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: the handle is open for as long as `file` lives, and `info` is written by the call alone.
-    unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }
-        .map_err(|error| Failure { message: error.message(), system: true, gone: false })?;
+    unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }.map_err(|error| Failure {
+        message: error.message(),
+        system: true,
+        gone: false,
+    })?;
     let identity = format!("{:x}-{:x}-{:x}", info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow);
     Ok((file, identity))
 }

@@ -276,9 +276,8 @@ fn unreal_product(program: &str) -> String {
     while let Some(at) = rest.find('-') {
         let after = &rest[at + 1..];
         let mut left = after;
-        while let Some(shorter) = ["win64", "win32", "shipping", "development", "debug"]
-            .iter()
-            .find_map(|word| left.strip_prefix(word))
+        while let Some(shorter) =
+            ["win64", "win32", "shipping", "development", "debug"].iter().find_map(|word| left.strip_prefix(word))
         {
             left = shorter;
         }
@@ -311,10 +310,7 @@ pub fn detect(probe: &mut Probe, sources: bool) -> Found<Option<Detection>> {
     if app_bundle(probe.root) {
         // Unknown/binary/malformed plists never allow writes into an application bundle.
         let program = probe.folder("Contents/MacOS")? && probe.count("Contents/MacOS", |_| true)? > 0;
-        if program
-            && probe.file("Contents/Frameworks/UnityPlayer.dylib")?
-            && probe.folder("Contents/Resources/Data")?
-        {
+        if program && probe.file("Contents/Frameworks/UnityPlayer.dylib")? && probe.folder("Contents/Resources/Data")? {
             found.engine("Unity", "Mac App：主執行檔 + UnityPlayer.dylib + Resources/Data");
         } else {
             found.candidate("受保護的 Mac App bundle；引擎未確認，記錄須放外層資料夾");
@@ -328,9 +324,7 @@ pub fn detect(probe: &mut Probe, sources: bool) -> Found<Option<Detection>> {
     // A Java game is a .jar with a launcher: an EXE wrapper, a .bat/.cmd script or a bundled JRE.
     if found.evidence.is_empty()
         && root.files().any(|name| ends(name, &[".jar"]))
-        && (!programs.is_empty()
-            || root.files().any(|name| ends(name, &[".bat", ".cmd"]))
-            || probe.folder("jre")?)
+        && (!programs.is_empty() || root.files().any(|name| ends(name, &[".bat", ".cmd"])) || probe.folder("jre")?)
     {
         found.engine("Java", ".jar + EXE／.bat／jre 啟動方式（尚未確認）");
     }
@@ -553,7 +547,14 @@ fn engines(probe: &mut Probe, root: &Listing, programs: &[&str], found: &mut Det
         found.engine("SRPG Studio", "data.dts + EXE");
     }
     const HSP: [&str; 9] = [
-        "hspext.dll", "hspda.dll", "hspogg.dll", "hspinet.dll", "hspsock.dll", "hspdx.dll", "hgimg3.dll", "hgimg4.dll",
+        "hspext.dll",
+        "hspda.dll",
+        "hspogg.dll",
+        "hspinet.dll",
+        "hspsock.dll",
+        "hspdx.dll",
+        "hgimg3.dll",
+        "hgimg4.dll",
         "hspcmp.dll",
     ];
     if probe.signed(".dpm", b"DPMX")? || has_file(&|name| is(name, &HSP)) {
@@ -657,8 +658,8 @@ fn unreal(probe: &mut Probe, root: &Listing, programs: &[&str], found: &mut Dete
                 continue;
             }
             let inside = probe.list(child)?;
-            collection |= inside.files().any(|name| ends(name, &[".exe"]))
-                || inside.folders().any(|name| ends(name, &[".app"]));
+            collection |=
+                inside.files().any(|name| ends(name, &[".exe"])) || inside.folders().any(|name| ends(name, &[".app"]));
         }
         // The folder's name is its own line: the sentence stays whole for translation.
         if !collection {
@@ -735,9 +736,7 @@ fn tool_signs(probe: &mut Probe, folder: &str) -> Found<Vec<&'static str>> {
     if programs.iter().any(|name| uninstaller(name) && listing.is(&format!("{name}.dat"), Kind::File)) {
         signs.push("unins000.exe + unins000.dat（安裝程式的解除安裝檔）");
     }
-    if has(&|name| is(name, &["qt5core.dll", "qt6core.dll"]))
-        && probe.file(&format!("{base}platforms/qwindows.dll"))?
-    {
+    if has(&|name| is(name, &["qt5core.dll", "qt6core.dll"])) && probe.file(&format!("{base}platforms/qwindows.dll"))? {
         signs.push("Qt5Core／Qt6Core.dll + platforms/qwindows.dll（Qt 程式）");
     }
     if has(&|name| is(name, &["libcef.dll"])) && probe.ending(&format!("{base}locales"), &[".pak"])? {

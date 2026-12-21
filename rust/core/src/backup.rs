@@ -347,12 +347,8 @@ fn preview_project(
         Ok(preview) => {
             plan.imports.insert(project_id.clone(), preview.clone());
             let blocker = preview["blocker"].as_str();
-            let warnings: Vec<&str> = preview["warnings"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .collect();
+            let warnings: Vec<&str> =
+                preview["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
             let state = if blocker.is_some() { "blocked" } else { "ready" };
             let message = blocker.map(String::from).unwrap_or_else(|| warnings.join(" "));
             Ok(json!({
@@ -396,19 +392,12 @@ pub fn create_backup(
     let lib = library::get(library_store)?;
     let ids = lib.project_ids();
     let roots = lib.project_roots();
-    let started = start(
-        parent,
-        &json!({ "store": settings_store, "ids": ids, "roots": roots }),
-    )?;
+    let started = start(parent, &json!({ "store": settings_store, "ids": ids, "roots": roots }))?;
     let started_dir = PathBuf::from(started["dir"].as_str().unwrap_or(""));
     let started_projects = PathBuf::from(started["projects"].as_str().unwrap_or(""));
     let settings_ok = started["settings"] == true;
-    let mut skipped: Vec<String> = started["skipped"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|v| v.as_str().map(String::from))
-        .collect();
+    let mut skipped: Vec<String> =
+        started["skipped"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(String::from)).collect();
 
     let mut projects: Vec<Value> = Vec::new();
     let state = lib.current_state();
@@ -473,21 +462,13 @@ pub fn create_backup(
     }))
 }
 
-pub fn create_kept_backup(
-    library_store: &str,
-    settings_store: &str,
-    app_version: &str,
-) -> Result<Value, Failure> {
+pub fn create_kept_backup(library_store: &str, settings_store: &str, app_version: &str) -> Result<Value, Failure> {
     let lib = library::get(library_store)?;
     let parent = kept(lib.user_data());
     create_backup(library_store, settings_store, &parent, app_version)
 }
 
-pub fn preview_backup(
-    library_store: &str,
-    settings_store: &str,
-    chosen: &Path,
-) -> Result<Value, Failure> {
+pub fn preview_backup(library_store: &str, settings_store: &str, chosen: &Path) -> Result<Value, Failure> {
     let lib = library::get(library_store)?;
     let ids = lib.project_ids();
     let opened = open(chosen, &json!({ "store": settings_store, "ids": ids }))?;
@@ -626,9 +607,16 @@ mod tests {
         for id in ["M-orph-backup-20261217T040506", "M-orph-backup-20261217T040506-2"] {
             assert!(is_id(id), "{id}");
         }
-        for id in ["", "..", "M-orph-backup-", "M-orph-backup-20261217T040506-", "M-orph-backup-20261217T040506x",
-            "M-orph-backup-20261217T040506-1234", "M-orph-backup-20261217T04050/", "M-orph-backup-20261217T040506-2/.."]
-        {
+        for id in [
+            "",
+            "..",
+            "M-orph-backup-",
+            "M-orph-backup-20261217T040506-",
+            "M-orph-backup-20261217T040506x",
+            "M-orph-backup-20261217T040506-1234",
+            "M-orph-backup-20261217T04050/",
+            "M-orph-backup-20261217T040506-2/..",
+        ] {
             assert!(!is_id(id), "{id}");
         }
     }

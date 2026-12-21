@@ -109,11 +109,7 @@ pub fn host_dispatch(args: &Value, event: &dyn Fn(Value)) -> Result<Value, Failu
         .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(r"C:\Users\test"));
-    let home = h["home"]
-        .as_str()
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or(default_home);
+    let home = h["home"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from).unwrap_or(default_home);
     let choices: VecDeque<Option<String>> = if let Some(arr) = h["choices"].as_array() {
         arr.iter().map(|v| v.as_str().map(String::from)).collect()
     } else {

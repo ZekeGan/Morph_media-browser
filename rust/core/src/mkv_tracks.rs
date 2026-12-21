@@ -286,8 +286,7 @@ pub fn parse_tracks(bytes: &[u8]) -> Result<Vec<Track>, Failure> {
             "S_TEXT/WEBVTT" => Some("vtt"),
             _ => None,
         };
-        let graphic =
-            ["S_HDMV/PGS", "S_HDMV/TEXTST", "S_VOBSUB", "S_DVBSUB", "S_IMAGE/BMP"].contains(&codec.as_str());
+        let graphic = ["S_HDMV/PGS", "S_HDMV/TEXTST", "S_VOBSUB", "S_DVBSUB", "S_IMAGE/BMP"].contains(&codec.as_str());
         if format.is_none() && !graphic {
             continue;
         }

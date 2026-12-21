@@ -28,12 +28,40 @@ const FIELD_CELLS: [(&str, &str); 8] = [
     ("field-date-only", "date"),
 ];
 const OTHER_CELLS: [&str; 14] = [
-    "name", "path", "static-text", "spacer", "system-info", "image", "divider", "open-folder", "game-launch",
-    "video-play", "book-continue", "album-play", "album-shuffle", "game-extra",
+    "name",
+    "path",
+    "static-text",
+    "spacer",
+    "system-info",
+    "image",
+    "divider",
+    "open-folder",
+    "game-launch",
+    "video-play",
+    "book-continue",
+    "album-play",
+    "album-shuffle",
+    "game-extra",
 ];
 const SYSTEM_INFO: [&str; 18] = [
-    "category", "files", "size", "playTime", "lastPlayed", "readProgress", "lastRead", "engine", "albumName",
-    "albumArtist", "albumYear", "trackCount", "totalLength", "videoCount", "bookTitle", "bookAuthor", "pages", "readPage",
+    "category",
+    "files",
+    "size",
+    "playTime",
+    "lastPlayed",
+    "readProgress",
+    "lastRead",
+    "engine",
+    "albumName",
+    "albumArtist",
+    "albumYear",
+    "trackCount",
+    "totalLength",
+    "videoCount",
+    "bookTitle",
+    "bookAuthor",
+    "pages",
+    "readPage",
 ];
 // The components that may grow with what they hold (src/shared/cardGrid.ts).
 const GROWING: [&str; 5] = ["field-text", "field-tags", "static-text", "name", "path"];
@@ -286,7 +314,8 @@ pub fn details(details: &Value) -> Result<(), Failure> {
     let may = |key: &str, right: &dyn Fn(&Value) -> bool| may(details, key, right);
     // Older records have null where nothing was set.
     let set = |key: &str, right: &dyn Fn(&Value) -> bool| !truthy(&details[key]) || right(&details[key]);
-    let named = |value: &Value, most: usize, right: fn(&str, &Value) -> bool| size(value) <= most && entries(value, right);
+    let named =
+        |value: &Value, most: usize, right: fn(&str, &Value) -> bool| size(value) <= most && entries(value, right);
     check("遊戲保護設定不正確", set("boundary", &boundary))?;
     let hidden = |ids: &Value| list(ids, 0, 100, is_key) && different(array(ids));
     check("遊戲操作顯示設定不合法", may("hiddenActions", &hidden))?;
@@ -556,9 +585,7 @@ fn with_cells(project: &Value, cells: &Value, whole_project: bool) -> Result<(),
         return wrong("自訂樣式不合法或名稱重複");
     }
     let among = |saved: &Value, id: &Value| array(saved).iter().any(|preset| preset["id"] == *id);
-    let each = |saved: &Value| {
-        array(saved).iter().try_for_each(|preset| with_cells(project, &preset["cells"], false))
-    };
+    let each = |saved: &Value| array(saved).iter().try_for_each(|preset| with_cells(project, &preset["cells"], false));
     let active = held("activeLayoutId");
     if let Some(saved) = held(LAYOUTS) {
         if !presets(saved, 30) {

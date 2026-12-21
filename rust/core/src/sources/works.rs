@@ -23,7 +23,11 @@ fn address(value: &Value) -> Option<String> {
 }
 
 fn found(yes: bool) -> Result<(), Failure> {
-    if yes { Ok(()) } else { Err(source("notFound")) }
+    if yes {
+        Ok(())
+    } else {
+        Err(source("notFound"))
+    }
 }
 
 // The first of these languages that has a title.
@@ -47,7 +51,8 @@ pub(super) fn kitsu_title(a: &Value, languages: &[String]) -> String {
         "en_us" => "en",
         other => other,
     };
-    let titles: Vec<_> = language::entries(&a["titles"]).into_iter().map(|(code, title)| (named(code), title)).collect();
+    let titles: Vec<_> =
+        language::entries(&a["titles"]).into_iter().map(|(code, title)| (named(code), title)).collect();
     match language::pick(&titles, languages) {
         Some(title) => clean_text(title),
         None if !a["canonicalTitle"].is_null() => clean(&a["canonicalTitle"]),
@@ -57,7 +62,11 @@ pub(super) fn kitsu_title(a: &Value, languages: &[String]) -> String {
 
 pub(super) fn googlebooks_key(site: &Site, sep: char) -> String {
     let key = site.key("apiKey");
-    if key.is_empty() { String::new() } else { format!("{sep}key={}", escape(key)) }
+    if key.is_empty() {
+        String::new()
+    } else {
+        format!("{sep}key={}", escape(key))
+    }
 }
 
 pub(super) fn steamgriddb_auth(site: &Site) -> [(&'static str, String); 1] {
@@ -82,7 +91,11 @@ pub fn bangumi(site: &mut Site) -> Found {
     let extra = if token.is_empty() { vec![] } else { vec![("authorization", format!("Bearer {token}"))] };
     let data = site.json_with(&format!("https://api.bgm.tv/v0/subjects/{id}"), &extra).map_err(|failure| {
         let hidden = token.is_empty() && failure.message == source("notFound").message;
-        if hidden { source("keyMaybeNsfw") } else { failure }
+        if hidden {
+            source("keyMaybeNsfw")
+        } else {
+            failure
+        }
     })?;
     found(text(&data["id"]) == id)?;
     site.text("TITLE_ORIGINAL", &data["name"]);
@@ -130,8 +143,7 @@ pub fn anilist(site: &mut Site) -> Found {
         "ja" => filled(&title["native"]),
         _ => None,
     });
-    let title =
-        own.map_or_else(|| clean(first(&[&title["native"], &title["english"], &title["romaji"]])), clean_text);
+    let title = own.map_or_else(|| clean(first(&[&title["native"], &title["english"], &title["romaji"]])), clean_text);
     work(title, format!("https://anilist.co/{}/{id}/", parts[1]), address(&data["coverImage"]["large"]))
 }
 
@@ -536,8 +548,7 @@ fn itch_table(html: &str) -> Vec<Row> {
 
 // "11 November 2026 @ 17:48 UTC" → 2026-11-11.
 fn written_day(value: &str) -> Option<String> {
-    const MONTHS: [&str; 12] =
-        ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
     let words: Vec<_> = value.split(|c: char| !c.is_ascii_alphanumeric()).filter(|word| !word.is_empty()).collect();
     let month_of = |word: &str| {
         let short = word.get(..3)?.to_ascii_lowercase();
@@ -577,7 +588,9 @@ pub fn openlibrary(site: &mut Site) -> Found {
     let authors = list(&data["authors"]).iter().take(3).filter_map(|author| {
         let key = given(&[&author["author"]["key"], &author["key"]]).as_str()?;
         let known = pattern("^/authors/OL[1-9][0-9]{0,12}A$").is_match(key);
-        known.then(|| site.json(&format!("https://openlibrary.org{key}.json")).ok())?.map(|author| author["name"].clone())
+        known
+            .then(|| site.json(&format!("https://openlibrary.org{key}.json")).ok())?
+            .map(|author| author["name"].clone())
     });
     let authors = authors.collect();
     site.list("AUTHORS", &authors);
@@ -624,9 +637,8 @@ pub fn narou(site: &mut Site) -> Found {
     let ncode = site.parts(r"(?i)^/(n[0-9]{4}[a-z]{1,3})/?(?:[0-9]+/?)?$")?.remove(1).to_ascii_lowercase();
     let adult = site.input.host_str() == Some("novel18.syosetu.com");
     let (api, home) = if adult { ("novel18api", "novel18") } else { ("novelapi", "ncode") };
-    let reply = site.json(&format!(
-        "https://api.syosetu.com/{api}/api/?out=json&lim=1&of=t-w-s-g-k-gf-ga-nu-l-e&ncode={ncode}"
-    ))?;
+    let reply = site
+        .json(&format!("https://api.syosetu.com/{api}/api/?out=json&lim=1&of=t-w-s-g-k-gf-ga-nu-l-e&ncode={ncode}"))?;
     let data = &reply[1];
     found(data["title"].is_string())?;
     site.list("AUTHORS", &json!([data["writer"]]));
@@ -637,7 +649,18 @@ pub fn narou(site: &mut Site) -> Found {
     site.number("CHAPTER_COUNT", &data["general_all_no"]);
     site.number("WORD_COUNT", &data["length"]);
     // i18n-ignore: the words the site itself uses
-    site.words("STATUS", whole(&data["end"]).map_or("", |end| if end == 0 { "完結" } else if end == 1 { "連載中" } else { "" })); // i18n-ignore: the site's own words
+    site.words(
+        "STATUS",
+        whole(&data["end"]).map_or("", |end| {
+            if end == 0 {
+                "完結"
+            } else if end == 1 {
+                "連載中"
+            } else {
+                ""
+            }
+        }),
+    ); // i18n-ignore: the site's own words
     work(clean(&data["title"]), format!("https://{home}.syosetu.com/{ncode}/"), None)
 }
 
@@ -660,7 +683,7 @@ pub fn kakuyomu(site: &mut Site) -> Found {
     site.text("GENRES", &work_data["genre"]);
     site.list("TAGS", &work_data["tagLabels"]);
     let status = match work_data["serialStatus"].as_str() {
-        Some("COMPLETED") => "完結",  // i18n-ignore: the site's own word
+        Some("COMPLETED") => "完結", // i18n-ignore: the site's own word
         Some("RUNNING") => "連載中", // i18n-ignore: the site's own word
         _ => "",
     };
@@ -677,9 +700,8 @@ pub fn itunes(site: &mut Site) -> Found {
     let parts = site.parts(r"(?i)^/([a-z]{2})/album/(?:[^/]+/)?(?:id)?([0-9]{1,15})/?$")?;
     let (country, id) = (parts[1].to_ascii_lowercase(), &parts[2]);
     let lang = language::itunes(site.languages).map_or(String::new(), |lang| format!("&lang={lang}"));
-    let reply = site.json(&format!(
-        "https://itunes.apple.com/lookup?id={id}&entity=song&limit=200&country={country}{lang}"
-    ))?;
+    let reply =
+        site.json(&format!("https://itunes.apple.com/lookup?id={id}&entity=song&limit=200&country={country}{lang}"))?;
     let results = list(&reply["results"]);
     let album = results.iter().find(|r| r["wrapperType"] == "collection" && text(&r["collectionId"]) == *id);
     let album = album.ok_or(source("notFound"))?;
@@ -763,8 +785,11 @@ fn seasons(site: &mut Site, id: &str, data: &Value) {
     use std::sync::Mutex;
 
     site.number("SEASON_COUNT", &data["number_of_seasons"]);
-    let mut numbers: Vec<i64> =
-        list(&data["seasons"]).iter().filter_map(|season| whole(&season["season_number"])).filter(|n| *n >= 1).collect();
+    let mut numbers: Vec<i64> = list(&data["seasons"])
+        .iter()
+        .filter_map(|season| whole(&season["season_number"]))
+        .filter(|n| *n >= 1)
+        .collect();
     numbers.sort_unstable();
     numbers.dedup();
     numbers.truncate(TMDB_SEASONS_MAX);
@@ -894,7 +919,8 @@ pub fn wikidata(site: &mut Site) -> Found {
         let all = data[key].as_object().into_iter().flatten();
         all.filter_map(|(code, item)| Some((code.as_str(), item["value"].as_str()?))).collect()
     };
-    let english = |texts: &[(&str, &str)]| texts.iter().find(|(code, _)| *code == "en").map(|(_, text)| text.to_string());
+    let english =
+        |texts: &[(&str, &str)]| texts.iter().find(|(code, _)| *code == "en").map(|(_, text)| text.to_string());
     let claim = |property: &str| {
         list(&data["claims"][property])
             .iter()

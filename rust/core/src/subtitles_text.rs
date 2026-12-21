@@ -23,11 +23,7 @@ fn parse_time(value: &str) -> Result<f64, Failure> {
     if !(2..=3).contains(&parts.len()) || parts.iter().any(|n| !n.is_finite() || *n < 0.0) {
         return Err("字幕時間格式不合法".into());
     }
-    Ok(if parts.len() == 3 {
-        parts[0] * 3600.0 + parts[1] * 60.0 + parts[2]
-    } else {
-        parts[0] * 60.0 + parts[1]
-    })
+    Ok(if parts.len() == 3 { parts[0] * 3600.0 + parts[1] * 60.0 + parts[2] } else { parts[0] * 60.0 + parts[1] })
 }
 
 /// Mirrors src/shared/subtitles.ts `assText`.
@@ -53,11 +49,7 @@ pub fn ass_text(raw: &str) -> String {
         out.push_str(&raw[last..]);
     }
     let out = out.replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " ");
-    out.split('\n')
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n")
+    out.split('\n').map(str::trim).filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
 fn parse_ass(input: &str) -> Result<Vec<Cue>, Failure> {
@@ -65,12 +57,11 @@ fn parse_ass(input: &str) -> Result<Vec<Cue>, Failure> {
     static KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(format|dialogue)\s*:").unwrap());
     let mut cues = Vec::new();
     let mut events = false;
-    let mut format: Vec<String> = [
-        "layer", "start", "end", "style", "name", "marginl", "marginr", "marginv", "effect", "text",
-    ]
-    .into_iter()
-    .map(String::from)
-    .collect();
+    let mut format: Vec<String> =
+        ["layer", "start", "end", "style", "name", "marginl", "marginr", "marginv", "effect", "text"]
+            .into_iter()
+            .map(String::from)
+            .collect();
 
     let stripped = input.strip_prefix('\u{feff}').unwrap_or(input).replace('\r', "");
     for line in stripped.split('\n') {
@@ -183,12 +174,7 @@ pub fn cues_to_srt(cues: &[Cue]) -> String {
     cues.iter()
         .enumerate()
         .map(|(index, cue)| {
-            let body = cue
-                .text
-                .split('\n')
-                .filter(|line| !line.trim().is_empty())
-                .collect::<Vec<_>>()
-                .join("\n");
+            let body = cue.text.split('\n').filter(|line| !line.trim().is_empty()).collect::<Vec<_>>().join("\n");
             format!("{}\n{} --> {}\n{}\n", index + 1, stamp(cue.start), stamp(cue.end), body)
         })
         .collect::<Vec<_>>()
@@ -207,7 +193,8 @@ mod tests {
         assert_eq!(cues[0].text, "Hello");
         assert_eq!(cues_to_srt(&cues), "1\n00:00:01,000 --> 00:00:02,500\nHello\n");
 
-        let ass = "[Script Info]\n[Events]\nFormat: Start, End, Text\nDialogue: 0:00:01.00,0:00:03.00,{\\an8}Hi\\Nthere\n";
+        let ass =
+            "[Script Info]\n[Events]\nFormat: Start, End, Text\nDialogue: 0:00:01.00,0:00:03.00,{\\an8}Hi\\Nthere\n";
         let cues = parse_subtitles(ass).unwrap();
         assert_eq!(cues.len(), 1);
         assert_eq!(cues[0].text, "Hi\nthere");

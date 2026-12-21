@@ -78,10 +78,8 @@ impl ExplorerDispatcher {
 
         let (entry, brief_index, is_foreign) = {
             let archives = locked(&self.archives);
-            let cached = archives
-                .iter()
-                .find(|c| c.token == token)
-                .ok_or_else(|| Failure::from("找不到壓縮檔裡的這一頁"))?;
+            let cached =
+                archives.iter().find(|c| c.token == token).ok_or_else(|| Failure::from("找不到壓縮檔裡的這一頁"))?;
             if cached.file != served_path {
                 return Err("找不到壓縮檔裡的這一頁".into());
             }
@@ -111,10 +109,7 @@ impl ExplorerDispatcher {
         let file_id = str_arg(req, "fileId");
         let served = self.served_file(row_id, file_id)?;
         let mime = served["mime"].as_str().unwrap_or("");
-        if !matches!(
-            mime,
-            "application/zip" | "application/vnd.comicbook-rar" | "application/x-7z-compressed"
-        ) {
+        if !matches!(mime, "application/zip" | "application/vnd.comicbook-rar" | "application/x-7z-compressed") {
             return Err("不是漫畫壓縮檔（ZIP／CBZ、RAR／CBR、7z／CB7）".into());
         }
         let file_path = PathBuf::from(served["file"].as_str().unwrap_or(""));
@@ -156,10 +151,7 @@ impl ExplorerDispatcher {
         let cover_name = book.as_object_mut().and_then(|o| o.remove("cover"));
         let image_names = book.as_object_mut().and_then(|o| o.remove("images"));
         if let Some(names) = image_names.and_then(|v| v.as_array().cloned()) {
-            let mut sorted: Vec<String> = names
-                .into_iter()
-                .filter_map(|v| v.as_str().map(String::from))
-                .collect();
+            let mut sorted: Vec<String> = names.into_iter().filter_map(|v| v.as_str().map(String::from)).collect();
             sorted.sort_by(|a, b| content::by_name(a, b));
             let mut img_map = Map::new();
             for (number, name) in sorted.into_iter().enumerate() {
@@ -183,10 +175,7 @@ impl ExplorerDispatcher {
         if summary {
             if let Some(obj) = book.as_object_mut() {
                 if let Some(chapters) = obj.get("chapters").and_then(Value::as_array) {
-                    let brief: Vec<Value> = chapters
-                        .iter()
-                        .map(|ch| json!({ "title": ch["title"] }))
-                        .collect();
+                    let brief: Vec<Value> = chapters.iter().map(|ch| json!({ "title": ch["title"] })).collect();
                     obj.insert("chapters".into(), json!(brief));
                 }
                 obj.remove("images");

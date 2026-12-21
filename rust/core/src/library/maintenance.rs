@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::record_files::{self as records, definition, digest, exists, fingerprint, is_copy_backup, known_fingerprint, FOLDER_FILE};
+use super::record_files::{
+    self as records, definition, digest, exists, fingerprint, is_copy_backup, known_fingerprint, FOLDER_FILE,
+};
 use crate::files;
 use crate::folder::{self, check, exact, key, within, Kind};
 use crate::format::is_newer;
@@ -502,7 +504,8 @@ fn recover_one(user_data: &Path, recovery: &Path, list: &Path) -> Result<Option<
         over(list)?;
     } else {
         // In the order they were changed, for the next start.
-        let order: HashMap<&Path, usize> = steps.iter().enumerate().map(|(at, step)| (step.path.as_path(), at)).collect();
+        let order: HashMap<&Path, usize> =
+            steps.iter().enumerate().map(|(at, step)| (step.path.as_path(), at)).collect();
         let mut left: Vec<Step> = failed.iter().map(|(step, _)| step.clone()).collect();
         left.sort_by_key(|step| order[step.path.as_path()]);
         files::replace(list, unfinished(&left).as_bytes())?;

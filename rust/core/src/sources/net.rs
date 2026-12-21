@@ -48,11 +48,8 @@ pub struct Request {
 
 impl Request {
     pub fn new(url: Url, headers: Vec<(&'static str, String)>) -> Self {
-        let budget = if url.host_str().is_some_and(|h| h.eq_ignore_ascii_case("musicbrainz.org")) {
-            MB_TIME
-        } else {
-            TIME
-        };
+        let budget =
+            if url.host_str().is_some_and(|h| h.eq_ignore_ascii_case("musicbrainz.org")) { MB_TIME } else { TIME };
         let until = Instant::now() + budget;
         Request { url, headers, body: None, redirects: false, addresses: None, until }
     }
@@ -352,11 +349,7 @@ pub fn clear_cooldowns() {
 }
 
 fn cooldown_key(url: &Url) -> String {
-    format!(
-        "{}:{}",
-        url.host_str().unwrap_or("").to_ascii_lowercase(),
-        url.port_or_known_default().unwrap_or(0)
-    )
+    format!("{}:{}", url.host_str().unwrap_or("").to_ascii_lowercase(), url.port_or_known_default().unwrap_or(0))
 }
 
 fn cooldown_secs(key: &str) -> Option<u64> {
@@ -508,11 +501,8 @@ fn backoff_wait_ms(attempt: u32, host: &str) -> u64 {
             _ => base.saturating_mul(5) / 2,
         }
     };
-    let jitter = if base >= 4 {
-        JITTER.fetch_add(1, Ordering::Relaxed).wrapping_mul(2_654_435_761) % (base / 4 + 1)
-    } else {
-        0
-    };
+    let jitter =
+        if base >= 4 { JITTER.fetch_add(1, Ordering::Relaxed).wrapping_mul(2_654_435_761) % (base / 4 + 1) } else { 0 };
     scaled.saturating_add(jitter).min(most)
 }
 
@@ -677,13 +667,40 @@ mod tests {
     #[test]
     fn private_addresses_are_known_in_every_form() {
         for ip in [
-            "10.1.2.3", "127.0.0.1", "169.254.1.1", "172.16.0.1", "192.168.0.1", "100.64.0.1", "0.0.0.0", "224.0.0.1",
-            "198.18.0.1", "192.0.0.8", "203.0.113.5", "::ffff:127.0.0.1", "::ffff:a00:1", "64:ff9b::a00:1", "::1", "::", "fd00::1", "fe80::1", "ff02::1", "2001:db8::1", "::ffff:10.0.0.1",
-            "::ffff:7f00:1", "64:ff9b::7f00:1", "64:ff9b:1::a00:1", "fec0::1", "2001:0:4136:e378::1", "2002:7f00:1::", "::7f00:1",
+            "10.1.2.3",
+            "127.0.0.1",
+            "169.254.1.1",
+            "172.16.0.1",
+            "192.168.0.1",
+            "100.64.0.1",
+            "0.0.0.0",
+            "224.0.0.1",
+            "198.18.0.1",
+            "192.0.0.8",
+            "203.0.113.5",
+            "::ffff:127.0.0.1",
+            "::ffff:a00:1",
+            "64:ff9b::a00:1",
+            "::1",
+            "::",
+            "fd00::1",
+            "fe80::1",
+            "ff02::1",
+            "2001:db8::1",
+            "::ffff:10.0.0.1",
+            "::ffff:7f00:1",
+            "64:ff9b::7f00:1",
+            "64:ff9b:1::a00:1",
+            "fec0::1",
+            "2001:0:4136:e378::1",
+            "2002:7f00:1::",
+            "::7f00:1",
         ] {
             assert!(private(ip.parse().unwrap()), "{ip}");
         }
-        for ip in ["93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:4700:4700::1111", "::ffff:8.8.8.8", "64:ff9b::5db8:d822"] {
+        for ip in
+            ["93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:4700:4700::1111", "::ffff:8.8.8.8", "64:ff9b::5db8:d822"]
+        {
             assert!(!private(ip.parse().unwrap()), "{ip}");
         }
     }
@@ -691,8 +708,13 @@ mod tests {
     #[test]
     fn an_address_anyone_typed_never_leads_to_this_computer() {
         for url in [
-            "http://127.0.0.1/", "https://[::1]/", "https://192.168.0.2/x", "https://a.localhost/", "https://localhost./",
-            "http://2130706433/", "http://0x7f.1/",
+            "http://127.0.0.1/",
+            "https://[::1]/",
+            "https://192.168.0.2/x",
+            "https://a.localhost/",
+            "https://localhost./",
+            "http://2130706433/",
+            "http://0x7f.1/",
         ] {
             let refused = checked(&Url::parse(url).unwrap(), source("offline")).unwrap_err();
             assert_eq!(refused.message, PRIVATE, "{url}");
@@ -752,8 +774,10 @@ mod tests {
         let mut packed = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
         packed.write_all(&vec![0; 1_000_000]).unwrap();
         let packed = packed.finish().unwrap();
-        let mut bomb =
-            plain(&format!("HTTP/1.1 200 OK\nContent-Encoding: gzip\nContent-Length: {}\nConnection: close\n\n", packed.len()));
+        let mut bomb = plain(&format!(
+            "HTTP/1.1 200 OK\nContent-Encoding: gzip\nContent-Length: {}\nConnection: close\n\n",
+            packed.len()
+        ));
         bomb.extend(packed);
         let (port, seen) = serve(vec![
             plain("HTTP/1.1 200 OK\nContent-Length: 5000\nConnection: close\n\n"),
@@ -770,9 +794,8 @@ mod tests {
         seen.join().unwrap();
 
         // A busy site whose wait outlasts the time is still "busy" (with cooldown seconds), and not asked again.
-        let (port, seen) = serve(vec![plain(
-            "HTTP/1.1 503 Busy\nRetry-After: 5\nContent-Length: 0\nConnection: close\n\n",
-        )]);
+        let (port, seen) =
+            serve(vec![plain("HTTP/1.1 503 Busy\nRetry-After: 5\nContent-Length: 0\nConnection: close\n\n")]);
         let mut request = Request::new(Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap(), vec![]);
         request.until = Instant::now() + Duration::from_millis(700);
         let busy_msg = ask(&request).err().unwrap().message;
@@ -780,7 +803,8 @@ mod tests {
         assert_eq!(seen.join().unwrap().len(), 1);
 
         let silent = TcpListener::bind("127.0.0.1:0").unwrap();
-        let mut request = Request::new(Url::parse(&format!("http://{}/", silent.local_addr().unwrap())).unwrap(), vec![]);
+        let mut request =
+            Request::new(Url::parse(&format!("http://{}/", silent.local_addr().unwrap())).unwrap(), vec![]);
         request.until = Instant::now() + Duration::from_millis(300);
         assert_eq!(ask(&request).err().unwrap().message, "source:slow");
         assert!(request.until.elapsed() < Duration::from_secs(5));

@@ -83,15 +83,30 @@ pub fn chapter_numbered(names: &[String]) -> usize {
 }
 
 const ATTACHMENTS: [&str; 18] = [
-    "cover", "covers", "credit", "credits", "info", "colophon", "end", "ending", "back", "front", "toc", "thumb",
-    "thumbs", "thumbnail", "folder", "omake", "bonus", "extra",
+    "cover",
+    "covers",
+    "credit",
+    "credits",
+    "info",
+    "colophon",
+    "end",
+    "ending",
+    "back",
+    "front",
+    "toc",
+    "thumb",
+    "thumbs",
+    "thumbnail",
+    "folder",
+    "omake",
+    "bonus",
+    "extra",
 ];
 
 // Names of gallery sites and cameras, and names that start with a date, are not pages.
 fn not_a_page(stem: &str) -> bool {
-    const SITES: [&str; 10] = [
-        "danbooru", "yandere", "yande.re", "yande_re", "yande re", "konachan", "gelbooru", "img_", "dsc", "pxl_",
-    ];
+    const SITES: [&str; 10] =
+        ["danbooru", "yandere", "yande.re", "yande_re", "yande re", "konachan", "gelbooru", "img_", "dsc", "pxl_"];
     crate::folder::starts(stem, &SITES) || dated(stem.as_bytes())
 }
 

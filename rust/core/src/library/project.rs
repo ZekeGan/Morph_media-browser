@@ -7,8 +7,10 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 
 use super::maintenance::shown;
-use super::record_files::{self as records, backup, definition, ensure_folder, exists, migrate, next_revision,
-    project_file, read_folder, read_project, used_dir, FOLDER_FILE};
+use super::record_files::{
+    self as records, backup, definition, ensure_folder, exists, migrate, next_revision, project_file, read_folder,
+    read_project, used_dir, FOLDER_FILE,
+};
 use super::state::Row;
 use super::{is_protected, protector, token, Job, Library, Ref};
 use crate::files;
@@ -41,13 +43,19 @@ fn field(project: &str, id: &Value, name: &Value, kind: &Value) -> Field {
 
 /// The fields a project defines.
 pub fn defined_fields<'a>(id: &'a str, project: &'a Value) -> impl Iterator<Item = Field> + 'a {
-    array(&project["fieldBindings"]).iter().map(move |item| field(id, &item["attributeId"], &item["alias"], &item["type"]))
+    array(&project["fieldBindings"])
+        .iter()
+        .map(move |item| field(id, &item["attributeId"], &item["alias"], &item["type"]))
 }
 
 impl Library {
     /// Every field a search can name: those of the projects, and those that only records in `rows` have. `current`: a
     /// definition to use instead of the one known for that project.
-    pub fn all_fields<'a>(&self, rows: impl Iterator<Item = &'a Arc<Row>> + Clone, current: Option<&Value>) -> Vec<Field> {
+    pub fn all_fields<'a>(
+        &self,
+        rows: impl Iterator<Item = &'a Arc<Row>> + Clone,
+        current: Option<&Value>,
+    ) -> Vec<Field> {
         let mut fields = Vec::new();
         for linked in &self.state().projects {
             let current = current.filter(|current| current["projectId"] == linked.id.as_str());
@@ -123,7 +131,8 @@ impl Job<'_> {
         let root = real(root)?;
         let root_id = read_folder(&root)?["folderId"].clone();
         let dir = used_dir(&root)?.join("projects");
-        let names = folder::list(&dir)?.map(|entry| entry.map(|entry| entry.name)).collect::<std::io::Result<Vec<_>>>()?;
+        let names =
+            folder::list(&dir)?.map(|entry| entry.map(|entry| entry.name)).collect::<std::io::Result<Vec<_>>>()?;
         let current = |name: &&String| definition(name).is_some_and(|found| !found.backup && !found.removed);
         let offer = |name: &String| -> Option<Value> {
             let file = dir.join(name);

@@ -31,7 +31,11 @@ fn cover(kind: &str, id: &str) -> Option<String> {
 }
 
 fn own(data: &Value, id: &str) -> Result<(), Failure> {
-    if data["id"] == id { Ok(()) } else { Err(source("notFound")) }
+    if data["id"] == id {
+        Ok(())
+    } else {
+        Err(source("notFound"))
+    }
 }
 
 // R-395: a length in milliseconds as "m:ss" or "h:mm:ss"; longer than a day is not a real length.
@@ -50,8 +54,7 @@ fn genres_and_tags(site: &mut Site, data: &Value) {
 // R-381: a name in a preferred language, from the entry's primary aliases for that language; else the name itself.
 fn name_in(site: &Site, name: &Value, aliases: &Value) -> String {
     let primary = list(aliases).iter().filter(|alias| alias["primary"] == true);
-    let own: Vec<_> =
-        primary.filter_map(|alias| Some((alias["locale"].as_str()?, filled(&alias["name"])?))).collect();
+    let own: Vec<_> = primary.filter_map(|alias| Some((alias["locale"].as_str()?, filled(&alias["name"])?))).collect();
     language::pick(&own, site.languages).map_or_else(|| clean(name), clean_text)
 }
 
@@ -107,7 +110,10 @@ fn edition(site: &mut Site, data: &Value, date_key: &str) {
     site.text("COUNTRY", &data["country"]);
     site.text("BARCODE", &data["barcode"]);
     let discs = discs(data);
-    site.list("TRACKS", &discs.iter().flat_map(|disc| list(&disc["tracks"])).map(|track| track["title"].clone()).collect());
+    site.list(
+        "TRACKS",
+        &discs.iter().flat_map(|disc| list(&disc["tracks"])).map(|track| track["title"].clone()).collect(),
+    );
     site.list("LABEL", &label_names(data));
     site.list("CATALOG_NUMBER", &each(&data["label-info"], "catalog-number"));
     if !discs.is_empty() {
@@ -433,6 +439,9 @@ mod tests {
     fn lengths_are_written_as_people_write_them() {
         let written = |ms: Value| duration(&ms).unwrap_or_default();
         assert_eq!((written(json!(61_500)), written(json!(3_600_000))), ("1:02".into(), "1:00:00".into()));
-        assert_eq!((written(json!(0)), written(json!("5")), written(json!(1e9))), (String::new(), String::new(), String::new()));
+        assert_eq!(
+            (written(json!(0)), written(json!("5")), written(json!(1e9))),
+            (String::new(), String::new(), String::new())
+        );
     }
 }

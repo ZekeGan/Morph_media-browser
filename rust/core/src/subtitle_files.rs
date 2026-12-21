@@ -19,8 +19,8 @@ fn digest(bytes: &[u8]) -> String {
 /// `fatal`, bytes the encoding cannot read are refused instead of becoming U+FFFD.
 pub fn decode(bytes: &[u8], label: &str, fatal: bool) -> Result<String, Failure> {
     // Labels of the "replacement" encoding are named by it, as the page does.
-    let encoding = Encoding::for_label(label.as_bytes())
-        .ok_or_else(|| format!("The \"{label}\" encoding is not supported"))?;
+    let encoding =
+        Encoding::for_label(label.as_bytes()).ok_or_else(|| format!("The \"{label}\" encoding is not supported"))?;
     if encoding == encoding_rs::REPLACEMENT {
         return Err("The \"replacement\" encoding is not supported".into());
     }
@@ -28,10 +28,9 @@ pub fn decode(bytes: &[u8], label: &str, fatal: bool) -> Result<String, Failure>
     let bom = Encoding::for_bom(bytes).filter(|(found, _)| *found == encoding).map_or(0, |(_, length)| length);
     let rest = &bytes[bom..];
     if fatal {
-        encoding
-            .decode_without_bom_handling_and_without_replacement(rest)
-            .map(|text| text.into_owned())
-            .ok_or_else(|| format!("The encoded data was not valid for encoding {}", encoding.name().to_lowercase()).into())
+        encoding.decode_without_bom_handling_and_without_replacement(rest).map(|text| text.into_owned()).ok_or_else(
+            || format!("The encoded data was not valid for encoding {}", encoding.name().to_lowercase()).into(),
+        )
     } else {
         Ok(encoding.decode_without_bom_handling(rest).0.into_owned())
     }

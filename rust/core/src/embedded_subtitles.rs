@@ -26,9 +26,7 @@ const CANCELLED: &str = "已取消讀取內嵌字幕";
 const TIMED_OUT: &str = "讀取內嵌字幕逾時";
 
 fn whole(value: &Value, least: i64, most: i64) -> bool {
-    value
-        .as_f64()
-        .is_some_and(|n| n.is_finite() && n.fract() == 0.0 && n >= least as f64 && n <= most as f64)
+    value.as_f64().is_some_and(|n| n.is_finite() && n.fract() == 0.0 && n >= least as f64 && n <= most as f64)
 }
 
 fn valid_cached_tracks(value: &Value) -> bool {
@@ -36,10 +34,7 @@ fn valid_cached_tracks(value: &Value) -> bool {
     if tracks.len() > 64 {
         return false;
     }
-    let total_pics: usize = tracks
-        .iter()
-        .map(|t| t["pictures"].as_array().map_or(0, Vec::len))
-        .sum();
+    let total_pics: usize = tracks.iter().map(|t| t["pictures"].as_array().map_or(0, Vec::len)).sum();
     if total_pics > PICTURES_TOTAL {
         return false;
     }
@@ -52,9 +47,7 @@ fn valid_cached_tracks(value: &Value) -> bool {
         }
         let Some(cues) = obj.get("cues").and_then(Value::as_array) else { return false };
         if cues.len() > 100_000
-            || !cues.iter().all(|cue| {
-                cue["start"].is_number() && cue["end"].is_number() && cue["text"].is_string()
-            })
+            || !cues.iter().all(|cue| cue["start"].is_number() && cue["end"].is_number() && cue["text"].is_string())
         {
             return false;
         }
@@ -214,10 +207,8 @@ fn track_info(track: &Value) -> Value {
     if track["truncated"] == true {
         obj.insert("truncated".into(), json!(true));
     }
-    let cues_count = track["pictures"]
-        .as_array()
-        .map(Vec::len)
-        .unwrap_or_else(|| track["cues"].as_array().map_or(0, Vec::len));
+    let cues_count =
+        track["pictures"].as_array().map(Vec::len).unwrap_or_else(|| track["cues"].as_array().map_or(0, Vec::len));
     obj.insert("cues".into(), json!(cues_count));
     Value::Object(obj)
 }
@@ -233,11 +224,7 @@ fn track_name(track: &Value, number: i64) -> String {
 
 impl EmbeddedManager {
     pub fn new(root: PathBuf) -> Arc<Self> {
-        Arc::new(Self {
-            root,
-            kept: Mutex::new(VecDeque::new()),
-            jobs: Mutex::new(HashMap::new()),
-        })
+        Arc::new(Self { root, kept: Mutex::new(VecDeque::new()), jobs: Mutex::new(HashMap::new()) })
     }
 
     pub fn abort_all(&self) {
@@ -562,10 +549,7 @@ impl EmbeddedManager {
             chosen.push(cue);
             bytes += (cue["size"].as_u64().unwrap_or(0) as usize) * 4;
         }
-        let cue_args: Vec<Value> = chosen
-            .iter()
-            .map(|c| json!({ "at": c["at"], "size": c["size"] }))
-            .collect();
+        let cue_args: Vec<Value> = chosen.iter().map(|c| json!({ "at": c["at"], "size": c["size"] })).collect();
         let packets = mkv::pictures(
             &path,
             &json!({

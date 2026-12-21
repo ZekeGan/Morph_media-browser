@@ -7,8 +7,10 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 
 use super::maintenance::{about, assets, at, shown, Managed};
-use super::record_files::{self as records, backup, data_dir, definition, exists, fingerprint, legacy_data_dir,
-    next_revision, project_file, read_folder, read_project, remove_emptied, save_folder, used_dir, FOLDER_FILE};
+use super::record_files::{
+    self as records, backup, data_dir, definition, exists, fingerprint, legacy_data_dir, next_revision, project_file,
+    read_folder, read_project, remove_emptied, save_folder, used_dir, FOLDER_FILE,
+};
 use super::{boundary, is_protected, take, token, Job};
 use crate::files;
 use crate::folder::{self, check, exact, key, relative, within, Kind};
@@ -194,7 +196,11 @@ impl Job<'_> {
                 let Some(entry) = entry else { return Ok(()) };
                 let known = entry.files.iter().map(|file| key(&file.path)).collect();
                 entries.push(entry);
-                if scope == "private" { Ok(()) } else { list_unknown(&used_dir(dir)?, &known, &mut skipped) }
+                if scope == "private" {
+                    Ok(())
+                } else {
+                    list_unknown(&used_dir(dir)?, &known, &mut skipped)
+                }
             });
             if let Err(failure) = listed {
                 skipped.push(at(dir, &failure.message));

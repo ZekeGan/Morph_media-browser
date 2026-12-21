@@ -258,9 +258,7 @@ pub fn ensure_folder(dir: &Path, hide: bool) -> Result<(Value, bool), Failure> {
             return Err("資料夾記錄遺失，但復原備份仍存在；請重新連結並從備份復原，未建立新身分".into());
         }
         if !reusable(dir, &data)? {
-            return Err(
-                "資料夾資訊不見了，但還有專案、圖片或認不得的資料；原檔保留，請先復原資料夾資訊再試".into()
-            );
+            return Err("資料夾資訊不見了，但還有專案、圖片或認不得的資料；原檔保留，請先復原資料夾資訊再試".into());
         }
         // Asked again after looking at the definitions: a new record is never replaced.
         if exists(&file)? {
@@ -288,8 +286,13 @@ pub fn ensure_folder(dir: &Path, hide: bool) -> Result<(Value, bool), Failure> {
             made => made?,
         }
     }
-    let written = files::save(&data_dir(dir).join(FOLDER_FILE), &record, None)
-        .and_then(|()| if hide { hidden::hide_one(&data) } else { Ok(()) });
+    let written = files::save(&data_dir(dir).join(FOLDER_FILE), &record, None).and_then(|()| {
+        if hide {
+            hidden::hide_one(&data)
+        } else {
+            Ok(())
+        }
+    });
     written.map_err(|failure| sentence("建立資料夾資訊失敗：{0}", &failure.message))?;
     Ok((record, true))
 }
@@ -418,7 +421,11 @@ mod tests {
             let mut calls = 0;
             let result = remove_with(dir, deleted, |_| {
                 calls += 1;
-                if calls == works_at { Ok(()) } else { Err(std::io::Error::from_raw_os_error(code)) }
+                if calls == works_at {
+                    Ok(())
+                } else {
+                    Err(std::io::Error::from_raw_os_error(code))
+                }
             });
             (calls, result.map_err(|kept| matches!(kept, Kept::NotEmpty)))
         };

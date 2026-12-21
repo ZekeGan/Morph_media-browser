@@ -42,7 +42,9 @@ pub fn look(path: &Path, detecting: bool, sources: bool, listing: bool) -> Resul
             listing.entries.iter().for_each(|entry| inside.add(entry));
             Ok(())
         }
-        None => folder::list(path).and_then(|mut found| found.try_for_each(|entry| entry.map(|entry| inside.add(&entry)))),
+        None => {
+            folder::list(path).and_then(|mut found| found.try_for_each(|entry| entry.map(|entry| inside.add(&entry))))
+        }
     };
     match read {
         Ok(()) => looked.inside = Some(inside),

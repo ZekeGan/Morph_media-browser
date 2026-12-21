@@ -7,8 +7,10 @@ use serde_json::{json, Value};
 
 use super::cleanup::add_stopped;
 use super::maintenance::{self, about, apply, at, shown, tree, Change, Managed, Tree, BACKUPS};
-use super::record_files::{self as records, backup, definition, exists, fingerprint, folder_file, known_folder, migrate,
-    next_revision, project_file, read_folder, read_project, remove_emptied, save_folder, used_dir, Kept, FOLDER_FILE};
+use super::record_files::{
+    self as records, backup, definition, exists, fingerprint, folder_file, known_folder, migrate, next_revision,
+    project_file, read_folder, read_project, remove_emptied, save_folder, used_dir, Kept, FOLDER_FILE,
+};
 use super::{boundary, detect, in_app_bundle, is_protected, take, token, Job, Ref};
 use crate::files;
 use crate::folder::{self, check, exact, key, relative, within, Kind};
@@ -55,7 +57,8 @@ pub fn absent_backups(guards: &[Managed]) -> Result<Vec<PathBuf>, Failure> {
 }
 
 fn same_files(now: &[Managed], then: &[Managed]) -> bool {
-    now.len() == then.len() && now.iter().all(|file| then.iter().any(|old| old.path == file.path && old.hash == file.hash))
+    now.len() == then.len()
+        && now.iter().all(|file| then.iter().any(|old| old.path == file.path && old.hash == file.hash))
 }
 
 /// Writes a file that was not there, and reads it back.
@@ -115,8 +118,10 @@ impl Job<'_> {
         let mut skipped = tree.skipped.clone();
         skipped.push("只檢查目前可存取的清理樹與已連結專案；離線、未連結副本無法判斷。".into());
         let state = self.state();
-        let overlapping =
-            state.projects.iter().filter(|other| other.id != id && (within(root, &other.root) || within(&other.root, root)));
+        let overlapping = state
+            .projects
+            .iter()
+            .filter(|other| other.id != id && (within(root, &other.root) || within(&other.root, root)));
         let affected: Vec<Value> = overlapping
             .map(|other| json!({ "projectId": other.id, "name": other.name(), "root": other.root }))
             .collect();
@@ -210,7 +215,8 @@ impl Job<'_> {
         let only = |object: &Value, keys: &[&str]| {
             object.as_object().is_none_or(|object| object.keys().all(|key| keys.contains(&key.as_str())))
         };
-        let known = ["kind", "schemaVersion", "folderId", "revision", "attributes", "projectOverrides", "assets", "details"];
+        let known =
+            ["kind", "schemaVersion", "folderId", "revision", "attributes", "projectOverrides", "assets", "details"];
         if !array(&record["attributes"]).is_empty()
             || !array(&record["assets"]).is_empty()
             || !only(&record["projectOverrides"], &[id])

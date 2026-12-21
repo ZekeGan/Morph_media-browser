@@ -38,12 +38,7 @@ pub(super) struct WarmCoord {
 impl WarmCoord {
     pub(super) fn new() -> Self {
         Self {
-            state: Mutex::new(WarmState {
-                generation: 0,
-                pending: None,
-                stopped: false,
-                exited: false,
-            }),
+            state: Mutex::new(WarmState { generation: 0, pending: None, stopped: false, exited: false }),
             cond: Condvar::new(),
             warmed: Mutex::new(HashSet::new()),
         }
@@ -114,10 +109,7 @@ fn run_warm_thumbnails(shared: &Arc<ServerShared>, row_ids: Vec<String>, generat
     let Some((store, user_data)) = (shared.store_provider)() else {
         return;
     };
-    let kept = thumb_cache::count(&user_data)
-        .ok()
-        .and_then(|v| v.as_u64())
-        .unwrap_or(0);
+    let kept = thumb_cache::count(&user_data).ok().and_then(|v| v.as_u64()).unwrap_or(0);
     if kept >= WARM_CACHE_FULL {
         return;
     }
@@ -134,11 +126,7 @@ fn run_warm_thumbnails(shared: &Arc<ServerShared>, row_ids: Vec<String>, generat
         let Ok(row) = lib.readable_row(&row_id) else {
             continue;
         };
-        let total = row
-            .contents
-            .as_ref()
-            .and_then(|c| c["total"].as_u64())
-            .unwrap_or(0);
+        let total = row.contents.as_ref().and_then(|c| c["total"].as_u64()).unwrap_or(0);
         if total > WARM_MAX_FILES {
             continue;
         }
@@ -185,16 +173,8 @@ fn run_warm_thumbnails(shared: &Arc<ServerShared>, row_ids: Vec<String>, generat
             let size = entry["stat"]["size"].as_u64().unwrap_or(0);
             let mtime_ms = entry["stat"]["mtimeMs"].as_f64().unwrap_or(0.0);
             let decode_url = format!("{}file/{row_id}/{id}", shared.media_base);
-            let _ = shared.thumbs.warm_one(
-                &user_data,
-                &file,
-                size,
-                mtime_ms,
-                mime,
-                &decode_url,
-                &shared.host,
-                &is_aborted,
-            );
+            let _ =
+                shared.thumbs.warm_one(&user_data, &file, size, mtime_ms, mime, &decode_url, &shared.host, &is_aborted);
         }
         if is_aborted() {
             return;

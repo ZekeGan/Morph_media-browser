@@ -8,8 +8,9 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use super::maintenance::{part, shown, tree};
-use super::record_files::{self as records, backup, digest, exists, fingerprint, folder_file, known_fingerprint,
-    read_folder, used_dir};
+use super::record_files::{
+    self as records, backup, digest, exists, fingerprint, folder_file, known_fingerprint, read_folder, used_dir,
+};
 use super::{is_protected, protector, token, Job};
 use crate::files;
 use crate::folder::{check, exact, key, relative, safe_path, within};
@@ -80,7 +81,11 @@ fn plain_name(name: &str) -> String {
         other = !keep;
     }
     plain.truncate(40);
-    if plain.is_empty() { "project".into() } else { plain }
+    if plain.is_empty() {
+        "project".into()
+    } else {
+        plain
+    }
 }
 
 fn copy(from: &Path, to: &Path, over: bool) -> Result<(), Failure> {
@@ -358,8 +363,7 @@ impl Job<'_> {
             let copies = if kept { sentence("（備份：{0}）", &shown(&place)).message } else { String::new() };
             return Err(words("匯入失敗：{0}{1}{2}", &[&failure.message, &state, &copies]));
         }
-        let mut result =
-            json!({ "written": count, "kept": plan.entries.len() - count, "projectName": plan.name });
+        let mut result = json!({ "written": count, "kept": plan.entries.len() - count, "projectName": plan.name });
         if kept {
             result["backup"] = json!(place);
         }
@@ -474,7 +478,11 @@ impl Written<'_> {
     fn undo(&self) -> bool {
         let back = |file: &Path| copy(&self.copy_of(file), file, true);
         let one = |(file, existed): &(PathBuf, bool)| -> Result<(), Failure> {
-            if *existed { back(file)? } else { delete(file)? }
+            if *existed {
+                back(file)?
+            } else {
+                delete(file)?
+            }
             let kept = backup(file);
             if self.copies.contains(&key(&kept)) {
                 back(&kept)?;

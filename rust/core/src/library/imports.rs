@@ -63,7 +63,13 @@ fn take(bytes: &[u8], at: &mut usize, named: &Value) -> Option<Picture> {
     let part = bytes.get(*at..*at + size)?.to_vec();
     *at += size;
     let text = |key: &str| named[key].as_str().unwrap_or("").to_string();
-    Some(Picture { bytes: part, mime: text("mime"), ext: text("ext"), role: named["role"].clone(), n: named["n"].clone() })
+    Some(Picture {
+        bytes: part,
+        mime: text("mime"),
+        ext: text("ext"),
+        role: named["role"].clone(),
+        n: named["n"].clone(),
+    })
 }
 
 /// A website's preview (crate::sources::preview), kept under a token for the import that may follow.
@@ -76,8 +82,10 @@ pub fn hold_preview(args: &Value) -> Answer {
     let mut at = 0;
     let cover = value.get("cover").and_then(|named| take(&bytes, &mut at, named));
     let album_cover = value.get("albumCover").and_then(|named| take(&bytes, &mut at, named));
-    let images: Option<Vec<Picture>> =
-        value.get("images").and_then(Value::as_array).map(|list| list.iter().filter_map(|named| take(&bytes, &mut at, named)).collect());
+    let images: Option<Vec<Picture>> = value
+        .get("images")
+        .and_then(Value::as_array)
+        .map(|list| list.iter().filter_map(|named| take(&bytes, &mut at, named)).collect());
     let key = token();
     value["token"] = json!(key);
     let now = Instant::now();
@@ -111,7 +119,8 @@ pub fn hold_picture(args: &Value) -> Answer {
     let key = token();
     value["token"] = json!(key);
     let text = |key: &str| value[key].as_str().unwrap_or("").to_string();
-    let picture = Picture { bytes: bytes.clone(), mime: text("mime"), ext: text("ext"), role: Value::Null, n: Value::Null };
+    let picture =
+        Picture { bytes: bytes.clone(), mime: text("mime"), ext: text("ext"), role: Value::Null, n: Value::Null };
     let now = Instant::now();
     let mut held = locked(&PICTURES);
     held.retain(|_, kept| kept.until > now);
@@ -134,7 +143,13 @@ fn image_name(provider: &str, image: &Picture) -> String {
 }
 
 /// Writes a new picture into a folder's data folder; it is listed first, so one cut short is removed too.
-fn write_asset(dir: &Path, data: &Path, ext: &str, bytes: &[u8], added: &mut Vec<PathBuf>) -> Result<(String, String), Failure> {
+fn write_asset(
+    dir: &Path,
+    data: &Path,
+    ext: &str,
+    bytes: &[u8],
+    added: &mut Vec<PathBuf>,
+) -> Result<(String, String), Failure> {
     let id = token();
     let below = format!("assets/{id}.{ext}");
     let target = data.join(below.replace('/', "\\"));
@@ -159,9 +174,12 @@ impl Job<'_> {
         let (preview, cover, album_cover, pool) = {
             let mut held = locked(&PREVIEWS);
             match held.get(key) {
-                Some(kept) if kept.until > Instant::now() => {
-                    (kept.preview.clone(), kept.cover.clone(), kept.album_cover.clone(), kept.images.clone().unwrap_or_default())
-                }
+                Some(kept) if kept.until > Instant::now() => (
+                    kept.preview.clone(),
+                    kept.cover.clone(),
+                    kept.album_cover.clone(),
+                    kept.images.clone().unwrap_or_default(),
+                ),
                 _ => {
                     // An expired preview's pictures are let go now, not at the next preview.
                     held.remove(key);
@@ -170,7 +188,9 @@ impl Job<'_> {
             }
         };
         let values = array(&preview["values"]);
-        let keys = request["keys"].as_array().filter(|keys| keys.iter().all(|wanted| values.iter().any(|value| value["key"] == *wanted)));
+        let keys = request["keys"]
+            .as_array()
+            .filter(|keys| keys.iter().all(|wanted| values.iter().any(|value| value["key"] == *wanted)));
         let keys = keys.ok_or("匯入欄位不合法")?;
         let picked: Vec<&Value> = match request.get("images") {
             None | Some(Value::Null) => Vec::new(),
@@ -196,18 +216,24 @@ impl Job<'_> {
         let provider = preview["provider"].as_str().unwrap_or("eh").to_string();
         let now = crate::settings::now();
         // Notes about the preview (cover, language) are never written as data, whatever the window asks.
-        for raw in values.iter().filter(|value| keys.contains(&value["key"]) && !matches!(value["key"].as_str(), Some("COVER_STATUS" | "LANGUAGE_NOTICE"))) {
+        for raw in values.iter().filter(|value| {
+            keys.contains(&value["key"]) && !matches!(value["key"].as_str(), Some("COVER_STATUS" | "LANGUAGE_NOTICE"))
+        }) {
             let lower = raw["key"].as_str().unwrap_or("").to_lowercase();
             let attribute = format!("{provider}-{lower}");
-            let field_type = array(&bindings).iter().find(|field| field["attributeId"] == attribute.as_str()).and_then(|field| field["type"].as_str());
+            let field_type = array(&bindings)
+                .iter()
+                .find(|field| field["attributeId"] == attribute.as_str())
+                .and_then(|field| field["type"].as_str());
             let value = fields::imported_value(raw, field_type);
             // ExHentai data saved before the two sites shared fields lives under exh-…; it is taken over by eh-….
             let legacy = (provider == "eh").then(|| format!("exh-{lower}"));
             let attributes = array(&record["attributes"]);
-            let old = attributes
-                .iter()
-                .find(|known| known["attributeId"] == attribute.as_str())
-                .or_else(|| legacy.as_ref().and_then(|legacy| attributes.iter().find(|known| known["attributeId"] == legacy.as_str())));
+            let old = attributes.iter().find(|known| known["attributeId"] == attribute.as_str()).or_else(|| {
+                legacy
+                    .as_ref()
+                    .and_then(|legacy| attributes.iter().find(|known| known["attributeId"] == legacy.as_str()))
+            });
             if let Some(old) = old {
                 let from = old["source"].as_str().and_then(provider_of);
                 if family(from) != family(Some(&provider)) {
@@ -234,7 +260,10 @@ impl Job<'_> {
             new["sourceRecord"] = json!({ "provider": provider, "url": preview["source"], "fetchedAt": now });
             Job::check_value(&new, &record)?;
             if let Some(list) = record["attributes"].as_array_mut() {
-                list.retain(|known| known["attributeId"] != attribute.as_str() && legacy.as_ref().is_none_or(|legacy| known["attributeId"] != legacy.as_str()));
+                list.retain(|known| {
+                    known["attributeId"] != attribute.as_str()
+                        && legacy.as_ref().is_none_or(|legacy| known["attributeId"] != legacy.as_str())
+                });
                 list.push(new);
             }
         }
@@ -247,7 +276,9 @@ impl Job<'_> {
                 (&request["albumImage"], &album_cover, format!("{provider}-album-cover.")),
             ] {
                 let Some(picture) = picture.as_ref().filter(|_| crate::records::truthy(wanted)) else { continue };
-                let known = array(&record["assets"]).iter().any(|asset| asset["originalName"].as_str().is_some_and(|known| known.starts_with(&name)));
+                let known = array(&record["assets"])
+                    .iter()
+                    .any(|asset| asset["originalName"].as_str().is_some_and(|known| known.starts_with(&name)));
                 if !replace && known {
                     continue;
                 }
@@ -263,7 +294,10 @@ impl Job<'_> {
                     continue;
                 }
                 let (asset, below) = write_asset(&row.path, &data, &image.ext, &image.bytes, &mut added)?;
-                push(&mut record, json!({ "assetId": asset, "relativePath": below, "originalName": name, "mediaType": image.mime, "role": image.role }));
+                push(
+                    &mut record,
+                    json!({ "assetId": asset, "relativePath": below, "originalName": name, "mediaType": image.mime, "role": image.role }),
+                );
             }
             save_folder(&row.path, record.clone(), revision, self.hide, true)
         })();
@@ -291,7 +325,10 @@ impl Job<'_> {
         let mut added = Vec::new();
         let done = (|| -> Result<(), Failure> {
             let (asset, below) = write_asset(&row.path, &data, &picture.ext, &picture.bytes, &mut added)?;
-            push(&mut record, json!({ "assetId": asset, "relativePath": below, "originalName": name, "mediaType": picture.mime }));
+            push(
+                &mut record,
+                json!({ "assetId": asset, "relativePath": below, "originalName": name, "mediaType": picture.mime }),
+            );
             if crate::records::truthy(&request["cover"]) {
                 inner(&mut record, "details", json!({ "schemaVersion": 1 }))?["bannerAssetId"] = json!(asset);
                 rules::details(&record["details"])?;
@@ -336,7 +373,9 @@ impl Job<'_> {
         if !shared {
             let file = super::record_files::data_dir(&row.path).join(&below);
             // The record is already consistent; a leftover or missing file is harmless.
-            if check(&row.path, &file).is_ok() && std::fs::symlink_metadata(exact(&file)).is_ok_and(|meta| meta.is_file()) {
+            if check(&row.path, &file).is_ok()
+                && std::fs::symlink_metadata(exact(&file)).is_ok_and(|meta| meta.is_file())
+            {
                 let _ = std::fs::remove_file(exact(&file));
             }
         }

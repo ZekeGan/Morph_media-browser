@@ -27,10 +27,13 @@ impl Drop for Folder {
     }
 }
 
-static NEXT: Format = Format::new("應用程式設定", &[|mut value: Value| {
-    value["extra"] = json!(true);
-    value
-}]);
+static NEXT: Format = Format::new(
+    "應用程式設定",
+    &[|mut value: Value| {
+        value["extra"] = json!(true);
+        value
+    }],
+);
 
 #[test]
 fn settings_are_upgraded_once_after_the_old_file_is_kept() {
@@ -42,7 +45,10 @@ fn settings_are_upgraded_once_after_the_old_file_is_kept() {
     let read = || serde_json::from_slice::<Value>(&std::fs::read(&file).unwrap()).unwrap();
     for _ in 0..2 {
         Settings::open_as(&root.0, None, &NEXT).unwrap();
-        assert_eq!((&read()["schemaVersion"], &read()["extra"], &read()["locale"]), (&json!(2), &json!(true), &json!("ja")));
+        assert_eq!(
+            (&read()["schemaVersion"], &read()["extra"], &read()["locale"]),
+            (&json!(2), &json!(true), &json!("ja"))
+        );
         assert_eq!(read()["revision"], json!(2));
     }
     let kept: Vec<_> = std::fs::read_dir(root.0.join("workspace-backups")).unwrap().flatten().collect();

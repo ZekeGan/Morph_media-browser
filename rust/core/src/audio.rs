@@ -389,9 +389,10 @@ fn mp3_duration_from(file: &mut (impl Read + Seek)) -> Option<f64> {
             mpeg_frame(&rem[delta..]).is_some_and(|first| {
                 first.version == version
                     && first.layer == layer
-                    && rem.get(delta + first.size..).and_then(mpeg_frame).is_some_and(|second| {
-                        second.version == version && second.layer == layer
-                    })
+                    && rem
+                        .get(delta + first.size..)
+                        .and_then(mpeg_frame)
+                        .is_some_and(|second| second.version == version && second.layer == layer)
             })
         });
         match resync {
@@ -411,16 +412,13 @@ struct AdtsFrame {
 
 // Raw ADTS AAC frame header parser (ISO/IEC 13818-7 / 14496-3).
 fn adts_frame(bytes: &[u8]) -> Option<AdtsFrame> {
-    const RATES: [usize; 13] = [
-        96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350,
-    ];
+    const RATES: [usize; 13] =
+        [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
     if bytes.len() < 7 || bytes[0] != 0xff || (bytes[1] & 0xf6) != 0xf0 {
         return None;
     }
     let sample_rate = *RATES.get(usize::from((bytes[2] >> 2) & 0x0f))?;
-    let size = (usize::from(bytes[3] & 0x03) << 11)
-        | (usize::from(bytes[4]) << 3)
-        | usize::from(bytes[5] >> 5);
+    let size = (usize::from(bytes[3] & 0x03) << 11) | (usize::from(bytes[4]) << 3) | usize::from(bytes[5] >> 5);
     let header_len = if (bytes[1] & 0x01) == 0 { 9 } else { 7 };
     if size < header_len {
         return None;
@@ -637,8 +635,7 @@ mod tests {
         bytes.extend_from_slice(&mp3(&[[9; 20], [5; 20]].concat()));
         bytes.extend_from_slice(b"TAG");
         bytes.extend_from_slice(&[0u8; 125]);
-        let got = mp3_duration_from(&mut std::io::Cursor::new(&bytes))
-            .expect("vbr mp3 should get exact duration");
+        let got = mp3_duration_from(&mut std::io::Cursor::new(&bytes)).expect("vbr mp3 should get exact duration");
         let expected = (40.0 * 1152.0) / 44100.0;
         assert!((got - expected).abs() < 0.005, "got {got}, expected {expected}");
     }
@@ -649,8 +646,7 @@ mod tests {
         let mut bytes = id3v2(32, false);
         let lengths: Vec<usize> = (0..50).map(|i| 120 + (i % 5) * 17).collect();
         bytes.extend_from_slice(&adts(&lengths));
-        let got = aac_duration_from(&mut std::io::Cursor::new(&bytes))
-            .expect("raw adts aac should get exact duration");
+        let got = aac_duration_from(&mut std::io::Cursor::new(&bytes)).expect("raw adts aac should get exact duration");
         let expected = (50.0 * 1024.0) / 44100.0;
         assert!((got - expected).abs() < 0.005, "got {got}, expected {expected}");
     }

@@ -67,7 +67,11 @@ struct Stored {
 fn checked(path: &Path) -> Result<Connection, rusqlite::Error> {
     let db = Connection::open(path)?;
     let state: String = db.query_row("PRAGMA quick_check", [], |row| row.get(0))?;
-    if state == "ok" { Ok(db) } else { Err(rusqlite::Error::InvalidQuery) }
+    if state == "ok" {
+        Ok(db)
+    } else {
+        Err(rusqlite::Error::InvalidQuery)
+    }
 }
 
 pub fn open(path: &Path, args: &Value) -> Result<(), Failure> {
@@ -157,11 +161,8 @@ impl Facts {
 
     fn tags(&self, path: &Path, tracks: &[String]) -> Stored {
         let _turn = locked(&self.tags);
-        let tags: Vec<Audio> = tracks
-            .iter()
-            .take(TAG_TRACKS)
-            .map(|track| header(path, track, false).unwrap_or_default())
-            .collect();
+        let tags: Vec<Audio> =
+            tracks.iter().take(TAG_TRACKS).map(|track| header(path, track, false).unwrap_or_default()).collect();
         Stored {
             sig: String::new(),
             audio: tracks.len(),
@@ -226,7 +227,8 @@ impl Facts {
         let db = locked(&self.db);
         let db = db.as_ref()?;
         let mut select = db.prepare_cached("SELECT sig, tags FROM track_tags WHERE folder=? AND file=?").ok()?;
-        let (saved_sig, raw): (String, String) = select.query_row((folder_key, name), |r| Ok((r.get(0)?, r.get(1)?))).optional().ok()??;
+        let (saved_sig, raw): (String, String) =
+            select.query_row((folder_key, name), |r| Ok((r.get(0)?, r.get(1)?))).optional().ok()??;
         if saved_sig != sig {
             return None;
         }

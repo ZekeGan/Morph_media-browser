@@ -92,9 +92,8 @@ pub fn picture(address: &str, agent: &str) -> Result<(Picture, String), Failure>
 /// The charset from the HTTP header, else from a <meta> tag in the first 4 KiB, else UTF-8.
 pub fn decode(bytes: &[u8], content_type: &str) -> String {
     let head: String = bytes.iter().take(4096).map(|byte| *byte as char).collect();
-    let name = |expression: &str, text: &str| {
-        pattern(expression).captures(text).map(|found| found[1].to_ascii_lowercase())
-    };
+    let name =
+        |expression: &str, text: &str| pattern(expression).captures(text).map(|found| found[1].to_ascii_lowercase());
     let declared = name(r#"(?i)charset\s*=\s*["']?([a-z0-9_-]+)"#, content_type)
         .or_else(|| name(r#"(?i)<meta[^>]{0,200}charset\s*=\s*["']?([a-z0-9_-]+)"#, &head));
     let encoding = match declared.as_deref().unwrap_or("") {
@@ -262,9 +261,7 @@ pub fn meta(html: String, base: &Url) -> Meta {
             .or_else(|| named("twitter:title"))
             .or(title)
             .unwrap_or_default(),
-        description: text(&main["description"])
-            .or_else(|| named("og:description"))
-            .or_else(|| named("description")),
+        description: text(&main["description"]).or_else(|| named("og:description")).or_else(|| named("description")),
         image: absolute(image),
         site_name: named("og:site_name"),
         canonical: absolute(canonical),
@@ -308,7 +305,10 @@ mod tests {
             "author":[{"name":"A"},"B"],"genre":"G","keywords":"k1、k2","datePublished":"2020-01-02"}]}</script>"#,
         );
         assert_eq!((found.title.as_str(), found.image.as_deref()), ("LD", Some("https://a.example/i.png")));
-        assert_eq!((found.authors, found.keywords), (vec!["A".into(), "B".into()], vec!["k1".into(), "k2".into(), "G".into()]));
+        assert_eq!(
+            (found.authors, found.keywords),
+            (vec!["A".into(), "B".into()], vec!["k1".into(), "k2".into(), "G".into()])
+        );
         assert_eq!(read("<title> A<br>\n\n B &nbsp; C </title>").title, "A\n B C");
     }
 
@@ -316,9 +316,19 @@ mod tests {
     fn broken_pages_take_no_long_time() {
         let started = std::time::Instant::now();
         let many = |piece: &str| piece.repeat(2_000_000 / piece.len());
-        let script = format!("<meta property=\"og:title\" content=\"X\">{}", many("<script type=\"application/ld+json\">"));
+        let script =
+            format!("<meta property=\"og:title\" content=\"X\">{}", many("<script type=\"application/ld+json\">"));
         assert_eq!(read(&script).title, "X");
-        for piece in ["<", "<meta ", "<meta content='", "<title>", "&", "<script>", "<link rel=canonical>", "<meta name=a content=&>"] {
+        for piece in [
+            "<",
+            "<meta ",
+            "<meta content='",
+            "<title>",
+            "&",
+            "<script>",
+            "<link rel=canonical>",
+            "<meta name=a content=&>",
+        ] {
             read(&many(piece));
             read(&format!("<title>{}</title>", many(piece)));
             let json = serde_json::json!({ "name": "x", "description": many(piece), "author": many(piece) });

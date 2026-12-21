@@ -177,11 +177,7 @@ impl LibraryDispatcher {
         Self::with_activity(library_store, settings_store, Arc::new(ActivityTracker::default()))
     }
 
-    pub fn with_activity(
-        library_store: String,
-        settings_store: String,
-        activity: Arc<ActivityTracker>,
-    ) -> Self {
+    pub fn with_activity(library_store: String, settings_store: String, activity: Arc<ActivityTracker>) -> Self {
         Self {
             library_store,
             settings_store,
@@ -226,19 +222,11 @@ impl LibraryDispatcher {
             choices.pop_front();
         }
         let token = uuid::Uuid::new_v4().to_string();
-        choices.push_back(RootChoice {
-            token: token.clone(),
-            path: path.clone(),
-            expires: now + CHOICE_TTL,
-        });
+        choices.push_back(RootChoice { token: token.clone(), path: path.clone(), expires: now + CHOICE_TTL });
         (token, path)
     }
 
-    fn take_or_choose_root(
-        &self,
-        root_token: Option<&str>,
-        host: &dyn LibraryHost,
-    ) -> Result<Option<String>, Failure> {
+    fn take_or_choose_root(&self, root_token: Option<&str>, host: &dyn LibraryHost) -> Result<Option<String>, Failure> {
         if let Some(token) = root_token {
             let now = Instant::now();
             let choices = locked(&self.root_choices);
@@ -356,10 +344,7 @@ impl LibraryDispatcher {
                 if let Some(root) = host.choose_folder(None, false)? {
                     let (token, path) = self.remember_choice(root.clone());
                     let existing = lib.run_op("projectsAt", &json!({ "root": PathBuf::from(&root) }), on_progress)?;
-                    extra.insert(
-                        "rootSelection".into(),
-                        json!({ "token": token, "path": path, "existing": existing }),
-                    );
+                    extra.insert("rootSelection".into(), json!({ "token": token, "path": path, "existing": existing }));
                 } else {
                     extra.insert("cancelled".into(), json!(true));
                 }
@@ -387,11 +372,8 @@ impl LibraryDispatcher {
                 lib.run_op("unlink", &json!({ "projectId": str_arg(request, "projectId") }), on_progress)?;
             }
             "removeProjectPreview" => {
-                let val = lib.run_op(
-                    "removalPreview",
-                    &json!({ "projectId": str_arg(request, "projectId") }),
-                    on_progress,
-                )?;
+                let val =
+                    lib.run_op("removalPreview", &json!({ "projectId": str_arg(request, "projectId") }), on_progress)?;
                 extra.insert("removalPreview".into(), val);
             }
             "removeProject" => {
@@ -512,12 +494,8 @@ impl LibraryDispatcher {
             "createBackup" => {
                 let result = backup::create_kept_backup(&self.library_store, &self.settings_store, &host.version())?;
                 let projects_count = result["projects"].as_u64().unwrap_or(0) as usize;
-                let skipped: Vec<&str> = result["skipped"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str)
-                    .collect();
+                let skipped: Vec<&str> =
+                    result["skipped"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
                 let mut msg = String::from("已建立備份");
                 if !skipped.is_empty() {
                     let joined = skipped.join("、");
@@ -542,10 +520,7 @@ impl LibraryDispatcher {
                         &json!({ "id": str_arg(request, "id"), "to": PathBuf::from(chosen), "roots": roots }),
                     )?;
                     let target_str = target.to_string_lossy();
-                    extra.insert(
-                        "notice".into(),
-                        completion_notice(1, 0, fmt("已匯出備份：{0}", &[&target_str])),
-                    );
+                    extra.insert("notice".into(), completion_notice(1, 0, fmt("已匯出備份：{0}", &[&target_str])));
                 } else {
                     extra.insert("cancelled".into(), json!(true));
                 }
@@ -590,18 +565,10 @@ impl LibraryDispatcher {
                     request["settings"] == true,
                     &projects,
                 )?;
-                let restored_projects: Vec<&str> = result["projects"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str)
-                    .collect();
-                let failed: Vec<&str> = result["failed"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str)
-                    .collect();
+                let restored_projects: Vec<&str> =
+                    result["projects"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                let failed: Vec<&str> =
+                    result["failed"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
                 let settings_done = result["settings"] == true;
                 let done = restored_projects.len() + usize::from(settings_done);
                 let mut parts: Vec<String> = Vec::new();
@@ -626,12 +593,8 @@ impl LibraryDispatcher {
         }
 
         if let Some(cleanup) = extra.get("cleanup").or_else(|| extra.get("removal")).cloned() {
-            let failed: Vec<&str> = cleanup["failed"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .collect();
+            let failed: Vec<&str> =
+                cleanup["failed"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
             if !failed.is_empty() {
                 let removed = cleanup["removed"].as_u64().unwrap_or(0) as usize;
                 let msg = format!("{}{}", nt("部分資料清理失敗："), failed.join("\n"));
@@ -698,10 +661,7 @@ pub fn host_dispatch(args: &Value, event: &dyn Fn(Value)) -> Result<Value, Failu
             .clone()
     };
     let host_args = &args["host"];
-    let locale = host_args["locale"]
-        .as_str()
-        .map(String::from)
-        .unwrap_or_else(|| settings::locale(settings_store));
+    let locale = host_args["locale"].as_str().map(String::from).unwrap_or_else(|| settings::locale(settings_store));
     let mock = MockHost {
         version: host_args["version"].as_str().unwrap_or("0.0.0").into(),
         locale,

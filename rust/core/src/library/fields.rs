@@ -8,8 +8,10 @@ use serde_json::{json, Value};
 
 use super::maintenance::{apply, shown, Change, Managed, BACKUPS};
 use super::project::{defined_fields, resolved, same_text, unresolved};
-use super::record_files::{self as records, backup, exists, is_copy_backup, fingerprint, folder_file, next_revision, project_file,
-    read_folder, read_project};
+use super::record_files::{
+    self as records, backup, exists, fingerprint, folder_file, is_copy_backup, next_revision, project_file,
+    read_folder, read_project,
+};
 use super::removal::absent_backups;
 use super::state::{Linked, State};
 use super::{is_protected, take, token, Job, Ref};
@@ -100,7 +102,8 @@ impl Removal<'_> {
     fn with_searches(&mut self, id: &str, project: &Value) -> Result<Value, Failure> {
         let mut next = project.clone();
         let own: Vec<Field> = defined_fields(id, project).collect();
-        let defined = |field: &Field| field.project_id == id && own.iter().any(|one| one.attribute_id == field.attribute_id);
+        let defined =
+            |field: &Field| field.project_id == id && own.iter().any(|one| one.attribute_id == field.attribute_id);
         let searches = next.get_mut("savedSearches").and_then(Value::as_array_mut);
         for search in searches.into_iter().flatten().filter(|search| unresolved(search)) {
             let others = self.known.iter().filter(|field| !defined(field));
@@ -145,7 +148,8 @@ impl Removal<'_> {
         self.layouts += self.components(project);
         let searches = |project: &Value| array(&project["savedSearches"]).len();
         self.searches += searches(project) - searches(next);
-        let group = array(&project["fieldGroups"]).iter().find(|group| array(&group["memberIds"]).contains(&self.field.into()));
+        let group =
+            array(&project["fieldGroups"]).iter().find(|group| array(&group["memberIds"]).contains(&self.field.into()));
         self.groups.extend(group.and_then(|group| group["name"].as_str()).map(str::to_string));
     }
 
@@ -201,8 +205,9 @@ impl Job<'_> {
             self.remove_from_folder(&mut removal, &row.path, &ids, &state)?;
         }
         let affected = state.projects.iter().filter(|linked| removal.affected.contains(&linked.id));
-        let projects: Vec<Value> =
-            affected.map(|linked| json!({ "projectId": linked.id, "name": linked.name(), "root": linked.root })).collect();
+        let projects: Vec<Value> = affected
+            .map(|linked| json!({ "projectId": linked.id, "name": linked.name(), "root": linked.root }))
+            .collect();
         let token = token();
         let mut seen = HashSet::new();
         let mut preview = json!({

@@ -72,8 +72,7 @@ pub struct ExplorerDispatcher {
 }
 
 // Registry of active ExplorerDispatchers by library_store so media_server can read Rust-opened archives.
-static EXPLORERS: LazyLock<Mutex<HashMap<String, Arc<ExplorerDispatcher>>>> =
-    LazyLock::new(Mutex::default);
+static EXPLORERS: LazyLock<Mutex<HashMap<String, Arc<ExplorerDispatcher>>>> = LazyLock::new(Mutex::default);
 
 pub fn get_for_library(library_store: &str) -> Option<Arc<ExplorerDispatcher>> {
     locked(&EXPLORERS).get(library_store).cloned()
@@ -135,9 +134,7 @@ fn parse_http_url(value: &str) -> Option<String> {
 
 fn as_int_i64(v: &Value) -> Option<i64> {
     v.as_i64().or_else(|| {
-        v.as_f64()
-            .filter(|n| n.is_finite() && n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0)
-            .map(|n| n as i64)
+        v.as_f64().filter(|n| n.is_finite() && n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0).map(|n| n as i64)
     })
 }
 
@@ -217,10 +214,7 @@ impl ExplorerDispatcher {
     fn sync_index(&self, force: bool) -> Result<(), Failure> {
         let _lock = locked(&self.index_lock);
         self.ensure_search_open()?;
-        library::sync_index(
-            &self.search_index,
-            &json!({ "store": self.library_store, "force": force }),
-        )?;
+        library::sync_index(&self.search_index, &json!({ "store": self.library_store, "force": force }))?;
         Ok(())
     }
 
@@ -322,9 +316,8 @@ impl ExplorerDispatcher {
             "fileProbe" | "openFile" | "revealFile" | "openExternalPlayer" | "openExternal" => {
                 self.dispatch_file_open(action, req, host.as_ref())
             }
-            "subtitleTrack" | "attributes" | "restoreAttribute" | "removeSource" | "boundary"
-            | "banner" | "actionVisible" | "targetLocale" | "targetArgs" | "unbindTarget"
-            | "cellImage" => {
+            "subtitleTrack" | "attributes" | "restoreAttribute" | "removeSource" | "boundary" | "banner"
+            | "actionVisible" | "targetLocale" | "targetArgs" | "unbindTarget" | "cellImage" => {
                 lib.run_op(
                     "edit",
                     &json!({
@@ -442,14 +435,18 @@ impl ExplorerDispatcher {
                 )?;
                 Ok(self.after(lib.snapshot()))
             }
-            "bindTarget" | "chooseSaveFolder" | "runTarget" | "gameExtras" | "gameAvailability"
-            | "runExtra" | "addSuggestion" | "listShortcuts" | "chooseLocaleEmulator"
-            | "chooseFlashPlayer" | "chooseVideoPlayer" => {
-                self.dispatch_game(action, req, &lib, host.as_ref())
-            }
-            "keyStatus" | "setKey" | "clearKey" | "testKey" => {
-                self.dispatch_keys(action, req, host.as_ref())
-            }
+            "bindTarget"
+            | "chooseSaveFolder"
+            | "runTarget"
+            | "gameExtras"
+            | "gameAvailability"
+            | "runExtra"
+            | "addSuggestion"
+            | "listShortcuts"
+            | "chooseLocaleEmulator"
+            | "chooseFlashPlayer"
+            | "chooseVideoPlayer" => self.dispatch_game(action, req, &lib, host.as_ref()),
+            "keyStatus" | "setKey" | "clearKey" | "testKey" => self.dispatch_keys(action, req, host.as_ref()),
             "folderFacts" => {
                 self.ensure_facts_open()?;
                 let mut out = Map::new();
@@ -487,9 +484,7 @@ impl ExplorerDispatcher {
                 Ok(json!({ "audioTags": Value::Object(out) }))
             }
             "chooseSubtitle" => self.choose_subtitle(str_arg(req, "rowId"), None, host.as_ref()),
-            "embeddedSubtitles" | "embeddedSubtitle" | "embeddedPictures" => {
-                self.dispatch_embedded(action, req, host)
-            }
+            "embeddedSubtitles" | "embeddedSubtitle" | "embeddedPictures" => self.dispatch_embedded(action, req, host),
             "subtitle" => self.dispatch_subtitle(req, &lib),
             "deleteImage" => {
                 lib.run_op(

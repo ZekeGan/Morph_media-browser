@@ -81,9 +81,7 @@ fn every_format_fits_the_asked_size_and_is_never_enlarged() {
 fn a_photo_stored_sideways_comes_out_upright() {
     let dir = Folder::new("turned");
     // Little-endian TIFF with one entry: orientation 6 (turn clockwise), so the left half becomes the top half.
-    let exif = [
-        b'I', b'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0,
-    ];
+    let exif = [b'I', b'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0];
     let file = dir.file("turned.jpg", &jpeg(&halves(1200, 800), |encoder| encoder.add_exif_metadata(&exif).unwrap()));
     let upright = read(&thumbnail(&file, 640).unwrap());
     assert_eq!(upright.dimensions(), (427, 640));
@@ -94,7 +92,12 @@ fn a_photo_stored_sideways_comes_out_upright() {
 #[test]
 fn transparency_is_black_and_a_wide_gamut_becomes_srgb() {
     let dir = Folder::new("colours");
-    let clear = RgbaImage::from_fn(800, 400, |x, _| if x < 400 { Rgba([255, 255, 255, 0]) } else { Rgba([255, 255, 255, 255]) });
+    let clear =
+        RgbaImage::from_fn(
+            800,
+            400,
+            |x, _| if x < 400 { Rgba([255, 255, 255, 0]) } else { Rgba([255, 255, 255, 255]) },
+        );
     let flat = read(&thumbnail(&dir.file("clear.png", &bytes(clear, ImageFormat::Png)), 640).unwrap());
     assert!(close(flat.get_pixel(20, 100), [0, 0, 0]) && close(flat.get_pixel(620, 100), [255, 255, 255]));
 
@@ -118,7 +121,9 @@ fn what_is_not_read_here_is_refused() {
     // Cut short: no half grey thumbnail.
     let photo = jpeg(&halves(800, 600), |_| {});
     refused("cut.jpg", &photo[..photo.len() / 2]);
-    for (name, format) in [("cut.png", ImageFormat::Png), ("cut.webp", ImageFormat::WebP), ("cut.gif", ImageFormat::Gif)] {
+    for (name, format) in
+        [("cut.png", ImageFormat::Png), ("cut.webp", ImageFormat::WebP), ("cut.gif", ImageFormat::Gif)]
+    {
         let whole = bytes(halves(800, 600), format);
         refused(name, &whole[..whole.len() / 2]);
     }

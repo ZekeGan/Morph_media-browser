@@ -99,7 +99,8 @@ fn milliseconds(text: &str) -> Option<i64> {
         && at(10) < 60;
     let east = if found.get(8).is_some_and(|sign| sign.as_str() == "-") { -1 } else { 1 };
     let minutes = (days(at(1), month, day) * 24 + hour) * 60 + minute - east * (at(9) * 60 + at(10));
-    let thousandths: String = found.get(7).map_or("", |text| text.as_str()).chars().chain("000".chars()).take(3).collect();
+    let thousandths: String =
+        found.get(7).map_or("", |text| text.as_str()).chars().chain("000".chars()).take(3).collect();
     right.then(|| (minutes * 60 + second) * 1000 + thousandths.parse::<i64>().unwrap_or(0))
 }
 
@@ -129,7 +130,17 @@ fn local(ms: i64) -> Option<String> {
 
 fn month(name: &str) -> Option<i64> {
     const NAMES: [&str; 12] = [
-        "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november",
+        "january",
+        "february",
+        "march",
+        "april",
+        "may",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
         "december",
     ];
     // "Nov", "Nov.", "Sept" and "November" all name November; at least three letters.
@@ -153,10 +164,10 @@ pub fn parse_date(text: &str) -> Option<Date> {
             r"([Zz]|[+-][0-9]{2}(?::?[0-9]{2})?)?$"
         ))
     });
-    static NUMBERS: LazyLock<Regex> =
-        LazyLock::new(|| pattern(r"^([0-9]{4})[-/.]([0-9]{1,2})[-/.]([0-9]{1,2})$"));
+    static NUMBERS: LazyLock<Regex> = LazyLock::new(|| pattern(r"^([0-9]{4})[-/.]([0-9]{1,2})[-/.]([0-9]{1,2})$"));
     static EASTERN: LazyLock<Regex> = LazyLock::new(|| {
-        pattern(r"^([0-9]{4})SPACE*年SPACE*([0-9]{1,2})SPACE*月SPACE*([0-9]{1,2})SPACE*日$") // i18n-ignore: a date's own words
+        // i18n-ignore: a date's own words
+        pattern(r"^([0-9]{4})SPACE*年SPACE*([0-9]{1,2})SPACE*月SPACE*([0-9]{1,2})SPACE*日$")
     });
     static DAY_FIRST: LazyLock<Regex> =
         LazyLock::new(|| pattern(r"^([0-9]{1,2})SPACE+([A-Za-z.]+),?SPACE+([0-9]{4})$"));
@@ -196,9 +207,8 @@ pub fn parse_date(text: &str) -> Option<Date> {
 }
 
 fn date_time(text: &str) -> bool {
-    static STORED: LazyLock<Regex> = LazyLock::new(|| {
-        pattern(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2})?)?$")
-    });
+    static STORED: LazyLock<Regex> =
+        LazyLock::new(|| pattern(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2})?)?$"));
     STORED.is_match(text) && time(text)
 }
 
@@ -246,9 +256,9 @@ pub fn valid_value(kind: &str, value: &Value) -> bool {
     match kind {
         "boolean" | "enum" | "url" | "date" if value.is_null() => true,
         "string" => text_up_to(value, 10_000),
-        "tags" => value.as_array().is_some_and(|list| {
-            list.len() <= 200 && list.iter().all(|tag| text_up_to(tag, 100) && *tag != json!(""))
-        }),
+        "tags" => value
+            .as_array()
+            .is_some_and(|list| list.len() <= 200 && list.iter().all(|tag| text_up_to(tag, 100) && *tag != json!(""))),
         "number" => value.is_number(),
         "datetime" => text.is_some_and(date_time),
         "boolean" => value.is_boolean(),
@@ -280,7 +290,13 @@ pub fn imported_value(value: &Value, field_type: Option<&str>) -> Value {
     }
     // A release date keeps the calendar day written at the source, not the day in this computer's time zone.
     let written = text.len() >= 11
-        && text.as_bytes()[..10].iter().enumerate().all(|(at, b)| if at == 4 || at == 7 { *b == b'-' } else { b.is_ascii_digit() })
+        && text.as_bytes()[..10].iter().enumerate().all(|(at, b)| {
+            if at == 4 || at == 7 {
+                *b == b'-'
+            } else {
+                b.is_ascii_digit()
+            }
+        })
         && matches!(text.as_bytes()[10], b'T' | b' ');
     let day: String = if written { text.chars().take(10).collect() } else { parsed.value.chars().take(10).collect() };
     out["type"] = json!("date");

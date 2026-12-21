@@ -128,7 +128,10 @@ pub fn open(path: &Path) -> Result<(), Failure> {
             PRIMARY KEY(gram,doc,field)) WITHOUT ROWID;
         CREATE INDEX grams_doc ON grams(doc);",
     )?;
-    indexes.insert(path.to_path_buf(), Arc::new(Mutex::new(Index { db, context: Context::default(), known: HashMap::new() })));
+    indexes.insert(
+        path.to_path_buf(),
+        Arc::new(Mutex::new(Index { db, context: Context::default(), known: HashMap::new() })),
+    );
     Ok(())
 }
 

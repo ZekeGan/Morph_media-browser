@@ -102,7 +102,18 @@ fn section_ids(prefs: &Object) -> Vec<String> {
 
 // Identities compared as the window's localeCompare does: without regard to case first, small letters before capitals.
 fn by_identity(a: &str, b: &str) -> std::cmp::Ordering {
-    let rank = |c: char| (if c == '_' { 0 } else if c == '-' { 1 } else { 2 }, c.to_ascii_lowercase());
+    let rank = |c: char| {
+        (
+            if c == '_' {
+                0
+            } else if c == '-' {
+                1
+            } else {
+                2
+            },
+            c.to_ascii_lowercase(),
+        )
+    };
     let plain = a.chars().map(rank).cmp(b.chars().map(rank));
     plain.then_with(|| a.chars().map(|c| c.is_uppercase()).cmp(b.chars().map(|c| c.is_uppercase())))
 }
@@ -122,9 +133,7 @@ fn section_projects<'a>(ids: &[&'a str], prefs: &Object, section: &str) -> Vec<&
     let mut members: Vec<&str> = ids.iter().filter(inside).copied().collect();
     let place = |id: &str| order.iter().position(|one| *one == id).unwrap_or(usize::MAX);
     let added = |id: &str| projects[id]["addedOrder"].as_f64().unwrap_or(0.0);
-    members.sort_by(|a, b| {
-        place(a).cmp(&place(b)).then(added(a).total_cmp(&added(b))).then_with(|| by_identity(a, b))
-    });
+    members.sort_by(|a, b| place(a).cmp(&place(b)).then(added(a).total_cmp(&added(b))).then_with(|| by_identity(a, b)));
     members
 }
 
@@ -424,9 +433,8 @@ impl Settings {
         drop_retired_sources(&mut incoming_raw);
         let incoming = valid::settings(incoming_raw, self.format)?;
         let (current, value) = (package::portable(&now), package::portable(&incoming));
-        let same = |key: &str, value: &Value| {
-            current.get(key).is_some_and(|now| json::compact(now) == json::compact(value))
-        };
+        let same =
+            |key: &str, value: &Value| current.get(key).is_some_and(|now| json::compact(now) == json::compact(value));
         let changes: Vec<Value> = value
             .iter()
             .filter(|(key, value)| !same(key, value))
@@ -439,8 +447,7 @@ impl Settings {
             })
             .collect();
         let token = id();
-        self.import =
-            Some(Import { token: token.clone(), revision: self.prefs["revision"].clone(), prefs: incoming });
+        self.import = Some(Import { token: token.clone(), revision: self.prefs["revision"].clone(), prefs: incoming });
         Ok(json!({ "token": token, "changes": changes }))
     }
 

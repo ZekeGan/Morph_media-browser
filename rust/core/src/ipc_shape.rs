@@ -32,9 +32,7 @@ pub fn is_uuid(v: &Value) -> bool {
             && b[13] == b'-'
             && b[18] == b'-'
             && b[23] == b'-'
-            && b.iter()
-                .enumerate()
-                .all(|(i, c)| matches!(i, 8 | 13 | 18 | 23) || c.is_ascii_hexdigit())
+            && b.iter().enumerate().all(|(i, c)| matches!(i, 8 | 13 | 18 | 23) || c.is_ascii_hexdigit())
     })
 }
 
@@ -119,13 +117,9 @@ pub fn is_library_request(value: &Value) -> bool {
                 })
         }
         "saveProject" => req(obj, "project", is_object),
-        "unlink" | "removeProjectPreview" | "fullRemovalPreview" | "restoreProject" => {
-            req(obj, "projectId", is_ref)
-        }
+        "unlink" | "removeProjectPreview" | "fullRemovalPreview" | "restoreProject" => req(obj, "projectId", is_ref),
         "removeProject" | "fullRemoval" | "deleteField" | "unifyField" => req(obj, "token", is_ref),
-        "deleteFieldPreview" | "unifyFieldPreview" => {
-            req(obj, "projectId", is_ref) && req(obj, "attributeId", is_ref)
-        }
+        "deleteFieldPreview" | "unifyFieldPreview" => req(obj, "projectId", is_ref) && req(obj, "attributeId", is_ref),
         "copyFieldValue" => req(obj, "rowId", is_ref) && req(obj, "attributeId", is_ref),
         "copyPath" | "open" | "restore" | "copyIdentity" | "resume" => req(obj, "rowId", is_ref),
         "saveFolder" => is_revision_row(obj) && req(obj, "values", |v| is_record(v, 10_000, is_text)),
@@ -226,9 +220,7 @@ pub fn is_explorer_request(value: &Value) -> bool {
         "subtitleTrack" => is_revision_row(obj) && opt(obj, "name", is_text) && opt(obj, "language", is_text),
         "removeSource" => is_revision_row(obj) && req(obj, "provider", is_ref),
         "targetLocale" => {
-            is_revision_row(obj)
-                && req(obj, "templateId", is_ref)
-                && req(obj, "value", |v| is_bool(v) || is_uuid(v))
+            is_revision_row(obj) && req(obj, "templateId", is_ref) && req(obj, "value", |v| is_bool(v) || is_uuid(v))
         }
         "targetArgs" => {
             is_revision_row(obj) && req(obj, "templateId", is_ref) && req(obj, "args", |v| is_list(v, 100, is_text))
@@ -267,9 +259,7 @@ pub fn is_explorer_request(value: &Value) -> bool {
             req(obj, "source", is_text)
                 && opt(obj, "provider", is_ref)
                 && opt(obj, "release", |v| nullable(v, is_uuid))
-                && opt(obj, "trackCount", |v| {
-                    is_int(v) && v.as_f64().is_some_and(|n| (0.0..=100_000.0).contains(&n))
-                })
+                && opt(obj, "trackCount", |v| is_int(v) && v.as_f64().is_some_and(|n| (0.0..=100_000.0).contains(&n)))
         }
         "metadataSearch" => {
             req(obj, "query", is_text)

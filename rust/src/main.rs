@@ -85,11 +85,7 @@ fn system_languages() -> Vec<String> {
         {
             return Vec::new();
         }
-        String::from_utf16_lossy(&buffer)
-            .split('\0')
-            .filter(|name| !name.is_empty())
-            .map(String::from)
-            .collect()
+        String::from_utf16_lossy(&buffer).split('\0').filter(|name| !name.is_empty()).map(String::from).collect()
     }
 }
 
@@ -102,9 +98,8 @@ fn resolve_user_data(test_dir: Option<&str>) -> Result<PathBuf, String> {
     if let Some(dir) = test_dir {
         return std::path::absolute(Path::new(dir)).map_err(|e| e.to_string());
     }
-    let appdata = std::env::var_os("APPDATA")
-        .filter(|v| !v.is_empty())
-        .ok_or_else(|| "APPDATA is not set".to_string())?;
+    let appdata =
+        std::env::var_os("APPDATA").filter(|v| !v.is_empty()).ok_or_else(|| "APPDATA is not set".to_string())?;
     let appdata = std::path::absolute(Path::new(&appdata)).map_err(|e| e.to_string())?;
     let resolved = morph_core::app_data::find(&appdata);
     if resolved["conflict"] == true {
@@ -133,12 +128,7 @@ fn start_backend(app: &tauri::App, test_dir: Option<String>) -> BackendReady {
             tx.send_replace(Some(Err(detail)));
             if !stopping.load(Ordering::SeqCst) {
                 if !quiet_test() {
-                    handle
-                        .dialog()
-                        .message(problem)
-                        .title("M:orph")
-                        .kind(MessageDialogKind::Error)
-                        .blocking_show();
+                    handle.dialog().message(problem).title("M:orph").kind(MessageDialogKind::Error).blocking_show();
                 }
                 handle.exit(1);
             }
@@ -177,10 +167,8 @@ fn start_backend(app: &tauri::App, test_dir: Option<String>) -> BackendReady {
         let backend = handle.state::<native::AppBackend>();
         backend.set_lock(lock);
 
-        let lib_store = morph_core::library::open(&user_data, &json!({ "hide": true }))
-            .as_str()
-            .unwrap_or("")
-            .to_string();
+        let lib_store =
+            morph_core::library::open(&user_data, &json!({ "hide": true })).as_str().unwrap_or("").to_string();
         backend.set_library_store(lib_store.clone(), Some(user_data.clone()));
 
         // R-666: Phase 1 reads poc-projects.json, recovers any interrupted batch, and loads linked project
@@ -193,10 +181,7 @@ fn start_backend(app: &tauri::App, test_dir: Option<String>) -> BackendReady {
                     backend.set_startup_error(format!("Error: {err}"));
                 } else {
                     if let Some(list) = answer["value"]["recovered"].as_array() {
-                        let msgs: Vec<String> = list
-                            .iter()
-                            .filter_map(|v| v.as_str().map(String::from))
-                            .collect();
+                        let msgs: Vec<String> = list.iter().filter_map(|v| v.as_str().map(String::from)).collect();
                         if !msgs.is_empty() {
                             backend.set_recovered(msgs);
                         }
@@ -249,11 +234,8 @@ fn start_backend(app: &tauri::App, test_dir: Option<String>) -> BackendReady {
         }
 
         // Reserve the startup scan's turn before backend_ready resolves so cancelScan works even if clicked immediately.
-        let scan_turn = if needs_scan {
-            morph_core::library::get(&lib_store).ok().map(|lib| lib.reserve_turn())
-        } else {
-            None
-        };
+        let scan_turn =
+            if needs_scan { morph_core::library::get(&lib_store).ok().map(|lib| lib.reserve_turn()) } else { None };
 
         tx.send_replace(Some(Ok(())));
 
@@ -292,13 +274,7 @@ fn verify_main_window(window: &tauri::WebviewWindow) -> Result<(), String> {
     if window.label() != "main" {
         return Err("forbidden".into());
     }
-    let dev = window
-        .app_handle()
-        .config()
-        .build
-        .dev_url
-        .clone()
-        .filter(|_| cfg!(debug_assertions));
+    let dev = window.app_handle().config().build.dev_url.clone().filter(|_| cfg!(debug_assertions));
     let url = window.url().map_err(|_| "forbidden".to_string())?;
     if !trusted_page(&url, dev.as_ref()) {
         return Err("forbidden".into());
@@ -308,10 +284,7 @@ fn verify_main_window(window: &tauri::WebviewWindow) -> Result<(), String> {
 
 /// Resolves once the Rust backend has acquired the data lock and opened the collection & settings stores.
 #[tauri::command]
-async fn backend_ready(
-    window: tauri::WebviewWindow,
-    state: tauri::State<'_, BackendReady>,
-) -> Result<(), String> {
+async fn backend_ready(window: tauri::WebviewWindow, state: tauri::State<'_, BackendReady>) -> Result<(), String> {
     verify_main_window(&window)?;
     let mut rx = state.ready.clone();
     let ready = rx.wait_for(Option::is_some).await.map_err(|e| e.to_string())?;
@@ -350,11 +323,7 @@ fn close_window(
 
 /// R-663: decides whether the window may close now, wait for a cancelled scan, or prompt the user.
 #[tauri::command]
-async fn window_close(
-    window: tauri::WebviewWindow,
-    app: AppHandle,
-    unsaved: bool,
-) -> Result<bool, String> {
+async fn window_close(window: tauri::WebviewWindow, app: AppHandle, unsaved: bool) -> Result<bool, String> {
     verify_main_window(&window)?;
     tokio::task::spawn_blocking(move || {
         let backend = app.state::<native::AppBackend>();
@@ -397,10 +366,7 @@ async fn window_close(
 
 /// R-663: answers `workspace:read` directly from Rust settings.
 #[tauri::command]
-async fn workspace_read(
-    window: tauri::WebviewWindow,
-    app: AppHandle,
-) -> Result<Value, String> {
+async fn workspace_read(window: tauri::WebviewWindow, app: AppHandle) -> Result<Value, String> {
     verify_main_window(&window)?;
     tokio::task::spawn_blocking(move || {
         let backend = app.state::<native::AppBackend>();
@@ -413,11 +379,7 @@ async fn workspace_read(
 
 /// R-663: answers `workspace:update` directly from Rust settings after ipc_shape validation.
 #[tauri::command]
-async fn workspace_update(
-    window: tauri::WebviewWindow,
-    app: AppHandle,
-    command: Value,
-) -> Result<Value, String> {
+async fn workspace_update(window: tauri::WebviewWindow, app: AppHandle, command: Value) -> Result<Value, String> {
     verify_main_window(&window)?;
     tokio::task::spawn_blocking(move || {
         let backend = app.state::<native::AppBackend>();
@@ -438,18 +400,13 @@ async fn library_request(
 ) -> Result<Value, String> {
     verify_main_window(&window)?;
     let dispatcher = backend.dispatcher()?;
-    let host = native::TauriLibraryHost {
-        app: app.clone(),
-        settings_store: dispatcher.settings_store().to_string(),
-    };
+    let host = native::TauriLibraryHost { app: app.clone(), settings_store: dispatcher.settings_store().to_string() };
     tokio::task::spawn_blocking(move || {
         let on_progress = |progress: Value| {
             let _ = app.emit_to("main", "library:progress", progress);
         };
         let on_idle = || on_idle_notify(&app);
-        dispatcher
-            .dispatch(&request, &host, &on_progress, &on_idle)
-            .map_err(|failure| failure.message)
+        dispatcher.dispatch(&request, &host, &on_progress, &on_idle).map_err(|failure| failure.message)
     })
     .await
     .map_err(|err| err.to_string())?
@@ -466,17 +423,11 @@ async fn explorer_request(
 ) -> Result<Value, String> {
     verify_main_window(&window)?;
     let (explorer, settings_store, media_base) = backend.explorer()?;
-    let host = Arc::new(native::TauriExplorerHost {
-        app: app.clone(),
-        settings_store,
-        media_base,
-        warm: media.warm_handle(),
-    });
+    let host =
+        Arc::new(native::TauriExplorerHost { app: app.clone(), settings_store, media_base, warm: media.warm_handle() });
     tokio::task::spawn_blocking(move || {
         let on_idle = || on_idle_notify(&app);
-        explorer
-            .dispatch(&request, host, &on_idle)
-            .map_err(|failure| failure.message)
+        explorer.dispatch(&request, host, &on_idle).map_err(|failure| failure.message)
     })
     .await
     .map_err(|err| err.to_string())?
@@ -493,28 +444,18 @@ async fn explorer_subtitle_drop(
     drop_id: String,
 ) -> Result<Value, String> {
     verify_main_window(&window)?;
-    if drop_id.is_empty()
-        || drop_id.len() > 64
-        || !drop_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-    {
+    if drop_id.is_empty() || drop_id.len() > 64 || !drop_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return Err("需由檔案總管拖入實際字幕檔".to_string());
     }
     let (explorer, settings_store, media_base) = backend.explorer()?;
-    let host = native::TauriExplorerHost {
-        app: app.clone(),
-        settings_store,
-        media_base,
-        warm: media.warm_handle(),
-    };
+    let host = native::TauriExplorerHost { app: app.clone(), settings_store, media_base, warm: media.warm_handle() };
     tokio::task::spawn_blocking(move || {
         let file = native::take_drop(&drop_id);
         if file.is_empty() {
             return Err("需由檔案總管拖入實際字幕檔".to_string());
         }
         let on_idle = || on_idle_notify(&app);
-        explorer
-            .dropped_subtitle(&row_id, &file, &host, &on_idle)
-            .map_err(|failure| failure.message)
+        explorer.dropped_subtitle(&row_id, &file, &host, &on_idle).map_err(|failure| failure.message)
     })
     .await
     .map_err(|err| err.to_string())?
@@ -551,10 +492,7 @@ fn memory_level(
 
 /// UI test helper: sets host dialog/fetch overrides and returns the recorded host calls (MEDIA_VIEWER_TEST_DATA only).
 #[tauri::command]
-fn test_host(
-    window: tauri::WebviewWindow,
-    answers: Option<Value>,
-) -> Result<Value, String> {
+fn test_host(window: tauri::WebviewWindow, answers: Option<Value>) -> Result<Value, String> {
     verify_main_window(&window)?;
     native::test_host(answers)
 }
@@ -570,9 +508,7 @@ fn trusted_page(url: &tauri::Url, dev: Option<&tauri::Url>) -> bool {
 /// The page never sees or names a path.
 #[cfg(windows)]
 fn listen_for_drops(window: &tauri::WebviewWindow, dev: Option<tauri::Url>) {
-    use webview2_com::Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs2,
-    };
+    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs2};
     use webview2_com::{take_pwstr, WebMessageReceivedEventHandler};
     use windows::core::{Interface, PWSTR};
 
@@ -658,9 +594,7 @@ pub fn test_data() -> Option<String> {
 /// MEDIA_VIEWER_TEST_VISIBLE=1 or MEDIA_VIEWER_TEST_INTERACTIVE=1 shows a normal window.
 pub fn quiet_test() -> bool {
     let set = |name: &str| std::env::var(name).is_ok_and(|value| value == "1");
-    test_data().is_some()
-        && !set("MEDIA_VIEWER_TEST_VISIBLE")
-        && !set("MEDIA_VIEWER_TEST_INTERACTIVE")
+    test_data().is_some() && !set("MEDIA_VIEWER_TEST_VISIBLE") && !set("MEDIA_VIEWER_TEST_INTERACTIVE")
 }
 
 #[cfg(windows)]

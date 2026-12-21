@@ -100,7 +100,12 @@ pub fn serve_file(args: &Value) -> Result<Value, Failure> {
     let name = args["name"].as_str().unwrap_or("");
     safe_path(&row.path, Path::new(name))?;
     let id = crate::content::id_of(name);
-    let served = Served { name: name.into(), file: row.path.join(name), mime: args["mime"].as_str().unwrap_or("").into(), portable: false };
+    let served = Served {
+        name: name.into(),
+        file: row.path.join(name),
+        mime: args["mime"].as_str().unwrap_or("").into(),
+        portable: false,
+    };
     reader.0.serve(row_id, &id, served);
     Ok(json!(id))
 }
