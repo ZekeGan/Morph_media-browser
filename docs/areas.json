@@ -13,9 +13,9 @@
       "id": "shell",
       "name": "外框、專案欄、建立專案",
       "docs": [
-        "specs/WORKSPACE_REVISION.md#外框與專案區",
-        "specs/WORKSPACE_REVISION.md#建立與既有專案",
-        "specs/WORKSPACE_REVISION.md#工作區介面細節"
+        "specs/SHELL_AND_PROJECTS.md#外框與專案區",
+        "specs/SHELL_AND_PROJECTS.md#建立與既有專案",
+        "specs/SHELL_AND_PROJECTS.md#工作區介面細節"
       ],
       "code": [
         "src/ui/shell/DesktopShell*",
@@ -38,8 +38,8 @@
       "id": "browse",
       "name": "CARD／TABLE／TREE、導覽、工具列",
       "docs": [
-        "specs/WORKSPACE_REVISION.md#三模式與開啟行為",
-        "specs/WORKSPACE_REVISION.md#card-專屬控制"
+        "specs/BROWSE.md#三模式與開啟行為",
+        "specs/BROWSE.md#card-專屬控制"
       ],
       "code": [
         "src/ui/browse/BrowseWorkspace*",
@@ -89,9 +89,9 @@
       "id": "panel",
       "name": "詳情面板與資料夾設定",
       "docs": [
-        "specs/WORKSPACE_REVISION.md#右側內容與覆蓋層",
-        "specs/MEDIA_WORKSPACE.md#右側組件共用邊界",
-        "specs/MEDIA_WORKSPACE.md#資料夾詳情"
+        "specs/DETAIL_PANEL.md#面板與返回",
+        "specs/DETAIL_PANEL.md#資料夾設定",
+        "specs/DETAIL_PANEL.md#資料夾頁骨架"
       ],
       "code": [
         "src/ui/panel/RightPanel*",
@@ -123,8 +123,8 @@
       "id": "files",
       "name": "檔案總覽、隱藏檔",
       "docs": [
-        "specs/MEDIA_WORKSPACE.md#檔案總覽",
-        "specs/MEDIA_WORKSPACE.md#檔案顯示與隱藏規則"
+        "specs/FILES.md#檔案總覽",
+        "specs/FILES.md#檔案顯示與隱藏規則"
       ],
       "code": [
         "src/ui/files/FileOverview*",
@@ -145,9 +145,9 @@
       "id": "media",
       "name": "統一媒體頁、播放佇列、音樂",
       "docs": [
-        "specs/MEDIA_WORKSPACE.md#統一媒體工作區",
-        "specs/MEDIA_WORKSPACE.md#跨專案影音佇列與迷你播放器",
-        "specs/MEDIA_WORKSPACE.md#音樂播放故障與選型"
+        "specs/MEDIA_PLAYBACK.md#大視窗與媒體清單",
+        "specs/MEDIA_PLAYBACK.md#跨專案影音佇列與迷你播放器",
+        "specs/MEDIA_PLAYBACK.md#音樂播放"
       ],
       "code": [
         "src/ui/media/MediaBrowser*",
@@ -685,7 +685,7 @@
       "name": "備份與還原、設定包",
       "docs": [
         "architecture/DATA_FORMAT.md#備份資料夾",
-        "specs/WORKSPACE_REVISION.md#設定包移轉"
+        "specs/SHELL_AND_PROJECTS.md#設定包移轉"
       ],
       "code": [
         "rust/core/src/backup*",
@@ -708,7 +708,7 @@
       "id": "project",
       "name": "專案設定與移除",
       "docs": [
-        "specs/WORKSPACE_REVISION.md#專案設定與移除",
+        "specs/SHELL_AND_PROJECTS.md#專案設定與移除",
         "architecture/STORAGE_OPTIONS.md#移除單一專案"
       ],
       "code": [

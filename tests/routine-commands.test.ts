@@ -6,6 +6,8 @@ import { addMessages } from '../scripts/i18n.mjs'
 // @ts-expect-error - plain .mjs tooling modules without type declarations
 import * as items from '../scripts/item.mjs'
 // @ts-expect-error - plain .mjs tooling modules without type declarations
+import { retiredProblems } from '../scripts/retired-terms.mjs'
+// @ts-expect-error - plain .mjs tooling modules without type declarations
 import { parseIgnoredRevs, pickLastChange } from '../scripts/stale.mjs'
 
 const { acceptItems, addItem, confirmCard, confirmLimits, moveItems, nextId } = items
@@ -130,4 +132,23 @@ test('R-530: stale skips pure-formatting commits listed in .git-blame-ignore-rev
     '2026-11-25'
   )
   assert.equal(pickLastChange(['aaaa1111 2026-11-27', 'bbbb2222 2026-11-26'], ignored), undefined)
+})
+
+test('retired names in living docs are reported with the line and what to write instead', () => {
+  const found = retiredProblems('第一行\n卡片每頁筆數可調。\n由 dagre 排版。') as {
+    line: number
+    term: string
+    use: string
+  }[]
+  assert.deepEqual(
+    found.map(({ line, term }) => [line, term]),
+    [
+      [2, '每頁筆數'],
+      [3, 'Dagre'],
+    ]
+  )
+  assert.ok(found.every(({ use }) => use))
+  // Saying a thing is gone is allowed, and so are the anchors of old decisions.
+  const allowed = '沒有每頁筆數（R-600）。\n見 [C-117](DECISIONS.md#專案分類退役)。'
+  assert.deepEqual(retiredProblems(allowed), [])
 })

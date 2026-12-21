@@ -1,10 +1,12 @@
 // Single static-check entrypoint shared by .githooks/pre-commit and .github/workflows/ci.yml.
-// Runs UI-name, i18n, layer, and area checks, plus hard checks against broken doc file refs and unused i18n keys.
+// Runs UI-name, i18n, layer, and area checks, plus hard checks against broken doc file refs, unused i18n keys
+// and retired names in living docs.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
 import { root } from './areas.mjs'
+import { retiredProblems } from './retired-terms.mjs'
 
 const steps = [
   ['scripts/check-ui-names.mjs'],
@@ -81,5 +83,20 @@ if (unusedKeys.length) {
   failed = true
 }
 
+// 3. Living docs must not describe retired features as current (R-683). WORK_ITEMS may name them: it says what changes.
+const retiredHits = docs
+  .filter((file) => file !== 'docs/WORK_ITEMS.md')
+  .flatMap((file) =>
+    retiredProblems(read(file)).map(
+      ({ line, term, use }) => `${file}:${line}: 「${term}」已退役 → ${use}`
+    )
+  )
+if (retiredHits.length) {
+  console.error(
+    'Docs use retired terms (scripts/retired-terms.mjs):\n  ' + retiredHits.join('\n  ')
+  )
+  failed = true
+}
+
 if (failed) process.exit(1)
-console.log('Static checks passed (0 missing doc refs, 0 unused i18n keys).')
+console.log('Static checks passed (0 missing doc refs, 0 unused i18n keys, 0 retired terms).')

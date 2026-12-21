@@ -31,7 +31,7 @@ M:orph：Windows 優先的資料夾檢視器（Tauri＋Rust 後端＋React＋Vit
 ## 每批收尾（不必詢問，做完再回報）
 
 1. 新增原始檔、測試檔或改規格章節時，同批更新 [docs/areas.json](docs/areas.json) 並跑 `node scripts/areas.mjs readme`。
-2. 功能被取代或移除時，同批刪掉對應的程式、測試（含無障礙名稱）、語系文字與規格段落。
+2. 功能被取代或移除時，同批刪掉對應的程式、測試（含無障礙名稱）、語系文字與規格段落，並把舊名加進 `scripts/retired-terms.mjs`（提交時擋下現行文件再提到它）。
 3. 跑 `pnpm stale`，處理它點名的項目；改到的規格卡用 `pnpm item confirm <檔案> --refs R-…` 更新「最後確認」，已知限制用 `pnpm item confirm --limits <領域>`。
 4. 先快後慢：型別檢查與相關單元測試全過，才編譯程式並跑 `pnpm test:ui:changed`（只選上次通過之後改到的），一批只編譯一次。全部 UI 測試（`pnpm test:ui:all`）在每完成 2～3 批、合併回 `main` 前與發布前跑；改到資料寫入的批次每次都跑全部。失敗先查 WORK_ITEMS 的已知限制與進行中需求，再分類（產品／測試／環境）再修。
 5. CHANGELOG 的 Unreleased 寫一行；`pnpm item review R-… --check "驗收步驟"` 移到「待查收」。

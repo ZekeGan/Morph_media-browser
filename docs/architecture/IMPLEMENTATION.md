@@ -76,7 +76,7 @@
 
 每次發行必做，文案契約由 [UI_RULES](../specs/UI_RULES.md#文案與語系一致性) 持有。一般開發先局部同步；發行前以版本相對上次發行的完整改動為範圍核對，另補既有未受檢查覆蓋的介面，不只看最後一次 commit。
 
-1. 自動檢查（每次提交都跑）：`appearance.test.ts` 確認每個經過 tr() 的字串有五語系且佔位符一致（遞迴掃 src/ui）；`scripts/check-i18n.mjs` 擋下畫面上不經 tr() 的中文，以及主程序新增、沒有翻譯鍵的訊息（主程序訊息以整句比對翻譯；帶數值的句子用 `src/shared/message.ts` 的 `fmt('…{0}…', 值)` 送出，畫面翻譯整句後再填值，紀錄與測試用 `plainMessage()` 取回繁中原句）；`pnpm stale` 點名沒有程式使用的翻譯。主程序既有缺口列在 `scripts/i18n-baseline.json`，翻譯或移除後用 `--update-baseline` 更新，只能變少。同一支檢查也擋下用到禁用詞（`scripts/text-rules.mjs`，見 [UI_RULES](../specs/UI_RULES.md#介面文字)）的新句子；既有的在 `scripts/wording-baseline.json`，改好後用 `--update-wording` 更新，只能變少。
+1. 自動檢查（每次提交都跑）：`appearance.test.ts` 確認每個經過 tr() 的字串有五語系且佔位符一致（遞迴掃 src/ui）；`scripts/check-i18n.mjs` 擋下畫面上不經 tr() 的中文，以及主程序新增、沒有翻譯鍵的訊息（主程序訊息以整句比對翻譯；帶數值的句子用 `src/shared/message.ts` 的 `fmt('…{0}…', 值)` 送出，畫面翻譯整句後再填值，紀錄與測試用 `plainMessage()` 取回繁中原句）；`pnpm stale` 點名沒有程式使用的翻譯。主程序既有缺口列在 `scripts/i18n-baseline.json`，翻譯或移除後用 `--update-baseline` 更新，只能變少。同一支檢查也擋下用到禁用詞（`scripts/text-rules.mjs`，見 [UI_RULES](../specs/UI_RULES.md#介面文字)）的新句子；既有的在 `scripts/wording-baseline.json`，改好後用 `--update-wording` 更新，只能變少。文件用詞另由 `scripts/check-static.mjs` 檢查：現行文件提到已停用的功能或技術名稱（`scripts/retired-terms.mjs`，附該改寫成什麼）就擋下；功能移除或改名時把舊名加進那份清單（R-683）。
 2. 發行時人工抽查：用英文與日文截本版新增／改動的畫面，看截斷、換行、殘留中文與 Tooltip；資料名稱與使用者內容不得被翻譯。用受控資料，不操作實際收藏。
 3. 收尾只在 WORK_ITEMS 保留未解差距與必要證據入口，不另產翻譯報告；缺漏或顯示問題未解時，發行驗收不得標為通過，未測情境明列限制。
 
