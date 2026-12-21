@@ -19,8 +19,10 @@ import { mediaUrl } from '../../shared/mediaUrl'
 import type { FolderRow, Project } from '../../shared/model'
 
 import { ViewToggle } from '../browse/ViewToggle'
+import { folderCoverAsset } from '../cells/folderCover'
 import { Icon } from '../common/icons'
 import { requestMemoryTrim } from '../common/memoryTrim'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { FileMenu } from './FileMenu'
 import { MediaThumb } from './MediaThumb'
@@ -65,6 +67,13 @@ const clock = (value: number) =>
     ? `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`
     : '0:00'
 
+const rowPriorityCover = (row?: FolderRow) => {
+  const asset = folderCoverAsset(row)
+  return row && asset ? mediaUrl(`asset/${row.rowId}/${asset.assetId}`) : undefined
+}
+const rowFallbackCover = (row?: FolderRow, full = false) =>
+  row ? mediaUrl(`cover/${row.rowId}${full ? '?full=1' : ''}`) : undefined
+
 export function PlaybackProvider({ children }: { children: ReactNode }) {
   useLocale()
   const order = usePlayOrder()
@@ -77,6 +86,8 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [queueView, setQueueView] = useState<'list' | 'images'>('list')
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [dragOverId, setDragOverId] = useState<string>()
   const [picked, setPicked] = useState<string[]>([])
   const [menu, setMenu] = useState<{ x: number; y: number }>()
   const [state, setState] = useState({ time: 0, duration: 0, paused: true })
@@ -85,6 +96,9 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     if (queuePanel.current) queuePanel.current.inert = !showQueue
   }, [showQueue, mini, current])
+  useEffect(() => {
+    if (!items.length || !showQueue) setConfirmClear(false)
+  }, [items.length, showQueue])
   const focus = useRef<HTMLElement | null>(null)
   const itemsRef = useRef(items)
   const currentRef = useRef(current)
@@ -225,10 +239,14 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     setTab('queue')
     if (!currentRef.current && itemsRef.current.length) void select(itemsRef.current[0])
   }, [])
-  const cover = current?.row.record?.assets.find(
-    (asset) => asset.assetId === current.row.record?.details?.bannerAssetId
-  )
+  const coverUrl = rowPriorityCover(current?.row)
+  const fallbackCoverUrl = rowFallbackCover(current?.row, true)
   const index = items.findIndex((item) => item.id === current?.id)
+  const clearQueue = () => {
+    if (index >= 0) media()?.pause()
+    setItems([])
+    setConfirmClear(false)
+  }
   const step = (delta: number) => {
     const item = index < 0 ? undefined : items[index + delta]
     if (item) void select(item)
@@ -459,11 +477,8 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                         key={current.id}
                         background
                         file={current.file}
-                        cover={
-                          cover
-                            ? mediaUrl(`asset/${current.row.rowId}/${cover.assetId}`)
-                            : undefined
-                        }
+                        cover={coverUrl}
+                        fallbackCover={fallbackCoverUrl}
                         covers={current.entries.filter((file) => file.kind === 'image')}
                         previous={index > 0 ? () => step(-1) : undefined}
                         next={index >= 0 && index < items.length - 1 ? () => step(1) : undefined}
@@ -498,29 +513,104 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     aria-hidden={!showQueue}
                   >
                     <Tabs className="playback-tabs" value={tab} onChange={setTab}>
-                      <Tabs.List>
-                        <Tabs.Tab value="queue">{tr('播放佇列')}</Tabs.Tab>
+                      <Tabs.List className="playback-tabs-list">
+                        <Tabs.Tab value="queue" aria-label={tr('播放佇列')}>
+                          <span className="playback-tab-label">{tr('播放佇列')}</span>
+                          {items.length > 0 && (
+                            <span className="playback-tab-badge" aria-hidden="true">
+                              {items.length}
+                            </span>
+                          )}
+                        </Tabs.Tab>
                         <Tabs.Tab value="folder">
-                          {tr('目前資料夾')} · {folder?.row.name}
+                          <span className="playback-tab-label">{tr('目前資料夾')}</span>
+                          {folder?.row.name && (
+                            <span className="playback-tab-sub"> · {folder.row.name}</span>
+                          )}
                         </Tabs.Tab>
                       </Tabs.List>
                       <Tabs.Panel value="queue">
                         <div className="playback-queue-head">
-                          <strong>{tr('共 {0} 項', String(items.length))}</strong>
+                          <span className="playback-queue-summary">
+                            {index >= 0
+                              ? tr('第 {0} / {1} 首', String(index + 1), String(items.length))
+                              : tr('共 {0} 項', String(items.length))}
+                          </span>
                           <div className="playback-tools">
                             <PlayOrderButton zIndex={450} />
                             {views}
+                            {items.length > 0 && (
+                              <TipIconButton
+                                label={tr('清空佇列')}
+                                size="sm"
+                                variant={confirmClear ? 'light' : 'subtle'}
+                                color={confirmClear ? 'red' : 'gray'}
+                                tooltipProps={{ zIndex: 450 }}
+                                disabled={pending}
+                                onClick={() => setConfirmClear((value) => !value)}
+                              >
+                                <Icon name="trash" size={14} />
+                              </TipIconButton>
+                            )}
                           </div>
                         </div>
+                        {confirmClear && items.length > 0 && (
+                          <div
+                            className="ui-confirm-bar playback-clear-confirm"
+                            role="region"
+                            aria-label={tr('清空佇列')}
+                          >
+                            <span>{tr('確定清空目前佇列（{0} 項）？', String(items.length))}</span>
+                            <div className="playback-clear-actions">
+                              <Button
+                                size="compact-xs"
+                                variant="subtle"
+                                color="gray"
+                                onClick={() => setConfirmClear(false)}
+                              >
+                                {tr('取消')}
+                              </Button>
+                              <Button
+                                size="compact-xs"
+                                variant="filled"
+                                color="red"
+                                onClick={clearQueue}
+                              >
+                                {tr('清空')}
+                              </Button>
+                            </div>
+                          </div>
+                        )}
                         {index < 0 && (
-                          <p className="playback-trial" role="status">
-                            {tr('試播中（未加入佇列）')} · {current.file.name}
-                          </p>
+                          <div className="ui-banner is-info playback-trial" role="status">
+                            <span className="ui-dot is-info" aria-hidden="true" />
+                            <span className="playback-trial-text" title={current.file.name}>
+                              {tr('試播中（未加入佇列）')} · {current.file.name}
+                            </span>
+                            <Button
+                              size="compact-xs"
+                              variant="light"
+                              leftSection={<Icon name="plus" size={12} />}
+                              onClick={() =>
+                                add(
+                                  {
+                                    row: current.row,
+                                    project: current.project,
+                                    entries: current.entries,
+                                  },
+                                  [current.file]
+                                )
+                              }
+                            >
+                              {tr('加入')}
+                            </Button>
+                          </div>
                         )}
                         {!items.length && (
-                          <p className="muted playback-empty">
-                            {tr('佇列是空的，在檔案上按右鍵可加入')}
-                          </p>
+                          <div className="playback-empty">
+                            <Icon name="music" size={28} />
+                            <p className="muted">{tr('佇列是空的，在檔案上按右鍵可加入')}</p>
+                          </div>
                         )}
                         <div
                           className={
@@ -528,86 +618,126 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                             (queueView === 'images' ? ' playback-items-images' : '')
                           }
                         >
-                          {items.map((item, position) => (
-                            <div
-                              key={item.id}
-                              className={
-                                'playback-item' + (item.id === current.id ? ' playing' : '')
-                              }
-                              draggable
-                              onDragEnd={() => (dragged.current = undefined)}
-                              onDragStart={() => (dragged.current = item.id)}
-                              onDragOver={(event) => event.preventDefault()}
-                              onDrop={(event) => {
-                                event.preventDefault()
-                                const id = dragged.current
-                                if (!id || id === item.id) return
-                                setItems((list) => {
-                                  const copy = list.filter((value) => value.id !== id)
-                                  const moving = list.find((value) => value.id === id)
-                                  if (moving) {
-                                    copy.splice(
-                                      copy.findIndex((value) => value.id === item.id),
-                                      0,
-                                      moving
-                                    )
+                          {items.map((item, position) => {
+                            const isPlaying = item.id === current.id
+                            const num = String(position + 1).padStart(2, '0')
+                            return (
+                              <div
+                                key={item.id}
+                                className={
+                                  'playback-item' +
+                                  (isPlaying ? ' playing' : '') +
+                                  (dragOverId === item.id ? ' drag-over' : '')
+                                }
+                                draggable
+                                onDragEnd={() => {
+                                  dragged.current = undefined
+                                  setDragOverId(undefined)
+                                }}
+                                onDragStart={() => (dragged.current = item.id)}
+                                onDragOver={(event) => {
+                                  event.preventDefault()
+                                  if (dragged.current && dragged.current !== item.id) {
+                                    setDragOverId(item.id)
                                   }
-                                  return copy
-                                })
-                              }}
-                            >
-                              <Button
-                                variant="subtle"
-                                disabled={pending}
-                                aria-label={item.file.name}
-                                aria-current={item.id === current.id ? 'true' : undefined}
-                                onClick={() => void select(item)}
-                                title={queueView === 'images' ? item.file.name : item.row.path}
-                              >
-                                <span className="playback-item-preview">
-                                  <MediaThumb
-                                    entry={item.file}
-                                    icon={
-                                      item.id === current.id
-                                        ? state.paused
-                                          ? 'pause'
-                                          : 'play'
-                                        : undefined
+                                }}
+                                onDragLeave={() =>
+                                  setDragOverId((id) => (id === item.id ? undefined : id))
+                                }
+                                onDrop={(event) => {
+                                  event.preventDefault()
+                                  const id = dragged.current
+                                  setDragOverId(undefined)
+                                  if (!id || id === item.id) return
+                                  setItems((list) => {
+                                    const copy = list.filter((value) => value.id !== id)
+                                    const moving = list.find((value) => value.id === id)
+                                    if (moving) {
+                                      copy.splice(
+                                        copy.findIndex((value) => value.id === item.id),
+                                        0,
+                                        moving
+                                      )
                                     }
-                                  />
-                                </span>
-                                <span className="playback-item-text">
-                                  <small className="playback-item-order">{position + 1}</small>
-                                  <strong>{item.file.name}</strong>
-                                  <small>
-                                    {item.project.name} · {item.row.name}
-                                  </small>
-                                </span>
-                              </Button>
-                              <ActionIcon
-                                variant="subtle"
-                                disabled={pending}
-                                aria-label={tr('移除') + ' ' + item.file.name}
-                                onClick={() => {
-                                  // Removing the playing entry moves on to the next one; with none left it
-                                  // pauses and stays open as a trial (R-267).
-                                  if (current.id === item.id) {
-                                    const after = items[position + 1]
-                                    if (after) void select(after)
-                                    else media()?.pause()
-                                  }
-                                  setItems((list) => list.filter((value) => value.id !== item.id))
+                                    return copy
+                                  })
                                 }}
                               >
-                                <Icon name="close" />
-                              </ActionIcon>
-                            </div>
-                          ))}
+                                <Button
+                                  variant="subtle"
+                                  disabled={pending}
+                                  aria-label={item.file.name}
+                                  aria-current={isPlaying ? 'true' : undefined}
+                                  onClick={() => void select(item)}
+                                  title={queueView === 'images' ? item.file.name : item.row.path}
+                                >
+                                  <span className="playback-item-slot" aria-hidden="true">
+                                    {isPlaying ? (
+                                      <span
+                                        className={'playback-eq' + (state.paused ? ' paused' : '')}
+                                      >
+                                        <i />
+                                        <i />
+                                        <i />
+                                      </span>
+                                    ) : (
+                                      <>
+                                        <span className="playback-item-index">{num}</span>
+                                        <span className="playback-item-grip">
+                                          <Icon name="grip" size={14} />
+                                        </span>
+                                      </>
+                                    )}
+                                  </span>
+                                  <span className="playback-item-preview">
+                                    <MediaThumb
+                                      entry={item.file}
+                                      size={18}
+                                      priorityCover={rowPriorityCover(item.row)}
+                                      fallbackCover={rowFallbackCover(item.row)}
+                                      icon={
+                                        isPlaying ? (state.paused ? 'pause' : 'play') : undefined
+                                      }
+                                    />
+                                  </span>
+                                  <span className="playback-item-text">
+                                    <small className="playback-item-order">{num}</small>
+                                    <strong>{item.file.name}</strong>
+                                    <small className="playback-item-sub">
+                                      {item.project.name} · {item.row.name}
+                                    </small>
+                                  </span>
+                                </Button>
+                                <ActionIcon
+                                  className="playback-item-remove"
+                                  size="sm"
+                                  variant="subtle"
+                                  color="gray"
+                                  disabled={pending}
+                                  aria-label={tr('移除') + ' ' + item.file.name}
+                                  onClick={() => {
+                                    // Removing the playing entry moves on to the next one; with none left it
+                                    // pauses and stays open as a trial (R-267).
+                                    if (current.id === item.id) {
+                                      const after = items[position + 1]
+                                      if (after) void select(after)
+                                      else media()?.pause()
+                                    }
+                                    setItems((list) => list.filter((value) => value.id !== item.id))
+                                  }}
+                                >
+                                  <Icon name="close" size={14} />
+                                </ActionIcon>
+                              </div>
+                            )
+                          })}
                         </div>
                       </Tabs.Panel>
                       <Tabs.Panel value="folder">
                         <div className="playback-queue-head">
-                          <strong>{tr('{0} 個檔案', String(folderFiles.length))}</strong>
+                          <span className="playback-queue-summary">
+                            {tr('{0} 個檔案', String(folderFiles.length))}
+                          </span>
                           <div className="playback-tools">{views}</div>
                         </div>
                         <div
@@ -616,35 +746,65 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                             (queueView === 'images' ? ' playback-items-images' : '')
                           }
                         >
-                          {folderFiles.map((file) => (
-                            <div
-                              key={file.id}
-                              className={
-                                'playback-item' + (picked.includes(file.id) ? ' picked' : '')
-                              }
-                              onContextMenu={(event) => queueMenu(event, file)}
-                            >
-                              <Button
-                                variant="subtle"
-                                aria-pressed={picked.includes(file.id)}
-                                title={file.name}
-                                onClick={(event) =>
-                                  event.ctrlKey || event.metaKey
-                                    ? pickFolder(file, 'toggle')
-                                    : event.shiftKey
-                                      ? pickFolder(file, 'range')
-                                      : void play(folder!, file)
+                          {folderFiles.map((file, position) => {
+                            const isPlaying =
+                              folder?.row.rowId === current.row.rowId && file.id === current.file.id
+                            const num = String(position + 1).padStart(2, '0')
+                            return (
+                              <div
+                                key={file.id}
+                                className={
+                                  'playback-item' +
+                                  (isPlaying ? ' playing' : '') +
+                                  (picked.includes(file.id) ? ' picked' : '')
                                 }
+                                onContextMenu={(event) => queueMenu(event, file)}
                               >
-                                <span className="playback-item-preview">
-                                  <MediaThumb entry={file} />
-                                </span>
-                                <span className="playback-item-text">
-                                  <strong>{file.name}</strong>
-                                </span>
-                              </Button>
-                            </div>
-                          ))}
+                                <Button
+                                  variant="subtle"
+                                  aria-label={file.name}
+                                  aria-pressed={picked.includes(file.id)}
+                                  title={file.name}
+                                  onClick={(event) =>
+                                    event.ctrlKey || event.metaKey
+                                      ? pickFolder(file, 'toggle')
+                                      : event.shiftKey
+                                        ? pickFolder(file, 'range')
+                                        : void play(folder!, file)
+                                  }
+                                >
+                                  <span className="playback-item-slot" aria-hidden="true">
+                                    {isPlaying ? (
+                                      <span
+                                        className={'playback-eq' + (state.paused ? ' paused' : '')}
+                                      >
+                                        <i />
+                                        <i />
+                                        <i />
+                                      </span>
+                                    ) : (
+                                      <span className="playback-item-index">{num}</span>
+                                    )}
+                                  </span>
+                                  <span className="playback-item-preview">
+                                    <MediaThumb
+                                      entry={file}
+                                      size={18}
+                                      priorityCover={rowPriorityCover(folder?.row)}
+                                      fallbackCover={rowFallbackCover(folder?.row)}
+                                      icon={
+                                        isPlaying ? (state.paused ? 'pause' : 'play') : undefined
+                                      }
+                                    />
+                                  </span>
+                                  <span className="playback-item-text">
+                                    <small className="playback-item-order">{num}</small>
+                                    <strong>{file.name}</strong>
+                                  </span>
+                                </Button>
+                              </div>
+                            )
+                          })}
                         </div>
                       </Tabs.Panel>
                     </Tabs>

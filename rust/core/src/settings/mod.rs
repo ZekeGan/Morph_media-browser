@@ -194,6 +194,29 @@ fn order_project(
     Ok(())
 }
 
+// R-672: drop retired search source IDs when loading saved workspace settings, restore points, or exported packages,
+// so existing users who previously ticked FANZA are not locked out of their settings.
+const RETIRED_SEARCH_SOURCES: &[&str] = &["fanza"];
+
+fn drop_retired_sources(value: &mut Value) {
+    let Some(map) = value.get_mut("searchSources").and_then(Value::as_object_mut) else {
+        return;
+    };
+    let mut empty_kinds = Vec::new();
+    for (kind, list) in map.iter_mut() {
+        if let Some(items) = list.as_array_mut() {
+            let before = items.len();
+            items.retain(|item| item.as_str().is_none_or(|id| !RETIRED_SEARCH_SOURCES.contains(&id)));
+            if before > 0 && items.is_empty() {
+                empty_kinds.push(kind.clone());
+            }
+        }
+    }
+    for kind in empty_kinds {
+        map.shift_remove(&kind);
+    }
+}
+
 // Widths come from the pointer, which can be between two pixels at Windows' display scaling.
 fn round_widths(view: &mut Value) {
     let round = |width: &mut Value, least: f64| {
@@ -247,7 +270,8 @@ impl Settings {
         safe_path(&self.root, Path::new(FILE))?;
         let file = self.root.join(FILE);
         let Some(bytes) = files::read(&file)? else { return Ok(()) };
-        let (value, older) = upgrade(self.format, files::json(&bytes)?)?;
+        let (mut value, older) = upgrade(self.format, files::json(&bytes)?)?;
+        drop_retired_sources(&mut value);
         self.prefs = valid::settings(value, self.format)?;
         self.on_disk = true;
         if older {
@@ -396,7 +420,9 @@ impl Settings {
         self.usable()?;
         let mut now = self.prefs.clone();
         sync(&mut now, ids)?;
-        let incoming = valid::settings(package::import(package)?.into(), self.format)?;
+        let mut incoming_raw: Value = package::import(package)?.into();
+        drop_retired_sources(&mut incoming_raw);
+        let incoming = valid::settings(incoming_raw, self.format)?;
         let (current, value) = (package::portable(&now), package::portable(&incoming));
         let same = |key: &str, value: &Value| {
             current.get(key).is_some_and(|now| json::compact(now) == json::compact(value))
@@ -446,7 +472,8 @@ impl Settings {
         if saved["kind"] != "media-viewer.settings-backup" || saved["schemaVersion"].as_f64() != Some(1.0) {
             return Err("復原備份不合法".into());
         }
-        let (restored, _) = upgrade(self.format, saved["prefs"].take())?;
+        let (mut restored, _) = upgrade(self.format, saved["prefs"].take())?;
+        drop_retired_sources(&mut restored);
         let restored = valid::settings(restored, self.format)?;
         self.put_back(restored, ids)
     }

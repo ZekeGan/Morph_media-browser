@@ -12,7 +12,7 @@ const HOSTS: [(&str, &str); 49] = [
     ("anilist.co", "anilist"),
     ("store.steampowered.com", "steam"),
     ("vndb.org", "vndb"),
-    // R-293: store pages of games are looked up through the links VNDB keeps for each release.
+    // R-293, R-672: store pages of games (including DMM/FANZA) are looked up through the links VNDB keeps for each release.
     ("www.getchu.com", "vndb"),
     ("getchu.com", "vndb"),
     ("dl.getchu.com", "vndb"),
@@ -21,6 +21,12 @@ const HOSTS: [(&str, &str); 49] = [
     ("www.melonbooks.co.jp", "vndb"),
     ("ec.toranoana.shop", "vndb"),
     ("ec.toranoana.jp", "vndb"),
+    ("www.dmm.co.jp", "vndb"),
+    ("dlsoft.dmm.co.jp", "vndb"),
+    ("book.dmm.co.jp", "vndb"),
+    ("www.dmm.com", "vndb"),
+    ("dlsoft.dmm.com", "vndb"),
+    ("book.dmm.com", "vndb"),
     ("musicbrainz.org", "musicbrainz"),
     ("openlibrary.org", "openlibrary"),
     ("www.pixiv.net", "pixiv"),
@@ -47,12 +53,6 @@ const HOSTS: [(&str, &str); 49] = [
     ("www.themoviedb.org", "tmdb"),
     ("themoviedb.org", "tmdb"),
     ("www.steamgriddb.com", "steamgriddb"),
-    ("www.dmm.co.jp", "fanza"),
-    ("dlsoft.dmm.co.jp", "fanza"),
-    ("book.dmm.co.jp", "fanza"),
-    ("video.dmm.co.jp", "fanza"),
-    ("www.dmm.com", "fanza"),
-    ("book.dmm.com", "fanza"),
 ];
 
 /// A name of a subdomain: letters, digits and -.

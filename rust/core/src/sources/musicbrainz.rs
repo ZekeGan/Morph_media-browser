@@ -13,6 +13,8 @@ use super::{language, pattern, source, Failure};
 
 const UUID: &str = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
 const RELEASE: &str = "artist-credits+recordings+labels+media+genres+tags+release-groups";
+// R-671: album() already gets artist-credits, genres and tags from release-group, so skip them on release fetches.
+const ALBUM_RELEASE: &str = "recordings+labels+media+release-groups";
 const DISCS_MAX: usize = 50;
 
 fn is_id(value: &Value) -> Option<String> {
@@ -225,15 +227,22 @@ fn album_data(site: &Site, id: &str, reuse: bool) -> Result<(Value, Vec<Version>
             return Ok((known.group.clone(), known.versions.clone()));
         }
     }
-    let group = ask(site, &format!("release-group/{id}"), "artist-credits+aliases+genres+tags")?;
+    // R-671: include +releases on release-group so 0- or 1-release albums skip the separate version-list request.
+    let group = ask(site, &format!("release-group/{id}"), "artist-credits+aliases+genres+tags+releases")?;
     own(&group, id)?;
-    // Without the list the album still previews, as album data only.
-    let found = musicbrainz_turn(|| {
-        site.json(&format!(
-            "https://musicbrainz.org/ws/2/release?release-group={id}&inc=media+labels&limit=100&fmt=json"
-        ))
-    });
-    let versions: Vec<_> = list(&found.unwrap_or_default()["releases"]).iter().filter_map(Version::read).collect();
+    let versions: Vec<_> = match group["releases"].as_array() {
+        Some(embedded) if embedded.is_empty() => Vec::new(),
+        Some(embedded) if embedded.len() == 1 => embedded.iter().filter_map(Version::read).collect(),
+        _ => {
+            // Without the list the album still previews, as album data only.
+            let found = musicbrainz_turn(|| {
+                site.json(&format!(
+                    "https://musicbrainz.org/ws/2/release?release-group={id}&inc=media+labels&limit=100&fmt=json"
+                ))
+            });
+            list(&found.unwrap_or_default()["releases"]).iter().filter_map(Version::read).collect()
+        }
+    };
     let mut albums = albums();
     albums.retain(|album| album.id != id && album.until > Instant::now());
     if albums.len() >= ALBUMS_MAX {
@@ -294,11 +303,18 @@ fn album(site: &mut Site, id: &str, given: Option<Value>) -> Found {
     more.insert("versionPick".into(), json!(why));
     let data = match given.filter(|given| given["id"] == chosen.as_str()) {
         Some(given) => given,
-        None => ask(site, &format!("release/{chosen}"), RELEASE)?,
+        None => ask(site, &format!("release/{chosen}"), ALBUM_RELEASE)?,
     };
     // The version must belong to this album, also when the list could not be read.
     own(&data, &chosen)?;
     own(&data["release-group"], id)?;
+    // R-671: when single-release shortcut skipped the version-list request, enrich its metadata from the fetched release.
+    if versions.len() == 1 && versions[0].id == chosen && versions[0].tracks == 0 {
+        if let Some(full) = Version::read(&data) {
+            versions[0] = full;
+            more.insert("versions".into(), versions.iter().map(|version| version.json(site.track_count)).collect());
+        }
+    }
     edition(site, &data, "EDITION_DATE");
     site.words("RELEASE_GROUP_URL", &album_url);
     Ok(Work {

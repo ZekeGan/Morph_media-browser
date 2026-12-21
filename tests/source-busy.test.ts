@@ -32,8 +32,22 @@ test('R-461: a busy site is asked once more and its answer used', async () => {
   assert.equal(title, 'Portal 2')
 })
 
-test('R-461: still busy after the second try, it says so instead of "cannot connect"', async () => {
-  assert.deepEqual(await ask(steam, () => reply(429)), { calls: 2, kind: 'busy', title: undefined })
+test('R-461, R-671: still busy after 3 retries (4 attempts), it says so instead of "cannot connect"', async () => {
+  assert.deepEqual(await ask(steam, () => reply(429)), { calls: 4, kind: 'busy', title: undefined })
+  // Succeeds on the 3rd attempt after two 503 responses.
+  assert.deepEqual(
+    await ask(
+      steam,
+      () => reply(503),
+      () => reply(429),
+      ok
+    ),
+    {
+      calls: 3,
+      kind: undefined,
+      title: 'Portal 2',
+    }
+  )
   // Other errors are not asked again.
   assert.deepEqual(await ask(steam, () => reply(500)), {
     calls: 1,
@@ -84,7 +98,48 @@ test('R-570: GET retries once on dropped connection or 502/504; POST does not re
     return reply(503)
   }) as typeof fetch
   const result = await searchSources('Album', busy, [], { sources: ['musicbrainz'] })
-  assert.equal(calls, 2)
+  assert.equal(calls, 4)
   assert.deepEqual(result.failedSources, ['musicbrainz'])
   assert.equal(result.failedReasons.musicbrainz, 'busy')
+})
+
+test('R-671: long rate-limit headers trigger per-host cooldown, and repeated search/preview hits cache', async () => {
+  let calls = 0
+  const limited = (async () => {
+    calls++
+    return reply(429, { 'X-RateLimit-Retry-After': '30' })
+  }) as typeof fetch
+  await assert.rejects(
+    metadata(steam, limited),
+    (err: unknown) => err instanceof SourceError && err.kind === 'busy'
+  )
+  assert.equal(calls, 1, 'long rate-limit header fails fast without sleeping')
+  // Passing the same fetcher preserves cooldown across calls: 0 extra network requests.
+  await assert.rejects(
+    metadata(steam, limited),
+    (err: unknown) => err instanceof SourceError && err.kind === 'busy'
+  )
+  assert.equal(calls, 1, 'host in cooldown fails immediately without hitting network')
+
+  // Search and preview caching (passing the same fetcher keeps cache warm).
+  let hits = 0
+  const cachedFetch = (async (input: RequestInfo | URL) => {
+    hits++
+    const url = String(input)
+    if (url.includes('storesearch')) {
+      return new Response(JSON.stringify({ items: [{ id: 620, name: 'Portal 2' }] }))
+    }
+    return ok()
+  }) as typeof fetch
+  const s1 = await searchSources('Portal', cachedFetch, [], { sources: ['steam'] })
+  const s2 = await searchSources('Portal', cachedFetch, [], { sources: ['steam'] })
+  assert.equal(s1.candidates.length, 1)
+  assert.equal(s2.candidates.length, 1)
+  assert.equal(hits, 1, 'second identical search hits memory cache')
+
+  const p1 = await metadata(steam, cachedFetch)
+  const p2 = await metadata(steam, cachedFetch)
+  assert.equal(p1.preview.title, 'Portal 2')
+  assert.equal(p2.preview.title, 'Portal 2')
+  assert.equal(hits, 2, 'second identical preview hits memory cache')
 })

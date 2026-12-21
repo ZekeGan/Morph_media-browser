@@ -20,6 +20,7 @@ export function AudioViewer({
   background = false,
   file,
   cover,
+  fallbackCover,
   covers = [],
   previous,
   next,
@@ -29,6 +30,8 @@ export function AudioViewer({
   background?: boolean
   file: MediaEntry
   cover?: string
+  // R-674 Order A: shared album cover fallback when neither folder banner nor embedded track cover exists.
+  fallbackCover?: string
   covers?: MediaEntry[]
   previous?: () => void
   next?: () => void
@@ -54,11 +57,19 @@ export function AudioViewer({
   const [embeddedCover, setEmbeddedCover] = useState<string>()
   const [embeddedError, setEmbeddedError] = useState('')
   const [coverLoading, setCoverLoading] = useState(!cover)
-  const coverUrl =
-    chosenCover ??
-    cover ??
-    embeddedCover ??
-    (!coverLoading && candidates.length === 1 ? candidates[0].url : undefined)
+  const [fallbackFailed, setFallbackFailed] = useState(false)
+  const autoCover = !coverLoading
+    ? candidates.length === 1
+      ? candidates[0].url
+      : !fallbackFailed
+        ? fallbackCover
+        : undefined
+    : undefined
+  const coverUrl = chosenCover ?? cover ?? embeddedCover ?? autoCover
+  const isAutoFallback = !chosenCover && !cover && !embeddedCover && coverUrl === fallbackCover
+  useEffect(() => {
+    setFallbackFailed(false)
+  }, [file.url, fallbackCover])
   useEffect(() => {
     if (cover) return
     let active = true
@@ -258,7 +269,10 @@ export function AudioViewer({
             key={coverUrl}
             src={coverUrl}
             alt={tr('專輯封面')}
-            onError={() => setCoverError(coverUrl)}
+            onError={() => {
+              if (isAutoFallback) setFallbackFailed(true)
+              else setCoverError(coverUrl)
+            }}
           />
         ) : (
           <Icon name="music" size={80} />

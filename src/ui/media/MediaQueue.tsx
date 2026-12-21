@@ -16,6 +16,8 @@ export function MediaQueue({
   tiles,
   view,
   changeView,
+  priorityCover,
+  fallbackCover,
 }: {
   entries: MediaEntry[]
   selected: string
@@ -25,6 +27,8 @@ export function MediaQueue({
   tiles: boolean
   view: 'list' | 'images'
   changeView: (view: 'list' | 'images') => void
+  priorityCover?: string
+  fallbackCover?: string
 }) {
   const root = useRef<HTMLDivElement>(null)
   const [viewport, setViewport] = useState({ top: 0, height: 600 })
@@ -91,7 +95,11 @@ export function MediaQueue({
                   onClick={() => choose(entry)}
                 >
                   <div className="media-queue-preview">
-                    <MediaThumb entry={entry} />
+                    <MediaThumb
+                      entry={entry}
+                      priorityCover={priorityCover}
+                      fallbackCover={fallbackCover}
+                    />
                   </div>
                   {!thumbnails && <span>{entry.name}</span>}
                 </button>

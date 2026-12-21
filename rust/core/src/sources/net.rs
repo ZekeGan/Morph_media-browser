@@ -7,8 +7,8 @@ use std::io::Read;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Sender};
-use std::sync::{LazyLock, Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::sync::{Arc, Condvar, LazyLock, Mutex, OnceLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::prelude::{Engine, BASE64_STANDARD};
 use serde_json::{json, Value};
@@ -307,21 +307,203 @@ pub fn kind_of(status: u16) -> &'static str {
     }
 }
 
-fn busy_wait(response: &Response) -> u64 {
-    let seconds = response.header("retry-after").and_then(|text| text.trim().parse::<f64>().ok());
-    match seconds.filter(|seconds| seconds.is_finite() && *seconds > 0.0) {
-        Some(seconds) => ((seconds * 1000.0) as u64).max(1000).min(BUSY_MOST.load(Ordering::Relaxed)),
-        None => BUSY.load(Ordering::Relaxed),
+const MAX_BUSY_RETRIES: u32 = 3;
+const MAX_COOLDOWN_MS: u64 = 60_000;
+const MAX_COOLDOWNS: usize = 64;
+const MAX_PACERS: usize = 64;
+
+struct HostSlot {
+    state: Mutex<(bool, Option<Instant>)>,
+    ready: Condvar,
+}
+
+impl HostSlot {
+    fn new() -> Self {
+        Self { state: Mutex::new((false, None)), ready: Condvar::new() }
     }
 }
 
-/// Asks a source, once more when it is busy or the connection broke. A failure says why (see `source`).
+struct SlotGuard<'a> {
+    slot: &'a HostSlot,
+}
+
+impl Drop for SlotGuard<'_> {
+    fn drop(&mut self) {
+        let mut guard = self.slot.state.lock().unwrap_or_else(|broken| broken.into_inner());
+        guard.0 = false;
+        guard.1 = Some(Instant::now());
+        self.slot.ready.notify_one();
+    }
+}
+
+static JITTER: AtomicU64 = AtomicU64::new(1);
+static COOLDOWNS: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Mutex::default);
+static HOST_PACERS: LazyLock<Mutex<HashMap<String, Arc<HostSlot>>>> = LazyLock::new(Mutex::default);
+
+pub fn clear_cooldowns() {
+    COOLDOWNS.lock().unwrap_or_else(|broken| broken.into_inner()).clear();
+}
+
+fn cooldown_key(url: &Url) -> String {
+    format!(
+        "{}:{}",
+        url.host_str().unwrap_or("").to_ascii_lowercase(),
+        url.port_or_known_default().unwrap_or(0)
+    )
+}
+
+fn in_cooldown(key: &str) -> bool {
+    let mut map = COOLDOWNS.lock().unwrap_or_else(|broken| broken.into_inner());
+    let now = Instant::now();
+    match map.get(key) {
+        Some(&until) if until > now => true,
+        Some(_) => {
+            map.remove(key);
+            false
+        }
+        None => false,
+    }
+}
+
+fn set_cooldown(key: String, ms: u64) {
+    let clamped = ms.min(MAX_COOLDOWN_MS);
+    if clamped == 0 {
+        return;
+    }
+    let mut map = COOLDOWNS.lock().unwrap_or_else(|broken| broken.into_inner());
+    let now = Instant::now();
+    map.retain(|_, until| *until > now);
+    if map.len() >= MAX_COOLDOWNS && !map.contains_key(&key) {
+        if let Some(soonest) = map.iter().min_by_key(|(_, until)| *until).map(|(k, _)| k.clone()) {
+            map.remove(&soonest);
+        }
+    }
+    let until = now + Duration::from_millis(clamped);
+    map.entry(key)
+        .and_modify(|existing| {
+            if until > *existing {
+                *existing = until;
+            }
+        })
+        .or_insert(until);
+}
+
+/// R-671: per-host minimum interval (scaled by `PACE` so unit tests stay fast).
+fn host_pace_ms(host: &str) -> u64 {
+    let base = match host {
+        "musicbrainz.org" => 1150,
+        "itunes.apple.com" | "nhentai.net" | "api.syosetu.com" => 1100,
+        "api.mangadex.org" | "openlibrary.org" | "api.deezer.com" | "graphql.anilist.co" | "api.vndb.org" => 300,
+        _ => return 0,
+    };
+    let pace = PACE.load(Ordering::Relaxed);
+    if pace == 0 {
+        return 0;
+    }
+    (base * pace / 1000).max(1)
+}
+
+fn send_paced(request: &Request) -> Result<Response, Broken> {
+    let host = request.url.host_str().unwrap_or("").to_ascii_lowercase();
+    let pace_ms = host_pace_ms(&host);
+    if pace_ms == 0 {
+        return send(request);
+    }
+    let slot = {
+        let mut map = HOST_PACERS.lock().unwrap_or_else(|broken| broken.into_inner());
+        if map.len() >= MAX_PACERS && !map.contains_key(&host) {
+            return send(request);
+        }
+        map.entry(host).or_insert_with(|| Arc::new(HostSlot::new())).clone()
+    };
+    let pace = Duration::from_millis(pace_ms);
+    {
+        let mut guard = slot.state.lock().unwrap_or_else(|broken| broken.into_inner());
+        loop {
+            let now = Instant::now();
+            if now >= request.until {
+                return Err(Broken::Slow);
+            }
+            let left = request.until.saturating_duration_since(now);
+            if guard.0 {
+                let (next, _) = slot.ready.wait_timeout(guard, left).unwrap_or_else(|broken| broken.into_inner());
+                guard = next;
+                continue;
+            }
+            if let Some(prev) = guard.1 {
+                let need = pace.saturating_sub(prev.elapsed());
+                if !need.is_zero() {
+                    if need >= left {
+                        return Err(Broken::Slow);
+                    }
+                    let (next, _) = slot.ready.wait_timeout(guard, need).unwrap_or_else(|broken| broken.into_inner());
+                    guard = next;
+                    continue;
+                }
+            }
+            guard.0 = true;
+            break;
+        }
+    }
+    let _release = SlotGuard { slot: &slot };
+    send(request)
+}
+
+/// Parses explicit rate-limit wait headers in milliseconds (Retry-After, X-RateLimit-Retry-After, X-RateLimit-Reset).
+fn explicit_busy_wait_ms(response: &Response) -> Option<u64> {
+    let parse_secs = |name: &str| {
+        response
+            .header(name)
+            .and_then(|text| text.trim().parse::<f64>().ok())
+            .filter(|secs| secs.is_finite() && *secs > 0.0)
+    };
+    if let Some(secs) = parse_secs("retry-after").or_else(|| parse_secs("x-ratelimit-retry-after")) {
+        return Some((secs * 1000.0).min(120_000.0) as u64);
+    }
+    if let Some(reset) = parse_secs("x-ratelimit-reset") {
+        let secs = if reset >= 1_000_000_000.0 {
+            let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64();
+            reset - now
+        } else {
+            reset
+        };
+        if secs > 0.0 {
+            return Some((secs * 1000.0).min(120_000.0) as u64);
+        }
+    }
+    None
+}
+
+fn backoff_wait_ms(attempt: u32) -> u64 {
+    let base = BUSY.load(Ordering::Relaxed);
+    let most = BUSY_MOST.load(Ordering::Relaxed);
+    let scaled = match attempt {
+        0 => base,
+        1 => base.saturating_mul(3) / 2,
+        _ => base.saturating_mul(5) / 2,
+    };
+    let jitter = if base >= 4 {
+        JITTER.fetch_add(1, Ordering::Relaxed).wrapping_mul(2_654_435_761) % (base / 4 + 1)
+    } else {
+        0
+    };
+    scaled.saturating_add(jitter).min(most)
+}
+
+/// Asks a source, retrying busy (429/503) up to 3 times with backoff/headers and per-host cooldown, and once on
+/// dropped GET / 502 / 504 (R-461, R-570, R-671). A failure says why (see `source`).
 pub fn ask(request: &Request) -> Result<Response, Failure> {
+    let key = cooldown_key(&request.url);
     let get = request.body.is_none();
-    let mut again = true;
+    let mut busy_retries = 0u32;
+    let mut dropped_retried = false;
     loop {
-        match send(request) {
-            Err(Broken::Offline) if again && get && !request.late() => {
+        if in_cooldown(&key) {
+            return Err(source("busy"));
+        }
+        match send_paced(request) {
+            Err(Broken::Offline) if !dropped_retried && get && !request.late() => {
+                dropped_retried = true;
                 request.wait(DROPPED.load(Ordering::Relaxed));
                 if request.late() {
                     return Err(source("slow"));
@@ -333,33 +515,59 @@ pub fn ask(request: &Request) -> Result<Response, Failure> {
                     return Ok(response);
                 }
                 let kind = kind_of(response.status);
+                if kind == "busy" {
+                    let explicit = explicit_busy_wait_ms(&response);
+                    drop(response);
+                    let left_ms = request.until.saturating_duration_since(Instant::now()).as_millis() as u64;
+                    let most = BUSY_MOST.load(Ordering::Relaxed);
+                    if let Some(wait_ms) = explicit {
+                        let effective = wait_ms.max(1000).min(most);
+                        // A wait longer than the remaining budget (or production max wait) fails fast and sets host cooldown.
+                        let exceeds_cap = most >= 1000 && wait_ms > most;
+                        if wait_ms >= left_ms || effective >= left_ms || wait_ms > TIME.as_millis() as u64 || exceeds_cap {
+                            set_cooldown(key, wait_ms);
+                            return Err(source("busy"));
+                        }
+                    }
+                    if busy_retries >= MAX_BUSY_RETRIES {
+                        if let Some(wait_ms) = explicit {
+                            set_cooldown(key, wait_ms);
+                        }
+                        return Err(source("busy"));
+                    }
+                    let pause = match explicit {
+                        Some(wait_ms) => wait_ms.max(1000).min(most),
+                        None => backoff_wait_ms(busy_retries),
+                    };
+                    if pause >= left_ms {
+                        return Err(source("busy"));
+                    }
+                    busy_retries += 1;
+                    request.wait(pause);
+                    if request.late() || in_cooldown(&key) {
+                        return Err(source("busy"));
+                    }
+                    continue;
+                }
                 let gateway = get && matches!(response.status, 502 | 504);
-                if !again || !(kind == "busy" || gateway) {
-                    return Err(source(kind));
+                if !dropped_retried && gateway {
+                    dropped_retried = true;
+                    drop(response);
+                    request.wait(DROPPED.load(Ordering::Relaxed));
+                    if request.late() {
+                        return Err(source("slow"));
+                    }
+                    continue;
                 }
-                let pause = if kind == "busy" { busy_wait(&response) } else { DROPPED.load(Ordering::Relaxed) };
-                drop(response);
-                request.wait(pause);
-                // A busy site whose wait outlasts the time is still "busy", not "slow".
-                if request.late() {
-                    return Err(source(if kind == "busy" { "busy" } else { "slow" }));
-                }
+                return Err(source(kind));
             }
         }
-        again = false;
     }
 }
 
-/// MusicBrainz requests go one behind the other, a second apart, whatever they are for (R-449, R-461).
+/// Compatibility shim: per-host pacing is now enforced inside `ask()` for all paced hosts (R-671).
 pub fn musicbrainz_turn<T>(job: impl FnOnce() -> T) -> T {
-    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
-    let mut last = LAST.lock().unwrap_or_else(|broken| broken.into_inner());
-    if let Some(last) = *last {
-        std::thread::sleep(Duration::from_millis(PACE.load(Ordering::Relaxed)).saturating_sub(last.elapsed()));
-    }
-    let done = job();
-    *last = Some(Instant::now());
-    done
+    job()
 }
 
 // --- Tests ---
@@ -373,6 +581,7 @@ static QUESTIONS: LazyLock<Mutex<HashMap<String, Sender<Value>>>> = LazyLock::ne
 
 pub fn ask_instead(args: &Value, send: Asker) {
     let _ = ASKED.set(send);
+    super::clear_caches();
     for (name, value) in [("busy", &BUSY), ("busyMost", &BUSY_MOST), ("dropped", &DROPPED), ("pace", &PACE)] {
         if let Some(ms) = args[name].as_u64() {
             value.store(ms, Ordering::Relaxed);

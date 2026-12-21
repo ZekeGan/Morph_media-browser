@@ -301,6 +301,23 @@ try {
     if (name === 'Audio media') {
       await page.getByRole('button', { name: '切換媒體佇列', exact: true }).click()
       await page.getByRole('tab', { name: /目前資料夾/ }).click()
+      // R-674 Order A: a track without an embedded cover falls back to the album's shared folder cover.
+      await page
+        .locator('.playback-items:visible')
+        .getByRole('button', { name: 'plain.mp3', exact: true })
+        .click()
+      await page.waitForFunction(() => {
+        const image = document.querySelector('.album-cover img') as HTMLImageElement | null
+        return !!image && image.src.includes('/cover/') && image.complete && image.naturalWidth > 0
+      })
+      await page
+        .locator('.playback-items:visible')
+        .getByRole('button', { name: 'embedded.mp3', exact: true })
+        .click()
+      await page.waitForFunction(() => {
+        const image = document.querySelector('.album-cover img') as HTMLImageElement | null
+        return !!image && image.src.startsWith('blob:') && image.complete && image.naturalWidth > 0
+      })
       const queueFile = async (file: string) => {
         await page
           .locator('.playback-items:visible')
@@ -374,8 +391,8 @@ try {
       await page.getByRole('button', { name: '圖片模式', exact: true }).click()
       assert.equal(
         await queueRows.first().locator('.playback-item-text').isVisible(),
-        false,
-        'image view shows previews without names'
+        true,
+        'R-674: image grid view keeps truncated track titles visible'
       )
       await page.screenshot({ path: path.join(root, 'queue-images.png') })
       await page.getByRole('button', { name: '清單模式', exact: true }).click()
@@ -503,6 +520,16 @@ try {
       )
       await page.getByRole('button', { name: '返回播放佇列', exact: true }).click()
       await resizeApp(app, { width: 1280, height: 850 })
+      // R-674: two-step clear queue and one-click adopt on trial banner.
+      await page.getByRole('button', { name: '清空佇列', exact: true }).click()
+      const clearBar = page.locator('.playback-clear-confirm')
+      await clearBar.waitFor({ state: 'visible' })
+      await clearBar.getByRole('button', { name: '清空', exact: true }).click()
+      assert.equal(await page.locator('.playback-items:visible>div').count(), 0)
+      const trialBanner = page.locator('.playback-trial')
+      await trialBanner.waitFor({ state: 'visible' })
+      await trialBanner.getByRole('button', { name: '加入', exact: true }).click()
+      assert.equal(await page.locator('.playback-items:visible>div').count(), 1)
     }
     await page.evaluate(() => {
       ;(window as any).releasedAudio = document.querySelector('audio')

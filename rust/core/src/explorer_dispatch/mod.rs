@@ -527,6 +527,7 @@ impl ExplorerDispatcher {
                     }),
                     &noop,
                 )?;
+                crate::sources::clear_preview_cache();
                 Ok(self.after(lib.snapshot()))
             }
             _ => Err("不支援的操作".into()),

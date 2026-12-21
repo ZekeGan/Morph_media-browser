@@ -33,13 +33,12 @@ const NONCE: usize = 12;
 const KEY: usize = 32;
 
 // The fields of each website; src/shared/keys.ts has them with their names for the window (tests/keys.test.ts compares).
-const SITES: [(&str, &[&str]); 6] = [
+const SITES: [(&str, &[&str]); 5] = [
     ("tmdb", &["token"]),
     ("steamgriddb", &["apiKey"]),
     ("bangumi", &["token"]),
     ("danbooru", &["login", "apiKey"]),
     ("googlebooks", &["apiKey"]),
-    ("fanza", &["apiId", "affiliateId"]),
 ];
 
 // Protected for the current Windows user, or made readable again.

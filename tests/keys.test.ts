@@ -139,19 +139,24 @@ test('R-628: keys saved by the Electron version stay readable, and what is saved
   const store = new KeyStore(root)
   assert.deepEqual(await store.status(), { tmdb: { set: true, test: 'ok' } })
   assert.deepEqual(await store.get('tmdb'), { token: '金鑰 key' })
-  await store.set('fanza', { apiId: 'ä', affiliateId: 'b-990' })
+  await store.set('danbooru', { login: 'ä', apiKey: 'b-990' })
   const now = JSON.parse(await fs.readFile(file, 'utf8'))
   assert.deepEqual(now.sites.tmdb, saved.sites.tmdb)
-  assert.equal(electron.decrypt(now.sites.fanza.values.apiId), 'ä')
+  assert.equal(electron.decrypt(now.sites.danbooru.values.login), 'ä')
   assert.deepEqual(await fs.readFile(state), before, 'the key that is there is used')
 
   // A changed value counts as not set, and no error tells its text.
   const bytes = Buffer.from(saved.sites.tmdb.values.token, 'base64')
   bytes[bytes.length - 1] ^= 1
   now.sites.tmdb.values.token = bytes.toString('base64')
+  // R-672: a removed site's legacy entry (fanza) is ignored and dropped on next save.
+  now.sites.fanza = { values: { apiId: electron.encrypt('old') } }
   await fs.writeFile(file, JSON.stringify(now))
   assert.equal(await store.get('tmdb'), undefined)
-  assert.deepEqual(Object.keys(await store.status()), ['fanza'])
+  assert.deepEqual(Object.keys(await store.status()), ['danbooru'])
+  await store.set('danbooru', { login: 'ä', apiKey: 'b-991' })
+  const cleaned = JSON.parse(await fs.readFile(file, 'utf8'))
+  assert.equal(cleaned.sites.fanza, undefined, 'removed site key is dropped on next save')
 })
 
 test('R-628: the first key of a new computer is added to Local State, whose rest stays', async (t) => {
@@ -238,27 +243,13 @@ test('keyed sources: missing keys stop before any request, keys travel the way e
     'https://www.imdb.com/title/tt0133093/',
     'https://myanimelist.net/anime/1',
     'https://www.igdb.com/games/portal-2',
+    'https://video.dmm.co.jp/av/content/?id=abc',
   ]) {
     assert.equal(sourceForUrl(url), 'web', url)
   }
-  // FANZA: the content ID from the address.
-  const fanza = await metadata(
-    'https://www.dmm.co.jp/dc/doujin/-/detail/=/cid=d_123456/',
-    fake({
-      'https://api.dmm.com/affiliate/v3/ItemList?output=json&hits=1&site=FANZA&cid=d_123456&api_id=a&affiliate_id=b-990':
-        {
-          result: {
-            status: 200,
-            items: [
-              { content_id: 'd_123456', title: 'Work', iteminfo: { genre: [{ name: 'G' }] } },
-            ],
-          },
-        },
-    }),
-    undefined,
-    keysOf({ fanza: { apiId: 'a', affiliateId: 'b-990' } })
-  )
-  assert.equal(fanza.preview.title, 'Work')
+  // R-672: DMM/FANZA game pages route directly to VNDB without any API key.
+  assert.equal(sourceForUrl('https://www.dmm.co.jp/dc/doujin/-/detail/=/cid=d_123456/'), 'vndb')
+  assert.equal(sourceForUrl('https://dlsoft.dmm.co.jp/detail/sai_0071/'), 'vndb')
 })
 
 test('optional keys: Bangumi without a token explains a 404, with one it sends it', async () => {
@@ -301,4 +292,35 @@ test('the key test passes when the site accepts the key and fails when it refuse
     JSON.stringify(await explorer.request({ action: 'keyStatus' })).includes('bad'),
     false
   )
+  // R-671: testKey must bypass PREVIEW_CACHE so a revoked key is not falsely reported ok.
+  let revoked = false
+  await explorer.request({ action: 'setKey', site: 'tmdb', values: { token: 'live' } })
+  await setNetwork((async () =>
+    revoked
+      ? new Response('{}', { status: 401 })
+      : new Response(JSON.stringify({ id: 603, title: 'The Matrix' }))) as typeof fetch)
+  assert.equal((await explorer.request({ action: 'testKey', site: 'tmdb' })).keys?.tmdb?.test, 'ok')
+  revoked = true
+  assert.equal(
+    (await explorer.request({ action: 'testKey', site: 'tmdb' })).keys?.tmdb?.test,
+    'failed'
+  )
+})
+
+test('R-672: legacy workspace settings containing retired fanza in searchSources still load cleanly', async (t) => {
+  const { defaultWorkspace } = await import('../src/shared/workspace')
+  const { WorkspaceStore } = await import('./support/settings')
+  const root = await testFolder(t, 'keys-legacy-settings')
+  await fs.writeFile(
+    path.join(root, 'workspace-ui.json'),
+    JSON.stringify({
+      ...defaultWorkspace(),
+      searchSources: { game: ['vndb', 'fanza'], book: ['fanza'] },
+    })
+  )
+  const settings = new WorkspaceStore(root)
+  await settings.init()
+  const state = await settings.read([])
+  assert.equal(state.error, undefined)
+  assert.deepEqual(state.prefs.searchSources, { game: ['vndb'] })
 })

@@ -100,17 +100,6 @@ function searchFetcher(
         ],
       })
     }
-    if (host === 'api.dmm.com') {
-      return json({
-        result: {
-          status: 200,
-          items: [
-            { content_id: 'd_000001', title: 'FANZA work', date: '2020-01-02 10:00:00' },
-            { content_id: 'bad id!', title: 'Bad' },
-          ],
-        },
-      })
-    }
     if (host === 'store.steampowered.com') {
       return json({
         items: [
@@ -131,7 +120,6 @@ const originalSources = [
   'steam',
   'tmdb',
   'dlsite',
-  'fanza',
   'nhentai',
 ] as const
 
@@ -214,7 +202,7 @@ test('R-418: one failing source is reported and the rest still answer; the query
 const adultOf = (list: { adult?: boolean; url: string }[]) =>
   list.filter((c) => c.adult).map((c) => c.url)
 
-test('C-143: AniList, Bangumi, DLsite, nhentai and FANZA candidates are marked adult; Bangumi NSFW needs a token', async () => {
+test('C-143: AniList, Bangumi, DLsite and nhentai candidates are marked adult; Bangumi NSFW needs a token', async () => {
   const plain: { url: string; body: any; headers?: Headers }[] = []
   const without = await searchSources('Ever17', searchFetcher(plain, [], true), ['ja'], {
     sources: originalSources,
@@ -231,31 +219,16 @@ test('C-143: AniList, Bangumi, DLsite, nhentai and FANZA candidates are marked a
     'https://www.dlsite.com/ai/work/=/product_id/RJ01000002.html',
     'https://nhentai.net/g/177013/',
   ])
-  assert.equal(
-    plain.some((r) => r.url.includes('api.dmm.com')),
-    false,
-    'FANZA is only asked with a key'
-  )
 
   const seen: { url: string; body: any; headers?: Headers }[] = []
   const keyed = await searchSources('Ever17', searchFetcher(seen, [], true), ['ja'], {
     sources: originalSources,
     keyFor: async (site): Promise<Record<string, string> | undefined> =>
-      site === 'bangumi'
-        ? { token: 'bgm-token' }
-        : site === 'fanza'
-          ? { apiId: 'id 1', affiliateId: 'aff-990' }
-          : undefined,
+      site === 'bangumi' ? { token: 'bgm-token' } : undefined,
   })
   const withToken = seen.find((r) => r.url.includes('bgm.tv'))!
   assert.deepEqual(withToken.body, { keyword: 'Ever17' })
   assert.equal(withToken.headers?.get('Authorization'), 'Bearer bgm-token')
-  const fanza = seen.find((r) => r.url.includes('api.dmm.com'))!
-  assert.match(fanza.url, /&keyword=Ever17&api_id=id%201&affiliate_id=aff-990$/)
-  assert.ok(
-    adultOf(keyed.candidates).includes('https://www.dmm.co.jp/dc/doujin/-/detail/=/cid=d_000001/')
-  )
-  assert.equal(keyed.candidates.filter((c) => c.provider === 'fanza').length, 1)
   assert.deepEqual(keyed.failedSources, [])
   for (const candidate of keyed.candidates) {
     assert.equal(sourceForUrl(candidate.url), candidate.provider)
@@ -270,14 +243,13 @@ test('C-143: every search request stays on its own fixed host', async () => {
     return json({})
   }) as typeof fetch
   await searchSources('x', fetcher, [], {
-    keyFor: async () => ({ token: 't', apiId: 'a', affiliateId: 'b', apiKey: 'k' }),
+    keyFor: async () => ({ token: 't', apiKey: 'k' }),
   })
   assert.deepEqual(
     [...hosts.keys()].sort(),
     [
       'api.bgm.tv',
       'api.deezer.com',
-      'api.dmm.com',
       'api.mangadex.org',
       'api.mangaupdates.com',
       'api.syosetu.com',
@@ -361,7 +333,7 @@ test('R-418: a Wikidata item gives label and description in the preferred langua
   )
 })
 
-test('R-424: only the chosen sources are asked; an empty choice is rejected; a key-less TMDB or FANZA is still skipped', async () => {
+test('R-424: only the chosen sources are asked; an empty choice is rejected; a key-less TMDB is still skipped', async () => {
   const hosts = (seen: { url: string }[]) => seen.map((r) => new URL(r.url).hostname).sort()
   const seen: { url: string; body: any }[] = []
   const some = await searchSources('Ever17', searchFetcher(seen), ['ja'], {
@@ -371,16 +343,16 @@ test('R-424: only the chosen sources are asked; an empty choice is rejected; a k
   assert.deepEqual([...new Set(some.candidates.map((c) => c.provider))].sort(), ['steam', 'vndb'])
   const keyless: { url: string; body: any }[] = []
   await searchSources('Ever17', searchFetcher(keyless), ['ja'], {
-    sources: ['vndb', 'tmdb', 'fanza'],
+    sources: ['vndb', 'tmdb'],
     keyFor: async () => undefined,
   })
   assert.deepEqual(hosts(keyless), ['api.vndb.org'])
   const keyed: { url: string; body: any }[] = []
   await searchSources('Ever17', searchFetcher(keyed), ['ja'], {
-    sources: ['tmdb', 'fanza'],
-    keyFor: async () => ({ token: 't', apiId: 'a', affiliateId: 'b' }),
+    sources: ['tmdb'],
+    keyFor: async () => ({ token: 't' }),
   })
-  assert.deepEqual(hosts(keyed), ['api.dmm.com', 'api.themoviedb.org'])
+  assert.deepEqual(hosts(keyed), ['api.themoviedb.org'])
   const none: { url: string; body: any }[] = []
   await assert.rejects(searchSources('Ever17', searchFetcher(none), ['ja'], { sources: [] }))
   assert.equal(none.length, 0)

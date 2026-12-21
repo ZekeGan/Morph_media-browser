@@ -10,8 +10,8 @@ import { metadata, SourceError } from '../tests/support/rust-core'
 
 // One public, long-lived work per source (ExHentai galleries are read through the same public API as E-Hentai).
 // Sources that need the user's own key (R-285–R-290) are listed as skipped: this check runs without keys.
-const keyed = new Set<MetadataSourceId>(['tmdb', 'steamgriddb', 'fanza'])
-const samples: Record<Exclude<MetadataSourceId, 'tmdb' | 'steamgriddb' | 'fanza'>, string> = {
+const keyed = new Set<MetadataSourceId>(['tmdb', 'steamgriddb'])
+const samples: Record<Exclude<MetadataSourceId, 'tmdb' | 'steamgriddb'>, string> = {
   eh: 'https://e-hentai.org/g/618395/0439fa3666/',
   exh: 'https://exhentai.org/g/618395/0439fa3666/',
   hitomi: 'https://hitomi.la/reader/1867432.html',

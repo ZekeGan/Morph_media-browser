@@ -188,13 +188,6 @@ export const metadataSources = [
     categories: ['game'],
     hint: 'https://www.steamgriddb.com/game/ID',
   },
-  {
-    id: 'fanza',
-    name: 'FANZA／DMM',
-    group: '同人／商店',
-    categories: ['manga', 'video', 'game', 'album'],
-    hint: 'https://www.dmm.co.jp/…/cid=ID/',
-  },
   // R-283: any other HTTPS page, read only from what it says about itself (JSON-LD, OpenGraph, title).
   {
     id: 'web',
@@ -216,7 +209,6 @@ export const searchableSources = [
   'steam',
   'tmdb',
   'dlsite',
-  'fanza',
   'nhentai',
   'mangadex',
   'kitsu',
@@ -271,7 +263,7 @@ export function sourceForUrl(source: string): MetadataSourceId | undefined {
     'anilist.co': 'anilist',
     'store.steampowered.com': 'steam',
     'vndb.org': 'vndb',
-    // R-293: store pages of games are looked up through the links VNDB keeps for each release.
+    // R-293, R-672: store pages of games (including DMM/FANZA) are looked up through the links VNDB keeps for each release.
     'www.getchu.com': 'vndb',
     'getchu.com': 'vndb',
     'dl.getchu.com': 'vndb',
@@ -280,6 +272,12 @@ export function sourceForUrl(source: string): MetadataSourceId | undefined {
     'www.melonbooks.co.jp': 'vndb',
     'ec.toranoana.shop': 'vndb',
     'ec.toranoana.jp': 'vndb',
+    'www.dmm.co.jp': 'vndb',
+    'dlsoft.dmm.co.jp': 'vndb',
+    'book.dmm.co.jp': 'vndb',
+    'www.dmm.com': 'vndb',
+    'dlsoft.dmm.com': 'vndb',
+    'book.dmm.com': 'vndb',
     'musicbrainz.org': 'musicbrainz',
     'openlibrary.org': 'openlibrary',
     'www.pixiv.net': 'pixiv',
@@ -306,12 +304,6 @@ export function sourceForUrl(source: string): MetadataSourceId | undefined {
     'www.themoviedb.org': 'tmdb',
     'themoviedb.org': 'tmdb',
     'www.steamgriddb.com': 'steamgriddb',
-    'www.dmm.co.jp': 'fanza',
-    'dlsoft.dmm.co.jp': 'fanza',
-    'book.dmm.co.jp': 'fanza',
-    'video.dmm.co.jp': 'fanza',
-    'www.dmm.com': 'fanza',
-    'book.dmm.com': 'fanza',
   } as Record<string, MetadataSourceId>
   if (url.hostname === 'www.google.com' && url.pathname.startsWith('/books/')) return 'googlebooks'
   // Shop pages on a BOOTH subdomain (<shop>.booth.pm/items/<id>).

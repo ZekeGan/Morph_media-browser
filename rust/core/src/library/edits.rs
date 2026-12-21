@@ -19,7 +19,7 @@ const CONFLICT: &str = "版本衝突；還沒保存的修改保留，重新載�
 const KINDS: [&str; 5] = ["game", "book", "music", "video", "general"];
 /// The game page's own buttons (src/shared/explorer.ts).
 const EXTRAS: [&str; 3] = ["steam", "store", "save"];
-/// The websites a record's values can come from (src/shared/sources.ts).
+/// The websites a record's values can come from (src/shared/sources.ts); "fanza" stays so old records can still remove its fields (R-672).
 const SOURCES: [&str; 29] = [
     "eh", "exh", "hitomi", "nhentai", "bangumi", "anilist", "dlsite", "steam", "vndb", "itch", "musicbrainz",
     "openlibrary", "pixiv", "commons", "wikidata", "mangadex", "kitsu", "mangaupdates", "narou", "itunes", "deezer",

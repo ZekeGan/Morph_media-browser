@@ -210,7 +210,7 @@ export function ApplicationSettings({
         </Tabs.List>
         <Tabs.Panel value="keys" pt="lg">
           <Text size="xs" c="dimmed" mb="md">
-            {tr('選填：僅在需要查詢對應網站（如 TMDB、FANZA）時才需設定金鑰，只存在本機。')}
+            {tr('選填：僅查詢需要金鑰的網站（如 TMDB）時才需設定，只存在本機。')}
           </Text>
           <SiteKeys opened={opened && tab === 'keys'} focus={start?.site} />
         </Tabs.Panel>

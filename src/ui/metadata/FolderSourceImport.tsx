@@ -152,7 +152,7 @@ export function FolderSourceImport({
   const shown = expanded || !!preview || !!found || !!importer.result
   const sourceName = (id: string) => metadataSources.find((item) => item.id === id)?.name ?? id
   // R-424: which sources a name search asks. The choice is kept per folder kind on this computer (workspace prefs);
-  // until the user has chosen for a kind, the kind's defaults are ticked. TMDB and FANZA need the user's own key.
+  // until the user has chosen for a kind, the kind's defaults are ticked. TMDB and SteamGridDB need the user's own key.
   const [saved, setSaved] = useState<SearchSourceId[]>()
   const [searchKeys, setSearchKeys] = useState<Record<string, KeyStatus>>()
   useEffect(() => {
@@ -172,9 +172,7 @@ export function FolderSourceImport({
     }
   }, [kind])
   const needsKey = (id: string) =>
-    (id === 'tmdb' || id === 'steamgriddb' || id === 'fanza') &&
-    !!searchKeys &&
-    !searchKeys[id]?.set
+    (id === 'tmdb' || id === 'steamgriddb') && !!searchKeys && !searchKeys[id]?.set
   const chosen = (saved ?? defaultSearchSources(kind)).filter((id) => !needsKey(id))
   const keyless = searchableSources.filter(needsKey)
   // R-443: the button says which sources are ticked (the first name, then "+N"); its tooltip lists them all.
@@ -203,7 +201,7 @@ export function FolderSourceImport({
         'commons',
       ],
     },
-    { label: tr('需要金鑰'), ids: ['tmdb', 'steamgriddb', 'fanza'] },
+    { label: tr('需要金鑰'), ids: ['tmdb', 'steamgriddb'] },
     { label: tr('成人向'), ids: ['nhentai'] },
   ]
   const tick = (id: SearchSourceId, on: boolean) =>
@@ -257,10 +255,8 @@ export function FolderSourceImport({
       alive = false
     }
   }, [keyed?.id])
-  // R-293: a store address (or FANZA without the key) is looked up through VNDB, and the badge says so.
-  const viaVndb =
-    (detected === 'vndb' && !/^https:\/\/vndb\.org\//.test(source.trim())) ||
-    (detected === 'fanza' && !!keyStatus && !keyStatus.fanza?.set)
+  // R-293, R-672: a store address (including DMM/FANZA games) is looked up through VNDB, and the badge says so.
+  const viaVndb = detected === 'vndb' && !/^https:\/\/vndb\.org\//.test(source.trim())
   const detectedName = viaVndb
     ? tr('經 VNDB')
     : metadataSources.find((item) => item.id === detected)?.name
@@ -828,7 +824,6 @@ export function FolderSourceImport({
                   {tr('日期依網站標示；你手動改過的欄位不會被覆蓋。')}
                   {preview.provider === 'tmdb' &&
                     ' ' + tr('本產品使用 TMDB API，但未經 TMDB 認可或認證。')}
-                  {preview.provider === 'fanza' && ' Powered by FANZA Webサービス'}
                 </Text>
                 <div className="settings-savebar source-preview-bar">
                   <Checkbox

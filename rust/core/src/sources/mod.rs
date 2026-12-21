@@ -17,8 +17,10 @@ mod works;
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 use regex::Regex;
+use ring::digest::{Context as Sha256, SHA256};
 use serde_json::{json, Map, Value};
 use url::Url;
 
@@ -102,9 +104,6 @@ fn website(provider: &str) -> Option<(Rules, Adapter)> {
             Rules { needs_key: true, ..to(&["www.steamgriddb.com"], &["cdn2.steamgriddb.com"]) },
             works::steamgriddb,
         ),
-        "fanza" => {
-            (to(&["api.dmm.com"], &["pics.dmm.co.jp", "pics.dmm.com", "doujin-assets.dmm.co.jp"]), works::fanza)
-        }
         "booth" => (to(&["booth.pm"], &["booth.pximg.net"]), works::booth),
         "nhentai" => (to(&["nhentai.net"], &["t1.nhentai.net"]), works::nhentai),
         "itch" => (
@@ -227,25 +226,99 @@ fn words(list: &Value) -> Vec<String> {
     values::list(list).iter().filter_map(|word| word.as_str().map(str::to_string)).collect()
 }
 
+const PREVIEW_CACHE_MAX: usize = 32;
+const PREVIEW_CACHE_BYTES: usize = 32 * 1024 * 1024;
+const PREVIEW_CACHE_TTL: Duration = Duration::from_secs(10 * 60);
+
+#[derive(PartialEq, Eq)]
+struct PreviewKey {
+    provider: String,
+    address: String,
+    languages: Vec<String>,
+    release: Option<String>,
+    track_count: Option<i64>,
+    key_hash: String,
+}
+
+struct CachedPreview {
+    key: PreviewKey,
+    json: Value,
+    bytes: Vec<u8>,
+    until: Instant,
+}
+
+static PREVIEW_CACHE: LazyLock<Mutex<Vec<CachedPreview>>> = LazyLock::new(Mutex::default);
+
+/// Hashes site API keys with SHA-256 so cache keys isolate keyed vs keyless requests without storing secrets.
+pub(super) fn key_fingerprint(keys: &Map<String, Value>) -> String {
+    if keys.is_empty() {
+        return String::new();
+    }
+    let mut pairs: Vec<(&str, &str)> = keys
+        .iter()
+        .filter_map(|(k, v)| v.as_str().filter(|s| !s.is_empty()).map(|s| (k.as_str(), s)))
+        .collect();
+    if pairs.is_empty() {
+        return String::new();
+    }
+    pairs.sort_unstable();
+    let mut ctx = Sha256::new(&SHA256);
+    for (k, v) in pairs {
+        ctx.update(&(k.len() as u32).to_be_bytes());
+        ctx.update(k.as_bytes());
+        ctx.update(&(v.len() as u32).to_be_bytes());
+        ctx.update(v.as_bytes());
+    }
+    ctx.finish().as_ref().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub fn clear_preview_cache() {
+    PREVIEW_CACHE.lock().unwrap_or_else(|broken| broken.into_inner()).clear();
+}
+
+pub(super) fn clear_caches() {
+    net::clear_cooldowns();
+    clear_preview_cache();
+    search::clear_cache();
+}
+
 /// The preview of a work. The backend has found which website the address belongs to; `keys` are the user's for it.
 pub fn preview(args: &Value) -> Answer {
     let agent = args["agent"].as_str().unwrap_or("");
     let address = args["source"].as_str().unwrap_or("");
-    let mut provider = args["provider"].as_str().unwrap_or("");
+    let provider = args["provider"].as_str().unwrap_or("");
     if provider == "web" {
         return web(address, agent);
     }
     let none = Map::new();
     let keys = args["keys"].as_object().unwrap_or(&none);
-    // R-293: a DMM/FANZA address without the user's key is looked up through VNDB (games only).
-    if provider == "fanza" && keys.is_empty() {
-        provider = "vndb";
-    }
     let (rules, adapter) = website(provider).ok_or("來源網址與選定來源不符或未支援")?;
     if rules.needs_key && keys.is_empty() {
         return Err(source("keyMissing"));
     }
     let languages = words(&args["languages"]);
+    let release_arg = args.get("release");
+    let track_count = args["trackCount"].as_i64();
+    let bypass_cache = args["bypassCache"].as_bool().unwrap_or(false);
+    let cache_key = PreviewKey {
+        provider: provider.to_string(),
+        address: trim(address).to_string(),
+        languages: languages.clone(),
+        release: release_arg.map(Value::to_string),
+        track_count,
+        key_hash: key_fingerprint(keys),
+    };
+    if !bypass_cache {
+        let mut cache = PREVIEW_CACHE.lock().unwrap_or_else(|broken| broken.into_inner());
+        let now = Instant::now();
+        cache.retain(|entry| entry.until > now);
+        if let Some(pos) = cache.iter().position(|entry| entry.key == cache_key) {
+            let entry = cache.remove(pos);
+            let reply = Reply::Both(entry.json.clone(), entry.bytes.clone());
+            cache.push(entry);
+            return Ok(reply);
+        }
+    }
     let mut site = Site {
         rules: &rules,
         // Steam takes a bare App ID.
@@ -253,8 +326,8 @@ pub fn preview(args: &Value) -> Answer {
         agent,
         keys,
         languages: &languages,
-        release: args.get("release"),
-        track_count: args["trackCount"].as_i64(),
+        release: release_arg,
+        track_count,
         values: Vec::new(),
     };
     let mut work = adapter(&mut site)?;
@@ -272,8 +345,16 @@ pub fn preview(args: &Value) -> Answer {
     let (image, album_image) = (work.image.take(), work.album_image.take());
     let asked = image.is_some() || album_image.is_some();
     let fetch = |address: Option<String>| download(&rules, agent, &address?, Some(&work.canonical));
-    let cover = parts.add("cover", fetch(image));
-    let album = parts.add("albumCover", fetch(album_image));
+    let cover_pic = fetch(image);
+    let mut album_pic = fetch(album_image);
+    // R-673: when version cover and album cover have identical bytes, omit albumCover so the UI offers one choice.
+    if let (Some(c), Some(a)) = (&cover_pic, &album_pic) {
+        if c.bytes == a.bytes {
+            album_pic = None;
+        }
+    }
+    let cover = parts.add("cover", cover_pic);
+    let album = parts.add("albumCover", album_pic);
     if asked && !cover && !album {
         let eh = matches!(provider, "eh" | "exh");
         values.push(status(if eh { "封面縮圖無法取得；可略過或手動匯入" } else { NO_COVER }));
@@ -281,7 +362,25 @@ pub fn preview(args: &Value) -> Answer {
     if matches!(provider, "vndb" | "steam") {
         screenshots(&mut parts, &rules, agent, &values);
     }
-    parts.reply(if provider == "exh" { "eh" } else { provider }, work, values)
+    let reply = parts.reply(if provider == "exh" { "eh" } else { provider }, work, values)?;
+    if let Reply::Both(ref json_val, ref bytes) = reply {
+        if bytes.len() <= PREVIEW_CACHE_BYTES {
+            let mut cache = PREVIEW_CACHE.lock().unwrap_or_else(|broken| broken.into_inner());
+            let now = Instant::now();
+            cache.retain(|entry| entry.until > now && entry.key != cache_key);
+            let mut total: usize = cache.iter().map(|entry| entry.bytes.len()).sum();
+            while !cache.is_empty() && (cache.len() >= PREVIEW_CACHE_MAX || total + bytes.len() > PREVIEW_CACHE_BYTES) {
+                total = total.saturating_sub(cache.remove(0).bytes.len());
+            }
+            cache.push(CachedPreview {
+                key: cache_key,
+                json: json_val.clone(),
+                bytes: bytes.clone(),
+                until: now + PREVIEW_CACHE_TTL,
+            });
+        }
+    }
+    Ok(reply)
 }
 
 // R-420: a title or description that is in none of the preferred languages gets a notice (it never blocks the import).

@@ -80,20 +80,6 @@ export const keySites: KeySite[] = [
     steps: '在 Google Cloud Console 建立專案、啟用 Books API，再到「憑證」建立 API 金鑰。',
     sample: 'https://books.google.com/books?id=zyTCAlFPjgYC',
   },
-  {
-    id: 'fanza',
-    name: 'FANZA（DMM）',
-    purpose: 'DMM／FANZA 的同人誌與其他商品；沒填時遊戲改經 VNDB 查',
-    fields: [
-      { id: 'apiId', label: 'API ID' },
-      { id: 'affiliateId', label: 'Affiliate ID' },
-    ],
-    need: 'optional',
-    help: 'fanza',
-    steps:
-      '在 affiliate.dmm.com 註冊 DMM アフィリエイト，到「Webサービス」取得 API ID 與 Affiliate ID（後綴 -990～-999）。',
-    sample: 'https://www.dmm.co.jp/dc/doujin/-/detail/=/cid=d_000001/',
-  },
 ]
 
 export const keySite = (id: string) => keySites.find((site) => site.id === id)

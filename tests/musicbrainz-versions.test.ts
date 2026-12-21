@@ -31,7 +31,13 @@ const releases = [
   version(bootleg, '2003-01-01', 'Bootleg', [10, 2]),
 ]
 
-function sourceFetch(seen: string[]) {
+// Distinct 1x1 PNG bytes so version cover vs album cover can be distinguished (R-673).
+const albumPng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  'base64'
+)
+
+function sourceFetch(seen: string[], sameCover = false) {
   return (async (input: RequestInfo | URL) => {
     const url = String(input)
     seen.push(url)
@@ -66,6 +72,9 @@ function sourceFetch(seen: string[]) {
           tracks: Array.from({ length: m['track-count'] }, (_, i) => ({ title: 'T' + (i + 1) })),
         })),
       })
+    }
+    if (url.startsWith('https://coverartarchive.org/release-group/')) {
+      return new Response(new Uint8Array(sameCover ? tinyPng : albumPng))
     }
     if (url.startsWith('https://coverartarchive.org/')) return new Response(new Uint8Array(tinyPng))
     return new Response('', { status: 404 })
@@ -131,7 +140,7 @@ test('an album preview merges the matching version and lists every version', asy
   assert.deepEqual(
     seen.filter((url) => url.startsWith('https://musicbrainz.org/')),
     [
-      `https://musicbrainz.org/ws/2/release/${digital}?inc=artist-credits+recordings+labels+media+genres+tags+release-groups&fmt=json`,
+      `https://musicbrainz.org/ws/2/release/${digital}?inc=recordings+labels+media+release-groups&fmt=json`,
     ]
   )
   // Album data only: no version values, the album's address and cover.
@@ -235,5 +244,78 @@ test('importing keeps the version cover, the album cover or both, as ticked', as
     record.attributes.find((a) => a.attributeId === 'musicbrainz-source_url'),
     undefined,
     'not ticked, not imported'
+  )
+})
+
+test('R-673: identical version and album cover bytes omit albumCover', async () => {
+  const seen: string[] = []
+  const item = await metadata(
+    'https://musicbrainz.org/release-group/' + group,
+    sourceFetch(seen, true),
+    undefined,
+    { trackCount: 10 }
+  )
+  assert.ok(item.cover && item.preview.image, 'version cover is kept')
+  assert.equal(item.albumCover, undefined, 'duplicate album cover is omitted')
+  assert.equal(item.preview.albumImage, undefined)
+})
+
+test('R-671: single-release and zero-release MusicBrainz albums skip the version-list request', async () => {
+  const oneGroup = '22222222-2222-3333-4444-000000000001'
+  const oneRelease = '22222222-2222-3333-4444-00000000000a'
+  const zeroGroup = '33333333-2222-3333-4444-000000000001'
+  const seen: string[] = []
+  const fetcher = (async (input: RequestInfo | URL) => {
+    const url = String(input)
+    seen.push(url)
+    const json = (body: unknown) => new Response(JSON.stringify(body))
+    if (url.startsWith('https://musicbrainz.org/ws/2/release-group/' + oneGroup)) {
+      return json({
+        id: oneGroup,
+        title: 'Single Release Album',
+        'primary-type': 'Album',
+        'first-release-date': '2020-05-01',
+        'artist-credit': [{ name: 'Solo' }],
+        releases: [{ id: oneRelease, date: '2020-05-01', status: 'Official', country: 'JP' }],
+      })
+    }
+    if (url.startsWith('https://musicbrainz.org/ws/2/release/' + oneRelease)) {
+      return json({
+        ...version(oneRelease, '2020-05-01', 'Official', [8]),
+        title: 'Single Release Album',
+        'release-group': { id: oneGroup },
+        media: [{ format: 'CD', 'track-count': 8, tracks: [{ title: 'Track 1' }] }],
+      })
+    }
+    if (url.startsWith('https://musicbrainz.org/ws/2/release-group/' + zeroGroup)) {
+      return json({
+        id: zeroGroup,
+        title: 'Empty Release Group',
+        'primary-type': 'Album',
+        'artist-credit': [{ name: 'Draft' }],
+        releases: [],
+      })
+    }
+    return new Response('', { status: 404 })
+  }) as typeof fetch
+
+  const one = await metadata('https://musicbrainz.org/release-group/' + oneGroup, fetcher)
+  assert.equal(one.preview.version, oneRelease)
+  assert.equal(one.preview.versions?.[0].tracks, 8, 'enriched from the single release fetch')
+  const mbUrls = seen.filter((url) => url.startsWith('https://musicbrainz.org/'))
+  assert.equal(mbUrls.length, 2, 'skipped release?release-group list query')
+  assert.equal(
+    mbUrls.some((url) => url.includes('release?release-group=')),
+    false
+  )
+
+  seen.length = 0
+  const zero = await metadata('https://musicbrainz.org/release-group/' + zeroGroup, fetcher)
+  assert.equal(zero.preview.title, 'Empty Release Group')
+  assert.equal(zero.preview.version, undefined)
+  assert.equal(
+    seen.filter((url) => url.startsWith('https://musicbrainz.org/')).length,
+    1,
+    'zero-release album needs only 1 MusicBrainz API call'
   )
 })

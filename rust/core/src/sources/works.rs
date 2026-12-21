@@ -432,46 +432,6 @@ pub fn booth(site: &mut Site) -> Found {
     work(clean(&data["name"]), format!("https://booth.pm/ja/items/{id}"), address(&data["images"][0]["original"]))
 }
 
-// DMM's web service needs API ID and affiliate ID, and its terms ask to show a credit (the window does).
-pub fn fanza(site: &mut Site) -> Found {
-    let (path, query) = (site.input.path(), site.input.query().map_or(String::new(), |query| format!("?{query}")));
-    let cid = pattern(r"(?i)(?:^|[/?&])cid=([a-z0-9_]{3,40})")
-        .captures(&format!("{path}{query}"))
-        .or_else(|| pattern(r"(?i)/detail/([a-z0-9_]{3,40})/?$").captures(path))
-        .map(|found| found[1].to_ascii_lowercase())
-        .ok_or("請輸入此來源的完整作品網址")?;
-    let shop = if site.input.host_str().unwrap_or("").ends_with("dmm.com") { "DMM.com" } else { "FANZA" };
-    let reply = site.json(&format!(
-        "https://api.dmm.com/affiliate/v3/ItemList?output=json&hits=1&site={shop}&cid={}&api_id={}&affiliate_id={}",
-        escape(&cid),
-        escape(site.key("apiId")),
-        escape(site.key("affiliateId")),
-    ))?;
-    let result = &reply["result"];
-    if matches!(whole(&result["status"]), Some(400 | 401)) {
-        return Err(source("restricted"));
-    }
-    let data = &result["items"][0];
-    found(text(&data["content_id"]).to_lowercase() == cid)?;
-    let info = &data["iteminfo"];
-    let names = |keys: &[&str]| -> Value {
-        keys.iter().flat_map(|key| list(&info[*key])).map(|item| item["name"].clone()).collect()
-    };
-    site.text("PRODUCT_ID", &data["content_id"]);
-    site.text("RELEASE_DATE", &start(&data["date"], 10));
-    site.list("GENRES", &names(&["genre"]));
-    site.list("MAKER_NAME", &names(&["maker"]));
-    site.list("AUTHORS", &names(&["author", "actress", "artist"]));
-    site.list("SERIES", &names(&["series"]));
-    site.words("SOURCE_CREDIT", "Powered by FANZA Webサービス"); // i18n-ignore: the credit DMM asks for
-    let own = data["URL"].as_str().filter(|url| pattern(r"^https://[a-z0-9.-]+\.dmm\.(co\.jp|com)/").is_match(url));
-    work(
-        clean(&data["title"]),
-        own.map_or_else(|| site.input.to_string(), str::to_string),
-        address(&data["imageURL"]["large"]),
-    )
-}
-
 // R-359: itch.io has no public API for other people's games, but every game page has a public data.json beside it and
 // an information table. The table only adds to data.json. VNDB keeps itch.io links for visual novels, so the same game
 // is looked up there and offered as a second source the user may choose; nothing is merged.
@@ -794,21 +754,55 @@ pub fn tmdb(site: &mut Site) -> Found {
     )
 }
 
-// R-419: a series' episodes ("S01E02 Title"), one request per season, all at once. A season that fails is left out;
-// specials (season 0) are not listed.
+// R-419, R-671: a series' episodes ("S01E02 Title"), one request per season, bounded to 4 concurrent workers.
+// A season that fails is left out; specials (season 0) are not listed.
+const TMDB_SEASON_WORKERS: usize = 4;
+
 fn seasons(site: &mut Site, id: &str, data: &Value) {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::Mutex;
+
     site.number("SEASON_COUNT", &data["number_of_seasons"]);
     let mut numbers: Vec<i64> =
         list(&data["seasons"]).iter().filter_map(|season| whole(&season["season_number"])).filter(|n| *n >= 1).collect();
     numbers.sort_unstable();
+    numbers.dedup();
     numbers.truncate(TMDB_SEASONS_MAX);
+    let total = numbers.len();
+    if total == 0 {
+        return;
+    }
+    let next = AtomicUsize::new(0);
+    let stop = AtomicBool::new(false);
+    let slots: Mutex<Vec<Value>> = Mutex::new(vec![Value::Null; total]);
     let asked: &Site = site;
-    let replies: Vec<(i64, Value)> = std::thread::scope(|scope| {
-        let ask = |n: i64| scope.spawn(move || tmdb_get(asked, &format!("tv/{id}/season/{n}")).unwrap_or_default());
-        let running: Vec<_> = numbers.iter().map(|n| (*n, ask(*n))).collect();
-        running.into_iter().map(|(n, reply)| (n, reply.join().unwrap_or_default())).collect()
+    let workers = total.min(TMDB_SEASON_WORKERS);
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| loop {
+                if stop.load(Ordering::Relaxed) {
+                    break;
+                }
+                let idx = next.fetch_add(1, Ordering::Relaxed);
+                if idx >= total {
+                    break;
+                }
+                let n = numbers[idx];
+                let reply = match tmdb_get(asked, &format!("tv/{id}/season/{n}")) {
+                    Ok(val) => val,
+                    Err(err) => {
+                        if err.message == "source:busy" {
+                            stop.store(true, Ordering::Relaxed);
+                        }
+                        Value::Null
+                    }
+                };
+                slots.lock().unwrap_or_else(|b| b.into_inner())[idx] = reply;
+            });
+        }
     });
-    let episodes = replies.iter().flat_map(|(season, reply)| {
+    let replies = slots.into_inner().unwrap_or_else(|b| b.into_inner());
+    let episodes = numbers.iter().zip(replies.iter()).flat_map(|(season, reply)| {
         list(&reply["episodes"]).iter().filter_map(move |episode| {
             let n = whole(&episode["episode_number"]).filter(|n| *n >= 0)?;
             let name = filled(&episode["name"]).map_or(String::new(), |name| format!(" {}", clean_text(name)));

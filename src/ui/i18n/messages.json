@@ -7757,12 +7757,6 @@
     "ja": "ドラマ",
     "es": "Series"
   },
-  "在 affiliate.dmm.com 註冊 DMM アフィリエイト，到「Webサービス」取得 API ID 與 Affiliate ID（後綴 -990～-999）。": {
-    "zh-CN": "在 affiliate.dmm.com 注册 DMM アフィリエイト，到“Webサービス”获取 API ID 与 Affiliate ID（后缀 -990～-999）。",
-    "en": "Join the DMM affiliate program at affiliate.dmm.com and get the API ID and Affiliate ID (ending -990 to -999) under Web Services.",
-    "ja": "affiliate.dmm.com で DMM アフィリエイトに登録し、「Webサービス」で API ID と Affiliate ID（末尾 -990～-999）を取得します。",
-    "es": "Únete al programa de afiliados de DMM en affiliate.dmm.com y obtén el API ID y el Affiliate ID (terminado en -990 a -999) en Web Services."
-  },
   "這個網站需要你自己的金鑰；請到「應用程式設定 → 網站金鑰」填入": {
     "zh-CN": "这个网站需要你自己的密钥；请到“应用程序设置 → 网站密钥”填入",
     "en": "This site needs your own key; enter it in App settings → Website keys",
@@ -10319,12 +10313,6 @@
     "ja": "VNDB にこのストア URL の作品がありません。VNDB か DLsite の作品 URL を貼ってください",
     "es": "VNDB no tiene ninguna obra con esta dirección de tienda; pega la página de VNDB o DLsite"
   },
-  "DMM／FANZA 的同人誌與其他商品；沒填時遊戲改經 VNDB 查": {
-    "zh-CN": "DMM／FANZA 的同人志与其他商品；没填时游戏改经 VNDB 查",
-    "en": "DMM / FANZA doujinshi and other items; without it, games are looked up through VNDB",
-    "ja": "DMM／FANZA の同人誌やその他の商品。未入力の場合、ゲームは VNDB 経由で調べます",
-    "es": "Doujinshi y otros artículos de DMM / FANZA; sin ella, los juegos se buscan en VNDB"
-  },
   "更多": {
     "zh-CN": "更多",
     "en": "More",
@@ -12809,12 +12797,6 @@
     "ja": "バックアップと復元",
     "es": "Copia de seguridad y restauración"
   },
-  "選填：僅在需要查詢對應網站（如 TMDB、FANZA）時才需設定金鑰，只存在本機。": {
-    "zh-CN": "选填：仅在需要查询对应网站（如 TMDB、FANZA）时才需设置密钥，只保存在本机。",
-    "en": "Optional: only needed when searching sites that require a key (such as TMDB or FANZA); stored locally only.",
-    "ja": "任意：TMDB や FANZA などキーが必要なサイトを検索する場合のみ設定してください。この PC 内にのみ保存されます。",
-    "es": "Opcional: solo necesario para buscar en sitios que piden clave (como TMDB o FANZA); se guarda solo en este equipo."
-  },
   "僅備份應用程式設定、專案配置與記錄，不會複製你的原始檔案。": {
     "zh-CN": "仅备份应用程序设置、项目配置与记录，不会复制你的原始文件。",
     "en": "Backs up app settings, project layouts, and folder records only; your original files are never copied.",
@@ -13714,5 +13696,35 @@
     "en": "The cache name is not valid",
     "ja": "キャッシュ名が正しくありません",
     "es": "El nombre de la caché no es válido"
+  },
+  "第 {0} / {1} 首": {
+    "zh-CN": "第 {0} / {1} 首",
+    "en": "Track {0} of {1}",
+    "ja": "{0} / {1} 曲目",
+    "es": "Pista {0} de {1}"
+  },
+  "清空佇列": {
+    "zh-CN": "清空队列",
+    "en": "Clear queue",
+    "ja": "キューを空にする",
+    "es": "Vaciar cola"
+  },
+  "確定清空目前佇列（{0} 項）？": {
+    "zh-CN": "确定清空当前队列（{0} 项）？",
+    "en": "Clear the current queue ({0} items)?",
+    "ja": "現在のキュー（{0} 件）を空にしますか？",
+    "es": "¿Vaciar la cola actual ({0} elementos)?"
+  },
+  "清空": {
+    "zh-CN": "清空",
+    "en": "Clear",
+    "ja": "空にする",
+    "es": "Vaciar"
+  },
+  "選填：僅查詢需要金鑰的網站（如 TMDB）時才需設定，只存在本機。": {
+    "zh-CN": "选填：仅查询需要密钥的网站（如 TMDB）时才需设置，只保存在本机。",
+    "en": "Optional: only needed for sites that require a key (such as TMDB); stored locally only.",
+    "ja": "任意：TMDB などキーが必要なサイトを調べる場合のみ設定してください。この PC 内にのみ保存されます。",
+    "es": "Opcional: solo necesario para sitios que piden clave (como TMDB); se guarda solo en este equipo."
   }
 }

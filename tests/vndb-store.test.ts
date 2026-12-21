@@ -35,12 +35,14 @@ const fakeVndb = (found: boolean) =>
     )
   }) as typeof fetch
 
-test('R-293: the store pages of games are looked up at VNDB', () => {
+test('R-293, R-672: the store pages of games (including DMM/FANZA) are looked up at VNDB', () => {
   for (const url of [
     'https://www.getchu.com/soft.phtml?id=36221',
     'https://erogamescape.dyndns.org/~ap2/ero/toukei_kaiseki/game.php?game=3193',
     'https://www.melonbooks.co.jp/detail/detail.php?product_id=50460',
     'https://ec.toranoana.shop/tora/ec/item/040030123456/',
+    'https://dlsoft.dmm.co.jp/detail/sai_0071/',
+    'https://www.dmm.co.jp/dc/doujin/-/detail/=/cid=d_123456/',
   ]) {
     assert.equal(sourceForUrl(url), 'vndb', url)
   }

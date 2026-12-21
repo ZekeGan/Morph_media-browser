@@ -1,20 +1,45 @@
 // R-418: search by a folder's name. Every source is asked at the same time at its own hosts; the address of every
 // candidate is built from an ID checked here, and picking one runs the ordinary preview. Nothing is matched by itself.
 // Adult sources are included (C-143); a candidate known to be adult says so.
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
 use serde_json::{json, Map, Value};
 use url::Url;
 
 use super::site::Site;
 use super::values::{clean, cut, escape, filled, given, list, one_line, text, utc, whole};
-use super::{language, net, pattern, source, website, words, works, Failure, UUID_PATTERN};
+use super::{key_fingerprint, language, net, pattern, source, website, words, works, Failure, UUID_PATTERN};
 use crate::host::{Answer, Reply};
 
 const QUERY_MAX: usize = 200;
 const RESULTS_MAX: usize = 10;
+const SEARCH_CACHE_MAX: usize = 128;
+const SEARCH_CACHE_TTL: Duration = Duration::from_secs(5 * 60);
+
+#[derive(PartialEq, Eq)]
+struct SearchKey {
+    provider: String,
+    query: String,
+    languages: Vec<String>,
+    key_hash: String,
+}
+
+struct CachedSearch {
+    key: SearchKey,
+    items: Vec<Value>,
+    until: Instant,
+}
+
+static SEARCH_CACHE: LazyLock<Mutex<Vec<CachedSearch>>> = LazyLock::new(Mutex::default);
+
+pub(super) fn clear_cache() {
+    SEARCH_CACHE.lock().unwrap_or_else(|broken| broken.into_inner()).clear();
+}
 
 type Searcher = fn(&Site, &str) -> Result<Vec<Value>, Failure>;
 
-/// All sources that support name search (R-418, R-617); shared with IPC and settings validation.
+/// All sources that support name search (R-418, R-617, R-672); shared with IPC and settings validation.
 pub const SEARCH_SOURCES: &[&str] = &[
     "vndb",
     "musicbrainz",
@@ -23,7 +48,6 @@ pub const SEARCH_SOURCES: &[&str] = &[
     "steam",
     "tmdb",
     "dlsite",
-    "fanza",
     "nhentai",
     "mangadex",
     "kitsu",
@@ -38,7 +62,7 @@ pub const SEARCH_SOURCES: &[&str] = &[
     "commons",
 ];
 
-const SEARCHERS: [(&str, Searcher); 20] = [
+const SEARCHERS: [(&str, Searcher); 19] = [
     ("vndb", vndb),
     ("musicbrainz", musicbrainz),
     ("anilist", anilist),
@@ -46,7 +70,6 @@ const SEARCHERS: [(&str, Searcher); 20] = [
     ("steam", steam),
     ("tmdb", tmdb),
     ("dlsite", dlsite),
-    ("fanza", fanza),
     ("nhentai", nhentai),
     ("mangadex", mangadex),
     ("kitsu", kitsu),
@@ -301,27 +324,6 @@ fn dlsite(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
     Ok(all)
 }
 
-// Only with the user's own API ID and affiliate ID.
-fn fanza(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
-    let found = site.json(&format!(
-        "https://api.dmm.com/affiliate/v3/ItemList?output=json&site=FANZA&hits={RESULTS_MAX}&keyword={}&api_id={}\
-         &affiliate_id={}",
-        escape(query),
-        escape(site.key("apiId")),
-        escape(site.key("affiliateId"))
-    ))?;
-    let status = &found["result"]["status"];
-    if !status.is_null() && text(status) != "200" {
-        return Err(source("offline"));
-    }
-    let one = |item: &Value| {
-        let id = Some(text(&item["content_id"])).filter(|id| pattern("(?i)^[a-z0-9_]{3,40}$").is_match(id))?;
-        let url = format!("https://www.dmm.co.jp/dc/doujin/-/detail/=/cid={}/", id.to_ascii_lowercase());
-        Some(candidate(name(&item["title"]), &[year(&item["date"])], url, true))
-    };
-    Ok(rows(&found["result"]["items"]).filter_map(one).collect())
-}
-
 fn nhentai(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
     let found = site.json(&format!("https://nhentai.net/api/v2/search?query={}", escape(query)))?;
     let japanese_first = site.languages.first().is_some_and(|language| language == "ja");
@@ -550,8 +552,8 @@ fn commons(site: &Site, query: &str) -> Result<Vec<Value>, Failure> {
     Ok(rows(&found["query"]["search"]).filter_map(one).collect())
 }
 
-/// `keys`: by source. A source that needs the user's key is left out without a word when there is none; FANZA needs
-/// both parts of its key. `sources`: ask only these.
+/// `keys`: by source. A source that needs the user's key is left out without a word when there is none.
+/// `sources`: ask only these.
 pub fn search(args: &Value) -> Answer {
     let query = line(&args["query"], QUERY_MAX);
     if query.is_empty() {
@@ -571,25 +573,53 @@ pub fn search(args: &Value) -> Answer {
         let wanted = chosen.as_ref().is_none_or(|chosen| chosen.iter().any(|one| one == id));
         wanted
             && match *id {
-                "fanza" => has("fanza", "apiId") && has("fanza", "affiliateId"),
                 "tmdb" => has("tmdb", "token"),
                 "steamgriddb" => has("steamgriddb", "apiKey"),
                 _ => true,
             }
     });
+    let query_lower = query.to_lowercase();
     let ask = |id: &str, searcher: Searcher| -> Result<Vec<Value>, Failure> {
+        let site_keys = keys(id);
+        let cache_key = SearchKey {
+            provider: id.to_string(),
+            query: query_lower.clone(),
+            languages: languages.clone(),
+            key_hash: key_fingerprint(site_keys),
+        };
+        {
+            let mut cache = SEARCH_CACHE.lock().unwrap_or_else(|broken| broken.into_inner());
+            let now = Instant::now();
+            cache.retain(|entry| entry.until > now);
+            if let Some(pos) = cache.iter().position(|entry| entry.key == cache_key) {
+                let entry = cache.remove(pos);
+                let items = entry.items.clone();
+                cache.push(entry);
+                return Ok(items);
+            }
+        }
         let (rules, _) = website(id).ok_or(source("offline"))?;
         let site = Site {
             rules: &rules,
             input: Url::parse("https://search.invalid/").map_err(|_| source("offline"))?,
             agent,
-            keys: keys(id),
+            keys: site_keys,
             languages: &languages,
             release: None,
             track_count: None,
             values: Vec::new(),
         };
-        searcher(&site, &query)
+        let found = searcher(&site, &query)?;
+        {
+            let mut cache = SEARCH_CACHE.lock().unwrap_or_else(|broken| broken.into_inner());
+            let now = Instant::now();
+            cache.retain(|entry| entry.until > now && entry.key != cache_key);
+            while cache.len() >= SEARCH_CACHE_MAX {
+                cache.remove(0);
+            }
+            cache.push(CachedSearch { key: cache_key, items: found.clone(), until: now + SEARCH_CACHE_TTL });
+        }
+        Ok(found)
     };
     let answers: Vec<_> = std::thread::scope(|scope| {
         let ask = &ask;

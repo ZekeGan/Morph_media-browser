@@ -104,6 +104,12 @@ const paths = {
     </>
   ),
   close: <path d="m5 5 10 10M15 5 5 15" />,
+  trash: (
+    <>
+      <path d="M4 6h12M8 6V4h4v2M6 6l.8 10.5a1 1 0 0 0 1 .9h4.4a1 1 0 0 0 1-.9L14 6" />
+      <path d="M8.5 9.5v4.5M11.5 9.5v4.5" />
+    </>
+  ),
   maximize: <rect x="4" y="4" width="12" height="12" rx="1" />,
   restore: (
     <>

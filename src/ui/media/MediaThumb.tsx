@@ -30,49 +30,72 @@ export function audioCover(url: string) {
 const kindIcon = (kind: MediaEntry['kind']): IconName =>
   kind === 'audio' ? 'music' : kind === 'image' ? 'image' : kind === 'video' ? 'video' : 'file'
 
-// The preview square shared by the media queues: the kind icon underneath, the thumbnail (or audio cover) on top.
+// The preview square shared by the media queues: the kind icon underneath, the thumbnail (or audio cover) on top,
+// and an optional active play/pause badge overlay above the image (R-674).
+// Audio cover order (Order A): explicit folder cover -> embedded audio cover -> shared folder auto-cover -> icon.
 export function MediaThumb({
   entry,
   icon,
   size = 24,
+  priorityCover,
+  fallbackCover,
 }: {
   entry: MediaEntry
   icon?: IconName
   size?: number
+  priorityCover?: string
+  fallbackCover?: string
 }) {
   const box = useRef<HTMLSpanElement>(null)
   const still = entry.thumb && entry.mime !== 'image/gif' ? entry.thumb : undefined
-  const [cover, setCover] = useState<string>()
+  const [embedded, setEmbedded] = useState<string>()
+  const [embeddedChecked, setEmbeddedChecked] = useState(false)
+  const [failedSrcs, setFailedSrcs] = useState<string[]>([])
   useEffect(() => {
-    setCover(undefined)
+    setEmbedded(undefined)
+    setEmbeddedChecked(false)
+    setFailedSrcs([])
     const node = box.current
     if (entry.kind !== 'audio' || !node) return
     let active = true
     const observer = new IntersectionObserver((seen) => {
       if (!seen.some((item) => item.isIntersecting)) return
       observer.disconnect()
-      void audioCover(entry.url).then((url) => active && setCover(url))
+      void audioCover(entry.url).then((url) => {
+        if (!active) return
+        setEmbedded(url)
+        setEmbeddedChecked(true)
+      })
     })
     observer.observe(node)
     return () => {
       active = false
       observer.disconnect()
     }
-  }, [entry.kind, entry.url])
-  const src = still ?? cover
+  }, [entry.kind, entry.url, priorityCover, fallbackCover])
+  const candidates =
+    entry.kind === 'audio'
+      ? [priorityCover, embedded, embeddedChecked ? fallbackCover : undefined]
+      : [still]
+  const src = candidates.find(
+    (candidate): candidate is string => !!candidate && !failedSrcs.includes(candidate)
+  )
   return (
     <span ref={box} className="media-thumb">
-      <Icon name={icon ?? kindIcon(entry.kind)} size={size} />
+      <Icon name={kindIcon(entry.kind)} size={size} />
       {src && (
         <img
           key={src}
           src={src}
           alt=""
           loading="lazy"
-          onError={(event) => {
-            event.currentTarget.style.visibility = 'hidden'
-          }}
+          onError={() => setFailedSrcs((list) => (list.includes(src) ? list : [...list, src]))}
         />
+      )}
+      {icon && (
+        <span className="media-thumb-badge" aria-hidden="true">
+          <Icon name={icon} size={15} filled />
+        </span>
       )}
     </span>
   )

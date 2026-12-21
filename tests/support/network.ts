@@ -54,14 +54,21 @@ async function reply(net: Net) {
 // asking again, pace the gap between MusicBrainz requests (all in milliseconds).
 let ready: Promise<unknown> | undefined
 const waits = { busy: 20, busyMost: 60, dropped: 10, pace: 1 }
+let currentWaits = { ...waits }
 
-export const setWaits = (changed: Partial<typeof waits> = {}) =>
-  (ready = operation('netFake', { ...waits, ...changed }))
+export const setWaits = (changed: Partial<typeof waits> = {}) => {
+  currentWaits = { ...waits, ...changed }
+  return (ready = operation('netFake', currentWaits))
+}
 
 export function setNetwork(answer: typeof fetch = offline, resolve: typeof lookup = anywhere) {
+  const switched = answer !== fetcher
   fetcher = answer
   lookup = resolve
-  return (ready ??= setWaits())
+  if (switched || !ready) {
+    ready = operation('netFake', currentWaits)
+  }
+  return ready
 }
 
 async function checked<T>(work: Promise<T>): Promise<T> {

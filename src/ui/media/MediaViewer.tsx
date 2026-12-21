@@ -13,6 +13,7 @@ import { canPreviewMedia, mediaIdentity, mediaQueue } from '../../shared/media'
 import { mediaUrl } from '../../shared/mediaUrl'
 import type { FolderRow, Project, Request, Response } from '../../shared/model'
 
+import { folderCoverAsset } from '../cells/folderCover'
 import { Icon } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
@@ -132,9 +133,10 @@ export function MediaViewer({
       <Icon name="list" />
     </TipIconButton>
   )
-  const cover = row.record?.assets.find(
-    (asset) => asset.assetId === row.record?.details?.bannerAssetId
-  )
+  const cover = folderCoverAsset(row)
+  const coverUrl = cover ? mediaUrl(`asset/${row.rowId}/${cover.assetId}`) : undefined
+  const fallbackCoverUrl = mediaUrl(`cover/${row.rowId}?full=1`)
+  const thumbFallbackUrl = mediaUrl(`cover/${row.rowId}`)
   const image = current?.kind === 'image' && !unavailable
   if (!supported) return null
   return createPortal(
@@ -224,7 +226,8 @@ export function MediaViewer({
                 <AudioViewer
                   key={mediaIdentity(current)}
                   file={current}
-                  cover={cover ? mediaUrl(`asset/${row.rowId}/${cover.assetId}`) : undefined}
+                  cover={coverUrl}
+                  fallbackCover={fallbackCoverUrl}
                   covers={coverEntries.filter((entry) => entry.kind === 'image')}
                   previous={
                     index > 0 ? () => setSelected(mediaIdentity(queue[index - 1])) : undefined
@@ -281,6 +284,8 @@ export function MediaViewer({
                 tiles={file.kind === 'video' || file.kind === 'image'}
                 view={queueView}
                 changeView={setQueueView}
+                priorityCover={coverUrl}
+                fallbackCover={thumbFallbackUrl}
               />
             )}
           </div>

@@ -44,7 +44,6 @@ fn key_site_sample(site: &str) -> Option<&'static str> {
         "bangumi" => Some("https://bgm.tv/subject/253"),
         "danbooru" => Some("https://danbooru.donmai.us/posts/1"),
         "googlebooks" => Some("https://books.google.com/books?id=zyTCAlFPjgYC"),
-        "fanza" => Some("https://www.dmm.co.jp/dc/doujin/-/detail/=/cid=d_000001/"),
         _ => None,
     }
 }
@@ -68,6 +67,7 @@ impl ExplorerDispatcher {
         release: Option<&Value>,
         track_count: Option<u64>,
         hold: bool,
+        bypass_cache: bool,
         host: &dyn ExplorerHost,
     ) -> Result<Value, (Option<&'static str>, Failure)> {
         if source_url.len() > 2048 {
@@ -99,6 +99,9 @@ impl ExplorerDispatcher {
         }
         if let Some(tc) = track_count {
             args["trackCount"] = json!(tc);
+        }
+        if bypass_cache {
+            args["bypassCache"] = json!(true);
         }
         let reply = if hold {
             library::hold_preview(&args)
@@ -162,7 +165,7 @@ impl ExplorerDispatcher {
         host: &dyn ExplorerHost,
     ) -> Result<Value, Failure> {
         let mut keys_map = Map::new();
-        for site in ["tmdb", "fanza", "bangumi", "steamgriddb", "googlebooks"] {
+        for site in ["tmdb", "bangumi", "steamgriddb", "googlebooks"] {
             keys_map.insert(site.into(), self.key_for(site));
         }
         let mut args = json!({
@@ -211,7 +214,9 @@ impl ExplorerDispatcher {
                     return Err("沒有這個網站".into());
                 };
                 let mut result = "ok";
-                if let Err((kind, err)) = self.fetch_metadata_preview(sample, None, None, None, false, host) {
+                if let Err((kind, err)) =
+                    self.fetch_metadata_preview(sample, None, None, None, false, true, host)
+                {
                     if matches!(kind, Some("restricted") | Some("keyRejected")) || err.message == KEY_REJECTED {
                         result = "failed";
                     } else if matches!(kind, Some("offline") | Some("busy") | Some("slow")) {
@@ -263,6 +268,7 @@ impl ExplorerDispatcher {
                 req.get("release"),
                 req.get("trackCount").and_then(as_int_u64),
                 true,
+                false,
                 host,
             )
             .map_err(|(_, e)| e)?;
