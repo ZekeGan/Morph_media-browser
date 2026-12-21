@@ -2,7 +2,7 @@
 
 [繁體中文索引](../README.md) · English
 
-M:orph (Media Browser) is a Windows-first desktop app (Tauri + React + Vite, with a Node backend; pnpm) for browsing folders of media, manga and games as cards, tables or a tree. It is human-led and AI-built; the working rules live in [CLAUDE](../../CLAUDE.md), and most design documents are written in Traditional Chinese.
+M:orph (Media Browser) is a Windows-first desktop app (Tauri with a Rust backend, React + Vite; pnpm) for browsing folders of media, manga and games as cards, tables or a tree. It is human-led and AI-built; the working rules live in [CLAUDE](../../CLAUDE.md), and most design documents are written in Traditional Chinese.
 
 ## Principles
 
@@ -18,7 +18,7 @@ The data flow and the process boundary are drawn in [ARCHITECTURE](../architectu
 
 | Area | Entry points |
 | --- | --- |
-| Main process, IPC, file access | `rust/src/main.rs`, `rust/src/native.rs`, `rust/adapter.js`, `rust/core/src/library/mod.rs`, `rust/core/src/explorer_dispatch/mod.rs`, `rust/core/src/media_server/mod.rs` |
+| Rust backend, IPC, file access | `rust/src/main.rs`, `rust/src/native.rs`, `rust/adapter.js`, `rust/core/src/library/mod.rs`, `rust/core/src/explorer_dispatch/mod.rs`, `rust/core/src/media_server/mod.rs` |
 | Shared contracts and validation | `src/shared/model.ts`, `src/shared/explorer.ts`, `src/shared/workspace.ts` |
 | UI | `src/ui/App.tsx`, `src/ui/browse/BrowseWorkspace.tsx`, `src/ui/editor/Editor.tsx` |
 

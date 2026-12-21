@@ -2,7 +2,7 @@
 
 > 最後確認：2026-12-21（R-664）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
 
-依目前程式整理；版本與依賴查 package.json。此頁只持有模組責任，功能規格由 [任務索引](../README.md) 導向。舊 Next.js／View／Cell／DataType／JsonStorage 原型不是目標資料模型。
+依目前程式整理；版本與依賴查 package.json。此頁只持有模組責任，功能規格由 [任務索引](../README.md) 導向。各規格裡的「main」「主程序」都是指 Rust 後端（`rust/`）。
 
 ## 名稱與識別字
 
@@ -76,9 +76,9 @@ flowchart LR
   C <-->|"pipes"| X
 ```
 
-本機媒體伺服器（`rust/core/src/media_server/mod.rs`）只聽 127.0.0.1（分 `media_port` 與專供頁面解碼的 `decode_port`），每個請求都檢查 Host（防 DNS rebinding）與每次啟動產生的 media token，並驗證 Origin；內嵌頁框（PDF 等）讀得到自己的媒體網址也不能呼叫 Tauri IPC。所有 Tauri 指令都先以 `verify_main_window` 核對主視窗與受信任來源，再以 `ipc_shape` 檢查請求形狀。設定隱藏只接受 `.morph`／`.media-viewer` 資料夾；遊戲辨識與每個資料夾的內容統計全部唯讀；掃描、邊界判斷、隱藏屬性與記錄寫入都在 `rust/core/src/library`，每次寫入前重驗路徑沒有離開專案、沒有經過連結。
+本機媒體伺服器（`rust/core/src/media_server/mod.rs`）只聽 127.0.0.1（三個埠：`media_port`、專供頁面解碼的 `decode_port`，以及供閱讀器原圖短期快取的 `view_port`，後兩個只給檔案、不給縮圖與封面），每個請求都檢查 Host（防 DNS rebinding）與每次啟動產生的 media token，並驗證 Origin；內嵌頁框（PDF 等）讀得到自己的媒體網址也不能呼叫 Tauri IPC。所有 Tauri 指令都先以 `verify_main_window` 核對主視窗與受信任來源，再以 `ipc_shape` 檢查請求形狀。設定隱藏只接受 `.morph`／`.media-viewer` 資料夾；遊戲辨識與每個資料夾的內容統計全部唯讀；掃描、邊界判斷、隱藏屬性與記錄寫入都在 `rust/core/src/library`，每次寫入前重驗路徑沒有離開專案、沒有經過連結。
 
-視窗先開，Rust 後端於背景執行緒同步啟動：media token 與兩個本機媒體埠直接寫入最上層頁面的啟動腳本，頁面待 `backend_ready` 完成後開始請求，在那之前畫面是 `StartScreen`、內嵌頁框一律不能連網。縮小約 30 秒後 WebView2 休眠（`rust/src/sleep.rs`），播放中不休眠。資料在 `%APPDATA%\morph`，與舊版共用並以獨佔 `lockfile` 互斥，不能同時開；結束時先停止掃描並等所有寫檔完成才釋放 `lockfile`。
+視窗先開，Rust 後端於背景執行緒同步啟動：media token 與三個本機媒體埠直接寫入最上層頁面的啟動腳本，頁面待 `backend_ready` 完成後開始請求，在那之前畫面是 `StartScreen`、內嵌頁框一律不能連網。縮小約 30 秒後 WebView2 休眠（`rust/src/sleep.rs`），播放中不休眠。資料在 `%APPDATA%\morph`，與舊版共用並以獨佔 `lockfile` 互斥，不能同時開；結束時先停止掃描並等所有寫檔完成才釋放 `lockfile`。
 
 滑鼠側鍵由 `adapter.js` 從頁面的 mouseup 經 `desktop.onFolderNavigation` 傳入工作區，並取消側鍵的 DOM 預設動作。BrowseWorkspace 再檢查命中區域、可見浮層與忙碌狀態，最後仍經 `visit` 驗證目的地；此通知不授予讀寫路徑權限。訂閱隨工作區卸載清除。
 
@@ -104,11 +104,11 @@ flowchart LR
 | 共用純邏輯 | [browse](../../src/shared/browse.ts)、[layouts](../../src/shared/layouts.ts)、[fieldGroups](../../src/shared/fieldGroups.ts)、[cellLists](../../src/shared/cellLists.ts)、[query](../../src/shared/query.ts)、[subtitles](../../src/shared/subtitles.ts)、[reader](../../src/shared/reader.ts)、[gallery](../../src/shared/gallery.ts) | 模式／樹分支、方案、欄位群組、版面清單走訪（R-368：唯一列舉專案所有元件清單的地方，刪欄位、群組、型別轉換、驗證、搜尋索引都經它）、格式、查詢、字幕解析、閱讀分頁及適應尺寸、圖庫尺寸與可見範圍模型 |
 | 應用狀態／外框 | [App](../../src/ui/App.tsx)、[DesktopShell](../../src/ui/shell/DesktopShell.tsx)、[ProjectSettings](../../src/ui/settings/ProjectSettings.tsx) | snapshot／草稿／保存、側欄、搜尋入口與視窗控制 |
 | 全域外觀／語言／圖示 | [ApplicationSettings](../../src/ui/settings/ApplicationSettings.tsx)、[themes](../../src/ui/themes/ThemeProvider.tsx)、[i18n](../../src/ui/i18n/index.ts)、[icons](../../src/ui/common/icons.tsx) | 主題／語言預覽與本機保存、共用 CSS 變數、介面翻譯；不改寫使用者資料 |
-| 瀏覽與設定 | [BrowseWorkspace](../../src/ui/browse/BrowseWorkspace.tsx)（狀態與導覽）、[BrowseToolbar](../../src/ui/browse/BrowseToolbar.tsx)（工具列）、[BrowsePanel](../../src/ui/browse/BrowsePanel.tsx)（詳情面板）、[BrowseNav](../../src/ui/browse/BrowseNav.tsx)（返回／前進與路徑）、[FolderCards](../../src/ui/browse/FolderCards.tsx)（卡片格）、`useCardSettings`／`useTableColumns`（CARD 顯示設定保存、TABLE 欄位順序）、[TreeView](../../src/ui/browse/TreeView.tsx)、[FolderPanel](../../src/ui/panel/FolderPanel.tsx)（資料夾設定；網站匯入、欄位輸入、圖片分頁分別在 FolderSourceImport、FolderFieldInput、FolderImages） | 三模式、歷史、獨立右區、設定分頁；TREE 用 React Flow＋Dagre；排序在 `src/shared/browse.ts` 的 `sortRows` |
+| 瀏覽與設定 | [BrowseWorkspace](../../src/ui/browse/BrowseWorkspace.tsx)（狀態與導覽）、[BrowseToolbar](../../src/ui/browse/BrowseToolbar.tsx)（工具列）、[BrowsePanel](../../src/ui/browse/BrowsePanel.tsx)（詳情面板）、[BrowseNav](../../src/ui/browse/BrowseNav.tsx)（返回／前進與路徑）、[FolderCards](../../src/ui/browse/FolderCards.tsx)（卡片格）、`useCardSettings`／`useTableColumns`（CARD 顯示設定保存、TABLE 欄位順序）、[TreeView](../../src/ui/browse/TreeView.tsx)、[FolderPanel](../../src/ui/panel/FolderPanel.tsx)（資料夾設定；網站匯入、欄位輸入、圖片分頁分別在 FolderSourceImport、FolderFieldInput、FolderImages） | 三模式、歷史、獨立右區、設定分頁；TREE 用 React Flow，佈局自行計算；排序在 `src/shared/browse.ts` 的 `sortRows` |
 | CELL／內容 | [Card](../../src/ui/cells/Card.tsx)、[Editor](../../src/ui/editor/Editor.tsx)（狀態與畫布）、[EditorPalette](../../src/ui/editor/EditorPalette.tsx)（左側組件與欄位）、[EditorInspector](../../src/ui/editor/EditorInspector.tsx)（右側組件設定）、[FolderContent](../../src/ui/panel/FolderContent.tsx)（讀取資料夾內容、選頁）、[FolderPage](../../src/ui/panel/FolderPage.tsx)（資料夾頁骨架與各頁的區塊表）、[GamePage](../../src/ui/game/GamePage.tsx)（遊戲頁） | 共用編輯引擎、分開版面、各屬性內容；資料夾頁（遊戲、書籍、媒體）共用同一骨架，各頁只填區塊 |
-| 統一媒體／音訊 | [MediaBrowser](../../src/ui/media/MediaBrowser.tsx)、[MediaViewer](../../src/ui/media/MediaViewer.tsx)、[MediaQueue](../../src/ui/media/MediaQueue.tsx)、[AudioViewer](../../src/ui/media/AudioViewer.tsx) | 跨層 `overview`、來源身分、來源分組與圖片／文件單來源清單；舊四分類以共用媒體頁相容讀取，保留單檔預覽。`audio-cover` 經 Explorer 核對檔案後由 Rust（`audio.rs`）讀取封面，播放器仍用 Video.js；影音由 [PlaybackProvider](../../src/ui/media/Playback.tsx) 在 App 外持有唯一工作階段、跨專案佇列與大小視窗呈現。轉換僅增可選的 mediaSourceCategory，保留舊內容模板與原始分類恢復入口 |
+| 統一媒體／音訊 | [MediaBrowser](../../src/ui/media/MediaBrowser.tsx)、[MediaViewer](../../src/ui/media/MediaViewer.tsx)、[MediaQueue](../../src/ui/media/MediaQueue.tsx)、[AudioViewer](../../src/ui/media/AudioViewer.tsx) | 跨層 `overview`、來源身分、來源分組與圖片／文件單來源清單；`audio-cover` 經 Explorer 核對檔案後由 Rust（`audio.rs`）讀取封面，播放器仍用 Video.js；影音由 [PlaybackProvider](../../src/ui/media/Playback.tsx) 在 App 外持有唯一工作階段、跨專案佇列與大小視窗呈現。|
 | 媒體／搜尋／通知 | [Gallery](../../src/ui/gallery/Gallery.tsx)、[Reader](../../src/ui/reader/Reader.tsx)、[VideoViewer](../../src/ui/video/VideoViewer.tsx)、[SearchDialog](../../src/ui/search/SearchDialog.tsx)、[Toasts](../../src/ui/notices/Toasts.tsx) | 相簿／閱讀器、Video.js、查詢 UI、右下通知；漫畫與小說閱讀器共用的按鍵／滾輪掛載在 [readerInput](../../src/ui/common/readerInput.ts) |
-| 影片控制與本機音量 | [VideoControls](../../src/ui/video/VideoControls.tsx)、[useVideoAudio](../../src/ui/media/useVideoAudio.ts) | native video 操作、控制列、可選接續；本機音量經 WorkspaceStore 保存。main 的 `window:state` 另發布可見／最小化狀態，供播放器暫停與取消倒數 |
+| 影片控制與本機音量 | [VideoControls](../../src/ui/video/VideoControls.tsx)、[useVideoAudio](../../src/ui/media/useVideoAudio.ts) | native video 操作、控制列、可選接續；本機音量存在本機 UI 設定。外殼的 `window:state` 另發布可見／最小化狀態，供播放器暫停與取消倒數 |
 | 影片字幕設定畫面 | [VideoSubtitleSettings](../../src/ui/video/VideoSubtitleSettings.tsx) | 控制列內受控字幕群組、來源選擇、外觀／時間／編碼欄位；狀態、讀取／解析／保存由 VideoViewer 管理，選單留在播放器容器內 |
 | 檔案總覽／文件 | [FileOverview](../../src/ui/files/FileOverview.tsx)、[DocumentViewer](../../src/ui/documents/DocumentViewer.tsx)、[zip](../../rust/core/src/zip.rs)、[foreign](../../rust/core/src/foreign.rs) | 已納管來源分頁／虛擬列、來源身分與生命週期；ZIP 受限直接讀取、RAR／7z 以編進程式的 libarchive（`rust/core/libarchive/`）在另一個低權限程序的記憶體內唯讀解出單張圖片、PDF 內建 viewer，原文件唯讀 |
 | 影片／字幕樣式 | [video-player.css](../../src/ui/video/video-player.css) | 播放區、字幕、檔案列、控制列、設定與響應式規則集中於此；main.tsx 在共用 style.css 後、themes.css 前固定載入，主題仍持有色票及共用圓角覆蓋。播放器 JS 維持延遲載入 |

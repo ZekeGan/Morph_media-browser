@@ -27,7 +27,7 @@ M:orph runs on your own computer and reads folders you choose, so the most impor
 ## What is out of scope
 
 - Attacks that already need full control of your computer or user account.
-- Problems in third-party sites or in Tauri, WebView2 or Node.js themselves (please report those upstream; tell us if an update is needed).
+- Problems in third-party sites or in Tauri or WebView2 themselves (please report those upstream; tell us if an update is needed).
 - Content you chose to open that is unpleasant but harmless to the app.
 
 ## Supported versions

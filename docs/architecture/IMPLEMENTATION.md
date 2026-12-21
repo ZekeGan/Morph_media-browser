@@ -43,7 +43,7 @@
 
 ## 文件檢查
 
-`node scripts/check-docs.mjs` 預設只查 CLAUDE、任務索引及 WORK_ITEMS；指定檔案可限定本輪範圍，例如 `node scripts/check-docs.mjs docs/EDITOR_DESIGN.md docs/SEARCH_DESIGN.md`。修改章節／檔名時，加上直接引用它的文件，不預設掃完整歷史。
+`node scripts/check-docs.mjs` 預設只查 CLAUDE、任務索引及 WORK_ITEMS；指定檔案可限定本輪範圍，例如 `node scripts/check-docs.mjs docs/specs/EDITOR_DESIGN.md docs/specs/SEARCH_DESIGN.md`。修改章節／檔名時，加上直接引用它的文件，不預設掃完整歷史。
 
 [檢查器](../../scripts/check-docs.mjs) 無額外依賴，檢查本機 Markdown 連結、章節／HTML anchor，以及索引連結的程式／測試路徑；略過 fenced code、行內程式範例及外站網址。支援一般 inline／reference 連結與 ATX 標題，是本儲存庫慣例的輕量檢查，不解析完整 Markdown、程式符號、語意矛盾或外站有效性。變更來源與主文件的關係沿用 [索引](../README.md#按任務定位)，沒有另一套映射清單。
 
@@ -98,7 +98,7 @@
 | `gallery-performance-ui` | `GALLERY_BENCH_BASELINE=1` 只量測、略過新能力斷言 |
 | `tests/performance.ts` | 性能工作按需執行，不是日常門檻；`POC_PERF_COUNT=10000` 放大實體掃描，結果 JSON 在 `.test-output/` |
 
-資料與 UI 測試只使用自建測試樹及隔離的 userData，勿指向使用者收藏。UI runner 用專案根 `args: ['.']` 啟動，配合 `MEDIA_VIEWER_TEST_DATA`；檢查 runner 的媒體生成條件，勿把缺環境工具誤報為產品失敗。
+資料與 UI 測試只使用自建測試樹及隔離的 userData，勿指向使用者收藏。UI 測試開啟編譯好的 `morph.exe`，資料由 `MEDIA_VIEWER_TEST_DATA` 指定；檢查 runner 的媒體生成條件，勿把缺環境工具誤報為產品失敗。
 
 測試的暫存都在 `.test-output`（測試從 `tests/support/test-base.ts` 取得位置）。執行器開始時會清掉超過 24 小時的殘留，其餘超過 2 GB 時從最舊的刪起（最近 1 小時的不動）；`pnpm clean:test` 全部清空。專案放在傳統硬碟時，把它換成指向固態硬碟的連結，單元測試從 98～275 秒變成約 45 秒（2026-12-17 實測）。先移走或刪除原本的 `.test-output`，再執行：
 
@@ -111,7 +111,7 @@ New-Item -ItemType Junction -Path .test-output -Target "$env:USERPROFILE\.cache\
 
 播放器 `appearance` 群組拍攝三主題的一般／窄視窗／全螢幕共九種狀態，並寫出該次輸出目錄的 `computed-styles.json`。樣式重整前可先跑一次留基準；重整後設定 `VIDEO_CSS_REFERENCE` 為該 JSON 的路徑，再執行同一群組，比對關鍵元素的計算樣式及窄視窗操作範圍。基準使用受控資料，不作固定產品數值或跨機器像素保證。
 
-先辨別產品、環境或測試定位器失敗，保留失敗輸出／截圖，縮到相關情境再修正。未改應用來源不重複 build；修測試定位器先重跑失敗路徑。只有剩餘跨區風險或交付門檻才再跑整套。其他舊 UI 腳本是歷史材料，不列為現行必跑項。
+先辨別產品、環境或測試定位器失敗，保留失敗輸出／截圖，縮到相關情境再修正。未改應用來源不重複 build；修測試定位器先重跑失敗路徑。只有剩餘跨區風險或交付門檻才再跑整套。
 
 需要反覆執行的長 UI runner，優先讓相關情境可獨立重跑；受控影音等昂貴素材可共用，但每案可變資料及 userData 仍須隔離。只在本次或後續重跑成本值得時調整測試結構，不為小修改例行重構測試。
 
@@ -121,9 +121,7 @@ New-Item -ItemType Junction -Path .test-output -Target "$env:USERPROFILE\.cache\
 
 ## 驗證紀錄的使用
 
-本輪交付只回報實際執行的檢查及限制；沒有跑的明寫「未執行」。[0.5.0](../archive/RELEASE_0_5_0.md)、[前輪階段](../archive/STAGES_2_3.md) 與 [POC 驗收](../archive/POC_ACCEPTANCE.md) 是歷史證據，不能當本輪通過；原基準／備份資訊保存在 [整理前實作頁](../history/agent-docs-before-cleanup.md#implementation)，不需每次讀取。
-
-本輪新增目標 runner：`tests/workspace-toolbar-ui.ts`（CARD／TABLE／檔案工具列與浮層）、`tests/search-dialog-ui.ts`（條件保存／配對／刪除／ESC）、`tests/game-actions-ui.ts`（目標、參數、排序與選擇器取消）、`tests/cell-editor-ui.ts`（呈現、條件、複製、畫布與拖曳座標）；依受影響範圍選跑，不要求每輪全部執行。遊戲與 CELL 純邏輯在 game-actions.test／cells.test。
+本輪交付只回報實際執行的檢查及限制；沒有跑的明寫「未執行」。以前版本的驗收紀錄（`docs/archive/`、`docs/history/`）是歷史證據，不能當本輪通過。
 
 ## 程式碼可讀性與命名約定
 
