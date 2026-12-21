@@ -366,6 +366,11 @@ try {
         ),
         true
       )
+      // Rewind the 12s fixture clip before minimizing so extra UI steps never let it end naturally mid-assertion.
+      await page.locator('audio').evaluate((node: HTMLAudioElement) => {
+        node.currentTime = 0
+        if (node.paused) void node.play()
+      })
       await minimizeApp(app)
       await page.waitForTimeout(300)
       assert.equal(

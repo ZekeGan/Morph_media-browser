@@ -144,6 +144,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
       node.load()
     }
     setCurrent(undefined)
+    setMode('full')
     setError('')
     setPending(false)
     requestMemoryTrim(450)
@@ -229,7 +230,10 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     setFolder(value)
     focus.current = document.activeElement as HTMLElement
     setShowQueue(false)
-    setMode(big ? 'full' : 'mini')
+    // R-675: keep background playback mode when switching albums/tracks instead of popping the mini window back up.
+    setMode((prev) =>
+      big ? 'full' : currentRef.current && prev === 'background' ? 'background' : 'mini'
+    )
     void select(next[Math.min(Math.max(0, start), next.length - 1)])
     const restore = () => {
       itemsRef.current = previous
@@ -1006,10 +1010,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
         createPortal(
           <div
             key={undo.id}
-            className={
-              'album-undo playback-undo' +
-              (background ? ' over-bg' : mini && !position ? ' over-mini' : ' centered')
-            }
+            className={'album-undo playback-undo' + (background ? ' over-bg' : '')}
             role="status"
           >
             <div className="playback-undo-row">
