@@ -18,7 +18,7 @@ The data flow and the process boundary are drawn in [ARCHITECTURE](../architectu
 
 | Area | Entry points |
 | --- | --- |
-| Rust backend, IPC, file access | `rust/src/main.rs`, `rust/src/native.rs`, `rust/adapter.js`, `rust/core/src/library/mod.rs`, `rust/core/src/explorer_dispatch/mod.rs`, `rust/core/src/media_server/mod.rs` |
+| Rust backend, IPC, file access | `src-tauri/src/main.rs`, `src-tauri/src/native.rs`, `src-tauri/adapter.js`, `src-tauri/core/src/library/mod.rs`, `src-tauri/core/src/explorer_dispatch/mod.rs`, `src-tauri/core/src/media_server/mod.rs` |
 | Shared contracts and validation | `src/shared/model.ts`, `src/shared/explorer.ts`, `src/shared/workspace.ts` |
 | UI | `src/ui/App.tsx`, `src/ui/browse/BrowseWorkspace.tsx`, `src/ui/editor/Editor.tsx` |
 

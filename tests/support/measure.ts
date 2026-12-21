@@ -2,7 +2,7 @@
 // invisible (as in UI tests) and the data is thrown away.
 //   pnpm measure [--runs 3] [--only app|blank]
 // Needs `pnpm tauri:build` and
-// `cargo build --release --features tauri/custom-protocol --example blank --manifest-path rust/Cargo.toml`.
+// `cargo build --release --features tauri/custom-protocol --example blank --manifest-path src-tauri/Cargo.toml`.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -166,7 +166,7 @@ if (!only || only === 'app') {
 }
 
 if (!only || only === 'blank') {
-  const child = spawn(path.resolve('rust/target/release/examples/blank.exe'), [], {
+  const child = spawn(path.resolve('src-tauri/target/release/examples/blank.exe'), [], {
     stdio: 'ignore',
     env: { ...process.env, MEDIA_VIEWER_TEST_DATA: path.join(root, 'blank') },
   })

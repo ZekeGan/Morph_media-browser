@@ -656,7 +656,7 @@ export interface ExplorerApi {
   dropSubtitle(rowId: string, file: File): Promise<ExplorerResponse>
 }
 
-// R-438: see rust/core/src/facts.rs. `duration` is missing until every track's length has been read.
+// R-438: see src-tauri/core/src/facts.rs. `duration` is missing until every track's length has been read.
 export interface FolderFacts {
   audio: number
   video: number

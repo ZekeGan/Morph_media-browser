@@ -25,7 +25,9 @@ const run = (command, commandArgs, options = {}) =>
 
 // The junctions are removed before the worktree, so deleting it can never reach the real folders.
 function cleanUp() {
-  for (const link of ['node_modules', 'rust/target'].map((name) => path.join(dir, name))) {
+  for (const link of ['node_modules', 'src-tauri/target', ...(renamed ? ['src-tauri'] : [])].map(
+    (name) => path.join(dir, name)
+  )) {
     try {
       fs.unlinkSync(link)
     } catch {
@@ -43,6 +45,8 @@ function cleanUp() {
   run('git', ['worktree', 'prune'], { cwd: root })
 }
 
+// Versions before R-685 keep the program in rust/; a link gives it today's name.
+let renamed = false
 let code = 1
 try {
   const add = run('git', ['worktree', 'add', '--detach', JSON.stringify(dir), ref], { cwd: root })
@@ -70,7 +74,11 @@ try {
   }
   console.log(`Building ${ref} in ${path.relative(root, dir)} …`)
   fs.mkdirSync(target, { recursive: true })
-  fs.symlinkSync(target, path.join(dir, 'rust', 'target'), 'junction')
+  if (!fs.existsSync(path.join(dir, 'src-tauri'))) {
+    fs.symlinkSync(path.join(dir, 'rust'), path.join(dir, 'src-tauri'), 'junction')
+    renamed = true
+  }
+  fs.symlinkSync(target, path.join(dir, 'src-tauri', 'target'), 'junction')
   const build = run('pnpm', ['tauri:build'], { cwd: dir, timeout: 15 * 60 * 1000 })
   if (build.status !== 0) {
     throw new Error('build of ' + ref + ' failed:\n' + (build.stdout + build.stderr).slice(-1500))

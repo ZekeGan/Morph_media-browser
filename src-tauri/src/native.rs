@@ -207,7 +207,7 @@ impl AppBackend {
     }
 }
 
-/// Dropped files from WebView2 (rust/src/main.rs listen_for_drops): path never goes to the renderer.
+/// Dropped files from WebView2 (src-tauri/src/main.rs listen_for_drops): path never goes to the renderer.
 struct DropStore {
     entries: Mutex<HashMap<String, (String, Instant)>>,
     cond: Condvar,

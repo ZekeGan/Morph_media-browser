@@ -1,4 +1,4 @@
-// R-660: test helpers for portable record files, calling rust/core directly through tests/support/core.ts.
+// R-660: test helpers for portable record files, calling src-tauri/core directly through tests/support/core.ts.
 import fs from 'node:fs/promises'
 import path from 'node:path'
 

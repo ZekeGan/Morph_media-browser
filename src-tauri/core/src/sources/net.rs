@@ -595,7 +595,7 @@ pub fn musicbrainz_turn<T>(job: impl FnOnce() -> T) -> T {
 // --- Tests ---
 // Tests never reach a website: once `ask_instead` was called, every request and lookup is sent out as a question
 // ({"net":{…}}, without an id) and answered by `reply`. Only the program for unit tests and a window started by a UI
-// test call it (rust/core/src/main.rs, rust/src/native.rs).
+// test call it (src-tauri/core/src/main.rs, src-tauri/src/native.rs).
 
 type Asker = Box<dyn Fn(&Value) + Send + Sync>;
 static ASKED: OnceLock<Asker> = OnceLock::new();

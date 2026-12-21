@@ -42,10 +42,10 @@ spawnSync(process.execPath, ['scripts/clean-test-output.mjs', '--older-than', '2
   stdio: 'ignore',
 })
 
-// The file work done by Rust answers through this small program (rust/core, morph-core.exe).
+// The file work done by Rust answers through this small program (src-tauri/core, morph-core.exe).
 const built = spawnSync(
   'cargo',
-  ['build', '--quiet', '--locked', '--manifest-path', 'rust/Cargo.toml', '-p', 'morph-core'],
+  ['build', '--quiet', '--locked', '--manifest-path', 'src-tauri/Cargo.toml', '-p', 'morph-core'],
   { stdio: 'inherit' }
 )
 if (built.status !== 0) process.exit(built.status ?? 1)

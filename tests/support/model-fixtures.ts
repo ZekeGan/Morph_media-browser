@@ -40,7 +40,7 @@ export function modelFolder(): FolderRecord {
   }
 }
 
-// The components a new project starts with (rust/core/src/library/project.rs).
+// The components a new project starts with (src-tauri/core/src/library/project.rs).
 export function defaultCells(makeId: () => string, attributeId?: string): Cell[] {
   return (
     ['name', 'path', ...(attributeId ? ['field-text' as const] : []), 'open-folder'] as const

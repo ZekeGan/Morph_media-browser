@@ -53,7 +53,7 @@ function usedAt(root, key) {
   const needle = key.replace(/\s+/g, ' ')
   const files = execFileSync(
     'git',
-    ['ls-files', '--cached', '--others', '--exclude-standard', 'src', 'rust/core/src'],
+    ['ls-files', '--cached', '--others', '--exclude-standard', 'src', 'src-tauri/core/src'],
     {
       cwd: root,
       encoding: 'utf8',

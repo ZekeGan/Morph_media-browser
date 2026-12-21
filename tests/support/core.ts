@@ -1,4 +1,4 @@
-// R-660: test client for rust/core (morph-core.exe). Talks directly to the compiled Rust binary over stdin/stdout.
+// R-660: test client for src-tauri/core (morph-core.exe). Talks directly to the compiled Rust binary over stdin/stdout.
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
@@ -139,7 +139,7 @@ export function setCoreOperation(ask: CoreOperation) {
 }
 
 export function coreBinary(): string {
-  const targetDir = path.resolve(process.env.CARGO_TARGET_DIR || 'rust/target')
+  const targetDir = path.resolve(process.env.CARGO_TARGET_DIR || 'src-tauri/target')
   const candidates = [
     path.join(targetDir, 'debug', 'morph-core.exe'),
     path.join(targetDir, 'release-fast', 'morph-core.exe'),

@@ -14,7 +14,7 @@ import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const base = testBase
 
-// Where an engine keeps saves (rust/core/src/game_extras.rs): found, pending (not made yet) or unknown.
+// Where an engine keeps saves (src-tauri/core/src/game_extras.rs): found, pending (not made yet) or unknown.
 const engineSave = (root: string, engines: string[], home: string) =>
   coreOperation<{ state: string; folder?: string }>('engineSave', {
     path: path.resolve(root),

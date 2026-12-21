@@ -1,4 +1,4 @@
-// Layer check (R-248, R-664): the page (src/ui/) runs in WebView2, the backend runs in Rust (rust/),
+// Layer check (R-248, R-664): the page (src/ui/) runs in WebView2, the backend runs in Rust (src-tauri/),
 // and src/shared/ is plain logic both use. Not allowed:
 //   src/ui/       importing Node built-ins
 //   src/shared/   importing src/ui/, Node built-ins, React or Mantine

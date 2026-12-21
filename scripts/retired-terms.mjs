@@ -7,8 +7,9 @@ export const retired = [
   { term: '旗子圖示', use: '盾牌圖示（R-543）' },
   { term: 'WORKSPACE_REVISION', use: 'SHELL_AND_PROJECTS、BROWSE 或 DETAIL_PANEL（R-682）' },
   { term: 'MEDIA_WORKSPACE', use: 'FILES、DETAIL_PANEL 或 MEDIA_PLAYBACK（R-682）' },
-  { term: 'WorkspaceStore', use: '`rust/core/src/library/`（R-664）' },
-  { term: 'src/backend', use: '`rust/core/src/`（R-664）' },
+  { term: 'WorkspaceStore', use: '`src-tauri/core/src/library/`（R-664）' },
+  { term: 'src/backend', use: '`src-tauri/core/src/`（R-664）' },
+  { term: '`rust/', use: '`src-tauri/`（R-685）' },
   { term: '側車', use: 'Rust 後端（R-664）', except: /移除 Node 側車/ },
   // Not "Electron" alone: games built with it are detected.
   { term: 'Electron 版', use: 'Tauri 版（R-638）', except: /舊 Electron 版/ },

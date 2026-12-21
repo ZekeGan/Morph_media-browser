@@ -51,7 +51,7 @@ test('dates written as text are read when they name a full day, and nothing else
   assert.equal(readDate(5, 'date'), undefined)
 })
 
-// The rule Rust applies to a website's dates on import (rust/core/src/records/fields.rs imported_value).
+// The rule Rust applies to a website's dates on import (src-tauri/core/src/records/fields.rs imported_value).
 const importedValue = <T extends { key: string; type: string; value: unknown }>(
   value: T,
   field?: string

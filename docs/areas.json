@@ -22,7 +22,7 @@
         "src/ui/shell/CreateProjectDialog*",
         "src/ui/shell/WindowControls*",
         "src/ui/useCreateProject*",
-        "rust/core/src/settings/*",
+        "src-tauri/core/src/settings/*",
         "src/shared/workspace.ts"
       ],
       "ui": [
@@ -128,7 +128,7 @@
       ],
       "code": [
         "src/ui/files/FileOverview*",
-        "rust/core/src/hidden*"
+        "src-tauri/core/src/hidden*"
       ],
       "ui": [
         "file-overview-ui",
@@ -169,17 +169,17 @@
         "src/shared/media*",
         "src/shared/album*",
         "src/shared/explorer*",
-        "rust/core/src/probe.rs",
-        "rust/core/src/explorer_dispatch/*",
-        "rust/core/src/library/edits.rs",
-        "rust/core/src/content.rs",
-        "rust/core/src/library/served.rs",
-        "rust/core/src/library/imports.rs",
-        "rust/core/src/thumbnail*",
-        "rust/core/src/audio*",
-        "rust/core/src/stream*",
-        "rust/core/src/media_server/*",
-        "rust/core/src/thumb_cache*"
+        "src-tauri/core/src/probe.rs",
+        "src-tauri/core/src/explorer_dispatch/*",
+        "src-tauri/core/src/library/edits.rs",
+        "src-tauri/core/src/content.rs",
+        "src-tauri/core/src/library/served.rs",
+        "src-tauri/core/src/library/imports.rs",
+        "src-tauri/core/src/thumbnail*",
+        "src-tauri/core/src/audio*",
+        "src-tauri/core/src/stream*",
+        "src-tauri/core/src/media_server/*",
+        "src-tauri/core/src/thumb_cache*"
       ],
       "ui": [
         "media-scope-ui",
@@ -208,7 +208,7 @@
       "code": [
         "src/ui/gallery/Gallery*",
         "src/shared/gallery*",
-        "rust/core/src/thumbnail*"
+        "src-tauri/core/src/thumbnail*"
       ],
       "ui": [
         "gallery-performance-ui",
@@ -256,7 +256,7 @@
         "src/ui/novel/*",
         "src/ui/common/readerInput*",
         "src/shared/novel*",
-        "rust/core/src/novel.rs"
+        "src-tauri/core/src/novel.rs"
       ],
       "ui": [
         "novel-ui",
@@ -287,10 +287,10 @@
         "src/shared/subtitles*",
         "src/shared/vobsub*",
         "src/shared/subtitleTrack*",
-        "rust/core/src/subtitle_files.rs",
-        "rust/core/src/subtitles_text.rs",
-        "rust/core/src/embedded_subtitles.rs",
-        "rust/core/src/mkv*"
+        "src-tauri/core/src/subtitle_files.rs",
+        "src-tauri/core/src/subtitles_text.rs",
+        "src-tauri/core/src/embedded_subtitles.rs",
+        "src-tauri/core/src/mkv*"
       ],
       "ui": [
         "video-player-ui",
@@ -314,11 +314,11 @@
       "code": [
         "src/ui/documents/DocumentViewer*",
         "src/ui/documents/MarkdownDocument*",
-        "rust/core/src/zip*",
-        "rust/core/src/foreign*",
-        "rust/core/src/foreign/*",
-        "rust/core/src/packed*",
-        "rust/core/src/picture_type*"
+        "src-tauri/core/src/zip*",
+        "src-tauri/core/src/foreign*",
+        "src-tauri/core/src/foreign/*",
+        "src-tauri/core/src/packed*",
+        "src-tauri/core/src/picture_type*"
       ],
       "ui": [
         "reader-ui",
@@ -402,8 +402,8 @@
         "src/ui/cells/PanelContent*",
         "src/ui/cells/MediaInfoCell*",
         "src/ui/cells/folderFacts*",
-        "rust/core/src/facts*",
-        "rust/core/src/audio*",
+        "src-tauri/core/src/facts*",
+        "src-tauri/core/src/audio*",
         "src/ui/cells/GameExtraCell*",
         "src/ui/cells/panelContext*",
         "src/ui/cells/CellStyleEditor*",
@@ -452,9 +452,9 @@
         "src/ui/search/search-dialog.css",
         "src/shared/query*",
         "src/shared/search*",
-        "rust/core/src/search*",
-        "rust/core/src/library/index.rs",
-        "rust/core/src/query*"
+        "src-tauri/core/src/search*",
+        "src-tauri/core/src/library/index.rs",
+        "src-tauri/core/src/query*"
       ],
       "ui": [
         "search-dialog-ui"
@@ -479,9 +479,9 @@
         "src/ui/game/gameAvailability*",
         "src/ui/game/useGameExtras*",
         "src/ui/game/playtime*",
-        "rust/core/src/library/targets.rs",
-        "rust/core/src/game_extras*",
-        "rust/core/src/renpy*",
+        "src-tauri/core/src/library/targets.rs",
+        "src-tauri/core/src/game_extras*",
+        "src-tauri/core/src/renpy*",
         "src/ui/game/game-actions.css",
         "src/shared/launchArgs*"
       ],
@@ -505,10 +505,10 @@
         "specs/GAME_ENGINE_DETECTION.md#驗收與演進"
       ],
       "code": [
-        "rust/core/src/library/scan.rs",
-        "rust/core/src/game.rs",
-        "rust/core/src/scan*",
-        "rust/core/src/file_names*",
+        "src-tauri/core/src/library/scan.rs",
+        "src-tauri/core/src/game.rs",
+        "src-tauri/core/src/scan*",
+        "src-tauri/core/src/file_names*",
         "src/ui/game/BoundaryFlag*"
       ],
       "ui": [
@@ -529,8 +529,8 @@
         "specs/METADATA_DECLINED.md"
       ],
       "code": [
-        "rust/core/src/sources/*",
-        "rust/core/src/keys*",
+        "src-tauri/core/src/sources/*",
+        "src-tauri/core/src/keys*",
         "src/shared/keys*",
         "src/ui/settings/SiteKeys*",
         "src/ui/settings/SourceLanguageSetting*",
@@ -640,9 +640,9 @@
         "architecture/STORAGE_OPTIONS.md#必要驗證"
       ],
       "code": [
-        "rust/core/src/library/*",
-        "rust/core/src/folder*",
-        "rust/core/src/records/*",
+        "src-tauri/core/src/library/*",
+        "src-tauri/core/src/folder*",
+        "src-tauri/core/src/records/*",
         "src/shared/model*",
         "src/ui/storage/ProblemsDialog*",
         "src/ui/storage/problemCounts*"
@@ -667,8 +667,8 @@
       ],
       "code": [
         "src/shared/upgrade*",
-        "rust/core/src/format.rs",
-        "rust/core/src/records/upgrade.rs"
+        "src-tauri/core/src/format.rs",
+        "src-tauri/core/src/records/upgrade.rs"
       ],
       "ui": [
         "shell-checks-ui"
@@ -688,9 +688,9 @@
         "specs/SHELL_AND_PROJECTS.md#設定包移轉"
       ],
       "code": [
-        "rust/core/src/backup*",
-        "rust/core/src/settings/package.rs",
-        "rust/core/src/library/export.rs",
+        "src-tauri/core/src/backup*",
+        "src-tauri/core/src/settings/package.rs",
+        "src-tauri/core/src/library/export.rs",
         "src/shared/backup*",
         "src/ui/settings/ApplicationSettings*"
       ],
@@ -713,9 +713,9 @@
       ],
       "code": [
         "src/ui/settings/ProjectSettings*",
-        "rust/core/src/library/cleanup.rs",
-        "rust/core/src/library/fields.rs",
-        "rust/core/src/library/removal.rs"
+        "src-tauri/core/src/library/cleanup.rs",
+        "src-tauri/core/src/library/fields.rs",
+        "src-tauri/core/src/library/removal.rs"
       ],
       "ui": [
         "decided-ui",
@@ -739,16 +739,16 @@
         "src/ui/shell/StartScreen*",
         "src/ui/index.html",
         "src/ui/env.d.ts",
-        "rust/core/src/lib.rs",
-        "rust/core/src/host*",
-        "rust/core/src/ipc_shape.rs",
-        "rust/core/src/library_dispatch.rs",
-        "rust/core/src/native_text.rs",
-        "rust/core/src/main.rs",
-        "rust/core/src/app_data.rs",
-        "rust/core/src/files.rs",
-        "rust/core/src/json.rs",
-        "rust/core/src/shape.rs"
+        "src-tauri/core/src/lib.rs",
+        "src-tauri/core/src/host*",
+        "src-tauri/core/src/ipc_shape.rs",
+        "src-tauri/core/src/library_dispatch.rs",
+        "src-tauri/core/src/native_text.rs",
+        "src-tauri/core/src/main.rs",
+        "src-tauri/core/src/app_data.rs",
+        "src-tauri/core/src/files.rs",
+        "src-tauri/core/src/json.rs",
+        "src-tauri/core/src/shape.rs"
       ],
       "ui": [
         "@smoke",

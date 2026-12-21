@@ -1,5 +1,5 @@
 // The portable records as the tests look at them: what a file says in today's format, and the rules that Rust applies
-// to a record (rust/core/src/records), asked one at a time.
+// to a record (src-tauri/core/src/records), asked one at a time.
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'

@@ -75,7 +75,7 @@ const percentile = (values: number[], p: number) => {
 }
 
 async function readBundleMetrics(): Promise<BundleMetrics> {
-  const assetsDir = path.resolve('rust/dist/assets')
+  const assetsDir = path.resolve('src-tauri/dist/assets')
   const entries = await fs.readdir(assetsDir)
   let rendererIndexJs = 0
   let rendererTotalJs = 0

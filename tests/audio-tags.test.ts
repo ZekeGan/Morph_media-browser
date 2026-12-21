@@ -9,7 +9,7 @@ import { readDamaged } from './support/damage'
 import { audioCover, audioTags, readAudioCover } from './support/explorer'
 import { testFolder } from './support/workspace'
 
-// R-646: the album page's tags and the embedded cover are read by Rust (rust/core/src/audio.rs).
+// R-646: the album page's tags and the embedded cover are read by Rust (src-tauri/core/src/audio.rs).
 
 const PNG = Buffer.from(
   '89504e470d0a1a0a0000000d4948445200000001000000010806000000' +

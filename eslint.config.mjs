@@ -11,7 +11,7 @@ export default [
       'node_modules/**',
       '.output/**',
       '.test-output/**',
-      'rust/**',
+      'src-tauri/**',
       '.claude/**',
       '.local-backups/**',
       '.next/**',

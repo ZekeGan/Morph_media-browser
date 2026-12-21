@@ -1,10 +1,10 @@
 # Tauri 版外殼
 
-Rust 外殼（本資料夾）用系統的 WebView2 載入畫面（`dist/`，由 `pnpm build` 產生），所有後端邏輯直接跑在同一個程序的 `rust/core`（R-660～R-664 已完全移除 Node 側車與 `node.exe`）；頁面經 `adapter.js` 取得 `media`／`desktop`／`explorer`。資料流與安全邊界見 [ARCHITECTURE](../docs/architecture/ARCHITECTURE.md#資料流與邊界)。
+Rust 外殼（本資料夾）用系統的 WebView2 載入畫面（`dist/`，由 `pnpm build` 產生），所有後端邏輯直接跑在同一個程序的 `src-tauri/core`（R-660～R-664 已完全移除 Node 側車與 `node.exe`）；頁面經 `adapter.js` 取得 `media`／`desktop`／`explorer`。資料流與安全邊界見 [ARCHITECTURE](../docs/architecture/ARCHITECTURE.md#資料流與邊界)。
 
 ## 建置
 
-需要 Rust（MSVC）。產物是 `rust/target/release/morph.exe`，首次約 4 分鐘，之後約 2 分鐘。
+需要 Rust（MSVC）。產物是 `src-tauri/target/release/morph.exe`，首次約 4 分鐘，之後約 2 分鐘。
 
 ```powershell
 pnpm tauri:build

@@ -83,9 +83,9 @@ for (const dir of ['src/ui', 'src/shared']) {
 }
 
 // File work done by Rust (C-155): its errors reach the window the same way.
-for (const entry of fs.readdirSync(path.join(root, 'rust/core/src'), { recursive: true })) {
+for (const entry of fs.readdirSync(path.join(root, 'src-tauri/core/src'), { recursive: true })) {
   if (!entry.endsWith('.rs') || entry === 'native_text.rs') continue
-  const file = path.join(root, 'rust/core/src', entry)
+  const file = path.join(root, 'src-tauri/core/src', entry)
   const source = fs
     .readFileSync(file, 'utf8')
     // A mark alone on its line covers the next one: rustfmt moves a mark that ends a long line.

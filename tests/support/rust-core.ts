@@ -27,7 +27,7 @@ import { version } from '../../package.json'
 import { coreOperation } from './core'
 import type { Library } from './library'
 
-// --- Archive (rust/core/src/zip.rs & foreign.rs) ---
+// --- Archive (src-tauri/core/src/zip.rs & foreign.rs) ---
 
 export interface ArchiveImage {
   name: string
@@ -72,7 +72,7 @@ export async function disposeArchive(index: ArchiveIndex) {
   if (index.memory) await coreOperation('archiveClose', { memory: index.memory })
 }
 
-// --- Game Detection (rust/core/src/game.rs) ---
+// --- Game Detection (src-tauri/core/src/game.rs) ---
 
 export class GameProbeLimit extends Error {
   constructor() {
@@ -95,7 +95,7 @@ export async function detectGame(dir: string, options: { sources?: boolean } = {
   return found ?? undefined
 }
 
-// --- Website Keys (rust/core/src/keys.rs) ---
+// --- Website Keys (src-tauri/core/src/keys.rs) ---
 
 export class KeyStore {
   constructor(private root: string) {}
@@ -125,7 +125,7 @@ export class KeyStore {
   }
 }
 
-// --- Media Facts (rust/core/src/facts.rs) ---
+// --- Media Facts (src-tauri/core/src/facts.rs) ---
 
 export class MediaFacts {
   private opened: Promise<unknown>
@@ -149,7 +149,7 @@ export class MediaFacts {
   }
 }
 
-// --- Novel (rust/core/src/novel.rs) ---
+// --- Novel (src-tauri/core/src/novel.rs) ---
 
 type RawNovel = Omit<NovelBook, 'cover' | 'images'> & { cover?: string; images?: string[] }
 
@@ -173,7 +173,7 @@ export async function readNovel(
   return { ...book, ...(coverUrl ? { cover: coverUrl } : {}), images: { ...images } }
 }
 
-// --- MKV Subtitles (rust/core/src/mkv.rs) ---
+// --- MKV Subtitles (src-tauri/core/src/mkv.rs) ---
 
 export type EmbeddedFormat = 'srt' | 'ass' | 'ssa' | 'vtt'
 
@@ -296,7 +296,7 @@ export async function readPicturePackets(
   return packets.map((packet) => (packet === null ? undefined : Buffer.from(packet, 'base64')))
 }
 
-// --- Search Index (rust/core/src/search.rs) ---
+// --- Search Index (src-tauri/core/src/search.rs) ---
 
 export class SearchIndex {
   private tail: Promise<unknown>
@@ -342,7 +342,7 @@ export class SearchIndex {
   }
 }
 
-// --- Website Sources (rust/core/src/sources) ---
+// --- Website Sources (src-tauri/core/src/sources) ---
 
 const agent = `Morph/${version} (https://github.com/ZekeGan/Morph_media-browser)`
 

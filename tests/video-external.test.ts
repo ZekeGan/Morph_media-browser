@@ -22,7 +22,7 @@ const track = (
   ...patch,
 })
 
-// R-432: track matching. (External player arg-array rules live and are unit-tested in rust/core/src/explorer_dispatch/game.rs.)
+// R-432: track matching. (External player arg-array rules live and are unit-tested in src-tauri/core/src/explorer_dispatch/game.rs.)
 test('the track of the same name is chosen first, then the same language, then (nothing remembered) the default', () => {
   const tracks = [
     track(1, { language: 'jpn', name: 'Full', default: true }),

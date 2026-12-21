@@ -1,4 +1,4 @@
-// R-645: Rust reads and writes the portable records (rust/core/src/records), and the window checks what is being edited
+// R-645: Rust reads and writes the portable records (src-tauri/core/src/records), and the window checks what is being edited
 // (src/shared). Here both are asked about the same records, good ones and thousands that were changed at random: what
 // the window accepts must be accepted and kept the same by Rust, and what Rust reads must be good for the window.
 import assert from 'node:assert/strict'

@@ -11,7 +11,7 @@ import { type Browser, chromium, type Page } from 'playwright-core'
 const WEBVIEW_PROFILES = 'morph-test-webview'
 
 function newestTauriExe(): string {
-  const targetDir = path.resolve(process.env.CARGO_TARGET_DIR || 'rust/target')
+  const targetDir = path.resolve(process.env.CARGO_TARGET_DIR || 'src-tauri/target')
   const candidates = [
     path.join(targetDir, 'release-fast', 'morph.exe'),
     path.join(targetDir, 'release', 'morph.exe'),

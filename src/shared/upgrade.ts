@@ -1,12 +1,12 @@
 import { fmt } from './message'
 
 // Every stored format carries its own `schemaVersion`. Rust brings older data up to date when it reads a file
-// (rust/core/src/records/upgrade.rs), so the window sees only the present versions. Data written by a newer app is never
+// (src-tauri/core/src/records/upgrade.rs), so the window sees only the present versions. Data written by a newer app is never
 // treated as damaged: it raises NewerFormatError, stays read-only and is never restored over, cleaned or rewritten.
 // Rules: docs/architecture/DATA_FORMAT.md#格式升級與相容規則.
 export type FormatKind = 'folder' | 'details' | 'project'
 
-// The version this build writes: the same as in rust/core/src/format.rs.
+// The version this build writes: the same as in src-tauri/core/src/format.rs.
 export const FORMAT_VERSION: Record<FormatKind, number> = {
   folder: 2,
   details: 1,

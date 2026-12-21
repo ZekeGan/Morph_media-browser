@@ -57,7 +57,7 @@ export function openExplorer(
   return explorer
 }
 
-// The names directly in a folder that have the Hidden or System attribute (rust/core/src/hidden.rs).
+// The names directly in a folder that have the Hidden or System attribute (src-tauri/core/src/hidden.rs).
 export const hiddenNames = async (dir: string) =>
   new Set(await coreOperation<string[]>('hiddenNames', { path: path.resolve(dir) }))
 

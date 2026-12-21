@@ -2,7 +2,7 @@
 
 The **source code** of M:orph is free software under the GPL (see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md)). The **name and the logo are not** part of that grant: they identify the official project, so people can tell the original from a copy.
 
-This applies to the name "M:orph" (with the subtitle "Media Browser"), the mark (a blocky M with a colon in its notch), the app icon, and anything that looks confusingly similar. The artwork lives in `docs/brand/` and `rust/icons/`, and the mark is drawn in `src/ui/common/BrandMark.tsx` (the code is GPL, the mark it draws is not).
+This applies to the name "M:orph" (with the subtitle "Media Browser"), the mark (a blocky M with a colon in its notch), the app icon, and anything that looks confusingly similar. The artwork lives in `docs/brand/` and `src-tauri/icons/`, and the mark is drawn in `src/ui/common/BrandMark.tsx` (the code is GPL, the mark it draws is not).
 
 ## You may, without asking
 

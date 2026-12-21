@@ -1,6 +1,6 @@
 // Runtime validation for portable folder records, folder details, and project definitions.
 // Rejects malformed or newer-schema records before adoption or disk writes without mutating input.
-// The same rules are in rust/core/src/records/check.rs; tests/record-rules.test.ts compares the two.
+// The same rules are in src-tauri/core/src/records/check.rs; tests/record-rules.test.ts compares the two.
 import { GROW_KINDS, MAX_GROW_ROWS } from '../../src/shared/cardGrid'
 import { withOnlyCells } from '../../src/shared/cellLists'
 import { documentFile, type FolderDetails } from '../../src/shared/explorer'

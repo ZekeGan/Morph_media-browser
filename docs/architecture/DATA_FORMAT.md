@@ -1,6 +1,6 @@
 # 資料格式參考
 
-> 最後確認：2026-12-21（R-659）。可攜記錄與應用程式資料的格式；型別以 `src/shared/model.ts`、`src/shared/workspace.ts` 為準，升級在 `rust/core/src/records/upgrade.rs`（規則見[下面](#格式升級與相容規則)），各格式的版本在 `rust/core/src/format.rs`。
+> 最後確認：2026-12-21（R-659）。可攜記錄與應用程式資料的格式；型別以 `src/shared/model.ts`、`src/shared/workspace.ts` 為準，升級在 `src-tauri/core/src/records/upgrade.rs`（規則見[下面](#格式升級與相容規則)），各格式的版本在 `src-tauri/core/src/format.rs`。
 
 M:orph 的資料以**可攜的 JSON 記錄**為準，SQLite 搜尋索引只是可重建的副本。此頁列出各檔案的位置與欄位，讓其他工具或貢獻者能讀懂；設計理由見 [資料模型](FOLDER_PROJECT_MODEL.md) 與 [儲存安全](STORAGE_OPTIONS.md)，型別定義的原始碼是 [src/shared/model.ts](../../src/shared/model.ts)、[src/shared/explorer.ts](../../src/shared/explorer.ts)、[src/shared/workspace.ts](../../src/shared/workspace.ts)，驗證在同檔的 `validate*` 函式。
 
@@ -87,7 +87,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 | `depth` | `{ mode: 'through' | 'exact', level }` 掃描層級 |
 | `fieldBindings` | 專案的欄位清單：`{ alias, attributeId, type, options?, optionColors?, trueLabel?, falseLabel? }`；`trueLabel`／`falseLabel`（R-234）只用於是／否欄位，各 1～20 字的顯示文字 |
 | `fieldGroups`（選用） | 欄位群組：`{ groupId, name, memberIds }`，最多 100 個；成員 1～20 個、須在 `fieldBindings`、型別相同（文字與標籤可混用）、一個欄位只屬一個群組；名稱 1～100 字，不分大小寫不可與其他群組或欄位別名重複 |
-| `groupSources`（選用） | 資料夾指定的群組來源：`{ <folderId>: { <groupId>: <attributeId> } }`，值須是該群組成員；只在本專案有效，成員移出或刪除時清除。讀取時（`rust/core/src/records/groups.rs` 的 `settle`）先整理舊版程式留下的不一致：已不存在、重複或型別不合的成員移出，空群組移除，與欄位同名的群組名稱加編號，指定來源與組件跟著調整，不因此拒絕整個專案 |
+| `groupSources`（選用） | 資料夾指定的群組來源：`{ <folderId>: { <groupId>: <attributeId> } }`，值須是該群組成員；只在本專案有效，成員移出或刪除時清除。讀取時（`src-tauri/core/src/records/groups.rs` 的 `settle`）先整理舊版程式留下的不一致：已不存在、重複或型別不合的成員移出，空群組移除，與欄位同名的群組名稱加編號，指定來源與組件跟著調整，不因此拒絕整個專案 |
 | `cells` | 預設卡片版面：組件陣列，見下 |
 | `layoutPresets`、`activeLayoutId` | 卡片的多個命名版面（最多 30 個）、專案的預設卡片版面 |
 | `panelPresets`、`panelPresetId`（R-409） | 詳情版面清單 `{ id, name, cells }`（最多 40 個，名稱不分大小寫不重複，各類型共用）與右側的預設版面（選用，須在清單內）。資料夾沒有規則選到詳情版面時，顯示它類型的內建詳情（書籍是封面加卡片欄位，其他類型不顯示） |
@@ -128,7 +128,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 - 路徑只允許 `.morph`（以及相容匯入舊版 `.media-viewer`）內本程式會建立的檔案；目標資料夾不存在、或位於遊戲邊界內的項目會略過。
 - 預設保留目標已有的內容；勾選覆寫只會替換內容不同的專案定義與資產，覆寫前先備份到本機 `import-backups`（含 `.bak`）。已有記錄的資料夾一律保留現有身分與內容。
 - 專案的根資料夾身分會改成目標根的記錄；同一專案仍連結在另一個位置時不能匯入。任何一步失敗都會還原已寫入的檔案。
-- **升級掛鉤：** 匯入時每筆記錄先經 `rust/core/src/records/export.rs` 的 `upgrade` 依 `schemaVersion` 逐版升級，再用目前的驗證函式檢查。日後資料模型改變（例如每個資料夾的類型），遞增 `EXPORT_VERSION` 並新增升級步驟，舊匯出就能匯入成新格式。
+- **升級掛鉤：** 匯入時每筆記錄先經 `src-tauri/core/src/records/export.rs` 的 `upgrade` 依 `schemaVersion` 逐版升級，再用目前的驗證函式檢查。日後資料模型改變（例如每個資料夾的類型），遞增 `EXPORT_VERSION` 並新增升級步驟，舊匯出就能匯入成新格式。
 
 ## 讀寫與相容規則
 
@@ -143,7 +143,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 
 使用者的目標：資料結構在版本之間改變時，使用者不必做任何多餘操作，`%APPDATA%` 與資料夾裡的私有資料都自動轉換。階段與承諾範圍見 [RELEASING](RELEASING.md#階段)：Alpha 不承諾相容，**Beta 起必須符合本節**。決策見 [DECISIONS C-119](../DECISIONS.md#c-119版本階段打-tag-與資料自動升級2026-11-04)。
 
-> 實作：版本與升級步驟在 `rust/core/src/format.rs` 與 `rust/core/src/records/upgrade.rs`，檢查在同一個資料夾（`rust/core/src/records/check.rs`）；已有的步驟列在[下面](#已有的升級步驟)。資料夾與專案記錄（含 `.bak`）一律經 `rust/core/src/library/record_files.rs` 讀取，讀到就已是最新格式，新增讀取路徑不必自己呼叫升級；較新版本回報「來自較新版本的 M:orph」。測試側對照驗證在 `tests/support/modelValidation.ts`（版本號在 `src/shared/upgrade.ts`），規則有改時可透過 `tests/record-rules.test.ts`（必要時設 `RECORD_COPIES=100000`）比對 Rust 與測試對照表。測試在 `tests/upgrade.test.ts`：用 `tests/fixtures` 的舊格式樣本走真正的升級步驟。
+> 實作：版本與升級步驟在 `src-tauri/core/src/format.rs` 與 `src-tauri/core/src/records/upgrade.rs`，檢查在同一個資料夾（`src-tauri/core/src/records/check.rs`）；已有的步驟列在[下面](#已有的升級步驟)。資料夾與專案記錄（含 `.bak`）一律經 `src-tauri/core/src/library/record_files.rs` 讀取，讀到就已是最新格式，新增讀取路徑不必自己呼叫升級；較新版本回報「來自較新版本的 M:orph」。測試側對照驗證在 `tests/support/modelValidation.ts`（版本號在 `src/shared/upgrade.ts`），規則有改時可透過 `tests/record-rules.test.ts`（必要時設 `RECORD_COPIES=100000`）比對 Rust 與測試對照表。測試在 `tests/upgrade.test.ts`：用 `tests/fixtures` 的舊格式樣本走真正的升級步驟。
 
 **什麼時候要升 `schemaVersion`**
 
@@ -152,7 +152,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 
 **版本範圍**：資料夾記錄、專案記錄、`%APPDATA%` 的工作區與設定檔、設定包、專案匯出包各自有 `schemaVersion`，彼此獨立，也與應用程式版本號無關。搜尋索引是可重建副本，不遷移，版本不符就重建。
 
-**升級鏈**：每一步是 v→v+1 的純函式（不做 I/O、重複執行結果相同），登記在 `rust/core/src/format.rs`（記錄的步驟在 `records/upgrade.rs`；寫進步驟清單就會升一版，資料夾與專案記錄另外改 `src/shared/upgrade.ts` 的版本號），所有舊版依序升到最新。專案匯出包（備份）的 `records/export.rs` 只處理**包裝格式**；包內每筆記錄接著走同一份升級步驟，記錄格式只有一套升級鏈（[DECISIONS C-126](../DECISIONS.md#c-126記錄升級只有一套匯出包只升包裝2026-11-05)）。
+**升級鏈**：每一步是 v→v+1 的純函式（不做 I/O、重複執行結果相同），登記在 `src-tauri/core/src/format.rs`（記錄的步驟在 `records/upgrade.rs`；寫進步驟清單就會升一版，資料夾與專案記錄另外改 `src/shared/upgrade.ts` 的版本號），所有舊版依序升到最新。專案匯出包（備份）的 `records/export.rs` 只處理**包裝格式**；包內每筆記錄接著走同一份升級步驟，記錄格式只有一套升級鏈（[DECISIONS C-126](../DECISIONS.md#c-126記錄升級只有一套匯出包只升包裝2026-11-05)）。
 
 **升級時機**
 

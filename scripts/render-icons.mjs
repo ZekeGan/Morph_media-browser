@@ -1,4 +1,4 @@
-// Renders the brand SVGs in docs/brand to PNG and packs rust/icons/icon.ico (PNG-compressed entries).
+// Renders the brand SVGs in docs/brand to PNG and packs src-tauri/icons/icon.ico (PNG-compressed entries).
 // Edge draws the SVG:  node scripts/render-icons.mjs
 import fs from 'node:fs'
 import path from 'node:path'
@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core'
 
 const root = path.resolve(import.meta.dirname, '..')
 const brand = path.join(root, 'docs', 'brand')
-const out = path.join(root, 'rust', 'icons')
+const out = path.join(root, 'src-tauri', 'icons')
 // Small sizes use the heavier drawing so the colon stays visible.
 const sizes = [16, 24, 32, 48, 64, 128, 256, 512]
 const source = (size) => (size <= 32 ? 'morph-icon-small.svg' : 'morph-icon.svg')

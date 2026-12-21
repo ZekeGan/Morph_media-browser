@@ -1,4 +1,4 @@
-// Websites for unit tests: the Rust core asks here instead of the network (rust/core/src/sources/net.rs). A test gives
+// Websites for unit tests: the Rust core asks here instead of the network (src-tauri/core/src/sources/net.rs). A test gives
 // a function like fetch; nothing here ever reaches a website, and a request nobody answers fails as "offline".
 import type { MetadataSourceId } from '../../src/shared/sources'
 

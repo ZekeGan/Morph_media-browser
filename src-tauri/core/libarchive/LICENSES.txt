@@ -1,5 +1,5 @@
 Licenses of the C libraries built into morph.exe for reading RAR and 7z archives. libarchive's files are in
-rust/core/libarchive; the others come with the Rust crates liblzma-sys, libz-sys and bzip2-sys.
+src-tauri/core/libarchive; the others come with the Rust crates liblzma-sys, libz-sys and bzip2-sys.
 
 ========================================================================
 libarchive 3.8.11 (BSD-2-Clause; libarchive/COPYING)

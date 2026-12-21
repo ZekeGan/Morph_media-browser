@@ -183,7 +183,7 @@ test('a scan shows a newer folder as needing an update and leaves it as it is', 
   })
 })
 
-// Their upgrade at start-up: rust/core/tests/own_files.rs.
+// Their upgrade at start-up: src-tauri/core/tests/own_files.rs.
 test('app settings of a newer version are shown and never saved over', async (t) => {
   const root = await sandbox(t, 'upgrade-workspace')
   const first = new WorkspaceStore(root)

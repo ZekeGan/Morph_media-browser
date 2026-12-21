@@ -54,7 +54,7 @@ const docs = ['CLAUDE.md', 'README.md', ...walkDocs(path.join(root, 'docs'))].fi
 )
 const missingRefs = []
 for (const file of docs) {
-  for (const match of read(file).matchAll(/`((?:src|rust|tests|scripts)\/[\w./-]+\.\w+)`/g)) {
+  for (const match of read(file).matchAll(/`((?:src|src-tauri|tests|scripts)\/[\w./-]+\.\w+)`/g)) {
     if (!fs.existsSync(path.join(root, match[1])) && !match[1].includes('*')) {
       missingRefs.push(`${file}: ${match[1]}`)
     }
@@ -67,8 +67,10 @@ if (missingRefs.length) {
 
 // 2. Translations in src/ui/i18n/messages.json must be referenced by source code.
 const codeFiles = [
-  ...['src', 'rust/core/src', 'rust/src'].flatMap((dir) => walkCode(path.join(root, dir))),
-  path.join(root, 'rust/adapter.js'),
+  ...['src', 'src-tauri/core/src', 'src-tauri/src'].flatMap((dir) =>
+    walkCode(path.join(root, dir))
+  ),
+  path.join(root, 'src-tauri/adapter.js'),
 ]
 const corpus = codeFiles
   .map((file) => fs.readFileSync(file, 'utf8').replace(/\s+/g, ' '))

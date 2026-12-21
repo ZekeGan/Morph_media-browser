@@ -22,7 +22,7 @@ import { readNovel } from './support/rust-core'
 import { testBase } from './support/test-base'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
-// Decoding, chapter headings and ISBNs are tested in rust/core/src/novel.rs (R-646).
+// Decoding, chapter headings and ISBNs are tested in src-tauri/core/src/novel.rs (R-646).
 
 test('web-novel ruby, package paths and book progress', () => {
   assert.deepEqual(rubyPieces('彼は｜魔法使い《ウィザード》と漢字《かんじ》を'), [

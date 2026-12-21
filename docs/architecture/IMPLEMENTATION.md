@@ -6,21 +6,21 @@
 
 | 命令 | 用途 |
 | --- | --- |
-| `pnpm dev` | 開發用視窗：準備授權檔後以 `tauri dev` 開啟，畫面由 Vite 提供並即時更新；改 `rust/` 會自動重編。需要 Rust，第一次要編譯數分鐘。用的是真實的 `%APPDATA%\morph`，安裝版要先關閉 |
-| `pnpm build` | `tsc --noEmit` 後把畫面建置到 `rust/dist` |
-| `pnpm tauri:build` | `pnpm build`、準備授權檔並編譯出 `rust/target/release/` 裡的 `morph.exe`（首次約 4 分鐘，之後約 2 分鐘）；UI 測試、截圖與量測都用它 |
+| `pnpm dev` | 開發用視窗：準備授權檔後以 `tauri dev` 開啟，畫面由 Vite 提供並即時更新；改 `src-tauri/` 會自動重編。需要 Rust，第一次要編譯數分鐘。用的是真實的 `%APPDATA%\morph`，安裝版要先關閉 |
+| `pnpm build` | `tsc --noEmit` 後把畫面建置到 `src-tauri/dist` |
+| `pnpm tauri:build` | `pnpm build`、準備授權檔並編譯出 `src-tauri/target/release/` 裡的 `morph.exe`（首次約 4 分鐘，之後約 2 分鐘）；UI 測試、截圖與量測都用它 |
 | `pnpm typecheck` | 單獨型別檢查；若本輪已 build 成功，不再重跑 |
 | `node scripts/run-unit-tests.mjs <名稱片段>` | 受影響資料測試；加 `--verbose` 顯示全部輸出，其他 `--` 參數交給 Node（如 `--test-name-pattern=`） |
-| `pnpm test` | 所有 `tests/*.test.ts`，適用跨模組風險／交付；先編譯 `rust/core` 的小程式，檔案工作由它回答（第一次約 2 分鐘，之後整批約 1 分鐘）。失敗當場印出；某個檔很久沒有進展（平常最長間隔的 3 倍，至少 30 秒；沒有紀錄時 60 秒）就只停掉它，標 STUCK，印出卡在哪個測試與最後在等待的程式位置（R-650，`scripts/test-process.mjs`） |
-| `pnpm test:rust` | `rust/core` 的測試（不含視窗外殼）；第一次要編譯約 2 分鐘，之後數秒 |
+| `pnpm test` | 所有 `tests/*.test.ts`，適用跨模組風險／交付；先編譯 `src-tauri/core` 的小程式，檔案工作由它回答（第一次約 2 分鐘，之後整批約 1 分鐘）。失敗當場印出；某個檔很久沒有進展（平常最長間隔的 3 倍，至少 30 秒；沒有紀錄時 60 秒）就只停掉它，標 STUCK，印出卡在哪個測試與最後在等待的程式位置（R-650，`scripts/test-process.mjs`） |
+| `pnpm test:rust` | `src-tauri/core` 的測試（不含視窗外殼）；第一次要編譯約 2 分鐘，之後數秒 |
 | `pnpm format`／`pnpm format:check` | Prettier（設定見 prettier.config.cjs）；只涵蓋 src、tests、scripts 的 ts／tsx／mjs，不含 CSS、JSON 與文件。提交前跑 format:check |
 | `pnpm lint`／`pnpm lint:fix` | ESLint（設定見 eslint.config.mjs）；檢查單一宣告、多行大括號、重複 import、import 分組排序與區塊空行，涵蓋 src、tests、scripts；pre-commit 檢查暫存檔（改到設定檔時跑全站），CI 每次跑全站 |
-| `pnpm format:rust`／`pnpm lint:rust` | Rust 的格式（rustfmt，設定見 `rust/rustfmt.toml`；加 `--check` 只檢查，提交到 `.rs` 時自動檢查）與 clippy（警告即失敗；放行的規則在 `rust/Cargo.toml` 的 `[workspace.lints]`，CI 會跑，約 20 秒）。clippy 的建議先確認不改變行為再套用 |
+| `pnpm format:rust`／`pnpm lint:rust` | Rust 的格式（rustfmt，設定見 `src-tauri/rustfmt.toml`；加 `--check` 只檢查，提交到 `.rs` 時自動檢查）與 clippy（警告即失敗；放行的規則在 `src-tauri/Cargo.toml` 的 `[workspace.lints]`，CI 會跑，約 20 秒）。clippy 的建議先確認不改變行為再套用 |
 | `pnpm test:workspace` | 現行完整 UI：`tests/workspace-ui.ts`；runner 會自動確保建置為最新 |
-| `pnpm dist`（`--dir` 只產生免安裝資料夾） | 建置並打包到 `.output/release/morph <版本>/`：`Morph-Setup-<版本>.exe`（NSIS）、`Morph-Portable-<版本>.zip` 與解開的 `portable/`。約 5 分鐘，需要 Rust，未簽章；設定在 `rust/tauri.conf.json`，安裝程式的附加步驟在 `rust/installer.nsh` |
+| `pnpm dist`（`--dir` 只產生免安裝資料夾） | 建置並打包到 `.output/release/morph <版本>/`：`Morph-Setup-<版本>.exe`（NSIS）、`Morph-Portable-<版本>.zip` 與解開的 `portable/`。約 5 分鐘，需要 Rust，未簽章；設定在 `src-tauri/tauri.conf.json`，安裝程式的附加步驟在 `src-tauri/installer.nsh` |
 | `pnpm check:packaged` | 用暫時的資料夾啟動打包後的程式，確認首頁、版本、授權檔與沒有錯誤 |
 | `pnpm test:ui:all`／`:smoke`／`:changed` | 依序執行 `tests/*-ui.ts` 並計時；`:smoke` 為核心 6 項（約 1～2 分鐘），`:changed` 依上次通過之後的改動檔對應測試（R-652；通過的狀態記在本機的 git ref `refs/morph/ui-passed`，有失敗時要等失敗的都重跑通過才算；沒有紀錄時對比 origin/main），並印出距離上次全部測試幾個提交，對應表沒涵蓋的檔案會列出並改跑 smoke，也可加檔名片段如 `pnpm test:ui:all video`；任一失敗會自動重跑一次，第二次才過的標為 FLAKY（拖放類測試怕滑鼠干擾，跑測試時請勿操作滑鼠）；重跑仍失敗才非零結束；單一測試超過它平常最長時間的 3 倍（至少 60 秒；沒有紀錄時 4 分鐘；`UI_TEST_TIMEOUT` 可指定秒數）視為卡住，標 STUCK、印出最後在等待的程式位置並停掉它的視窗，不重跑。對應來自 [領域登錄表](../areas.json)。GitHub Actions（`.github/workflows/ci.yml`，Windows）推送時跑 typecheck、lint、format:check 與 `pnpm test`，不跑 UI 測試。提交前由 `.githooks/pre-commit` 自動跑型別檢查、格式檢查、ESLint 檢查、UI 測試名稱檢查（`scripts/check-ui-names.mjs`：測試找的按鈕／文字須仍存在於程式或語系檔）、領域登錄表檢查（`node scripts/areas.mjs check`：每個原始檔都屬於某個領域）與所提交 Markdown 的連結檢查（`pnpm install` 會啟用）；CI 另有不阻擋合併的 UI smoke 工作。UI runner 啟動時若 `morph.exe` 缺少或比原始檔與建置設定舊，會先跑 `pnpm tauri:build`（2～5 分鐘）；測試開始前先開一次程式等開始畫面列出專案再關掉（`tests/support/warm-up.ts`，R-654：建置後第一次啟動從冷的磁碟讀程式，會讓最先跑的測試等過 15 秒），失敗只提示、照常跑測試；也會先停掉上次測試遺留的視窗（只限 WebView2 設定檔在測試暫存資料夾的；安裝版與 `pnpm dev` 不受影響，R-456），開著 dev 也能重編、測試與打包；測試時應用程式視窗預設全透明、可點穿、不取得焦點也不進工作列（要看畫面設 `MEDIA_VIEWER_TEST_VISIBLE=1`，會顯示一般視窗）；原生訊息方塊（如「放棄未保存的變更」）不會真的跳出，由測試事先給答案；所有 UI 測試都用 `closeApp` 結束；要驗證提示本身用 `unsavedPrompt`；全數通過時會刪除該次在 `.test-output` 新增的產物（失敗時保留供檢查）；`pnpm clean:test` 清除過期產物並保留 `fixtures` |
-| `pnpm measure [--runs N] [--only app｜blank]` | 開啟時間與記憶體（R-631），約 10 分鐘，視窗隱形；結果與比較見 [rust/README](../../rust/README.md#開啟時間與記憶體r-6312026-12-15) |
+| `pnpm measure [--runs N] [--only app｜blank]` | 開啟時間與記憶體（R-631），約 10 分鐘，視窗隱形；結果與比較見 [src-tauri/README](../../src-tauri/README.md#開啟時間與記憶體r-6312026-12-15) |
 | UI 測試的寫法 | 測試只經 `tests/support/app.ts` 的函式操作外殼（`launchApp`、`resizeApp`、`minimizeApp`、`chooseNext`、`hostCalls`、`stubFetch`、`closeWindow`…）。頁面大小與縮放是模擬的，透明視窗本身不變。視窗 20 秒內沒開好會自動重開，最多三次。WebView2 的設定檔放系統暫存資料夾：專案若在傳統硬碟，連續寫入會塞到視窗開不起來 |
 | `node scripts/run-ui-tests.mjs --failed` | 只重跑上次失敗的測試；修正時用這個，全部測試留到一批完成時跑一次 |
 | `pnpm shot <類型>` | `tests/support/shot.ts`：以內建範例資料（game／manga／album／other）開專案並截圖，可設 `--width`、`--height`、`--mode`、`--child`、`--settings`、`--out`；輸出於 `.test-output/shot/`，執行完自動清除暫存資料 |
@@ -40,7 +40,7 @@
 
 不要臆造 lint／舊 UI script；需新命令先查 package.json。未改依賴且環境可用，不例行安裝或更新套件。
 
-應用內沒有開啟 DevTools 的按鍵；需要時設 `MEDIA_VIEWER_TEST_DATA` 與 `MEDIA_VIEWER_TEST_DEBUG_PORT`，從外部瀏覽器連線（見 [rust/README](../../rust/README.md#測試用環境變數)）。修改後端後須重新啟動應用。
+應用內沒有開啟 DevTools 的按鍵；需要時設 `MEDIA_VIEWER_TEST_DATA` 與 `MEDIA_VIEWER_TEST_DEBUG_PORT`，從外部瀏覽器連線（見 [src-tauri/README](../../src-tauri/README.md#測試用環境變數)）。修改後端後須重新啟動應用。
 
 ## 文件檢查
 

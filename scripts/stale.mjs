@@ -84,7 +84,7 @@ function main() {
       unconfirmed++
       continue
     }
-    const code = git('ls-files', 'src', 'rust/core/src').filter((file) =>
+    const code = git('ls-files', 'src', 'src-tauri/core/src').filter((file) =>
       owners.some((area) =>
         area.code.some((pattern) =>
           new RegExp(
@@ -114,7 +114,9 @@ function main() {
     ...specs,
   ].filter((f) => fs.existsSync(path.join(root, f)))
   for (const file of docs.filter((f) => f !== 'docs/DECISIONS.md')) {
-    for (const match of read(file).matchAll(/`((?:src|rust|tests|scripts)\/[\w./-]+\.\w+)`/g)) {
+    for (const match of read(file).matchAll(
+      /`((?:src|src-tauri|tests|scripts)\/[\w./-]+\.\w+)`/g
+    )) {
       if (!fs.existsSync(path.join(root, match[1])) && !match[1].includes('*')) {
         note('文件提到不存在的檔案', `${file}：${match[1]}`)
       }
@@ -126,7 +128,7 @@ function main() {
   const knownOutside = new Set([
     'autoOpenContent', // old workspace setting, documented as ignored
   ])
-  const codeText = git('ls-files', 'src', 'rust/core/src', 'scripts', 'tests')
+  const codeText = git('ls-files', 'src', 'src-tauri/core/src', 'scripts', 'tests')
     .filter((file) => /\.(ts|tsx|mjs|cjs|js|rs)$/.test(file))
     .map(read)
     .join('\n')
@@ -145,7 +147,7 @@ function main() {
 
   // 3c. Measured numbers written in the docs, compared with a fresh measurement (R-279). The first bundle is the
   // window's main script in the last build; run pnpm build first for a current figure.
-  const assets = path.join(root, 'rust', 'dist', 'assets')
+  const assets = path.join(root, 'src-tauri', 'dist', 'assets')
   if (fs.existsSync(assets)) {
     const bytes = fs
       .readdirSync(assets)
@@ -163,7 +165,7 @@ function main() {
 
   // 3d. Known limitations carry their areas and the date they were last confirmed, like spec cards (R-279).
   const areaCode = (ids) =>
-    git('ls-files', 'src', 'rust/core/src').filter((file) =>
+    git('ls-files', 'src', 'src-tauri/core/src').filter((file) =>
       areas
         .filter((area) => ids.includes(area.id))
         .some((area) =>
@@ -204,9 +206,9 @@ function main() {
     '--others',
     '--exclude-standard',
     'src',
-    'rust/core/src',
-    'rust/src',
-    'rust/adapter.js'
+    'src-tauri/core/src',
+    'src-tauri/src',
+    'src-tauri/adapter.js'
   )
     .filter((file) => /\.(ts|tsx|js|rs)$/.test(file))
     .map((file) => read(file).replace(/\s+/g, ' '))

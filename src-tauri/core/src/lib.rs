@@ -1,5 +1,5 @@
 // C-155: what the Node backend hands over piece by piece: work on files and data that needs neither the window nor
-// Tauri, so its tests compile in seconds (`pnpm test:rust`). The window host (rust/src/native.rs) answers the
+// Tauri, so its tests compile in seconds (`pnpm test:rust`). The window host (src-tauri/src/native.rs) answers the
 // backend's requests through `host`; unit tests talk to the same code in the small program of main.rs.
 pub mod app_data;
 mod audio;

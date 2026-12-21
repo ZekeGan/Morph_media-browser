@@ -10,7 +10,7 @@ This program is free software: you can redistribute it and/or modify it under th
 As permitted by section 7 of the GNU GPL version 3, the following additional terms apply to this program:
 
 1. **Marking modified versions (section 7(c)).** A modified version must be marked in a reasonable way as different from the original version, and must not be presented as the original M:orph.
-2. **Name and logo (section 7(e)).** No rights are granted under trademark law for the name "M:orph", the subtitle "Media Browser" when used with it, or the M:orph mark and icons (`docs/brand/`, `rust/icons/`, and the drawing in `src/ui/common/BrandMark.tsx`). See [TRADEMARK.md](TRADEMARK.md).
+2. **Name and logo (section 7(e)).** No rights are granted under trademark law for the name "M:orph", the subtitle "Media Browser" when used with it, or the M:orph mark and icons (`docs/brand/`, `src-tauri/icons/`, and the drawing in `src/ui/common/BrandMark.tsx`). See [TRADEMARK.md](TRADEMARK.md).
 3. **Notices.** Copyright notices, this file and the license text must be kept in copies and modified versions, as the GPL already requires.
 
 ## Third-party software
@@ -18,7 +18,7 @@ As permitted by section 7 of the GNU GPL version 3, the following additional ter
 The dependencies used by the application are licensed under MIT, Apache-2.0, BSD-3-Clause, ISC and similar licenses, which are compatible with the GPL. Two need a note:
 
 - **jpeg-encoder** writes the thumbnails. This software is based in part on the work of the Independent JPEG Group.
-- **libarchive** reads RAR and 7z comic archives. Its reading files are built into M:orph from source (`rust/core/libarchive/`): libarchive (BSD-2-Clause; its RAR readers are its own implementation, not unRAR code), xz's liblzma (0BSD), zlib (zlib license) and bzip2 (bzip2 license). Their copyright notices and license texts ship with the application as `LICENSES-libarchive.txt` (source: `rust/core/libarchive/LICENSES.txt`).
+- **libarchive** reads RAR and 7z comic archives. Its reading files are built into M:orph from source (`src-tauri/core/libarchive/`): libarchive (BSD-2-Clause; its RAR readers are its own implementation, not unRAR code), xz's liblzma (0BSD), zlib (zlib license) and bzip2 (bzip2 license). Their copyright notices and license texts ship with the application as `LICENSES-libarchive.txt` (source: `src-tauri/core/libarchive/LICENSES.txt`).
 
 Their license texts are available in the installed packages (`pnpm licenses list`). The application runs on Tauri and other Rust libraries; their license texts ship with it as `LICENSES-rust.txt`. The window is drawn by Microsoft Edge WebView2, which is part of Windows and is not included.
 

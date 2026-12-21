@@ -66,7 +66,7 @@ function removeProfiles() {
 stopStrayWindows()
 removeProfiles()
 
-// The program carries the page and the backend inside rust/target, so a build older than its sources shows the old app.
+// The program carries the page and the backend inside src-tauri/target, so a build older than its sources shows the old app.
 function newestMtime(path) {
   if (!existsSync(path)) return 0
   const stat = statSync(path)
@@ -77,22 +77,22 @@ function newestMtime(path) {
   )
 }
 
-const targetDir = process.env.CARGO_TARGET_DIR || 'rust/target'
+const targetDir = process.env.CARGO_TARGET_DIR || 'src-tauri/target'
 const exeMtime = Math.max(
   newestMtime(join(targetDir, 'release-fast', 'morph.exe')),
   newestMtime(join(targetDir, 'release', 'morph.exe'))
 )
 const inputs = [
   'src',
-  'rust/src',
-  'rust/core',
-  'rust/adapter.js',
-  'rust/build.rs',
-  'rust/capabilities',
-  'rust/icons',
-  'rust/Cargo.toml',
-  'rust/Cargo.lock',
-  'rust/tauri.conf.json',
+  'src-tauri/src',
+  'src-tauri/core',
+  'src-tauri/adapter.js',
+  'src-tauri/build.rs',
+  'src-tauri/capabilities',
+  'src-tauri/icons',
+  'src-tauri/Cargo.toml',
+  'src-tauri/Cargo.lock',
+  'src-tauri/tauri.conf.json',
   'scripts/prepare-tauri.mjs',
   'vite.config.ts',
   'tsconfig.json',
@@ -116,7 +116,7 @@ if (inputs.some((path) => newestMtime(path) > exeMtime)) {
 }
 
 // UI test data setup talks to morph-core.exe directly (R-660); ensure a current binary exists (reuses release-fast).
-const coreInputs = ['rust/core', 'rust/Cargo.toml', 'rust/Cargo.lock']
+const coreInputs = ['src-tauri/core', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock']
 const coreReady = Math.max(
   newestMtime(join(targetDir, 'debug', 'morph-core.exe')),
   newestMtime(join(targetDir, 'release-fast', 'morph-core.exe')),
@@ -131,7 +131,7 @@ if (coreInputs.some((input) => newestMtime(input) > coreReady)) {
       'release-fast',
       '--locked',
       '--manifest-path',
-      'rust/Cargo.toml',
+      'src-tauri/Cargo.toml',
       '-p',
       'morph-core',
       '--bin',

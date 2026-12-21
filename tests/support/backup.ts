@@ -1,4 +1,4 @@
-// R-660: test client for rust/core/src/backup orchestration, calling morph-core.exe directly through tests/support/core.ts.
+// R-660: test client for src-tauri/core/src/backup orchestration, calling morph-core.exe directly through tests/support/core.ts.
 import path from 'node:path'
 
 import type { BackupEntry, BackupPreview } from '../../src/shared/backup'

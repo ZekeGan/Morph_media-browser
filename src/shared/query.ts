@@ -1,6 +1,6 @@
 import { fmt } from './message'
 
-// What a search line means, for saved searches. The index reads the same lines itself (rust/core/src/query.rs); both
+// What a search line means, for saved searches. The index reads the same lines itself (src-tauri/core/src/query.rs); both
 // are held to tests/fixtures/search-queries.json.
 export interface Term {
   key?: string

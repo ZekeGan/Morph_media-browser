@@ -124,15 +124,15 @@ export const loadLocaleTable = (locale) => {
   }
 }
 
-// The window's page. `pnpm build` writes it to rust/dist, which the Tauri program carries; `pnpm dev` serves it at the
-// address rust/tauri.conf.json names (devUrl).
+// The window's page. `pnpm build` writes it to src-tauri/dist, which the Tauri program carries; `pnpm dev` serves it at the
+// address src-tauri/tauri.conf.json names (devUrl).
 export default defineConfig({
   root: resolve('src/ui'),
   plugins: [localeChunksPlugin(), react()],
   define: { __APP_VERSION__: JSON.stringify(version) },
   server: { port: 5173, strictPort: true },
   build: {
-    outDir: resolve('rust/dist'),
+    outDir: resolve('src-tauri/dist'),
     emptyOutDir: true,
     // Read from the program itself, not downloaded: smaller names would only make errors harder to read.
     minify: false,

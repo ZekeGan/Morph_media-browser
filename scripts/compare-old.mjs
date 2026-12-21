@@ -26,7 +26,7 @@ const out = path.join(root, '.test-output')
 const old = path.join(out, 'compare-' + Date.now())
 // Compiled crates of the old version are kept between runs.
 const target = path.join(root, '.output', 'compare-old')
-const links = { node_modules: path.join(root, 'node_modules'), 'rust/target': target }
+const links = { node_modules: path.join(root, 'node_modules'), 'src-tauri/target': target }
 
 function run(command, commandArgs, options = {}) {
   const done = spawnSync(command, commandArgs, { stdio: 'inherit', ...options })
@@ -37,7 +37,7 @@ function answers(folder, name) {
   const file = path.join(out, `answers-${name}.json`)
   run(
     'cargo',
-    ['build', '--quiet', '--locked', '--manifest-path', 'rust/Cargo.toml', '-p', 'morph-core'],
+    ['build', '--quiet', '--locked', '--manifest-path', 'src-tauri/Cargo.toml', '-p', 'morph-core'],
     {
       cwd: folder,
     }
@@ -54,7 +54,7 @@ function answers(folder, name) {
 
 // The links go before the worktree, so deleting it can never reach the real folders.
 function cleanUp() {
-  for (const name of Object.keys(links)) {
+  for (const name of [...Object.keys(links), ...(renamed ? ['src-tauri'] : [])]) {
     const link = path.join(old, name)
     for (const remove of [unlinkSync, rmdirSync]) {
       try {
@@ -69,10 +69,16 @@ function cleanUp() {
   spawnSync('git', ['worktree', 'prune'], { cwd: root })
 }
 
+// Versions before R-685 keep the program in rust/; a link gives it today's name.
+let renamed = false
 let code = 1
 try {
   mkdirSync(target, { recursive: true })
   run('git', ['worktree', 'add', '--quiet', '--detach', old, ref], { cwd: root })
+  if (!existsSync(path.join(old, 'src-tauri'))) {
+    symlinkSync(path.join(old, 'rust'), path.join(old, 'src-tauri'), 'junction')
+    renamed = true
+  }
   for (const [name, real] of Object.entries(links)) {
     symlinkSync(real, path.join(old, name), 'junction')
   }

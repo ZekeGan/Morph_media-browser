@@ -23,10 +23,10 @@ In the app the mark is drawn by `src/ui/common/BrandMark.tsx` with the surroundi
 
 ## Regenerating the icons
 
-`rust/icons/icon.ico` (16, 24, 32, 48, 64, 128, 256 px), `icon.png` (512 px) and the `<size>x<size>.png` files next to them are rendered from the two icon SVGs:
+`src-tauri/icons/icon.ico` (16, 24, 32, 48, 64, 128, 256 px), `icon.png` (512 px) and the `<size>x<size>.png` files next to them are rendered from the two icon SVGs:
 
 ```bash
 node scripts/render-icons.mjs
 ```
 
-Microsoft Edge draws the SVGs. `rust/tauri.conf.json` names the icon for the program and the installer.
+Microsoft Edge draws the SVGs. `src-tauri/tauri.conf.json` names the icon for the program and the installer.
