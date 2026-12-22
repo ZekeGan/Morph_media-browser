@@ -28,6 +28,7 @@ The application version is independent of portable record `schemaVersion`.
 - The code check finds promises nobody waits for, and switches that leave out a case; four such places in tests are fixed (R-692).
 - Known security problems in the Rust packages are looked for every week, and their updates come as pull requests (R-693); GitHub keeps compiled Rust packages between runs (R-694).
 - Clean-up: a test helper that no longer did anything, four unused styles, old measurements, and outdated sentences in the specs (R-695).
+- Package updates: Markdown notes no longer hang on text made to slow them down (markdown-it 15.1), colour profiles of pictures are read more exactly in thumbnails (moxcms 0.9), and small updates of Tauri and the tree view.
 - The largest window parts (card editor, video player, manga and novel readers, browse view) are split into 20 smaller files that each do one thing; nothing changes on screen (R-688).
 - Memory goes back to Windows after 15 seconds in another program or two minutes without input, except while something plays or a viewer is open (R-681).
 - What the page may ask of the program is written once, in Rust: the page's types are generated from it, and an action nobody handles no longer compiles (R-686).

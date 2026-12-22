@@ -328,8 +328,12 @@ try {
       await queueFile('embedded.mp3')
       await queueFile('fixture.mp4')
       await page.getByRole('tab', { name: '播放佇列', exact: true }).click()
+      // The 12 s clip repeats during these steps: on a busy computer it would end first, and the video next in the queue
+      // would take the place of the audio element compared below.
       await page.evaluate(() => {
-        ;(window as any).backgroundAudio = document.querySelector('audio')
+        const audio = document.querySelector('audio')!
+        audio.loop = true
+        ;(window as any).backgroundAudio = audio
       })
       await page.getByRole('button', { name: '縮小播放', exact: true }).click()
       // R-675: drop into 44px background dock bar without remounting <audio>, then return to mini player.
@@ -368,6 +372,7 @@ try {
       )
       // Rewind the 12s fixture clip before minimizing so extra UI steps never let it end naturally mid-assertion.
       await page.locator('audio').evaluate((node: HTMLAudioElement) => {
+        node.loop = false
         node.currentTime = 0
         if (node.paused) void node.play()
       })

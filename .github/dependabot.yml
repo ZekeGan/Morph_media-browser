@@ -15,6 +15,10 @@ updates:
       # Small updates come together; a major one gets its own.
       rust-minor:
         update-types: [minor, patch]
+    ignore:
+      # webview2-com and Tauri share these types with us, so we stay on the version they use (0.62).
+      - dependency-name: windows
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
   - package-ecosystem: github-actions
     directory: /
     schedule:
