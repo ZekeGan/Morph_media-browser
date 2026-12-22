@@ -129,7 +129,12 @@ try {
     spacer.id = 'controlled-scroll-content'
     spacer.style.height = '3000px'
     element.append(spacer)
-    element.scrollTop = 200
+  })
+  // Content that arrives late may put the panel back at its top, so it is scrolled until the button shows.
+  await page.waitForFunction(() => {
+    const element = document.querySelector('.folder-panel-body')!
+    if (!element.scrollTop) element.scrollTop = 200
+    return !!document.querySelector('.manga-top')
   })
   await button('返回頂部').waitFor()
   await button('返回頂部').click()

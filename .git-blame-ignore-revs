@@ -6,3 +6,5 @@ ebae4a2c998ff1795e27d286be39bb0463c27991
 90dc0d5f1cbd22c0df462f6edfb19d9ed0bb114d
 # Unused code and stale comments removed (R-684, no behavior change)
 54dc9e86dc078c3138de26be5e7598035c8c1571
+# Window parts split into smaller files (R-688, moved code, no behavior change)
+e835880623caaf0a50d92ba086c91d3187254a0e

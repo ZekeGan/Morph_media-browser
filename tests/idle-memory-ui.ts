@@ -1,11 +1,13 @@
 // R-681: the window gives its memory back when nobody uses it, and takes it again at the first movement.
 import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { closeApp, launchApp, removeTestRoot } from './support/app'
 import { createTestLibrary, makeTestRoot } from './support/fixtures'
 
 const { root, local, media } = await makeTestRoot('idle-memory')
+await fs.mkdir(path.join(media, 'Work'), { recursive: true })
 await createTestLibrary(local, media, { name: 'Shelf', level: 2, scanAll: false })
 
 type Probe = Window & { __levels: string[]; __focused: boolean }
