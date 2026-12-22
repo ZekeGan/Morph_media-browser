@@ -200,10 +200,23 @@ try {
   await page.locator('.album-track[aria-current="true"]').waitFor()
   await page.screenshot({ path: path.join(testBase, 'shot', 'r390-album.png') })
   // The queue was empty, so there is nothing to put back; the second time it held the album.
-  assert.equal(await page.locator('.album-undo').count(), 0)
+  assert.equal(await page.locator('.playback-undo').count(), 0)
   await button('隨機播放').click()
+  // R-704: the notice's text sits in its vertical middle, and the countdown bar spans its bottom edge.
+  const undoLayout = await page.locator('.playback-undo').evaluate((toast) => {
+    const box = toast.getBoundingClientRect()
+    const text = toast.querySelector('.playback-undo-text')!.getBoundingClientRect()
+    const timer = toast.querySelector('.playback-undo-timer')!.getBoundingClientRect()
+    return {
+      offset: (text.top + text.bottom) / 2 - (box.top + box.bottom) / 2,
+      timerGap: box.width - timer.width,
+    }
+  })
+  assert.ok(Math.abs(undoLayout.offset) <= 1, `text is ${undoLayout.offset}px off the middle`)
+  assert.ok(undoLayout.timerGap <= 4, `countdown bar is ${undoLayout.timerGap}px too narrow`)
+  await page.screenshot({ path: path.join(testBase, 'shot', 'r704-queue-notice.png') })
   await page.getByRole('button', { name: '復原', exact: true }).click()
-  await page.locator('.album-undo').waitFor({ state: 'detached' })
+  await page.locator('.playback-undo').waitFor({ state: 'detached' })
   // R-521: playback stops first. The one-sample track may still be playing; when it ends after the folder became a
   // podcast its place is saved and the episode reads 已聽完 instead of 未聽.
   await button('關閉媒體檢視器').click()

@@ -1010,7 +1010,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
         createPortal(
           <div
             key={undo.id}
-            className={'album-undo playback-undo' + (background ? ' over-bg' : '')}
+            className={'playback-undo' + (background ? ' over-bg' : '')}
             role="status"
           >
             <div className="playback-undo-row">

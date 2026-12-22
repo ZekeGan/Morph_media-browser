@@ -1161,7 +1161,12 @@ html.has-bg-playback .desktop-shell {
     color: var(--muted);
 }
 
+/* Lies over the bottom edge, so it takes no height and the text stays in the middle (R-704). */
 .playback-undo-timer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
     height: 2.5px;
     background: var(--soft);
 }
@@ -1868,7 +1873,6 @@ html.has-bg-playback .desktop-shell {
 /* R-390: a music folder shown as an album */
 /* R-612: align-items: flex-start keeps single-button rows (e.g. VideoPlayButton) at natural button width instead of stretching across the panel. */
 .album-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 10px; }
-.album-undo { display: flex; align-items: center; gap: 4px; }
 .album-tracks { margin-bottom: 12px; }
 .album-tracks ol { list-style: none; margin: 0; padding: 0; }
 .album-disc { margin: 10px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
