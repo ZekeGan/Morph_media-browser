@@ -349,6 +349,26 @@ function BrowseWorkspaceBody({
       ? browse.location
       : ''
   const currentFolder = all.find((r) => pathKey(r.path) === pathKey(location || root))
+  // Opened while the startup scan still ran, the project had no folders to select. The folder shown is selected once
+  // they arrive, as on any other opening, so a panel that is open (or was asked for meanwhile) has something to show.
+  const awaitingFolders = useRef(false)
+  useEffect(() => {
+    if (!ready) return
+    const target = currentFolder ?? rootRow
+    if (!target) {
+      awaitingFolders.current = true
+      return
+    }
+    if (!awaitingFolders.current) return
+    awaitingFolders.current = false
+    if (selected || highlight) return
+    const next = { ...state.current, detailId: target.rowId }
+    state.current = next
+    setBrowse(next)
+    browseCache.set(project.projectId, next)
+    setHighlight(target.rowId)
+    if (target.record) onSelect(target.rowId)
+  }, [ready, currentFolder?.rowId, rootRow?.rowId])
   // Entering another folder replaces the list at once; a short fade keeps the swap from flashing.
   const shownLocation = useRef(location)
   useEffect(() => {

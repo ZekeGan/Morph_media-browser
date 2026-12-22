@@ -77,7 +77,8 @@
         "workspace-polish-ui",
         "settings-dock-ui",
         "game-folder-page-ui",
-        "cells-and-images-ui"
+        "cells-and-images-ui",
+        "panel-early-open-ui"
       ],
       "tests": [
         "browse.test.ts",
@@ -115,7 +116,8 @@
         "game-folder-page-ui",
         "cells-and-images-ui",
         "shell-checks-ui",
-        "pending-ui"
+        "pending-ui",
+        "panel-early-open-ui"
       ],
       "tests": [
         "image-delete.test.ts"
