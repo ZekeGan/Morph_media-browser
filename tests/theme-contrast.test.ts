@@ -85,3 +85,16 @@ for (const theme of ['dark', 'glass', 'paper']) {
     }
   })
 }
+
+for (const theme of ['dark', 'glass', 'paper']) {
+  // R-703: the tree's minimap covers everything outside the view with this mask; an opaque one hides the folders there.
+  test(`the ${theme} theme shows minimap folders outside the view`, () => {
+    const set = tokens(theme)
+    const base = parse(set['app-bg'])!
+    const mask = parse(set['tree-map-mask'].replace('var(--surface)', set.surface))
+    assert.ok(mask, `${theme}: tree-map-mask is not a plain hex colour`)
+    const map = over(parse(set.inset)!, base)
+    const value = ratio(over(mask, over(parse(set.accent)!, map)), over(mask, map))
+    assert.ok(value >= 1.25, `${theme}: a covered folder is ${value.toFixed(2)}, needs 1.25`)
+  })
+}

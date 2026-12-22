@@ -1,6 +1,6 @@
 # 共用 UI 規則
 
-> 最後確認：2026-12-23（R-680）。本頁持有跨畫面的 **UI 設計規範（尺寸密度、容器原語、按鈕字長、語意色）**、互動焦點、介面文案用詞與三主題對比度；產品哲學、心智模型與任務流見 [UX_PRINCIPLES](UX_PRINCIPLES.md)，版型與手勢見 [外框與專案](SHELL_AND_PROJECTS.md)、[瀏覽](BROWSE.md)、[詳情面板](DETAIL_PANEL.md)，各頁面入口見 [畫面索引](UI_SCREEN_CATALOG.md)。實際像素與色碼以 `src/ui/themes/themes.css` 與 `src/ui/styles/style.css` 為準。
+> 最後確認：2026-12-23（R-703）。本頁持有跨畫面的 **UI 設計規範（尺寸密度、容器原語、按鈕字長、語意色）**、互動焦點、介面文案用詞與三主題對比度；產品哲學、心智模型與任務流見 [UX_PRINCIPLES](UX_PRINCIPLES.md)，版型與手勢見 [外框與專案](SHELL_AND_PROJECTS.md)、[瀏覽](BROWSE.md)、[詳情面板](DETAIL_PANEL.md)，各頁面入口見 [畫面索引](UI_SCREEN_CATALOG.md)。實際像素與色碼以 `src/ui/themes/themes.css` 與 `src/ui/styles/style.css` 為準。
 
 ## 設計規範
 
@@ -110,7 +110,7 @@
 
 ## 對比度
 
-三個主題的文字與背景組合由 `tests/theme-contrast.test.ts` 檢查：一般文字至少 4.5:1（WCAG AA），強調色按鈕上的粗體文字至少 3:1。改色票時先跑這個測試。
+三個主題的文字與背景組合由 `tests/theme-contrast.test.ts` 檢查：一般文字至少 4.5:1（WCAG AA），強調色按鈕上的粗體文字至少 3:1。樹狀圖小地圖蓋住畫面外範圍的遮罩（`--tree-map-mask`）必須半透明，三個主題都看得到畫面外的資料夾（R-703），由同一個測試檢查。改色票時先跑這個測試。
 
 ## 共用呈現基線（可調）
 
