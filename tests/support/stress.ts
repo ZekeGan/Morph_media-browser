@@ -18,7 +18,6 @@ import path from 'node:path'
 import { editLayoutRules } from '../../src/shared/layoutRules'
 import { cardPresets } from '../../src/shared/layouts'
 
-import { withoutFlush } from './app'
 import { zipFixture } from './archive-fixture'
 import { cover } from './demo-data'
 import { folderFile, readFolder, saveFolder } from './files'
@@ -561,328 +560,326 @@ async function buildEnvironment() {
   console.log('Scanning and indexing all 6 stress projects into isolated userData ...')
   const library = new Library(LOCAL, undefined, false)
   await library.init()
-  await withoutFlush(async () => {
-    await library.create(musicRoot, {
-      name: `壓測 · 音樂庫（${MUSIC_COUNT} 張）`,
-      scanAll: true,
-      depth: { mode: 'through', level: 1 },
-    })
-    await library.create(gameRoot, {
-      name: `壓測 · 遊戲庫（${GAME_COUNT} 款／${ENGINE_SPECS.length} 引擎）`,
-      scanAll: true,
-      depth: { mode: 'through', level: 1 },
-    })
-    await library.create(galleryRoot, {
-      name: `壓測 · 大型畫廊（${GALLERY_IMAGES} 張＋條漫＋4K＋CBZ）`,
-      scanAll: true,
-      depth: { mode: 'through', level: 2 },
-    })
-    await library.create(mixedRoot, {
-      name: '壓測 · 混合多類型深層樹（多欄位）',
-      scanAll: true,
-      depth: { mode: 'through', level: 6 },
-    })
-    await library.create(giantRoot, {
-      name: `壓測 · 巨型單資料夾（${GIANT_FILES} 檔＋長篇小說）`,
-      scanAll: true,
-      depth: { mode: 'through', level: 1 },
-    })
-    await library.create(anomalyRoot, {
-      name: '壓測 · 異常與邊界問題集',
-      scanAll: true,
-      depth: { mode: 'through', level: 3 },
-    })
-
-    // Seed 15 custom fields + 3 card presets + kind layout rules on the Mixed Deep Tree project.
-    const mixedProject = library.state.projects.find(
-      (p) => p.project?.name === '壓測 · 混合多類型深層樹（多欄位）'
-    )?.project
-    if (!mixedProject) throw new Error('Failed to locate created mixed stress project.')
-    const fields = [
-      { attributeId: 'f_rating', alias: '評分', type: 'number' },
-      {
-        attributeId: 'f_status',
-        alias: '狀態',
-        type: 'enum',
-        options: ['進行中', '已完成', '想看', '暫停', '封存'],
-        optionColors: {
-          進行中: '#228be6',
-          已完成: '#40c057',
-          想看: '#fab005',
-          暫停: '#fd7e14',
-          封存: '#868e96',
-        },
-      },
-      { attributeId: 'f_tags', alias: '標籤', type: 'tags' },
-      { attributeId: 'f_release', alias: '發售日', type: 'date-only' },
-      { attributeId: 'f_author', alias: '作者', type: 'string' },
-      { attributeId: 'f_circle', alias: '社團', type: 'string' },
-      { attributeId: 'f_series', alias: '系列', type: 'string' },
-      {
-        attributeId: 'f_lang',
-        alias: '語言',
-        type: 'enum',
-        options: ['繁體中文', '日文', '英文', '雙語'],
-      },
-      { attributeId: 'f_length', alias: '時長／頁數', type: 'number' },
-      { attributeId: 'f_fav', alias: '精選收藏', type: 'boolean', trueLabel: '★', falseLabel: '—' },
-      { attributeId: 'f_url', alias: '官網連結', type: 'url' },
-      { attributeId: 'f_code', alias: '編號', type: 'string' },
-      { attributeId: 'f_ver', alias: '版本', type: 'string' },
-      { attributeId: 'f_note', alias: '備註', type: 'string' },
-      { attributeId: 'f_synopsis', alias: '長簡介', type: 'string' },
-    ]
-    const basePresets = cardPresets(mixedProject)
-    const defaultPreset = basePresets[0]
-    const baseStyle = structuredClone(defaultPreset.cells[0].style)
-    const gamePresetId = 'stress-game-layout'
-    const musicPresetId = 'stress-music-layout'
-    const gamePreset = {
-      id: gamePresetId,
-      name: '遊戲版面',
-      cells: [
-        {
-          cellId: 'g_img',
-          kind: 'image' as const,
-          grid: { x: 0, y: 0, w: 12, h: 6 },
-          imageCover: true,
-          style: structuredClone(baseStyle),
-        },
-        {
-          cellId: 'g_name',
-          kind: 'name' as const,
-          grid: { x: 0, y: 6, w: 12, h: 1 },
-          style: structuredClone(baseStyle),
-        },
-        {
-          cellId: 'g_status',
-          kind: 'field-enum' as const,
-          attributeId: 'f_status',
-          grid: { x: 0, y: 7, w: 6, h: 1 },
-          style: structuredClone(baseStyle),
-        },
-        {
-          cellId: 'g_rating',
-          kind: 'field-number' as const,
-          attributeId: 'f_rating',
-          grid: { x: 6, y: 7, w: 6, h: 1 },
-          style: structuredClone(baseStyle),
-        },
-        {
-          cellId: 'g_tags',
-          kind: 'field-tags' as const,
-          attributeId: 'f_tags',
-          grid: { x: 0, y: 8, w: 12, h: 1 },
-          style: structuredClone(baseStyle),
-        },
-      ],
-    }
-    const musicPreset = {
-      id: musicPresetId,
-      name: '音樂版面',
-      cells: [
-        {
-          cellId: 'm_img',
-          kind: 'image' as const,
-          grid: { x: 0, y: 0, w: 12, h: 5 },
-          imageCover: true,
-          style: structuredClone(baseStyle),
-        },
-        {
-          cellId: 'm_name',
-          kind: 'name' as const,
-          grid: { x: 0, y: 5, w: 12, h: 1 },
-          style: structuredClone(baseStyle),
-        },
-        {
-          cellId: 'm_author',
-          kind: 'field-text' as const,
-          attributeId: 'f_author',
-          grid: { x: 0, y: 6, w: 8, h: 1 },
-          style: structuredClone(baseStyle),
-        },
-        {
-          cellId: 'm_play',
-          kind: 'album-play' as const,
-          grid: { x: 8, y: 6, w: 4, h: 1 },
-          style: structuredClone(baseStyle),
-        },
-      ],
-    }
-    let nextMixed = {
-      ...mixedProject,
-      fieldBindings: fields,
-      layoutPresets: [defaultPreset, gamePreset, musicPreset],
-      activeLayoutId: defaultPreset.id,
-      cells: defaultPreset.cells,
-    }
-    nextMixed = editLayoutRules(nextMixed, (rules) => {
-      rules.card.types = { game: gamePresetId, music: musicPresetId }
-    })
-    await library.saveProject(nextMixed)
-
-    // Populate all 15 typed field values directly on mixed project folders (then scan once at the end).
-    const mixedRows = library.state.rows.filter(
-      (r) => r.projectId === mixedProject.projectId && r.depth > 1 && r.record && !r.readonly
-    )
-    const statuses = ['進行中', '已完成', '想看', '暫停', '封存']
-    const langs = ['繁體中文', '日文', '英文', '雙語']
-    await runPool(
-      mixedRows.map((row, i) => ({ row, i })),
-      16,
-      async ({ row, i }) => {
-        if (!row.record) return
-        const record = await readFolder(row.path)
-        const tags = [
-          STRESS_TAGS[i % STRESS_TAGS.length],
-          STRESS_TAGS[(i * 3 + 7) % STRESS_TAGS.length],
-          STRESS_TAGS[(i * 5 + 13) % STRESS_TAGS.length],
-          STRESS_TAGS[(i * 7 + 19) % STRESS_TAGS.length],
-        ]
-        const attrs = [
-          ...(i % 9 === 0
-            ? []
-            : [
-                {
-                  attributeId: 'f_rating',
-                  key: '評分',
-                  type: 'number',
-                  value: Number((((i * 7) % 50) / 10 + 0.1).toFixed(1)),
-                  source: 'manual',
-                },
-              ]),
-          {
-            attributeId: 'f_status',
-            key: '狀態',
-            type: 'enum',
-            value: statuses[i % statuses.length],
-            source: 'manual',
-          },
-          { attributeId: 'f_tags', key: '標籤', type: 'tags', value: tags, source: 'manual' },
-          {
-            attributeId: 'f_release',
-            key: '發售日',
-            type: 'date-only',
-            value: `202${i % 6}-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`,
-            source: 'manual',
-          },
-          {
-            attributeId: 'f_author',
-            key: '作者',
-            type: 'string',
-            value: creators[i % creators.length],
-            source: 'manual',
-          },
-          {
-            attributeId: 'f_circle',
-            key: '社團',
-            type: 'string',
-            value: `Circle-${String((i % 16) + 1).padStart(2, '0')}`,
-            source: 'manual',
-          },
-          {
-            attributeId: 'f_series',
-            key: '系列',
-            type: 'string',
-            value: `Series ${(i % 12) + 1}`,
-            source: 'manual',
-          },
-          {
-            attributeId: 'f_lang',
-            key: '語言',
-            type: 'enum',
-            value: langs[i % langs.length],
-            source: 'manual',
-          },
-          {
-            attributeId: 'f_length',
-            key: '時長／頁數',
-            type: 'number',
-            value: 30 + (i % 240),
-            source: 'manual',
-          },
-          {
-            attributeId: 'f_fav',
-            key: '精選收藏',
-            type: 'boolean',
-            value: i % 3 === 0,
-            source: 'manual',
-          },
-          {
-            attributeId: 'f_url',
-            key: '官網連結',
-            type: 'url',
-            value: `https://example.invalid/work/${i + 1}`,
-            source: 'manual',
-          },
-          {
-            attributeId: 'f_code',
-            key: '編號',
-            type: 'string',
-            value: `STRESS-${String(i + 1).padStart(4, '0')}`,
-            source: 'manual',
-          },
-          {
-            attributeId: 'f_ver',
-            key: '版本',
-            type: 'string',
-            value: `v1.${i % 9}.${i % 4}`,
-            source: 'manual',
-          },
-          ...(i % 4 === 0
-            ? []
-            : [
-                {
-                  attributeId: 'f_note',
-                  key: '備註',
-                  type: 'string',
-                  value: `壓力測試備註 #${i + 1}：含中英日混排 ABC-123 テスト`,
-                  source: 'manual',
-                },
-              ]),
-          {
-            attributeId: 'f_synopsis',
-            key: '長簡介',
-            type: 'string',
-            value:
-              `這是第 ${i + 1} 筆作品的長篇簡介，用來測試卡片截斷、詳情面板捲動與全文搜尋效能。`.repeat(
-                6
-              ),
-            source: 'manual',
-          },
-        ]
-        record.attributes = attrs
-        await saveFolder(row.path, record, record.revision, { hide: false })
-      }
-    )
-
-    // Plant realistic anomalies on the Anomalies project (duplicate IDs, corrupt JSON with .bak, stopped folders).
-    for (const [origDir, copyDir] of dupPairs) {
-      const origRecord = await fs.readFile(folderFile(origDir))
-      await fs.writeFile(folderFile(copyDir), origRecord)
-    }
-    for (const dir of corruptDirs) {
-      const file = folderFile(dir)
-      const validBackup = await fs.readFile(file)
-      await fs.writeFile(`${file}.bak`, validBackup)
-      await fs.writeFile(file, '{ "corrupted": true, broken_json ')
-    }
-    // Mark 6 folders as stopped using the real cleanup(restart=false) flow.
-    const anomalyProject = library.state.projects.find(
-      (p) => p.project?.name === '壓測 · 異常與邊界問題集'
-    )?.project
-    if (anomalyProject) {
-      const stopRows = library.state.rows.filter(
-        (r) => r.projectId === anomalyProject.projectId && r.name.startsWith('03 · 已停止記錄 ')
-      )
-      for (const row of stopRows) {
-        const preview = await library.previewCleanup(row.rowId, 'folder')
-        await library.cleanup(preview.token, false)
-      }
-    }
-    // Rescan so ProblemsDialog immediately reflects every planted anomaly.
-    await library.scan()
+  await library.create(musicRoot, {
+    name: `壓測 · 音樂庫（${MUSIC_COUNT} 張）`,
+    scanAll: true,
+    depth: { mode: 'through', level: 1 },
   })
+  await library.create(gameRoot, {
+    name: `壓測 · 遊戲庫（${GAME_COUNT} 款／${ENGINE_SPECS.length} 引擎）`,
+    scanAll: true,
+    depth: { mode: 'through', level: 1 },
+  })
+  await library.create(galleryRoot, {
+    name: `壓測 · 大型畫廊（${GALLERY_IMAGES} 張＋條漫＋4K＋CBZ）`,
+    scanAll: true,
+    depth: { mode: 'through', level: 2 },
+  })
+  await library.create(mixedRoot, {
+    name: '壓測 · 混合多類型深層樹（多欄位）',
+    scanAll: true,
+    depth: { mode: 'through', level: 6 },
+  })
+  await library.create(giantRoot, {
+    name: `壓測 · 巨型單資料夾（${GIANT_FILES} 檔＋長篇小說）`,
+    scanAll: true,
+    depth: { mode: 'through', level: 1 },
+  })
+  await library.create(anomalyRoot, {
+    name: '壓測 · 異常與邊界問題集',
+    scanAll: true,
+    depth: { mode: 'through', level: 3 },
+  })
+
+  // Seed 15 custom fields + 3 card presets + kind layout rules on the Mixed Deep Tree project.
+  const mixedProject = library.state.projects.find(
+    (p) => p.project?.name === '壓測 · 混合多類型深層樹（多欄位）'
+  )?.project
+  if (!mixedProject) throw new Error('Failed to locate created mixed stress project.')
+  const fields = [
+    { attributeId: 'f_rating', alias: '評分', type: 'number' },
+    {
+      attributeId: 'f_status',
+      alias: '狀態',
+      type: 'enum',
+      options: ['進行中', '已完成', '想看', '暫停', '封存'],
+      optionColors: {
+        進行中: '#228be6',
+        已完成: '#40c057',
+        想看: '#fab005',
+        暫停: '#fd7e14',
+        封存: '#868e96',
+      },
+    },
+    { attributeId: 'f_tags', alias: '標籤', type: 'tags' },
+    { attributeId: 'f_release', alias: '發售日', type: 'date-only' },
+    { attributeId: 'f_author', alias: '作者', type: 'string' },
+    { attributeId: 'f_circle', alias: '社團', type: 'string' },
+    { attributeId: 'f_series', alias: '系列', type: 'string' },
+    {
+      attributeId: 'f_lang',
+      alias: '語言',
+      type: 'enum',
+      options: ['繁體中文', '日文', '英文', '雙語'],
+    },
+    { attributeId: 'f_length', alias: '時長／頁數', type: 'number' },
+    { attributeId: 'f_fav', alias: '精選收藏', type: 'boolean', trueLabel: '★', falseLabel: '—' },
+    { attributeId: 'f_url', alias: '官網連結', type: 'url' },
+    { attributeId: 'f_code', alias: '編號', type: 'string' },
+    { attributeId: 'f_ver', alias: '版本', type: 'string' },
+    { attributeId: 'f_note', alias: '備註', type: 'string' },
+    { attributeId: 'f_synopsis', alias: '長簡介', type: 'string' },
+  ]
+  const basePresets = cardPresets(mixedProject)
+  const defaultPreset = basePresets[0]
+  const baseStyle = structuredClone(defaultPreset.cells[0].style)
+  const gamePresetId = 'stress-game-layout'
+  const musicPresetId = 'stress-music-layout'
+  const gamePreset = {
+    id: gamePresetId,
+    name: '遊戲版面',
+    cells: [
+      {
+        cellId: 'g_img',
+        kind: 'image' as const,
+        grid: { x: 0, y: 0, w: 12, h: 6 },
+        imageCover: true,
+        style: structuredClone(baseStyle),
+      },
+      {
+        cellId: 'g_name',
+        kind: 'name' as const,
+        grid: { x: 0, y: 6, w: 12, h: 1 },
+        style: structuredClone(baseStyle),
+      },
+      {
+        cellId: 'g_status',
+        kind: 'field-enum' as const,
+        attributeId: 'f_status',
+        grid: { x: 0, y: 7, w: 6, h: 1 },
+        style: structuredClone(baseStyle),
+      },
+      {
+        cellId: 'g_rating',
+        kind: 'field-number' as const,
+        attributeId: 'f_rating',
+        grid: { x: 6, y: 7, w: 6, h: 1 },
+        style: structuredClone(baseStyle),
+      },
+      {
+        cellId: 'g_tags',
+        kind: 'field-tags' as const,
+        attributeId: 'f_tags',
+        grid: { x: 0, y: 8, w: 12, h: 1 },
+        style: structuredClone(baseStyle),
+      },
+    ],
+  }
+  const musicPreset = {
+    id: musicPresetId,
+    name: '音樂版面',
+    cells: [
+      {
+        cellId: 'm_img',
+        kind: 'image' as const,
+        grid: { x: 0, y: 0, w: 12, h: 5 },
+        imageCover: true,
+        style: structuredClone(baseStyle),
+      },
+      {
+        cellId: 'm_name',
+        kind: 'name' as const,
+        grid: { x: 0, y: 5, w: 12, h: 1 },
+        style: structuredClone(baseStyle),
+      },
+      {
+        cellId: 'm_author',
+        kind: 'field-text' as const,
+        attributeId: 'f_author',
+        grid: { x: 0, y: 6, w: 8, h: 1 },
+        style: structuredClone(baseStyle),
+      },
+      {
+        cellId: 'm_play',
+        kind: 'album-play' as const,
+        grid: { x: 8, y: 6, w: 4, h: 1 },
+        style: structuredClone(baseStyle),
+      },
+    ],
+  }
+  let nextMixed = {
+    ...mixedProject,
+    fieldBindings: fields,
+    layoutPresets: [defaultPreset, gamePreset, musicPreset],
+    activeLayoutId: defaultPreset.id,
+    cells: defaultPreset.cells,
+  }
+  nextMixed = editLayoutRules(nextMixed, (rules) => {
+    rules.card.types = { game: gamePresetId, music: musicPresetId }
+  })
+  await library.saveProject(nextMixed)
+
+  // Populate all 15 typed field values directly on mixed project folders (then scan once at the end).
+  const mixedRows = library.state.rows.filter(
+    (r) => r.projectId === mixedProject.projectId && r.depth > 1 && r.record && !r.readonly
+  )
+  const statuses = ['進行中', '已完成', '想看', '暫停', '封存']
+  const langs = ['繁體中文', '日文', '英文', '雙語']
+  await runPool(
+    mixedRows.map((row, i) => ({ row, i })),
+    16,
+    async ({ row, i }) => {
+      if (!row.record) return
+      const record = await readFolder(row.path)
+      const tags = [
+        STRESS_TAGS[i % STRESS_TAGS.length],
+        STRESS_TAGS[(i * 3 + 7) % STRESS_TAGS.length],
+        STRESS_TAGS[(i * 5 + 13) % STRESS_TAGS.length],
+        STRESS_TAGS[(i * 7 + 19) % STRESS_TAGS.length],
+      ]
+      const attrs = [
+        ...(i % 9 === 0
+          ? []
+          : [
+              {
+                attributeId: 'f_rating',
+                key: '評分',
+                type: 'number',
+                value: Number((((i * 7) % 50) / 10 + 0.1).toFixed(1)),
+                source: 'manual',
+              },
+            ]),
+        {
+          attributeId: 'f_status',
+          key: '狀態',
+          type: 'enum',
+          value: statuses[i % statuses.length],
+          source: 'manual',
+        },
+        { attributeId: 'f_tags', key: '標籤', type: 'tags', value: tags, source: 'manual' },
+        {
+          attributeId: 'f_release',
+          key: '發售日',
+          type: 'date-only',
+          value: `202${i % 6}-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`,
+          source: 'manual',
+        },
+        {
+          attributeId: 'f_author',
+          key: '作者',
+          type: 'string',
+          value: creators[i % creators.length],
+          source: 'manual',
+        },
+        {
+          attributeId: 'f_circle',
+          key: '社團',
+          type: 'string',
+          value: `Circle-${String((i % 16) + 1).padStart(2, '0')}`,
+          source: 'manual',
+        },
+        {
+          attributeId: 'f_series',
+          key: '系列',
+          type: 'string',
+          value: `Series ${(i % 12) + 1}`,
+          source: 'manual',
+        },
+        {
+          attributeId: 'f_lang',
+          key: '語言',
+          type: 'enum',
+          value: langs[i % langs.length],
+          source: 'manual',
+        },
+        {
+          attributeId: 'f_length',
+          key: '時長／頁數',
+          type: 'number',
+          value: 30 + (i % 240),
+          source: 'manual',
+        },
+        {
+          attributeId: 'f_fav',
+          key: '精選收藏',
+          type: 'boolean',
+          value: i % 3 === 0,
+          source: 'manual',
+        },
+        {
+          attributeId: 'f_url',
+          key: '官網連結',
+          type: 'url',
+          value: `https://example.invalid/work/${i + 1}`,
+          source: 'manual',
+        },
+        {
+          attributeId: 'f_code',
+          key: '編號',
+          type: 'string',
+          value: `STRESS-${String(i + 1).padStart(4, '0')}`,
+          source: 'manual',
+        },
+        {
+          attributeId: 'f_ver',
+          key: '版本',
+          type: 'string',
+          value: `v1.${i % 9}.${i % 4}`,
+          source: 'manual',
+        },
+        ...(i % 4 === 0
+          ? []
+          : [
+              {
+                attributeId: 'f_note',
+                key: '備註',
+                type: 'string',
+                value: `壓力測試備註 #${i + 1}：含中英日混排 ABC-123 テスト`,
+                source: 'manual',
+              },
+            ]),
+        {
+          attributeId: 'f_synopsis',
+          key: '長簡介',
+          type: 'string',
+          value:
+            `這是第 ${i + 1} 筆作品的長篇簡介，用來測試卡片截斷、詳情面板捲動與全文搜尋效能。`.repeat(
+              6
+            ),
+          source: 'manual',
+        },
+      ]
+      record.attributes = attrs
+      await saveFolder(row.path, record, record.revision, { hide: false })
+    }
+  )
+
+  // Plant realistic anomalies on the Anomalies project (duplicate IDs, corrupt JSON with .bak, stopped folders).
+  for (const [origDir, copyDir] of dupPairs) {
+    const origRecord = await fs.readFile(folderFile(origDir))
+    await fs.writeFile(folderFile(copyDir), origRecord)
+  }
+  for (const dir of corruptDirs) {
+    const file = folderFile(dir)
+    const validBackup = await fs.readFile(file)
+    await fs.writeFile(`${file}.bak`, validBackup)
+    await fs.writeFile(file, '{ "corrupted": true, broken_json ')
+  }
+  // Mark 6 folders as stopped using the real cleanup(restart=false) flow.
+  const anomalyProject = library.state.projects.find(
+    (p) => p.project?.name === '壓測 · 異常與邊界問題集'
+  )?.project
+  if (anomalyProject) {
+    const stopRows = library.state.rows.filter(
+      (r) => r.projectId === anomalyProject.projectId && r.name.startsWith('03 · 已停止記錄 ')
+    )
+    for (const row of stopRows) {
+      const preview = await library.previewCleanup(row.rowId, 'folder')
+      await library.cleanup(preview.token, false)
+    }
+  }
+  // Rescan so ProblemsDialog immediately reflects every planted anomaly.
+  await library.scan()
 
   await fs.writeFile(
     STAMP,

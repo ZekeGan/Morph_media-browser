@@ -246,6 +246,10 @@
       if (mode !== 'normal' && mode !== 'low') return
       void invoke('memory_level', { low: mode === 'low' }).catch(() => {})
     },
+    noteError(message) {
+      void invoke('note_error', { message: String(message).slice(0, 2000) }).catch(() => {})
+    },
+    showErrorLog: () => invokeCommand('show_error_log'),
   }
 
   // No browser menu on right click.

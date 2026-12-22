@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
+use morph_core::error_log;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
@@ -75,7 +76,7 @@ fn resolve_user_data(test_dir: Option<&str>) -> Result<PathBuf, String> {
     let appdata = std::path::absolute(Path::new(&appdata)).map_err(|e| e.to_string())?;
     let resolved = morph_core::app_data::find(&appdata);
     if resolved["conflict"] == true {
-        eprintln!("Both morph and legacy media-viewer userData folders exist; using morph.");
+        error_log::note("start", "both morph and legacy media-viewer userData folders exist; using morph");
     }
     resolved["dir"]
         .as_str()
@@ -109,7 +110,7 @@ pub(crate) fn start_backend(app: &tauri::App, test_dir: Option<String>) -> Backe
         let user_data = match resolve_user_data(test_dir.as_deref()) {
             Ok(dir) => dir,
             Err(err) => {
-                eprintln!("resolve_user_data failed: {err}");
+                error_log::note("start", &err);
                 fail("背景程序啟動失敗，M:orph 會關閉。", err);
                 return;
             }
@@ -118,8 +119,10 @@ pub(crate) fn start_backend(app: &tauri::App, test_dir: Option<String>) -> Backe
         let lock = match morph_core::app_data::lock_user_data(&user_data, &stopping) {
             Ok(lock) => lock,
             Err(err) => {
-                if !stopping.load(Ordering::SeqCst) {
-                    eprintln!("lock_user_data failed: {}", err.message);
+                // Another copy that uses the data writes the log itself.
+                if !stopping.load(Ordering::SeqCst) && !err.in_use {
+                    error_log::open(&user_data);
+                    error_log::note("start", &err.message);
                 }
                 let msg = if err.in_use {
                     "另一個 M:orph 正在使用同一份資料，請先關閉它。"
@@ -138,6 +141,7 @@ pub(crate) fn start_backend(app: &tauri::App, test_dir: Option<String>) -> Backe
         }
         let backend = handle.state::<native::AppBackend>();
         backend.set_lock(lock);
+        error_log::open(&user_data);
 
         let lib_store =
             morph_core::library::open(&user_data, &json!({ "hide": true })).as_str().unwrap_or("").to_string();
@@ -191,7 +195,7 @@ pub(crate) fn start_backend(app: &tauri::App, test_dir: Option<String>) -> Backe
                 }
             }
             Err(failure) => {
-                eprintln!("settings::open failed: {}", failure.message);
+                error_log::note("settings", &failure.message);
                 fail("背景程序啟動失敗，M:orph 會關閉。", failure.message);
                 return;
             }

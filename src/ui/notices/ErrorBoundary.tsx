@@ -12,6 +12,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error?: 
 
   componentDidCatch(error: unknown) {
     console.error('Renderer error', error)
+    window.desktop?.noteError?.(String(error instanceof Error ? (error.stack ?? error) : error))
   }
 
   render() {

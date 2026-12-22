@@ -125,7 +125,11 @@ try {
     .click()
   assert.equal(await textCell.evaluate((node) => getComputedStyle(node).justifyContent), 'center')
   // Wrapping applies to name, path and text cells; the folder name cell renders without data.
-  await page.locator('.editor-cell').first().click()
+  await page
+    .locator('.editor-cell')
+    .filter({ has: page.locator('.cell-name') })
+    .first()
+    .click()
   await page
     .getByRole('radiogroup', { name: '內容溢出', exact: true })
     .getByText('換行', { exact: true })
@@ -142,7 +146,8 @@ try {
   await page.getByLabel('寬度', { exact: true }).fill('6')
   await page.waitForFunction(
     () =>
-      document.querySelector<HTMLElement>('.editor-cell')!.getBoundingClientRect().width <
+      document.querySelector<HTMLElement>('.editor-cell:has(.cell-name)')!.getBoundingClientRect()
+        .width <
       document.querySelector<HTMLElement>('.react-grid-layout')!.getBoundingClientRect().width * 0.6
   )
 

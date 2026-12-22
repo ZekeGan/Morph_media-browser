@@ -1,6 +1,6 @@
 # 漫畫資料夾內容與閱讀器
 
-> 最後確認：2026-12-15（R-600）。漫畫內容與閱讀器的現行規則；共用焦點見 [UI_RULES](UI_RULES.md)，工作區位置見 [詳情面板](DETAIL_PANEL.md)。程式：`src/ui/reader/Reader.tsx`、`src/ui/panel/FolderContent.tsx`、`src/shared/reader.ts`；契約在 `src/shared/explorer.ts`；取捨見 [決策索引](../DECISIONS.md)（C-76、C-85）。
+> 最後確認：2026-12-22（R-600）。漫畫內容與閱讀器的現行規則；共用焦點見 [UI_RULES](UI_RULES.md)，工作區位置見 [詳情面板](DETAIL_PANEL.md)。程式：`src/ui/reader/Reader.tsx`、`src/ui/panel/FolderContent.tsx`、`src/shared/reader.ts`；契約在 `src/shared/explorer.ts`；取捨見 [決策索引](../DECISIONS.md)（C-76、C-85）。
 
 <a id="漫畫閱讀器"></a>
 

@@ -3,7 +3,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { removeTestRoot, withoutFlush } from './app'
+import { removeTestRoot } from './app'
 import { Library } from './library'
 import { testBase } from './test-base'
 
@@ -55,12 +55,10 @@ export async function createTestLibrary(
 ) {
   const library = new Library(local, undefined, false)
   await library.init()
-  const created = await withoutFlush(() =>
-    library.create(media, {
-      name: options.name ?? 'Test',
-      scanAll: options.scanAll ?? true,
-      depth: { mode: 'through', level: options.level ?? 1 },
-    })
-  )
+  const created = await library.create(media, {
+    name: options.name ?? 'Test',
+    scanAll: options.scanAll ?? true,
+    depth: { mode: 'through', level: options.level ?? 1 },
+  })
   return { library, created }
 }

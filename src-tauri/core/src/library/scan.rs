@@ -22,8 +22,9 @@ use crate::host::{words, Failure};
 use crate::records::array;
 use crate::scan::{look, Looked};
 
-/// Folders looked at at the same time.
-const TOGETHER: usize = 8;
+/// Folders looked at at the same time. Making a record is mostly waiting for the disk, so many go together (R-689: with 32
+/// instead of 8 a first scan takes half the time on an SSD and three quarters on a hard disk).
+const TOGETHER: usize = 32;
 
 struct Place {
     dir: PathBuf,

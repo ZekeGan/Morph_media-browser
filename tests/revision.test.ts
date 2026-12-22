@@ -312,7 +312,7 @@ test('new projects do not invent TITLE; explicitly configured fields survive rec
   assert.deepEqual(project.fieldBindings, [])
   assert.deepEqual(
     project.cells.map((c) => c.kind),
-    ['name', 'path', 'open-folder']
+    ['image', 'name']
   )
   assert.deepEqual(state.rows[0].record!.attributes, [])
   await lib.saveProject({

@@ -47,7 +47,7 @@ test('field deletion previews identities, zero/false values, references and shar
       { alias: 'Same', attributeId: 'target', type: 'number' },
       { alias: 'Other', attributeId: 'keep', type: 'number' },
     ],
-    cells: [{ ...project.cells[0], kind: 'field-number', attributeId: 'target' }],
+    cells: [{ ...project.cells[1], kind: 'field-number', attributeId: 'target' }],
     savedSearches: [
       {
         id: 'query',
@@ -430,7 +430,7 @@ test('field deletion counts false and zero across shared/private values and proj
         { alias: 'Flag', attributeId: 'flag', type: 'boolean' },
         { alias: 'Score', attributeId: 'score', type: 'number' },
       ],
-      cells: [{ ...ref.project!.cells[0], kind: 'field-boolean', attributeId: 'flag' }],
+      cells: [{ ...ref.project!.cells[1], kind: 'field-boolean', attributeId: 'flag' }],
     })
   }
   const record = await readFolder(media)

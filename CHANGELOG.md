@@ -22,6 +22,12 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Making a project of many folders is faster: twice as fast on an SSD, about 1.4 times on a hard disk; how each record is written has not changed (R-689).
+- An error log on this computer (Settings › Backup and restore › Error log) keeps what went wrong, so a problem can be reported with something to look at (R-690).
+- The card of a new project shows the cover and the name; existing projects keep theirs (R-691).
+- The code check finds promises nobody waits for, and switches that leave out a case; four such places in tests are fixed (R-692).
+- Known security problems in the Rust packages are looked for every week, and their updates come as pull requests (R-693); GitHub keeps compiled Rust packages between runs (R-694).
+- Clean-up: a test helper that no longer did anything, four unused styles, old measurements, and outdated sentences in the specs (R-695).
 - The largest window parts (card editor, video player, manga and novel readers, browse view) are split into 20 smaller files that each do one thing; nothing changes on screen (R-688).
 - Memory goes back to Windows after 15 seconds in another program or two minutes without input, except while something plays or a viewer is open (R-681).
 - What the page may ask of the program is written once, in Rust: the page's types are generated from it, and an action nobody handles no longer compiles (R-686).

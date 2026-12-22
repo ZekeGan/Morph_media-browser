@@ -76,6 +76,24 @@ export default [
     },
   },
   {
+    // R-692: mistakes that types alone let through: a promise nobody waits for, waiting for what is no promise, and a
+    // switch that leaves out a case. These read the types of the whole program, so they only cover what tsconfig does.
+    files: ['{src,tests}/**/*.{ts,tsx}'],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    plugins: { '@typescript-eslint': tseslint.plugin },
+    rules: {
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        { allowForKnownSafeCalls: [{ from: 'package', name: ['test', 'it', 'describe', 'suite'], package: 'node:test' }] },
+      ],
+      '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { considerDefaultExhaustiveForUnions: true },
+      ],
+    },
+  },
+  {
     // CSS cascade order in main.tsx is significant: style.css -> video-player.css -> themes.css.
     files: ['src/ui/main.tsx'],
     rules: {

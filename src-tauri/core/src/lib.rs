@@ -6,6 +6,7 @@ mod audio;
 pub mod backup;
 mod content;
 mod embedded_subtitles;
+pub mod error_log;
 pub mod explorer_dispatch;
 mod facts;
 mod file_names;

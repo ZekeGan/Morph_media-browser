@@ -752,6 +752,7 @@
         "src-tauri/core/src/native_text.rs",
         "src-tauri/core/src/main.rs",
         "src-tauri/core/src/app_data.rs",
+        "src-tauri/core/src/error_log.rs",
         "src-tauri/core/src/files.rs",
         "src-tauri/core/src/json.rs",
         "src-tauri/core/src/shape.rs"

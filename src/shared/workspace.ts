@@ -102,6 +102,9 @@ export interface DesktopApi {
   onFolderNavigation(callback: (navigation: FolderNavigation) => void): () => void
   // R-634: nudges WebView2 memory target level around heavy media viewers (Windows only; no-op in unit tests).
   memoryLevel?(mode: 'normal' | 'low'): void
+  // R-690: a failure of the page for the error log; and that log in Explorer (false: nothing written yet).
+  noteError?(message: string): void
+  showErrorLog?(): Promise<boolean>
 }
 
 export const defaultWorkspace = (): WorkspacePrefs => ({

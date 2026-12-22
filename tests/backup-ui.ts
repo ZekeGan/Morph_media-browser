@@ -70,6 +70,16 @@ try {
   assert.ok(!(await fs.readdir(kept)).includes(made[0]))
   assert.deepEqual(await fs.readFile(folderFile(path.join(media, 'Work'))), record)
   assert.equal(await fs.readFile(path.join(media, 'Work', 'page.txt'), 'utf8'), 'ORIGINAL')
+  // R-690: the error log is one line per failure, and says so when there is none.
+  const log = path.join(local, 'errors.log')
+  const showLog = settings.getByRole('button', { name: '開啟紀錄位置', exact: true })
+  await fs.rm(log, { force: true })
+  await showLog.click()
+  await settings.getByText('目前沒有錯誤紀錄。').waitFor()
+  await page.evaluate(() => window.desktop!.noteError!('broken\nhttps://x.test/?key=SECRET'))
+  await showLog.click()
+  await settings.getByText('目前沒有錯誤紀錄。').waitFor({ state: 'hidden' })
+  assert.match(await fs.readFile(log, 'utf8'), /Z page: broken https:\/\/x\.test\/\?…\r\n$/)
   await page.keyboard.press('Escape')
   await settings.waitFor({ state: 'hidden' })
 

@@ -23,17 +23,23 @@ use crate::records::{array, check as rules, truthy, without_group_cells};
 
 const DEFINITION_MOST: u64 = 2 * 1024 * 1024;
 
-// What the card of a new project shows.
+// What the card of a new project shows: the cover and the name, as the editor's "cover" template (starterCardCells in
+// src/shared/layouts.ts; R-691).
 fn first_cells() -> Value {
-    let cell = |(place, kind): (usize, &&str)| {
-        json!({
+    let style = json!({ "textColor": "#e4e6e8", "backgroundColor": "transparent" });
+    let mut name = style.clone();
+    name["weight"] = json!("bold");
+    json!([
+        {
             "cellId": token(),
-            "kind": kind,
-            "grid": { "x": 0, "y": place, "w": 12, "h": 1 },
-            "style": { "textColor": "#e4e6e8", "backgroundColor": "transparent" },
-        })
-    };
-    ["name", "path", "open-folder"].iter().enumerate().map(cell).collect()
+            "kind": "image",
+            "imageCover": true,
+            "imageFit": "cover",
+            "grid": { "x": 0, "y": 0, "w": 12, "h": 4 },
+            "style": style,
+        },
+        { "cellId": token(), "kind": "name", "grid": { "x": 0, "y": 4, "w": 12, "h": 1 }, "style": name },
+    ])
 }
 
 fn field(project: &str, id: &Value, name: &Value, kind: &Value) -> Field {

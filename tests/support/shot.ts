@@ -90,7 +90,6 @@ if (args.includes('--import-source')) {
     field('note', 'typed by hand', 'manual'),
   ]
   await saveFolder(dir, record, record.revision)
-  await created.projects.length
 }
 if (args.includes('--fields')) {
   // Sample fields and bound components so the editor's field settings can be inspected.
@@ -255,7 +254,7 @@ try {
   if (args.includes('--backup')) {
     // Application settings › Backup; "create" makes one backup first so the list shows.
     await page.getByRole('button', { name: '應用程式設定', exact: true }).click()
-    await page.getByRole('tab', { name: '備份', exact: true }).click()
+    await page.getByRole('tab', { name: '備份與還原', exact: true }).click()
     if (option('backup') === 'create') {
       await page.getByRole('button', { name: '建立備份', exact: true }).click()
       await page.getByRole('listitem').first().waitFor()

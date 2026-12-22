@@ -1,6 +1,7 @@
 // Everything the page can ask of the app (adapter.js calls these). Each one first checks who is asking.
 use std::sync::{Arc, Mutex};
 
+use morph_core::error_log;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -9,6 +10,12 @@ use crate::native;
 use crate::sleep;
 use crate::startup::{on_idle_notify, BackendReady};
 use crate::window::{verify_main_window, Closing};
+
+// The page gets the failure; the error log keeps it (R-690).
+fn noted(from: &str, message: String) -> String {
+    error_log::note(from, &message);
+    message
+}
 
 /// Resolves once the Rust backend has acquired the data lock and opened the collection & settings stores.
 #[tauri::command]
@@ -99,7 +106,7 @@ pub async fn workspace_read(window: tauri::WebviewWindow, app: AppHandle) -> Res
     tokio::task::spawn_blocking(move || {
         let backend = app.state::<native::AppBackend>();
         let on_idle = || on_idle_notify(&app);
-        backend.workspace_read(&on_idle)
+        backend.workspace_read(&on_idle).map_err(|message| noted("settings", message))
     })
     .await
     .map_err(|err| err.to_string())?
@@ -112,7 +119,7 @@ pub async fn workspace_update(window: tauri::WebviewWindow, app: AppHandle, comm
     tokio::task::spawn_blocking(move || {
         let backend = app.state::<native::AppBackend>();
         let on_idle = || on_idle_notify(&app);
-        backend.workspace_update(&command, &on_idle)
+        backend.workspace_update(&command, &on_idle).map_err(|message| noted("settings", message))
     })
     .await
     .map_err(|err| err.to_string())?
@@ -134,7 +141,9 @@ pub async fn library_request(
             let _ = app.emit_to("main", "library:progress", progress);
         };
         let on_idle = || on_idle_notify(&app);
-        dispatcher.dispatch(&request, &host, &on_progress, &on_idle).map_err(|failure| failure.message)
+        dispatcher
+            .dispatch(&request, &host, &on_progress, &on_idle)
+            .map_err(|failure| noted("library", failure.message))
     })
     .await
     .map_err(|err| err.to_string())?
@@ -155,7 +164,7 @@ pub async fn explorer_request(
         Arc::new(native::TauriExplorerHost { app: app.clone(), settings_store, media_base, warm: media.warm_handle() });
     tokio::task::spawn_blocking(move || {
         let on_idle = || on_idle_notify(&app);
-        explorer.dispatch(&request, host, &on_idle).map_err(|failure| failure.message)
+        explorer.dispatch(&request, host, &on_idle).map_err(|failure| noted("explorer", failure.message))
     })
     .await
     .map_err(|err| err.to_string())?
@@ -183,7 +192,7 @@ pub async fn explorer_subtitle_drop(
             return Err("需由檔案總管拖入實際字幕檔".to_string());
         }
         let on_idle = || on_idle_notify(&app);
-        explorer.dropped_subtitle(&row_id, &file, &host, &on_idle).map_err(|failure| failure.message)
+        explorer.dropped_subtitle(&row_id, &file, &host, &on_idle).map_err(|failure| noted("explorer", failure.message))
     })
     .await
     .map_err(|err| err.to_string())?
@@ -216,6 +225,25 @@ pub fn memory_level(
     #[cfg(windows)]
     sleep::set_memory_level(&window, low);
     Ok(())
+}
+
+/// R-690: a failure of the page itself, for the error log.
+#[tauri::command(async)]
+pub fn note_error(window: tauri::WebviewWindow, message: String) -> Result<(), String> {
+    verify_main_window(&window)?;
+    error_log::note("page", &message);
+    Ok(())
+}
+
+/// R-690: shows the error log in Explorer. False when nothing was written yet.
+#[tauri::command]
+pub async fn show_error_log(window: tauri::WebviewWindow, app: AppHandle) -> Result<bool, String> {
+    verify_main_window(&window)?;
+    let Some(file) = error_log::file() else { return Ok(false) };
+    tokio::task::spawn_blocking(move || native::run(&app, "reveal", &json!({ "path": file })))
+        .await
+        .map_err(|err| err.to_string())??;
+    Ok(true)
 }
 
 /// UI test helper: sets host dialog/fetch overrides and returns the recorded host calls (MEDIA_VIEWER_TEST_DATA only).

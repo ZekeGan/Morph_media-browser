@@ -13744,5 +13744,29 @@
     "en": "Scanning folders…",
     "ja": "フォルダーをスキャンしています…",
     "es": "Escaneando carpetas…"
+  },
+  "錯誤紀錄": {
+    "zh-CN": "错误记录",
+    "en": "Error log",
+    "ja": "エラーの記録",
+    "es": "Registro de errores"
+  },
+  "開啟紀錄位置": {
+    "zh-CN": "打开记录位置",
+    "en": "Show log file",
+    "ja": "記録の場所を開く",
+    "es": "Mostrar el archivo"
+  },
+  "回報問題時可以附上這個檔案。它只存在這台電腦，可能含有資料夾名稱。": {
+    "zh-CN": "反馈问题时可以附上这个文件。它只存在这台电脑，可能含有文件夹名称。",
+    "en": "Attach this file when you report a problem. It stays on this computer and may contain folder names.",
+    "ja": "問題を報告するときに、このファイルを添付できます。このパソコンだけに保存され、フォルダー名が含まれることがあります。",
+    "es": "Adjunta este archivo al informar de un problema. Solo se guarda en este equipo y puede contener nombres de carpetas."
+  },
+  "目前沒有錯誤紀錄。": {
+    "zh-CN": "目前没有错误记录。",
+    "en": "No errors so far.",
+    "ja": "エラーの記録はまだありません。",
+    "es": "No hay errores registrados."
   }
 }

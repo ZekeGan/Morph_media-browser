@@ -8,7 +8,7 @@ import { setLocale, t as tr } from '../src/ui/i18n'
 import { catalog } from '../src/ui/i18n/catalog'
 import { defaultCells } from './support/model-fixtures'
 
-test('every UI message has complete translations and preserves substitution values', () => {
+test('every UI message has complete translations and preserves substitution values', async () => {
   const sources = new Set<string>()
   const files = (fs.readdirSync('src/ui', { recursive: true }) as string[]).filter((file) =>
     /\.tsx?$/.test(file)
@@ -45,11 +45,11 @@ test('every UI message has complete translations and preserves substitution valu
   }
   const userName = '漫畫 / 日常 · Café {1}'
   for (const locale of ['ja', 'zh-CN', 'en', 'es'] as const) {
-    setLocale(locale)
+    await setLocale(locale)
     assert.ok(tr('開啟專案 {0}', userName).includes(userName))
     assert.equal(tr(userName), userName)
   }
-  setLocale('zh-TW')
+  await setLocale('zh-TW')
   assert.equal(tr('應用程式設定'), '應用程式設定')
 })
 test('translations contain no corrupted characters', () => {

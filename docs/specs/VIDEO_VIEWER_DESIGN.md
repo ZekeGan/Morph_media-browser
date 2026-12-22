@@ -1,6 +1,6 @@
 # 影片播放器
 
-> 最後確認：2026-12-21（R-664）。只寫現行規則；選型與歷次取捨見 [決策索引](../DECISIONS.md)（C-83～C-85）。程式：`src/ui/video/VideoViewer.tsx`、`src/ui/video/VideoControls.tsx`、`src/ui/video/VideoSubtitleSettings.tsx`、`src/shared/subtitles.ts`；測試：`tests/video-player-ui.ts`。影片從媒體頁的大視窗（`MediaViewer`）或詳情面板的檔案預覽開啟，入口與佇列見 [媒體檢視與播放](MEDIA_PLAYBACK.md)。
+> 最後確認：2026-12-22（R-664）。只寫現行規則；選型與歷次取捨見 [決策索引](../DECISIONS.md)（C-83～C-85）。程式：`src/ui/video/VideoViewer.tsx`、`src/ui/video/VideoControls.tsx`、`src/ui/video/VideoSubtitleSettings.tsx`、`src/shared/subtitles.ts`；測試：`tests/video-player-ui.ts`。影片從媒體頁的大視窗（`MediaViewer`）或詳情面板的檔案預覽開啟，入口與佇列見 [媒體檢視與播放](MEDIA_PLAYBACK.md)。
 
 <a id="現行控制欄2026-10-28"></a>
 

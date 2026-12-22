@@ -25,15 +25,15 @@ test('messages joined with other text and nested in values still come apart', ()
   )
 })
 
-test('the window translates the sentence, then the values, after the error prefix is removed', () => {
+test('the window translates the sentence, then the values, after the error prefix is removed', async () => {
   const sent = errorMessage(
     'Error: ' + fmt('匯入失敗：{0}{1}{2}', 'x', fmt('；已還原變更'), fmt('（備份：{0}）', 'C:\\b'))
   )
-  setLocale('en')
+  await setLocale('en')
   try {
     assert.equal(t(sent), 'Import failed: x; the changes were undone (backup: C:\\b)')
   } finally {
-    setLocale('zh-TW')
+    await setLocale('zh-TW')
   }
   assert.equal(t(sent), '匯入失敗：x；已還原變更（備份：C:\\b）')
 })

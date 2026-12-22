@@ -7,7 +7,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { performance } from 'node:perf_hooks'
 
-import { closeApp, processId, removeTestRoot, resizeApp, testEnv, withoutFlush } from './app'
+import { closeApp, processId, removeTestRoot, resizeApp, testEnv } from './app'
 import { Library } from './library'
 import { memory } from './memory'
 import { launchTauri } from './tauri'
@@ -118,13 +118,11 @@ async function createFixture(root: string, count: number) {
   const t0 = performance.now()
   const library = new Library(local, undefined, false)
   await library.init()
-  await withoutFlush(() =>
-    library.create(media, {
-      name: 'Bench1000',
-      scanAll: true,
-      depth: { mode: 'through', level: 1 },
-    })
-  )
+  await library.create(media, {
+    name: 'Bench1000',
+    scanAll: true,
+    depth: { mode: 'through', level: 1 },
+  })
   const index1000Ms = round(performance.now() - t0)
   return { local, index1000Ms }
 }

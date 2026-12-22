@@ -1,0 +1,7 @@
+# cargo-deny (.github/workflows/rust-advisories.yml): known security problems in the packages the Windows program uses.
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+
+# A package that is no longer maintained only matters here when this program names it itself.
+[advisories]
+unmaintained = "workspace"

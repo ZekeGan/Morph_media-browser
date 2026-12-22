@@ -67,6 +67,9 @@ export function ApplicationSettings({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [undo, setUndo] = useState(readUndo)
   const [applied, setApplied] = useState(false)
+  const [hasNoErrors, setHasNoErrors] = useState(false)
+  const showErrorLog = async () =>
+    setHasNoErrors((await window.desktop?.showErrorLog?.()) === false)
   useEffect(() => {
     onDirty(opened && !!restorePreview)
     return () => onDirty(false)
@@ -74,6 +77,7 @@ export function ApplicationSettings({
   useEffect(() => {
     if (opened) {
       setError('')
+      setHasNoErrors(false)
       setRestorePreview(undefined)
       setConfirmDeleteId(null)
       void act({ action: 'listBackups' }).then((result) => setBackups(result?.backups ?? []))
@@ -556,6 +560,26 @@ export function ApplicationSettings({
                   <div className="ui-banner is-danger" style={{ marginTop: 10 }}>
                     <Text size="xs">{error}</Text>
                   </div>
+                )}
+              </div>
+            </section>
+            <section className="ui-card">
+              <div className="ui-card-header">
+                <Text size="sm" fw={600}>
+                  {tr('錯誤紀錄')}
+                </Text>
+                <Button size="xs" variant="default" onClick={() => void showErrorLog()}>
+                  {tr('開啟紀錄位置')}
+                </Button>
+              </div>
+              <div className="ui-card-body">
+                <Text size="xs" c="dimmed">
+                  {tr('回報問題時可以附上這個檔案。它只存在這台電腦，可能含有資料夾名稱。')}
+                </Text>
+                {hasNoErrors && (
+                  <Text size="xs" mt={6} role="status">
+                    {tr('目前沒有錯誤紀錄。')}
+                  </Text>
                 )}
               </div>
             </section>

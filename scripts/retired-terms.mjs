@@ -15,6 +15,7 @@ export const retired = [
   // Not "Electron" alone: games built with it are detected.
   { term: 'Electron 版', use: 'Tauri 版（R-638）', except: /舊 Electron 版/ },
   { term: 'Node 後端', use: 'Rust 後端（R-664）' },
+  { term: 'withoutFlush', use: '直接呼叫；記錄由 Rust 寫（R-695）' },
   { term: 'Dagre', use: '左對齊遞迴樹佈局（R-607）' },
 ]
 

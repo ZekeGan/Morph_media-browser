@@ -5,7 +5,7 @@ import path from 'node:path'
 import type { Cell } from '../src/shared/model'
 
 import { closeApp, launchApp, removeTestRoot, reportFailure, resizeApp } from './support/app'
-import { ensureFolder, folderFile, readFolder } from './support/files'
+import { ensureFolder, folderFile, projectFile, readFolder } from './support/files'
 import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
@@ -141,6 +141,12 @@ try {
   const gridColsAtDefault = await page.evaluate(() =>
     Number(document.querySelector<HTMLElement>('.cards')?.style.getPropertyValue('--columns'))
   )
+  // The switch is off while the number is saved, and a click just then would be lost.
+  const saved = () => fs.readFile(projectFile(media, project.projectId), 'utf8')
+  for (let i = 0; !/"itemsPerRow": 6/.test(await saved()); i++) {
+    assert.ok(i < 150, 'the number of cards per row was not saved')
+    await page.waitForTimeout(100)
+  }
   await masonrySwitch.click()
   await page.locator('.cards.cards-masonry .cards-masonry-col').first().waitFor()
   assert.equal(await page.locator('.cards.cards-masonry .folder-card').count(), 3)

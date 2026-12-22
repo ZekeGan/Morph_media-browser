@@ -127,6 +127,7 @@ flowchart LR
 | userData（`%APPDATA%\morph`）的 `poc-projects.json`、`workspace-ui.json` | 本機連結登錄與 UI 偏好 |
 | userData 的 `site-keys.json` | 網站金鑰（R-285），以作業系統保護加密，由 Rust 加解密（`src-tauri/core/src/keys.rs`）；不進設定包與備份 |
 | userData 的 `workspace-backups/` | 套用或還原設定前的本機設定備份，供「回到還原之前」 |
+| userData 的 `errors.log`、`errors.old.log` | 錯誤紀錄（R-690，`src-tauri/core/src/error_log.rs`）：後端回報的失敗、畫面沒接住的錯誤與當掉的位置，一行一筆；各約 256 KB 為上限，只留在本機，網址的查詢部分不寫 |
 | userData 的 `search.sqlite`、`media-facts.sqlite`、`thumbnails/` | 可重建索引／快取；不得當可攜原值 |
 
 實體欄位以 shared 契約及讀寫程式為準，避免另寫一份易失同步的 schema。值的語意見 [資料模型](FOLDER_PROJECT_MODEL.md)，損壞／清理／遷移見 [儲存安全](STORAGE_OPTIONS.md)。來源資料變更後更新 snapshot／畫面及索引，不要求重開應用。

@@ -1,6 +1,6 @@
 # 媒體檢視與播放
 
-> 最後確認：2026-12-20（R-646、R-678）。影片、音樂與 Podcast 頁，大視窗、背景播放與跨專案影音佇列的現行規則。影片播放器本身見 [影片](VIDEO_VIEWER_DESIGN.md)，圖片與漫畫閱讀器見 [相簿](ALBUM_VIEWER_DESIGN.md)、[漫畫](MANGA_VIEWER_DESIGN.md)，理由見 [決策索引](../DECISIONS.md)（C-103、C-105、C-111 起）。
+> 最後確認：2026-12-22（R-646、R-678）。影片、音樂與 Podcast 頁，大視窗、背景播放與跨專案影音佇列的現行規則。影片播放器本身見 [影片](VIDEO_VIEWER_DESIGN.md)，圖片與漫畫閱讀器見 [相簿](ALBUM_VIEWER_DESIGN.md)、[漫畫](MANGA_VIEWER_DESIGN.md)，理由見 [決策索引](../DECISIONS.md)（C-103、C-105、C-111 起）。
 
 ## 影片、音樂與 Podcast 頁
 

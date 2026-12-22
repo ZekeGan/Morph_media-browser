@@ -130,6 +130,7 @@ export function App() {
       const reason = event.reason instanceof Error ? event.reason.message : String(event.reason)
       if (/AbortError|aborted|interrupted/i.test(reason + String(event.reason?.name))) return
       event.preventDefault()
+      window.desktop?.noteError?.(String(event.reason?.stack ?? reason))
       notifyError(reason)
     }
     window.addEventListener('unhandledrejection', onRejection)
@@ -322,7 +323,7 @@ export function App() {
           '.mantine-Modal-content,.mantine-Drawer-content,.reader,.media-viewer-shell,.document-viewer'
         )
       ) {
-        requestLibrary({ action: 'scan' })
+        void requestLibrary({ action: 'scan' })
       }
     }
     window.addEventListener('blur', onWindowBlur)

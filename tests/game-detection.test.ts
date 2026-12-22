@@ -306,7 +306,8 @@ test('NW.js and WOLF marker links and probe failures stop branches; cancellation
   const controlled = path.join(root, 'cancel-media')
   await fs.mkdir(controlled)
   const snapshots = new Map<string, Record<string, string>>()
-  for (let i = 0; i < 30; i++) {
+  // More than the scan looks at in two goes (TOGETHER in scan.rs), so there is something left to stop.
+  for (let i = 0; i < 80; i++) {
     const dir = path.join(controlled, 'Game' + i)
     await files(dir, ['Game.exe', ...(i % 2 ? nwMarkers : wolfMarkers), 'assets/a/b/original.bin'])
     snapshots.set(dir, await internalTree(dir))
@@ -326,7 +327,7 @@ test('NW.js and WOLF marker links and probe failures stop branches; cancellation
   cancel = false
   state = await cancellable.scan()
   assert.equal(state.progress.cancelled, false)
-  assert.equal(state.rows.length, 31)
+  assert.equal(state.rows.length, 81)
   for (const [dir, before] of snapshots) assert.deepEqual(await internalTree(dir), before)
 })
 test('unpacked Tyrano app and app.asar directories stop at the outer launcher root, including renamed games', async (t) => {

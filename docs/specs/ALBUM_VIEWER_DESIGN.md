@@ -1,6 +1,6 @@
 # 圖片／相簿內容與圖片檢視窗
 
-> 最後確認：2026-12-20（R-664）。相簿與圖片檢視窗的現行規則；共用焦點見 [UI_RULES](UI_RULES.md)，跨層檔案總覽見 [檔案](FILES.md#檔案總覽)。程式：`src/ui/gallery/Gallery.tsx`、`src/ui/reader/Reader.tsx`、`src/shared/gallery.ts`；取捨見 [決策索引](../DECISIONS.md)（C-81、C-83、C-85）。
+> 最後確認：2026-12-22（R-664）。相簿與圖片檢視窗的現行規則；共用焦點見 [UI_RULES](UI_RULES.md)，跨層檔案總覽見 [檔案](FILES.md#檔案總覽)。程式：`src/ui/gallery/Gallery.tsx`、`src/ui/reader/Reader.tsx`、`src/shared/gallery.ts`；取捨見 [決策索引](../DECISIONS.md)（C-81、C-83、C-85）。
 
 ## 圖片內容
 

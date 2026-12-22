@@ -31,6 +31,7 @@ pub fn run() {
     if morph_core::run_as_reader() {
         return;
     }
+    morph_core::error_log::watch_panics();
     #[cfg(windows)]
     window::require_webview2();
     let test_data = window::test_data();
@@ -65,6 +66,8 @@ pub fn run() {
             commands::explorer_subtitle_drop,
             commands::page_decode_reply,
             commands::memory_level,
+            commands::note_error,
+            commands::show_error_log,
             commands::test_host
         ])
         .setup(move |app| {

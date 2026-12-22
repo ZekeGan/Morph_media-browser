@@ -798,26 +798,26 @@ test('multiple optional image CELL slots remain independent and survive portable
     depth: { mode: 'through', level: 1 },
   })
   let p = snapshot.projects[0].project!
-  const base = p.cells[0]
+  const base = p.cells[1]
   const one = {
     ...base,
     cellId: 'image-one',
     attributeId: 'slot-one',
     kind: 'image' as const,
-    grid: { x: 0, y: 4, w: 6, h: 3 },
+    grid: { x: 0, y: 5, w: 6, h: 3 },
   }
   const two = {
     ...base,
     cellId: 'image-two',
     attributeId: 'slot-two',
     kind: 'image' as const,
-    grid: { x: 6, y: 4, w: 6, h: 3 },
+    grid: { x: 6, y: 5, w: 6, h: 3 },
   }
   const divider = {
     ...base,
     cellId: 'divider',
     kind: 'divider' as const,
-    grid: { x: 0, y: 7, w: 12, h: 1 },
+    grid: { x: 0, y: 8, w: 12, h: 1 },
   }
   p = { ...p, cells: [...p.cells, one, two, divider] }
   await validateProject(p)
@@ -878,7 +878,8 @@ test('multiple optional image CELL slots remain independent and survive portable
   await reopened.init()
   const restored = await reopened.link(media)
   assert.equal(restored.rows[0].record!.details!.cellImages!['slot-one'], first)
-  assert.equal(restored.projects[0].project!.cells.filter((c) => c.kind === 'image').length, 2)
+  // The cover of the first card, and the two above.
+  assert.equal(restored.projects[0].project!.cells.filter((c) => c.kind === 'image').length, 3)
   const assetDir = path.join(media, DATA_DIR, 'assets')
   const names = await fs.readdir(assetDir)
   await fs.unlink(folderFile(media) + '.bak')

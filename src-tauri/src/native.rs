@@ -8,6 +8,7 @@ use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use morph_core::app_data::LockFile;
+use morph_core::error_log;
 use morph_core::explorer_dispatch::{ExplorerDispatcher, ExplorerHost};
 use morph_core::host::Failure;
 use morph_core::library_dispatch::{ActivityTracker, LibraryDispatcher, LibraryHost};
@@ -354,7 +355,7 @@ impl ExplorerHost for TauriExplorerHost {
 
     fn reveal(&self, file: &str) -> Result<(), Failure> {
         if let Err(err) = run(&self.app, "reveal", &json!({ "path": file })) {
-            eprintln!("reveal error: {err}");
+            error_log::note("reveal", &err);
         }
         Ok(())
     }
@@ -600,7 +601,7 @@ impl LibraryHost for TauriLibraryHost {
 
     fn write_clipboard(&self, text: &str) -> Result<(), Failure> {
         if let Err(err) = run(&self.app, "clipboard", &json!({ "text": text })) {
-            eprintln!("clipboard error: {err}");
+            error_log::note("clipboard", &err);
         }
         Ok(())
     }

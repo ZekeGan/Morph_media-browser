@@ -1,4 +1,4 @@
-# Weekly pull requests for npm updates and GitHub Actions versions.
+# Weekly pull requests for npm and Rust updates and GitHub Actions versions.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -6,6 +6,15 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Small updates come together; a major one gets its own.
+      rust-minor:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:

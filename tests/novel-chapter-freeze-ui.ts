@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { closeApp, launchApp, removeTestRoot, reportFailure, withoutFlush } from './support/app'
+import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
 import { zipFixture } from './support/archive-fixture'
 import { readFolder } from './support/files'
 import { Library } from './support/library'
@@ -57,9 +57,7 @@ await fs.writeFile(
 )
 const library = new Library(local, undefined, false)
 await library.init()
-await withoutFlush(() =>
-  library.create(media, { name: 'Shelf', scanAll: true, depth: { mode: 'through', level: 1 } })
-)
+await library.create(media, { name: 'Shelf', scanAll: true, depth: { mode: 'through', level: 1 } })
 
 const errors: string[] = []
 const { app, page: win } = await launchApp(local, errors, { width: 1200, height: 820 })

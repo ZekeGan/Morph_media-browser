@@ -7,7 +7,7 @@ import { promisify } from 'node:util'
 import type { LocaleId } from '../src/shared/locales'
 
 import { catalog } from '../src/ui/i18n/catalog'
-import { closeApp, launchApp, resizeApp, withoutFlush } from './support/app'
+import { closeApp, launchApp, resizeApp } from './support/app'
 import { folderFile, projectFile, readFolder, saveFolder } from './support/files'
 import { Library } from './support/library'
 import { WorkspaceStore } from './support/settings'
@@ -56,13 +56,11 @@ for (let i = 0; i < 140; i++) {
 }
 const library = new Library(local, undefined, false)
 await library.init()
-await withoutFlush(() =>
-  library.create(album, {
-    name: 'Polish Album',
-    scanAll: true,
-    depth: { mode: 'through', level: 3 },
-  })
-)
+await library.create(album, {
+  name: 'Polish Album',
+  scanAll: true,
+  depth: { mode: 'through', level: 3 },
+})
 // An album of photos is not a comic: set its type so the plain image viewer is used.
 {
   const record = await readFolder(album)

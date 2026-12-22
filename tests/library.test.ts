@@ -322,7 +322,8 @@ test('failed atomic replacement leaves original readable and retry succeeds', as
 
 test('cancelled scanning preserves completed records and can resume', async (t) => {
   const { root, p1 } = await fixture(t)
-  for (let i = 0; i < 40; i++) await fs.mkdir(path.join(p1, `more-${i}`))
+  // More than the scan looks at in two goes (TOGETHER in scan.rs), so there is something left to stop.
+  for (let i = 0; i < 90; i++) await fs.mkdir(path.join(p1, `more-${i}`))
   let cancel = true
   const lib = new Library(
     path.join(root, 'cancel'),
@@ -334,11 +335,11 @@ test('cancelled scanning preserves completed records and can resume', async (t) 
   await lib.init()
   const partial = await lib.create(p1, input)
   assert.equal(partial.progress.cancelled, true)
-  assert.ok(partial.rows.length >= 20 && partial.rows.length < 43, `${partial.rows.length}`)
+  assert.ok(partial.rows.length >= 20 && partial.rows.length < 93, `${partial.rows.length}`)
   const identities = new Map(partial.rows.map((row) => [row.path, row.record!.folderId]))
   cancel = false
   const complete = await lib.scan()
-  assert.equal(complete.rows.length, 43)
+  assert.equal(complete.rows.length, 93)
   for (const row of complete.rows) {
     if (identities.has(row.path)) assert.equal(row.record!.folderId, identities.get(row.path))
   }
@@ -436,7 +437,7 @@ test('depth modes, portable values, templates, fresh-device reconnect and images
   await newDevice.init()
   s = await newDevice.link(p2)
   assert.equal(s.rows.find((r) => r.name === 'A')!.record!.folderId, originalId)
-  assert.equal(s.projects[0].project!.cells.length, 3)
+  assert.equal(s.projects[0].project!.cells.length, 2)
 })
 
 test('revision conflicts and interrupted writes preserve saved record; backup restores corrupt data', async (t) => {

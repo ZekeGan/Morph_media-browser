@@ -124,7 +124,7 @@ export async function summariseCompatSample(dir: string) {
 export async function files(dir: string): Promise<string[]> {
   const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => [])
   const nested = await Promise.all(
-    entries.map((entry) =>
+    entries.map(async (entry) =>
       entry.isDirectory() ? files(path.join(dir, entry.name)) : [path.join(dir, entry.name)]
     )
   )

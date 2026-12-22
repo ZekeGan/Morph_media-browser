@@ -21,6 +21,11 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # R-694: compiled Rust packages are kept between runs; only main writes them. Releases (release.yml) use none.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
@@ -48,6 +53,11 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # R-694: compiled Rust packages are kept between runs; only main writes them. Releases (release.yml) use none.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm dist
       - run: pnpm check:packaged
@@ -76,6 +86,11 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # R-694: compiled Rust packages are kept between runs; only main writes them. Releases (release.yml) use none.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm tauri:build
       - run: node scripts/run-ui-tests.mjs --smoke
