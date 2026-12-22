@@ -28,6 +28,7 @@ import type { Notice } from '../shared/notifications'
 import type { CardLayoutTarget } from './browse/BrowseToolbar'
 import { RefreshContext } from './browse/refresh'
 import { isGlobalTask, useSteadyLoading } from './common/loadingFeedback'
+import { useIdleTrim } from './common/memoryTrim'
 import { usePlayback } from './media/Playback'
 import { describeError } from './notices/errors'
 import { Toasts } from './notices/Toasts'
@@ -79,6 +80,7 @@ interface AppSettingsStart {
 }
 
 export function App() {
+  useIdleTrim()
   useLocale()
 
   const { snapshot, takeSnapshot, takeLater, takeProgress, patchReading } = useSnapshot()
