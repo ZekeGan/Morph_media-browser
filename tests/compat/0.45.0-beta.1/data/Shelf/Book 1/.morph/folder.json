@@ -1,0 +1,19 @@
+{
+  "kind": "media-viewer.folder",
+  "schemaVersion": 2,
+  "folderId": "791b43c1-dcf6-451d-bcf2-1c4f903c8b97",
+  "revision": 2,
+  "attributes": [],
+  "projectOverrides": {},
+  "assets": [],
+  "details": {
+    "schemaVersion": 1,
+    "reading": {
+      "mode": "manga",
+      "page": 2,
+      "spread": true,
+      "rtl": true,
+      "firstSingle": false
+    }
+  }
+}

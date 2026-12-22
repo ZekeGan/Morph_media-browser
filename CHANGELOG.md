@@ -6,6 +6,7 @@ The application version is independent of portable record `schemaVersion`.
 
 | Versions | Theme |
 | --- | --- |
+| 0.45 (0.45.0-beta.1) | Electron and Node replaced by Tauri and Rust (installer 121 → about 7 MB), home screen before the scan, 11 more search sources, new playback queue and background playback bar, faster image viewer, ASS / SSA subtitles, error log |
 | 0.44 (0.44.0-beta.1) | GPL-3.0-or-later again, own libarchive WebAssembly for CBR / CB7, releases built by GitHub Actions with a code signing policy, Markdown notes as documents and numbered Markdown chapters as books, two-level novel contents, closing during a scan |
 | 0.43 (0.43.0-beta.1) | `.morph` directory migration, left-aligned TreeView & Radial Star-Map, unified Layout popover & inspector redesign, GPU-composited panel slide & infinite scroll, two-layer loading feedback, `pnpm stress`, and browse/reader/theme polish |
 | 0.42 (0.42.0-beta.1) | Comprehensive UX redesign: full-width browsing & single-click detail panel, unified view switcher, split layout button, focused Layout Editor with starter templates, single-row detail header & 80/20 media toolbar, redesigned Folder Settings Data tab & click-to-edit imported fields with restore, unified smart website import, redesigned Game Actions with Steam-style launch args, unified Reader toolbar & click-center immersive HUD, cross-subfolder image viewer, command-palette search, 4-tab App Settings, consolidated UI test suites |
@@ -22,6 +23,24 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+## 0.45.0-beta.1 — 2026-12-23
+
+The same app on a new base: Tauri and Rust instead of Electron and Node. Your folders, records, settings and saved website keys are used as they are.
+
+**Highlights**
+
+- Much smaller and faster to start: the installer is about 7 MB instead of 121 MB, and the home screen opens before the folders are scanned. The installer offers to remove the Electron version and keeps all data.
+- Pictures open and turn faster in the viewer, and memory goes back to Windows when the app is not used.
+- Name search covers 11 more sources, among them MangaDex, Google Books, Apple Music, Deezer and SteamGridDB; FANZA search is gone.
+- The playback queue is redesigned, and music and videos can go on in a thin bar at the bottom.
+- ASS and SSA subtitles can be imported. **0.44 and older treat a folder with such a subtitle as invalid**, so do not go back to them after importing one.
+- An error log on this computer (Settings › Backup and restore › Error log) helps when reporting a problem.
+
+Source check at release (pnpm check:sources): Google Books refused with "too many requests", as it often does without a key of your own; TMDB and SteamGridDB need your own key and were not checked. All others answered.
+
+**All changes**
+
+- Docs: 18 sentences in the specs that no longer matched the app are corrected; two packages only the code check uses are updated for known security problems.
 - Making a project of many folders is faster: twice as fast on an SSD, about 1.4 times on a hard disk; how each record is written has not changed (R-689).
 - An error log on this computer (Settings › Backup and restore › Error log) keeps what went wrong, so a problem can be reported with something to look at (R-690).
 - The card of a new project shows the cover and the name; existing projects keep theirs (R-691).

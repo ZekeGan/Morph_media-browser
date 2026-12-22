@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "revision": 4,
+  "nextOrder": 2,
+  "sidebarWidth": 240,
+  "sidebarHidden": false,
+  "collapsed": {
+    "favorites": false,
+    "recent": false,
+    "unclassified": false
+  },
+  "sections": [
+    "favorites",
+    "unclassified"
+  ],
+  "projectOrder": {},
+  "groups": [],
+  "projects": {
+    "126ec9c2-313e-49a8-8f75-bd6c483b006b": {
+      "groupId": null,
+      "favorite": false,
+      "addedOrder": 1
+    }
+  },
+  "locale": "ja",
+  "theme": "paper",
+  "videoAudio": {
+    "volume": 0.4,
+    "muted": false
+  },
+  "playOrder": "all"
+}

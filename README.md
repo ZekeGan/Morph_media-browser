@@ -88,6 +88,6 @@ For bugs or suggestions, open an issue on [GitHub Issues](https://github.com/Zek
 
 ## Project status
 
-Currently **0.44.0-beta.1** (beta). Keep a backup or use the built-in backup tool before trying it out. The author leads product direction, requirements, and final review, with AI assisting on implementation.
+Currently **0.45.0-beta.1** (beta). Keep a backup or use the built-in backup tool before trying it out. The author leads product direction, requirements, and final review, with AI assisting on implementation.
 
 [Changelog](CHANGELOG.md) · [User guide](docs/guides/USER_GUIDE.md) · [Developer docs](docs/README.md)
