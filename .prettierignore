@@ -1,7 +1,6 @@
 node_modules
 .output
 .test-output
-graphify-out
 docs
 pnpm-lock.yaml
 src/ui/i18n/messages.json
