@@ -250,11 +250,18 @@ async function removeInOwnProgram(lib: Library, local: string) {
 
 test('R-645: a change that was cut off is undone at the next start; what was changed since is left and named', async (t) => {
   const { lib, media, local } = await fixture(t)
-  const more = Array.from({ length: 40 }, (_, n) => path.join(media, 'More ' + n))
+  const more = Array.from({ length: 120 }, (_, n) => path.join(media, 'More ' + n))
   for (const dir of more) await fs.mkdir(dir)
   await lib.scan()
   const { files, before } = await withField(lib, media, more)
 
+  // Looking at the time of a file is much quicker than reading it, so the change is still going on when it is ended.
+  const written = (file: string) =>
+    fs.stat(file).then(
+      (stat) => stat.mtimeMs,
+      () => 0
+    )
+  const times = await Promise.all(files.map(written))
   const { child, change, recoveryPath } = await removeInOwnProgram(lib, local)
   const unfinished = path.join(recoveryPath, 'unfinished.json')
   const changed = async () => {
@@ -262,7 +269,11 @@ test('R-645: a change that was cut off is undone at the next start; what was cha
     return files.filter((_, at) => hashes[at] && hashes[at] !== before.get(files[at]))
   }
   const until = performance.now() + 60000
-  while (!(await exists(unfinished)) || (await changed()).length < 3) {
+  const begun = async () => {
+    const now = await Promise.all(files.map(written))
+    return now.filter((time, at) => time && time !== times[at]).length
+  }
+  while (!(await exists(unfinished)) || (await begun()) < 3) {
     assert.ok(performance.now() < until, 'the change never began')
   }
   child.kill()
