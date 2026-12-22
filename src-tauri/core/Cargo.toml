@@ -11,7 +11,7 @@ links = "morph_archive"
 workspace = true
 
 [dependencies]
-base64 = "0.22"
+base64 = "0.23"
 bzip2-sys = { version = "0.1", features = ["static"] }
 crc32fast = "1"
 encoding_rs = "0.8.44"
