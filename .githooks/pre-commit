@@ -1,23 +1,35 @@
 #!/bin/sh
 # Fast checks before every commit: types, formatting and the links of the Markdown files being committed.
 # Slow tests are left to the person or agent who knows what changed (pnpm test, pnpm test:ui:changed).
+# The types take longest, so they are checked beside the rest (R-702); what they say comes at the end.
 set -e
-pnpm typecheck
-pnpm format:check
+types=$(mktemp)
+pnpm typecheck >"$types" 2>&1 &
+checking=$!
+trap 'kill $checking 2>/dev/null || true; rm -f "$types"' EXIT
+
+files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^(src|tests|scripts)/.*\.(ts|tsx|mjs)$' || true)
+# Other rules or another version of a tool can change what is wrong in files that are not being committed.
+if git diff --cached --name-only | grep -qE '^(prettier\.config\.cjs|\.prettierignore|\.editorconfig|package\.json|pnpm-lock\.yaml)$'; then
+  pnpm format:check
+elif [ -n "$files" ]; then
+  pnpm exec prettier --check $files
+fi
 if git diff --cached --name-only | grep -q '^eslint\.config\.mjs$'; then
   pnpm lint
-else
-  lint_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(src|tests|scripts)/.*\.(ts|tsx|mjs)$' || true)
-  if [ -n "$lint_files" ]; then
-    pnpm exec eslint $lint_files
-  fi
+elif [ -n "$files" ]; then
+  pnpm exec eslint $files
 fi
-if git diff --cached --name-only --diff-filter=ACM | grep -q '\.rs$'; then
+if git diff --cached --name-only --diff-filter=ACMR | grep -q '\.rs$'; then
   pnpm format:rust --check
 fi
 # Shared static checks (UI names, i18n, layers, areas, doc file refs, unused i18n keys).
 node scripts/check-static.mjs
-docs=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.md$' || true)
+docs=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.md$' || true)
 if [ -n "$docs" ]; then
   node scripts/check-docs.mjs $docs
+fi
+if ! wait $checking; then
+  cat "$types"
+  exit 1
 fi

@@ -287,7 +287,6 @@ export interface SearchResult {
   fields: { key: string; type: string; projectId: string; attributeId: string }[]
   incomplete: string[]
   parsed: string
-  index: string
 }
 
 export interface MetadataPreview {

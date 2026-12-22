@@ -1,6 +1,6 @@
 # 搜尋規格與工程邊界
 
-> 最後確認：2026-12-22（R-551,R-642）。搜尋畫面、語法與索引的現行規則；程式：`src-tauri/core/src/search.rs`、`src-tauri/core/src/query.rs`、`src/shared/query.ts`、`src/ui/search/SearchDialog.tsx`。
+> 最後確認：2026-12-23（R-698）。搜尋畫面、語法與索引的現行規則；程式：`src-tauri/core/src/search.rs`、`src-tauri/core/src/query.rs`、`src/shared/query.ts`、`src/ui/search/SearchDialog.tsx`。
 
 已選單一搜尋框＋欄位提示＋自由文字（方案 A）。本頁是語法及搜尋語意主文件；外框位置見 [外框與專案](SHELL_AND_PROJECTS.md)。程式入口：[query](../../src/shared/query.ts)、[索引](../../src-tauri/core/src/search.rs)、[SearchDialog](../../src/ui/search/SearchDialog.tsx)。
 
@@ -40,9 +40,9 @@
 
 ## 索引與保存
 
-SQLite 是可重建索引，由 Rust 讀寫；目前以正規化值＋Unicode 三字元 grams 支援子字串，1／2 字查詢使用範圍掃描，並非早期研究的 FTS5 方案。資料改動成功後更新畫面，索引在旁邊更新、不拖慢保存；每次搜尋都先確認索引是最新的。分頁使用穩定順序。查詢語法在常用搜尋（TypeScript）與索引（Rust）各有一份，用 `tests/fixtures/search-queries.json` 檢查答案相同。首次讀取／重建與已有索引的查詢分開量測，不能拿 SQL 耗時當 UI 反應時間。
+索引是記憶體裡的 SQLite，每次啟動由資料夾記錄重建，不寫檔案（R-698）；子字串直接比對所有正規化值，不另建字元索引。每次搜尋先確認索引是最新的：收藏的狀態沒變就直接查，有變只更新變的資料夾；保存資料時不更新索引。分頁使用穩定順序。查詢語法在常用搜尋（TypeScript）與索引（Rust）各有一份，用 `tests/fixtures/search-queries.json` 檢查答案相同。首次讀取／重建與已有索引的查詢分開量測，不能拿 SQL 耗時當 UI 反應時間。
 
-每次同步按專案建立欄位查找表，仍比對每筆可搜尋輸入（來源專案、名稱、路徑、別名、型別與顯式私有覆寫後的實際值）；未變的資料夾不送進索引，不只依賴 revision 判斷。Library snapshot 的深複製隔離維持原契約。
+每次同步按專案建立欄位查找表，仍比對每筆可搜尋輸入（來源專案、名稱、路徑、別名、型別與顯式私有覆寫後的實際值）；未變的資料夾不送進索引，不只依賴 revision 判斷。
 
 常用搜尋保留名稱／原查詢字串並新增可選 queryAst（version 1），依穩定 attributeId 與型別保存語意。讀取舊字串不寫回；只有明確保存專案時才嘗試解析舊字串，歧義保留原文。欄位改名後仍查同一身分，顯示目前別名；欄位移除／型別變更明確報錯，不默默改查其他同名欄位。
 

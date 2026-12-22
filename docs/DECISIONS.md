@@ -115,3 +115,4 @@
 - <a id="c-154後端長期逐塊換成-rustelectron-先移除typescript-集中到-src2026-12-15"></a>[C-154](decisions/2026-12.md#c-154後端長期逐塊換成-rustelectron-先移除typescript-集中到-src2026-12-15) 後端長期逐塊換成 Rust，Electron 先移除，TypeScript 集中到 src/（順序由 C-155 改定）
 - <a id="c-155後端連續換完-rust-再做別的rar7z-沿用-libarchive2026-12-16"></a>[C-155](decisions/2026-12.md#c-155後端連續換完-rust-再做別的rar7z-沿用-libarchive2026-12-16) 後端連續換完 Rust 再做別的，RAR／7z 沿用 libarchive
 - [C-156](decisions/2026-12.md#c-156新專案預設顯示封面第一次寫入仍等備份寫到磁碟2026-12-22) 新專案預設顯示封面；第一次寫入仍等備份寫到磁碟（改定 C-35 的預設卡片）
+- [C-157](decisions/2026-12.md#c-157搜尋索引只在記憶體畫面只收有變的資料切回視窗有變才掃描2026-12-23) 搜尋索引只在記憶體；畫面只收有變的資料；切回視窗有變才掃描

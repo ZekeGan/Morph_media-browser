@@ -15,7 +15,7 @@ M:orph 的資料以**可攜的 JSON 記錄**為準，SQLite 搜尋索引只是�
 | `<資料夾>/.morph/subtitles/`（若有） | 匯入的字幕，以記錄裡的相對路徑參照 |
 | `<根資料夾>/.morph/projects/<projectId>.json` | 專案定義（欄位、版面、掃描邊界、動作） |
 | `<檔案>.bak` | 上一次的已知良好備份，寫入前建立，損毀時用來復原 |
-| `%APPDATA%\morph\` | 本機設定、專案連結清單、搜尋索引（`search.sqlite`）、復原包 `maintenance-backups`；不是資料來源，可重建 |
+| `%APPDATA%\morph\` | 本機設定、專案連結清單、復原包 `maintenance-backups`；不是資料來源，可重建 |
 
 R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\morph\`，並保留完整舊版相容：啟動時自動將 `%APPDATA%\media-viewer` 安全改名為 `%APPDATA%\morph`（衝突不覆蓋、改名失敗安全回退舊目錄）；資料夾記錄讀取優先 `.morph` 並相容唯讀讀取舊版 `.media-viewer`（瀏覽與掃描不改寫舊檔），於該資料夾首次受控寫入時原子改名為 `.morph` 並維持 Windows 隱藏屬性（若兩者並存則以 `.morph` 為準、保留舊目錄並於問題清單提示）。下列內部 JSON `kind` 值仍沿用舊識別字 `media-viewer.*`，是資料格式的一部分，不隨 M:orph 改名。
 

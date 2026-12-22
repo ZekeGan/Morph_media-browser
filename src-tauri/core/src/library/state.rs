@@ -11,7 +11,7 @@ use crate::folder::key;
 use crate::host::Failure;
 
 /// A linked project: its definition, and what is wrong with it.
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct Linked {
     pub id: String,
     pub root: PathBuf,
@@ -38,7 +38,7 @@ impl Linked {
 }
 
 /// A folder as one project has it.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq)]
 pub struct Row {
     pub id: String,
     pub project: String,
@@ -162,7 +162,20 @@ impl State {
     /// Changes every row that `wanted` names.
     pub fn change_rows(&mut self, wanted: impl Fn(&Row) -> bool, change: impl Fn(&mut Row)) {
         for row in self.structure.iter_mut().filter(|row| wanted(row)) {
-            change(Arc::make_mut(row));
+            let mut next = Row::clone(row);
+            change(&mut next);
+            if next != **row {
+                *row = Arc::new(next);
+            }
+        }
+    }
+
+    /// Takes in what a scan found. What is as it was stays the same item, so the window is not told it again (R-699).
+    pub fn take(&mut self, projects: Vec<Linked>, rows: Vec<Row>, problems: Vec<String>) {
+        self.projects = kept(&self.projects, projects, |linked| linked.id.as_str());
+        self.structure = kept(&self.structure, rows, |row| row.id.as_str());
+        if *self.problems != problems {
+            self.problems = Arc::new(problems);
         }
     }
 
@@ -226,6 +239,12 @@ impl State {
     }
 }
 
+fn kept<T: PartialEq>(old: &[Arc<T>], new: Vec<T>, id: impl Fn(&T) -> &str) -> Vec<Arc<T>> {
+    let known: HashMap<&str, &Arc<T>> = old.iter().map(|item| (id(item), item)).collect();
+    let same = |item: &T| known.get(id(item)).filter(|old| old.as_ref() == item).map(|old| Arc::clone(old));
+    new.into_iter().map(|item| same(&item).unwrap_or_else(|| Arc::new(item))).collect()
+}
+
 // The new list: [from, to] for a run of the old one, anything else for a new item.
 fn difference<T>(old: &[Arc<T>], new: &[Arc<T>], item: impl Fn(&T) -> Value) -> Value {
     let places: HashMap<*const T, usize> = old.iter().enumerate().map(|(at, item)| (Arc::as_ptr(item), at)).collect();
@@ -267,6 +286,22 @@ mod tests {
         let new = [old[0].clone(), old[1].clone(), item("x"), old[3].clone(), old[2].clone()];
         assert_eq!(difference(&old, &new, |text| json!(text)), json!([[0, 2], "x", [3, 4], [2, 3]]));
         assert_eq!(difference(&old, &[], |text| json!(text)), json!([]));
+    }
+
+    #[test]
+    fn what_a_scan_finds_unchanged_is_not_told_again() {
+        let row = |id: &str, name: &str| Row { id: id.into(), name: name.into(), listed: true, ..Row::default() };
+        let mut state = State::default();
+        state.take(Vec::new(), vec![row("a", "A"), row("b", "B"), row("c", "C")], vec!["p".into()]);
+        let old = state.clone();
+        state.take(Vec::new(), vec![row("a", "A"), row("b", "new"), row("c", "C")], vec!["p".into()]);
+        let news = state.after(Some(&old));
+        assert_eq!(news["structure"][0], json!([0, 1]));
+        assert_eq!(news["structure"][1]["row"]["name"], "new");
+        assert_eq!(news["structure"][2], json!([2, 3]));
+        assert!(news.get("problems").is_none());
+        state.change_rows(|row| row.id == "a", |row| row.name = "A".into());
+        assert!(Arc::ptr_eq(&state.structure[0], &old.structure[0]));
     }
 
     #[test]

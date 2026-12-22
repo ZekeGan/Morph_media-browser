@@ -70,7 +70,7 @@ flowchart LR
   X["second morph.exe<br/>libarchive: RAR · 7z"]
   R <--> A
   A -->|"HTTP 127.0.0.1<br/>media & decode ports + media token (R-662)"| H
-  A <-->|"Tauri IPC: startup, workspace, window:close, library & explorer, page decode (R-660..R-663)"| H
+  A <-->|"Tauri IPC: startup, workspace, window:close, library & explorer, page decode (R-660..R-663)<br/>library answers carry only what is new (R-699)"| H
   H --> C
   C --> Rec[("Portable records<br/>source of truth")]
   C <-->|"pipes"| X
@@ -80,6 +80,8 @@ flowchart LR
 
 視窗先開，Rust 後端於背景執行緒同步啟動：media token 與三個本機媒體埠直接寫入最上層頁面的啟動腳本，頁面待 `backend_ready` 完成後開始請求，在那之前畫面是 `StartScreen`、內嵌頁框一律不能連網。縮小約 30 秒後 WebView2 休眠（`src-tauri/src/sleep.rs`），播放中不休眠。視窗還開著但沒人用時（切到別的程式 15 秒，或 2 分鐘沒有滑鼠與鍵盤動作），頁面請 WebView2 放掉暫存的記憶體，回來時恢復；播放中、閱讀器或播放器開著、焦點在 PDF 時不做（`src/ui/common/memoryTrim.ts`）。資料在 `%APPDATA%\morph`，與舊版共用並以獨佔 `lockfile` 互斥，不能同時開；結束時先停止掃描並等所有寫檔完成才釋放 `lockfile`。
 
+收藏的回答只含頁面手上那一版之後有變的部分（R-699）：`adapter.js` 送出版本、`Library::with_news` 回答差異（版本對不上時整份），`adapter.js` 再拼回完整的 snapshot，畫面程式一律拿到整份。只寫一個資料夾記錄的修改重讀那一筆；影響範圍、保護、身分或多個資料夾的才完整掃描。切回視窗時由 `stamps.rs` 比對修改時間決定要不要掃描（R-700）；理由與例外見 [C-157](../decisions/2026-12.md#c-157搜尋索引只在記憶體畫面只收有變的資料切回視窗有變才掃描2026-12-23)。
+
 滑鼠側鍵由 `adapter.js` 從頁面的 mouseup 經 `desktop.onFolderNavigation` 傳入工作區，並取消側鍵的 DOM 預設動作。BrowseWorkspace 再檢查命中區域、可見浮層與忙碌狀態，最後仍經 `visit` 驗證目的地；此通知不授予讀寫路徑權限。訂閱隨工作區卸載清除。
 
 ## 按問題找入口
@@ -88,12 +90,12 @@ flowchart LR
 | --- | --- | --- |
 | 啟動／IPC／協定／系統操作 | [lib](../../src-tauri/src/lib.rs)、[commands](../../src-tauri/src/commands.rs)、[startup](../../src-tauri/src/startup.rs)、[window](../../src-tauri/src/window.rs)、[native](../../src-tauri/src/native.rs)、[adapter](../../src-tauri/adapter.js)、[app_data](../../src-tauri/core/src/app_data.rs)（R-663、R-664：全數由 Rust 外殼執行，已移除 Node 側車） | 視窗、userData 啟動遷移與互斥鎖、來源驗證、原生對話框、受控媒體串流 |
 | IPC 請求檢查與 library 分派 | [requests](../../src-tauri/core/src/requests.rs)、[library_dispatch](../../src-tauri/core/src/library_dispatch.rs)（R-660） | 每個 IPC 入口先驗證呼叫來源（主視窗與受信任來源），再把請求讀成 `requests.rs` 的型別（動作、欄位、型別與筆數上限只寫在這裡；`pnpm types:rust` 由它產生畫面用的 `src/shared/requests.ts`，兩邊不同時 Rust 測試失敗），分派以窮舉的 `match` 處理，新增動作漏了處理就編譯不過；巢狀內容由寫入端驗證。`library:request` 的 34 種請求由 Rust 外殼直接轉成 `library`、`backup` 與原生對話框呼叫，資料夾選擇以短期代號交給 renderer；`tests/support/` 的測試輔助程式亦直接呼叫 `morph-core` |
-| 專案與可攜記錄 | [library](../../src-tauri/core/src/library/mod.rs) | 已連結的專案、記錄與狀態；一次只做一個修改，讀取與取消不必等它。同層模組：[狀態](../../src-tauri/core/src/library/state.rs)、[掃描](../../src-tauri/core/src/library/scan.rs)、[專案設定](../../src-tauri/core/src/library/project.rs)、[單一資料夾](../../src-tauri/core/src/library/row.rs)、[畫面的記錄修改](../../src-tauri/core/src/library/edits.rs)、[遊戲按鈕與外部程式](../../src-tauri/core/src/library/targets.rs)、[外來資料](../../src-tauri/core/src/library/imports.rs)、[可開啟的檔案](../../src-tauri/core/src/library/served.rs)（以上 R-646）、[清理與復原](../../src-tauri/core/src/library/cleanup.rs)、[移除](../../src-tauri/core/src/library/removal.rs)、[欄位維護](../../src-tauri/core/src/library/fields.rs)、[匯出匯入](../../src-tauri/core/src/library/export.rs)；移除與欄位維護共用 [maintenance](../../src-tauri/core/src/library/maintenance.rs) 的副本、回滾與中斷復原 |
+| 專案與可攜記錄 | [library](../../src-tauri/core/src/library/mod.rs) | 已連結的專案、記錄與狀態；一次只做一個修改，讀取與取消不必等它。同層模組：[狀態](../../src-tauri/core/src/library/state.rs)、[掃描](../../src-tauri/core/src/library/scan.rs)、[磁碟有沒有變](../../src-tauri/core/src/library/stamps.rs)、[專案設定](../../src-tauri/core/src/library/project.rs)、[單一資料夾](../../src-tauri/core/src/library/row.rs)、[畫面的記錄修改](../../src-tauri/core/src/library/edits.rs)、[遊戲按鈕與外部程式](../../src-tauri/core/src/library/targets.rs)、[外來資料](../../src-tauri/core/src/library/imports.rs)、[可開啟的檔案](../../src-tauri/core/src/library/served.rs)（以上 R-646）、[清理與復原](../../src-tauri/core/src/library/cleanup.rs)、[移除](../../src-tauri/core/src/library/removal.rs)、[欄位維護](../../src-tauri/core/src/library/fields.rs)、[匯出匯入](../../src-tauri/core/src/library/export.rs)；移除與欄位維護共用 [maintenance](../../src-tauri/core/src/library/maintenance.rs) 的副本、回滾與中斷復原 |
 | 讀寫單一記錄／路徑 | [record_files](../../src-tauri/core/src/library/record_files.rs)、[folder](../../src-tauri/core/src/folder.rs) | 資料目錄的位置與改名、讀取即升級、檢查版本後原子替換並留 `.bak`、路徑範圍與連結檢查、隱藏目錄 |
 | 媒體／縮圖／字幕／遊戲動作 | [explorer_dispatch](../../src-tauri/core/src/explorer_dispatch/mod.rs)、[media_server](../../src-tauri/core/src/media_server/mod.rs)、[embedded_subtitles](../../src-tauri/core/src/embedded_subtitles.rs)、[subtitles_text](../../src-tauri/core/src/subtitles_text.rs)（R-661～R-663：全部 `explorer:request`、`explorer:subtitleDrop`、7 條本機媒體 HTTP 路由與閒置預產縮圖皆由 Rust 外殼直接提供） | 內容列表、檔案總覽、搜尋索引同步與查詢、專輯標籤與統計、小說／漫畫壓縮檔讀取、Range 媒體串流／縮圖佇列／閒置預產／雙埠解碼、外掛與內嵌字幕快取與讀取、遊戲動作啟動、網站金鑰與外部資料預覽套用 |
 | 遊戲辨識 | [game](../../src-tauri/core/src/game.rs)、[scan](../../src-tauri/core/src/scan.rs) | 有限探測、證據與 ROOT 邊界 |
 | 遊戲附加功能 | [game_extras](../../src-tauri/core/src/game_extras.rs)、[renpy](../../src-tauri/core/src/renpy.rs)、[targets](../../src-tauri/core/src/library/targets.rs)（R-646） | Steam App ID、商店網址、依引擎推算存檔資料夾、附帶程式與說明書建議（R-305～R-310），全部唯讀；由 `explorer_dispatch` 的 gameExtras／gameAvailability（R-409，卡片上多個遊戲的附加按鈕可用性，一次最多 60 筆、不偵測引擎）／runExtra 等請求呼叫。直接啟動的 EXE 結束時，Rust 把遊玩時間寫進本機設定（不進可攜記錄） |
-| 搜尋索引 | [search](../../src-tauri/core/src/search.rs)、[query](../../src-tauri/core/src/query.rs) | SQLite、Unicode 子字串 grams、查詢語法、分頁；可重建，非資料來源。每個資料夾有哪些可搜尋的值由 [library/index](../../src-tauri/core/src/library/index.rs) 從收藏的狀態決定，只寫有變的資料夾 |
+| 搜尋索引 | [search](../../src-tauri/core/src/search.rs)、[query](../../src-tauri/core/src/query.rs) | 記憶體裡的 SQLite、子字串比對、查詢語法、分頁；每次啟動重建，不寫檔案。每個資料夾有哪些可搜尋的值由 [library/index](../../src-tauri/core/src/library/index.rs) 從收藏的狀態決定，只寫有變的資料夾 |
 | 卡片的專輯與影片資料 | [facts](../../src-tauri/core/src/facts.rs)、[audio](../../src-tauri/core/src/audio.rs) | 音訊與影片數、標籤、總長度；可重建的 SQLite |
 | 本機 UI 設定 | [settings](../../src-tauri/core/src/settings/mod.rs) | 群組／排序／窗格／偏好；`valid` 驗證、`package` 管設定包的允許清單與合併、`format` 管版本；寫檔在 [files](../../src-tauri/core/src/files.rs)（先寫暫存檔再換名，前一份留成 `.bak`） |
 | 備份 | [backup](../../src-tauri/core/src/backup.rs) | 建立、列出、複製、刪除備份資料夾、讀 `backup.json`、協調各專案匯出匯入與設定包還原（[library/export](../../src-tauri/core/src/library/export.rs)） |
@@ -128,6 +130,6 @@ flowchart LR
 | userData 的 `site-keys.json` | 網站金鑰（R-285），以作業系統保護加密，由 Rust 加解密（`src-tauri/core/src/keys.rs`）；不進設定包與備份 |
 | userData 的 `workspace-backups/` | 套用或還原設定前的本機設定備份，供「回到還原之前」 |
 | userData 的 `errors.log`、`errors.old.log` | 錯誤紀錄（R-690，`src-tauri/core/src/error_log.rs`）：後端回報的失敗、畫面沒接住的錯誤與當掉的位置，一行一筆；各約 256 KB 為上限，只留在本機，網址的查詢部分不寫 |
-| userData 的 `search.sqlite`、`media-facts.sqlite`、`thumbnails/` | 可重建索引／快取；不得當可攜原值 |
+| userData 的 `media-facts.sqlite`、`thumbnails/` | 可重建索引／快取；不得當可攜原值 |
 
 實體欄位以 shared 契約及讀寫程式為準，避免另寫一份易失同步的 schema。值的語意見 [資料模型](FOLDER_PROJECT_MODEL.md)，損壞／清理／遷移見 [儲存安全](STORAGE_OPTIONS.md)。來源資料變更後更新 snapshot／畫面及索引，不要求重開應用。

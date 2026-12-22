@@ -135,7 +135,7 @@ impl ExplorerDispatcher {
             });
             let next = lib.run_op("pick", &args, &|_| {})?;
             if next.is_null() {
-                return Ok(self.after(lib.snapshot()));
+                return Ok(json!({ "snapshot": library::SNAPSHOT }));
             }
             let kind = next["choose"].as_str().unwrap_or("file");
             let at = next["at"].as_str().filter(|s| !s.is_empty());

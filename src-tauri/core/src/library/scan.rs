@@ -11,6 +11,7 @@ use super::maintenance::{about, at, part, shown};
 use super::record_files::{
     data_dir, ensure_folder, exists, known_folder, legacy_data_dir, project_file, read_folder, read_project, used_dir,
 };
+use super::stamps::{self, Stamp, Stamps};
 use super::state::{name_of, Linked, Progress, Row};
 use super::{boundary, in_app_bundle, is_protected, Job, ENDED, TOO_MANY};
 use crate::files;
@@ -21,6 +22,7 @@ use crate::hidden;
 use crate::host::{words, Failure};
 use crate::records::array;
 use crate::scan::{look, Looked};
+use crate::search::locked;
 
 /// Folders looked at at the same time. Making a record is mostly waiting for the disk, so many go together (R-689: with 32
 /// instead of 8 a first scan takes half the time on an SSD and three quarters on a hard disk).
@@ -40,6 +42,9 @@ struct Known {
     error: Option<String>,
 }
 
+/// A folder's place and how it was looked at: detecting, with sources, listing.
+type Look = (String, bool, bool, bool);
+
 /// What came of one folder.
 struct Walked {
     row: Row,
@@ -51,6 +56,8 @@ struct Walked {
     created: bool,
     /// To remember for the next project that has this folder.
     known: Option<Known>,
+    looked: Option<(Look, Looked)>,
+    stamps: Vec<Stamp>,
 }
 
 struct Walk<'a> {
@@ -58,6 +65,8 @@ struct Walk<'a> {
     linked: &'a Linked,
     stopped: &'a HashSet<String>,
     known: &'a HashMap<String, Known>,
+    /// What was seen for the projects before.
+    looks: &'a HashMap<Look, Looked>,
 }
 
 fn depth_of(project: &Value) -> (bool, u64) {
@@ -105,13 +114,19 @@ impl Walk<'_> {
             visited: false,
             created: false,
             known: None,
+            looked: None,
+            stamps: stamps::of_folder(dir),
         };
         walked.row.listed = walked.row.structural == Some(false);
         let mut looked = Looked::default();
-        let judge = || -> Result<(Looked, Option<Value>), Stop> {
+        let known = self.known.get(&place_key).filter(|_| !readonly);
+        let mut judge = || -> Result<(Looked, Option<Value>), Stop> {
             check(&self.linked.root, dir)?;
-            let record = known_folder(dir)?;
-            let saved = record.as_ref().and_then(boundary);
+            let record = match known.and_then(|known| known.record.clone()) {
+                Some(record) => Some(record),
+                None => known_folder(dir)?.map(Arc::new),
+            };
+            let saved = record.as_deref().and_then(boundary);
             let state = |state: &str| saved.is_some_and(|saved| saved["state"] == state);
             let open = state("not-game") && !bundle;
             let detecting = !open && !state("root");
@@ -121,7 +136,15 @@ impl Walk<'_> {
             let mut looked = Looked::default();
             if detecting || listing {
                 let sources = place_key != key(&self.linked.root);
-                looked = look(dir, detecting, sources, listing)?;
+                let how = (place_key.clone(), detecting, sources, listing);
+                looked = match self.looks.get(&how) {
+                    Some(looked) => looked.clone(),
+                    None => {
+                        let looked = look(dir, detecting, sources, listing)?;
+                        walked.looked = Some((how, looked.clone()));
+                        looked
+                    }
+                };
             }
             let found = if open { None } else { judged(saved, &looked) };
             Ok((looked, found))
@@ -146,8 +169,7 @@ impl Walk<'_> {
                 return walked;
             }
         }
-        let known = self.known.get(&place_key).filter(|_| !readonly).cloned();
-        let known = known.unwrap_or_else(|| self.record_of(dir, stopped || readonly, &mut walked));
+        let known = known.cloned().unwrap_or_else(|| self.record_of(dir, stopped || readonly, &mut walked));
         walked.row.record = known.record;
         walked.row.error = known.error;
         if bundle {
@@ -266,8 +288,21 @@ impl Job<'_> {
         stopped
     }
 
+    /// Whether the last scan would find the same again, as far as the disk's times tell.
+    pub fn unchanged(&self) -> bool {
+        locked(&self.stamps).as_ref().is_some_and(Stamps::unchanged)
+    }
+
     pub fn scan(&mut self) {
         let (library, turn) = (self.library, self.turn);
+        *locked(&library.stamps) = None;
+        let mut stamps = Stamps::default();
+        for item in &self.work.refs {
+            stamps.add(project_file(&item.root, &item.id).map(stamps::of));
+            // The record of a folder above can protect the project. The folder itself is left out: something new beside
+            // a project (in Downloads, say) is common, and every write asks again whether it is inside a game.
+            item.root.ancestors().skip(1).for_each(|above| stamps.add(stamps::of_record(above)));
+        }
         let (only_scans, before) = (self.only_scans, library.cancels.load(Relaxed));
         let cancelled = move || {
             let until = library.cancelled.load(Relaxed);
@@ -279,12 +314,13 @@ impl Job<'_> {
         let mut projects = self.read_projects(&mut problems);
         let stopped = self.stopped_folders(&mut projects, &mut problems);
         let mut known: HashMap<String, Known> = HashMap::new();
+        let mut looks: HashMap<Look, Looked> = HashMap::new();
         let mut rows: Vec<Row> = Vec::new();
         for linked in projects.iter().filter(|linked| linked.error.is_none()) {
             let mut pending = vec![Place { dir: linked.root.clone(), depth: 1, readonly: false }];
             while !pending.is_empty() && !cancelled() {
                 let next: Vec<Place> = pending.drain(..pending.len().min(TOGETHER)).collect();
-                let walk = Walk { cancelled: &cancelled, linked, stopped: &stopped, known: &known };
+                let walk = Walk { cancelled: &cancelled, linked, stopped: &stopped, known: &known, looks: &looks };
                 // What is under way is finished when the scan is stopped, so no record is left half made.
                 let done: Vec<Walked> = std::thread::scope(|scope| {
                     let walk = &walk;
@@ -302,6 +338,8 @@ impl Job<'_> {
                         self.work.hidden.remove(&place);
                     }
                     known.extend(walked.known.map(|found| (place, found)));
+                    looks.extend(walked.looked);
+                    stamps.add(walked.stamps);
                     problems.extend(walked.problems);
                     pending.extend(walked.inside);
                     rows.push(walked.row);
@@ -321,12 +359,15 @@ impl Job<'_> {
         progress.active = false;
         progress.cancelled = cancelled();
         let done_progress = progress.json();
+        // After an error or a stop the next look must be a scan again.
+        let complete = !progress.cancelled
+            && progress.errors == 0
+            && projects.iter().all(|linked| linked.error.is_none() && stamps::keeps_times(&linked.root));
         self.change(|state| {
-            state.projects = projects.into_iter().map(Arc::new).collect();
-            state.structure = rows.into_iter().map(Arc::new).collect();
-            state.problems = Arc::new(problems);
+            state.take(projects, rows, problems);
             state.progress = progress;
         });
+        *locked(&library.stamps) = complete.then_some(stamps);
         // Emit the final progress event only after state is updated so listeners reading snapshot immediately
         // observe the newly scanned folders (R-666).
         (self.event)(done_progress);
@@ -379,6 +420,12 @@ impl Job<'_> {
         if row.stopped {
             return Err("此資料夾尚未建立資料或已停止記錄".into());
         }
+        let note = |found: Vec<Stamp>| {
+            if let Some(stamps) = locked(&self.library.stamps).as_mut() {
+                stamps.add(found);
+            }
+        };
+        note(stamps::of_folder(&row.path));
         let record = known_folder(&row.path)?.ok_or("此資料夾尚未建立資料，請先明確重新掃描或建立記錄")?;
         if row.record.is_some() && record["folderId"] != row.record()["folderId"] {
             return Err("目前位置已是另一資料夾，請重新掃描".into());
@@ -386,6 +433,7 @@ impl Job<'_> {
         if row.error.is_some() || row.duplicate {
             return Err(row.error.clone().unwrap_or_else(|| "記錄需要復原".into()).into());
         }
+        self.expect_boundary(&row, &record);
         let record = Arc::new(record);
         self.change(|state| state.change_rows(|other| other.id == row.id, |row| row.record = Some(record.clone())));
         let saved = boundary(&record);
@@ -428,6 +476,7 @@ impl Job<'_> {
                 continue;
             }
             check(&root, &dir)?;
+            note(stamps::of_record(&dir));
             let (record, mut error) = match known_folder(&dir) {
                 Ok(record) => (record, None),
                 Err(failure) => (None, Some(failure.message)),

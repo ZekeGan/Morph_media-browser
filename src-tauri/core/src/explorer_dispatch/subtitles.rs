@@ -144,7 +144,7 @@ impl ExplorerDispatcher {
         let name = file_path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         Ok(json!({
             "subtitle": { "token": token, "name": name, "text": text, "portable": portable },
-            "snapshot": lib.snapshot(),
+            "snapshot": library::SNAPSHOT,
         }))
     }
 }

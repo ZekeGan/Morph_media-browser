@@ -10,7 +10,7 @@ use crate::game::{detect, Probe, Stop};
 use crate::host::Failure;
 use crate::picture_type;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Looked {
     /// The game or tool it is. Its inside is not listed then.
     pub found: Option<Value>,
@@ -70,7 +70,7 @@ pub fn folder(path: &Path, args: &Value) -> Result<Value, Failure> {
 
 // What a folder holds itself, by extension only (nothing is opened): the same counts as countFile in
 // src/shared/kind.ts, which the window uses for an opened folder.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Inside {
     pub folders: Vec<String>,
     pub links: Vec<String>,

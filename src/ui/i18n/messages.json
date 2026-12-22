@@ -9677,12 +9677,6 @@
     "ja": "日付の比較条件が正しくありません",
     "es": "Comparación de fechas no válida"
   },
-  "SQLite · 三字索引／短字範圍掃描": {
-    "zh-CN": "SQLite · 三字索引／短字范围扫描",
-    "en": "SQLite · trigram index / short-term range scan",
-    "ja": "SQLite · トライグラム索引／短語の範囲スキャン",
-    "es": "SQLite · índice de trigramas / escaneo de rango para términos cortos"
-  },
   "設定包格式不合法": {
     "zh-CN": "设置包格式不合法",
     "en": "Invalid settings pack format",

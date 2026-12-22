@@ -160,6 +160,37 @@
     }
   }
 
+  // R-699: the host tells only what is new since the version of the collection this page holds: of each list, [from, to]
+  // for a run of the old one and anything else for a new item. Whoever asked gets the whole snapshot.
+  let held
+  function takeNews(news) {
+    if (held && news.generation <= held.snapshot.generation) return held.snapshot
+    const whole = news.from === null
+    if (!whole && news.from !== held?.version) return undefined
+    const after = (parts, old) => parts.flatMap((part) => (Array.isArray(part) ? old.slice(...part) : [part]))
+    const projects = after(news.projects, whole ? [] : held.projects)
+    const structure = after(news.structure, whole ? [] : held.structure)
+    const snapshot = {
+      projects: projects.map((item) => item.project),
+      rows: structure.filter((item) => item.listed).map((item) => item.row),
+      structure: structure.map((item) => item.row),
+      problems: news.problems ?? held.snapshot.problems,
+      progress: news.progress,
+      generation: news.generation,
+    }
+    held = { version: news.version, projects, structure, snapshot }
+    return snapshot
+  }
+  async function ask(command, args) {
+    await ready
+    const answer = await invokeCommand(command, { ...args, since: held?.version ?? null })
+    if (!answer?.snapshot) return answer
+    const snapshot = takeNews(answer.snapshot)
+    if (snapshot) return { ...answer, snapshot }
+    const whole = await invokeCommand('library_request', { request: { action: 'snapshot' }, since: null })
+    return { ...whole, ...answer, snapshot: takeNews(whole.snapshot) }
+  }
+
   // A dropped file carries no path, and the page does not get one: WebView2 hands the file to the host, which keeps
   // the path under this id.
   function handOver(file) {
@@ -181,21 +212,15 @@
   }
 
   window.media = {
-    request: async (request) => {
-      await ready
-      return invokeCommand('library_request', { request })
-    },
+    request: (request) => ask('library_request', { request }),
     onProgress: (callback) => on('library:progress', callback),
   }
   window.explorer = {
-    request: async (request) => {
-      await ready
-      return invokeCommand('explorer_request', { request })
-    },
+    request: (request) => ask('explorer_request', { request }),
     onSubtitleProgress: (callback) => on('explorer:subtitleProgress', callback),
     dropSubtitle: async (rowId, file) => {
       await ready
-      return invokeCommand('explorer_subtitle_drop', { rowId, dropId: handOver(file) })
+      return ask('explorer_subtitle_drop', { rowId, dropId: handOver(file) })
     },
   }
   window.desktop = {

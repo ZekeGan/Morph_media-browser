@@ -510,7 +510,7 @@ impl Job<'_> {
         inner(details, "targets", json!({}))?[template["id"].as_str().unwrap_or("")] = target;
         rules::details(&record["details"])?;
         save_folder(&root, record, revision, self.hide, true)?;
-        self.scan();
+        self.reread(id);
         Ok(Value::Null)
     }
 

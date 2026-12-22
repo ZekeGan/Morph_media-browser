@@ -661,6 +661,7 @@
       ],
       "tests": [
         "library.test.ts",
+        "rescan.test.ts",
         "maintenance.test.ts",
         "model.test.ts",
         "record-rules.test.ts"
@@ -761,7 +762,8 @@
       ],
       "ui": [
         "@smoke",
-        "window-start-ui"
+        "window-start-ui",
+        "snapshot-news-ui"
       ],
       "tests": [
         "ipc-requests.test.ts",

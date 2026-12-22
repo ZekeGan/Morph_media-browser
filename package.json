@@ -17,7 +17,7 @@
     "tauri:build": "pnpm build && node scripts/prepare-tauri.mjs && cargo build --profile release-fast --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml",
     "tauri:build:release": "pnpm build && node scripts/prepare-tauri.mjs && cargo build --release --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml",
     "dist": "node scripts/dist.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc.tsbuildinfo",
     "lint": "eslint src tests scripts",
     "lint:fix": "eslint --fix src tests scripts",
     "lint:rust": "node scripts/prepare-tauri.mjs && cargo clippy --locked --workspace --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings",

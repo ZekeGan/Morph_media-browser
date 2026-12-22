@@ -266,34 +266,34 @@ impl LibraryDispatcher {
 
         if matches!(request, LibraryRequest::CancelScan) {
             lib.cancel_scan();
-            return Ok(json!({ "snapshot": lib.snapshot() }));
+            return Ok(json!({ "snapshot": library::SNAPSHOT }));
         }
         if matches!(request, LibraryRequest::Snapshot) {
             if let Some(error) = locked(&self.startup_error).clone() {
                 return Ok(json!({
-                    "snapshot": lib.snapshot(),
+                    "snapshot": library::SNAPSHOT,
                     "notice": { "level": "error", "message": error },
                 }));
             }
             let recovered = std::mem::take(&mut *locked(&self.recovered));
             if !recovered.is_empty() {
                 return Ok(json!({
-                    "snapshot": lib.snapshot(),
+                    "snapshot": library::SNAPSHOT,
                     "notice": { "level": "warning", "message": recovered.join("\n") },
                 }));
             }
             // R-666: snapshot reads the immutable Arc<State> without waiting on self.queue so the home screen
             // renders immediately while a background startup or refresh scan is running.
-            return Ok(json!({ "snapshot": lib.snapshot() }));
+            return Ok(json!({ "snapshot": library::SNAPSHOT }));
         }
-        let is_scan = matches!(request, LibraryRequest::Scan);
+        let is_scan = matches!(request, LibraryRequest::Scan { .. });
         let Some(_guard) = self.activity.enter(is_scan, on_idle) else {
-            return Ok(json!({ "snapshot": lib.snapshot() }));
+            return Ok(json!({ "snapshot": library::SNAPSHOT }));
         };
 
         let _lock = locked(&self.queue);
         if is_scan && self.activity.is_closing() {
-            return Ok(json!({ "snapshot": lib.snapshot() }));
+            return Ok(json!({ "snapshot": library::SNAPSHOT }));
         }
 
         let locale = host.locale();
@@ -328,8 +328,8 @@ impl LibraryDispatcher {
                 };
                 let _ = host.write_clipboard(&value);
             }
-            LibraryRequest::Scan => {
-                lib.run_op("scan", &json!({}), on_progress)?;
+            LibraryRequest::Scan { only_changed } => {
+                lib.run_op("scan", &json!({ "onlyChanged": only_changed == Some(true) }), on_progress)?;
             }
             LibraryRequest::ChooseRoot => {
                 if let Some(root) = host.choose_folder(None, false)? {
@@ -566,7 +566,7 @@ impl LibraryDispatcher {
         }
 
         let mut response = Map::new();
-        response.insert("snapshot".into(), lib.snapshot());
+        response.insert("snapshot".into(), library::SNAPSHOT);
         for (k, v) in extra {
             response.insert(k, v);
         }
@@ -636,6 +636,7 @@ pub fn host_dispatch(args: &Value, event: &dyn Fn(Value)) -> Result<Value, Failu
     };
     let noop = || {};
     let response = dispatcher.dispatch(&args["request"], &mock, event, &noop)?;
+    let response = library::get(lib_store)?.with_snapshot(response);
     let clipboard = locked(&mock.clipboard).clone();
     let opened = locked(&mock.opened).clone();
     Ok(json!({

@@ -17,6 +17,7 @@ mod removal;
 mod row;
 mod scan;
 mod served;
+mod stamps;
 mod state;
 mod targets;
 
@@ -95,14 +96,19 @@ pub struct Library {
     /// Monotonic snapshot generation (R-448).
     generation: AtomicU64,
     state: Mutex<Arc<State>>,
-    /// The state the backend was last told, to tell it only what is new after that.
+    /// The state the window was last told, to tell it only what is new after that.
     told: Mutex<Arc<State>>,
+    /// What the last scan saw; None when a change after it could be missed.
+    stamps: Mutex<Option<stamps::Stamps>>,
     work: Mutex<Work>,
     /// R-646: the files the window may ask for by id, by "rowId/id".
     served: Mutex<HashMap<String, served::Served>>,
 }
 
 type Event<'a> = &'a dyn Fn(Value);
+
+/// Where an answer's snapshot goes. The dispatchers leave this; `with_snapshot` or `with_news` fills it.
+pub const SNAPSHOT: Value = Value::Null;
 
 /// One change of the collection.
 struct Job<'a> {
@@ -140,6 +146,30 @@ impl Library {
             (Arc::clone(&state), self.next_generation())
         };
         state.snapshot(generation)
+    }
+
+    /// An answer with the whole collection.
+    pub fn with_snapshot(&self, mut answer: Value) -> Value {
+        if let Some(place) = answer.get_mut("snapshot") {
+            *place = self.snapshot();
+        }
+        answer
+    }
+
+    /// An answer with what is new after the version of the collection that the window holds (R-699); all of it when that
+    /// is not the one it was last told. adapter.js puts the two together.
+    pub fn with_news(&self, mut answer: Value, since: Option<u64>) -> Value {
+        if let Some(place) = answer.get_mut("snapshot") {
+            let mut told = locked(&self.told);
+            let (state, generation) = {
+                let state = locked(&self.state);
+                (Arc::clone(&state), self.next_generation())
+            };
+            *place = state.after(Some(&**told).filter(|told| since == Some(told.version)));
+            place["generation"] = json!(generation);
+            *told = state;
+        }
+        answer
     }
 
     pub fn current_state(&self) -> Arc<State> {
@@ -369,6 +399,7 @@ pub fn open(user_data: &Path, args: &Value) -> Value {
         generation: AtomicU64::new(0),
         state: Mutex::default(),
         told: Mutex::default(),
+        stamps: Mutex::default(),
         work: Mutex::default(),
         served: Mutex::default(),
     };
@@ -454,7 +485,9 @@ fn run(library: &Library, args: &Value, event: Event) -> Result<Value, Failure> 
         "prepare" => return job.prepare(),
         "start" => return job.start(),
         "scan" => {
-            job.scan();
+            if args["onlyChanged"] != true || !job.unchanged() {
+                job.scan();
+            }
             Ok(())
         }
         "visit" => job.visit(text("rowId")),

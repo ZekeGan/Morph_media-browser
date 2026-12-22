@@ -15,7 +15,7 @@
 | `pnpm types:rust` | 改了 `src-tauri/core/src/requests.rs` 的請求型別後，重新產生 `src/shared/requests.ts`；忘了跑時 `pnpm test:rust` 會失敗 |
 | `pnpm test:rust` | `src-tauri/core` 的測試（不含視窗外殼）；第一次要編譯約 2 分鐘，之後數秒 |
 | `pnpm format`／`pnpm format:check` | Prettier（設定見 prettier.config.cjs）；只涵蓋 src、tests、scripts 的 ts／tsx／mjs，不含 CSS、JSON 與文件。提交前跑 format:check |
-| `pnpm lint`／`pnpm lint:fix` | ESLint（設定見 eslint.config.mjs）；檢查單一宣告、多行大括號、重複 import、import 分組排序與區塊空行，涵蓋 src、tests、scripts；src 與 tests 另查忘了等待的 Promise、等待不是 Promise 的值、switch 漏掉的情況（會讀型別；故意不等的寫 `void`）；pre-commit 檢查暫存檔（改到設定檔時跑全站），CI 每次跑全站 |
+| `pnpm lint`／`pnpm lint:fix` | ESLint（設定見 eslint.config.mjs）；檢查單一宣告、多行大括號、重複 import、import 分組排序與區塊空行，涵蓋 src、tests、scripts；src 與 tests 另查忘了等待的 Promise、等待不是 Promise 的值、switch 漏掉的情況（會讀型別；故意不等的寫 `void`）；pre-commit 檢查暫存檔（改到設定檔時跑全站；Prettier 也是，R-702），CI 每次跑全站 |
 | `pnpm format:rust`／`pnpm lint:rust` | Rust 的格式（rustfmt，設定見 `src-tauri/rustfmt.toml`；加 `--check` 只檢查，提交到 `.rs` 時自動檢查）與 clippy（警告即失敗；放行的規則在 `src-tauri/Cargo.toml` 的 `[workspace.lints]`，CI 會跑，約 20 秒）。clippy 的建議先確認不改變行為再套用 |
 | `pnpm test:workspace` | 現行完整 UI：`tests/workspace-ui.ts`；runner 會自動確保建置為最新 |
 | `pnpm dist`（`--dir` 只產生免安裝資料夾） | 建置並打包到 `.output/release/morph <版本>/`：`Morph-Setup-<版本>.exe`（NSIS）、`Morph-Portable-<版本>.zip` 與解開的 `portable/`。約 5 分鐘，需要 Rust，未簽章；設定在 `src-tauri/tauri.conf.json`，安裝程式的附加步驟在 `src-tauri/installer.nsh` |

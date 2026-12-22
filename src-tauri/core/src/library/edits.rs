@@ -180,7 +180,7 @@ impl Job<'_> {
         };
         match then {
             Then::Scan => self.scan(),
-            Then::Refresh => self.library.refresh(id)?,
+            Then::Refresh => self.reread(id),
             Then::Nothing => {}
         }
         Ok(())
@@ -192,7 +192,7 @@ impl Job<'_> {
         if self.details(id, None, request, file)? == Then::Scan {
             self.scan();
         } else {
-            self.library.refresh(id)?;
+            self.reread(id);
         }
         Ok(())
     }
@@ -693,7 +693,7 @@ impl Job<'_> {
             pictures[place] = asset.clone();
         }
         save_folder(&row.path, record, revision, self.hide, true)?;
-        Ok(Then::Scan)
+        Ok(Then::Refresh)
     }
 
     /// One folder of a change of a field's value in many folders; tags may also be added or taken away.

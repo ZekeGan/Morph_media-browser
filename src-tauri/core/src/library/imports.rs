@@ -308,7 +308,7 @@ impl Job<'_> {
         if let Some(kept) = locked(&PREVIEWS).get_mut(key) {
             kept.images = None;
         }
-        self.scan();
+        self.reread(id);
         Ok(())
     }
 
@@ -340,7 +340,7 @@ impl Job<'_> {
             return Err(failure);
         }
         locked(&PICTURES).remove(key);
-        self.scan();
+        self.reread(id);
         Ok(())
     }
 
@@ -379,7 +379,7 @@ impl Job<'_> {
                 let _ = std::fs::remove_file(exact(&file));
             }
         }
-        self.scan();
+        self.reread(id);
         Ok(())
     }
 
@@ -411,7 +411,7 @@ impl Job<'_> {
             let _ = std::fs::remove_file(exact(&target));
             return Err(failure);
         }
-        self.scan();
+        self.reread(id);
         Ok(json!(subtitle))
     }
 }

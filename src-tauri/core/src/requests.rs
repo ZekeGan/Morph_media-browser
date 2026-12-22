@@ -244,7 +244,12 @@ pub struct ProjectInput {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub enum LibraryRequest {
     Snapshot,
-    Scan,
+    Scan {
+        /// Only when the disk shows a change since the last scan (R-700).
+        #[serde(default, deserialize_with = "present")]
+        #[cfg_attr(test, ts(optional))]
+        only_changed: Option<bool>,
+    },
     CancelScan,
     ChooseRoot,
     Link {

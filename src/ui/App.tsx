@@ -305,7 +305,7 @@ export function App() {
     hasShellOverlay ||
     hasBrowseOverlay
 
-  // Coming back to the window rescans. After one of the app's own questions (window.confirm) WebView2 reports the focus
+  // Coming back to the window rescans when something changed on the disk (R-700). After one of the app's own questions (window.confirm) WebView2 reports the focus
   // lost and back within a millisecond; nobody leaves the window that briefly, so that is not coming back.
   const leftWindowAt = useRef(-Infinity)
   useEffect(() => {
@@ -323,7 +323,7 @@ export function App() {
           '.mantine-Modal-content,.mantine-Drawer-content,.reader,.media-viewer-shell,.document-viewer'
         )
       ) {
-        void requestLibrary({ action: 'scan' })
+        void requestLibrary({ action: 'scan', onlyChanged: true })
       }
     }
     window.addEventListener('blur', onWindowBlur)

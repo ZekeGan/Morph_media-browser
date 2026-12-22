@@ -135,6 +135,7 @@ pub fn host_dispatch(args: &Value, event: &dyn Fn(Value)) -> Result<Value, Failu
     } else {
         explorer.dispatch(&args["request"], mock.clone(), &noop)?
     };
+    let response = lib.with_snapshot(response);
     let progress = locked(&TEST_PROGRESS).remove(lib_store).unwrap_or_default();
     Ok(json!({
         "response": response,

@@ -164,6 +164,10 @@ impl ExplorerDispatcher {
         dispatcher
     }
 
+    pub fn library_store(&self) -> &str {
+        &self.library_store
+    }
+
     pub fn close(&self) {
         self.embedded.abort_all();
         search::close(&self.search_index);
@@ -206,18 +210,6 @@ impl ExplorerDispatcher {
         Ok(())
     }
 
-    fn keep_indexed(self: &Arc<Self>) {
-        let this = Arc::clone(self);
-        std::thread::spawn(move || {
-            let _ = this.sync_index(false);
-        });
-    }
-
-    fn after(self: &Arc<Self>, snapshot: Value) -> Value {
-        self.keep_indexed();
-        json!({ "snapshot": snapshot })
-    }
-
     fn served_file(&self, row_id: &str, file_id: &str) -> Result<Value, Failure> {
         library::served_file(&json!({
             "store": self.library_store,
@@ -236,7 +228,7 @@ impl ExplorerDispatcher {
     ) -> Result<Value, Failure> {
         let args = json!({ "rowId": row_id, "revision": revision, "request": request.to_string(), "file": "" });
         lib.run_op("edit", &args, &|_| {})?;
-        Ok(self.after(lib.snapshot()))
+        Ok(json!({ "snapshot": library::SNAPSHOT }))
     }
 
     // The same against the revision the record has now, naming the file whose place it keeps.
@@ -248,7 +240,7 @@ impl ExplorerDispatcher {
         request: &Value,
     ) -> Result<Value, Failure> {
         lib.run_op("editNow", &json!({ "rowId": row_id, "request": request.to_string(), "file": file }), &|_| {})?;
-        Ok(self.after(lib.snapshot()))
+        Ok(json!({ "snapshot": library::SNAPSHOT }))
     }
 
     // Many folders at once; what one folder refuses is told beside what was saved.
@@ -267,7 +259,7 @@ impl ExplorerDispatcher {
             format!("\n{}\n{}", fmt("失敗（已成功項目保留）：", &[]), failures.join("\n"))
         };
         let message = fmt(done, &[&saved.to_string(), &more]);
-        let mut out = self.after(lib.snapshot());
+        let mut out = json!({ "snapshot": library::SNAPSHOT });
         out["notice"] = completion_notice(saved, failures.len(), message);
         Ok(out)
     }
@@ -297,7 +289,7 @@ impl ExplorerDispatcher {
             Ask::MetadataSearch { .. } => Ok(Value::Null),
             Ask::Visit { row_id } => {
                 lib.run_op("visit", &json!({ "rowId": row_id }), &noop)?;
-                Ok(self.after(lib.snapshot()))
+                Ok(json!({ "snapshot": library::SNAPSHOT }))
             }
             Ask::WarmThumbnails { row_ids } => {
                 host.warm_thumbnails(row_ids.iter().map(|id| id.to_string()).collect())?;
@@ -440,7 +432,7 @@ impl ExplorerDispatcher {
             Ask::AddSuggestion { row_id, revision, name } => {
                 let args = json!({ "rowId": row_id, "revision": revision, "name": json!(name).to_string() });
                 lib.run_op("addSuggestion", &args, &noop)?;
-                Ok(self.after(lib.snapshot()))
+                Ok(json!({ "snapshot": library::SNAPSHOT }))
             }
             Ask::ListShortcuts { row_id } => {
                 Ok(json!({ "shortcuts": lib.run_op("shortcuts", &json!({ "rowId": row_id }), &noop)? }))
@@ -509,14 +501,14 @@ impl ExplorerDispatcher {
             Ask::DeleteImage { row_id, revision, asset_id } => {
                 let args = json!({ "rowId": row_id, "revision": revision, "assetId": json!(asset_id).to_string() });
                 lib.run_op("deleteImage", &args, &noop)?;
-                Ok(self.after(lib.snapshot()))
+                Ok(json!({ "snapshot": library::SNAPSHOT }))
             }
             Ask::ImageUrlPreview { url } => self.preview_picture(&url, host.as_ref()),
             Ask::ImageUrlApply { row_id, revision, token, cover } => {
                 let request = json!({ "token": token, "cover": cover }).to_string();
                 let args = json!({ "rowId": row_id, "revision": revision, "request": request });
                 lib.run_op("importPicture", &args, &noop)?;
-                Ok(self.after(lib.snapshot()))
+                Ok(json!({ "snapshot": library::SNAPSHOT }))
             }
             Ask::MetadataPreview { source, provider, release, track_count } => {
                 let version = Version { release, track_count: track_count.map(Int::get) };
@@ -526,7 +518,7 @@ impl ExplorerDispatcher {
                 let args = json!({ "rowId": row_id, "revision": revision, "request": req.to_string() });
                 lib.run_op("importSource", &args, &noop)?;
                 crate::sources::clear_preview_cache();
-                Ok(self.after(lib.snapshot()))
+                Ok(json!({ "snapshot": library::SNAPSHOT }))
             }
         }
     }

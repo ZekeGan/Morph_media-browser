@@ -21,9 +21,17 @@ const SEARCHABLE: [&str; 8] = ["string", "tags", "number", "datetime", "boolean"
 /// The request "searchSync": the index is brought up to the collection `store`. The tests of the search give a made-up
 /// collection as text instead.
 pub fn sync(index: &Path, args: &Value) -> Result<(), Failure> {
-    let state = match args["snapshot"].as_str() {
-        Some(text) => Arc::new(made_up(&json::parse(text).map_err(|error| error.to_string())?)),
-        None => opened(args)?.state(),
+    let force = args["force"] == true;
+    let (state, synced) = match args["snapshot"].as_str() {
+        Some(text) => (Arc::new(made_up(&json::parse(text).map_err(|error| error.to_string())?)), None),
+        None => {
+            let state = opened(args)?.state();
+            let synced = (args["store"].as_str().unwrap_or("").to_string(), state.version);
+            if !force && search::holds(index, &synced)? {
+                return Ok(());
+            }
+            (state, Some(synced))
+        }
     };
     let mut fields = Fields::default();
     let projects: HashMap<&str, &Linked> =
@@ -43,7 +51,7 @@ pub fn sync(index: &Path, args: &Value) -> Result<(), Failure> {
         .filter(|linked| with_rows.contains(linked.id.as_str()))
         .for_each(|linked| fields.add_project(linked));
     let context = context(&state, fields.list);
-    search::sync(index, context, &rows, args["force"] == true)
+    search::sync(index, context, &rows, synced, force)
 }
 
 fn made_up(snapshot: &Value) -> State {

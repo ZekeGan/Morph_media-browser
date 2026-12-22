@@ -10,12 +10,13 @@ use super::record_files::{
     migrate, next_revision, project_file, read_folder, read_project, save_folder, used_dir, FOLDER_FILE,
 };
 use super::state::Row;
-use super::{in_app_bundle, is_protected, token, Job, Library};
+use super::{boundary, in_app_bundle, is_protected, stamps, token, Job, Library};
 use crate::files;
 use crate::folder::{check, exact, key, relative, within};
 use crate::host::Failure;
 use crate::picture_type;
 use crate::records::{array, cells, fields};
+use crate::search::locked;
 use crate::sources::values::length;
 
 const PROTECTED: &str = "這個資料夾在受保護的遊戲或 App 裡面";
@@ -58,10 +59,23 @@ impl Library {
         Ok(json!({ "file": file, "mediaType": asset["mediaType"] }))
     }
 
+    /// Another program changed what the record says about the folder's protection: only a scan takes that in, so the
+    /// next return to the window scans whatever the times say.
+    pub(super) fn expect_boundary(&self, row: &Row, record: &Value) {
+        if boundary(record) != boundary(row.record()) {
+            *locked(&self.stamps) = None;
+        }
+    }
+
     /// Reads a folder's record again, for every project that has the folder.
     pub fn refresh(&self, id: &str) -> Result<(), Failure> {
         let row = self.checked_row(id, false)?;
+        let seen = stamps::of_record(&row.path);
         let record = Arc::new(read_folder(&row.path)?);
+        self.expect_boundary(&row, &record);
+        if let Some(stamps) = locked(&self.stamps).as_mut() {
+            stamps.renew(seen);
+        }
         let place = key(&row.path);
         self.change(|state| {
             state.change_rows(|other| key(&other.path) == place, |row| row.record = Some(record.clone()));
@@ -78,6 +92,14 @@ fn push(record: &mut Value, key: &str, item: Value) {
 }
 
 impl Job<'_> {
+    /// Takes in a record that was just written. The change is saved, so failing to read it (another program holds the
+    /// file for a moment) is no failure of the change.
+    pub(super) fn reread(&mut self, id: &str) {
+        if self.library.refresh(id).is_err() {
+            self.scan();
+        }
+    }
+
     /// Saves values of text fields. `values`: the text for each field's id.
     pub fn save_values(&mut self, id: &str, revision: f64, values: &Value) -> Result<(), Failure> {
         let row = self.checked_row(id, true)?;
@@ -115,7 +137,7 @@ impl Job<'_> {
             push(&mut record, "attributes", new);
         }
         save_folder(&row.path, record, revision, self.hide, true)?;
-        self.scan();
+        self.reread(id);
         Ok(())
     }
 
@@ -157,7 +179,7 @@ impl Job<'_> {
         files::write_new(&target, &bytes)?;
         save_folder(&row.path, record, revision, self.hide, true)
             .inspect_err(|_| drop(std::fs::remove_file(exact(&target))))?;
-        self.scan();
+        self.reread(id);
         Ok(())
     }
 

@@ -49,7 +49,7 @@ export type ProjectInput = { name: Text, depth: ProjectDepth, scanAll?: boolean,
 
 export type LibraryRequest =
   | { "action": "snapshot" }
-  | { "action": "scan" }
+  | { "action": "scan", /** Only when the disk shows a change since the last scan (R-700). */ onlyChanged?: boolean, }
   | { "action": "cancelScan" }
   | { "action": "chooseRoot" }
   | { "action": "link", rootToken?: Ref, }

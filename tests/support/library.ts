@@ -188,6 +188,11 @@ export class Library {
     return this.change('scan')
   }
 
+  // Coming back to the window: only when something changed on the disk.
+  rescan() {
+    return this.change('scan', { onlyChanged: true })
+  }
+
   visit(rowId: string) {
     return this.change('visit', { rowId })
   }

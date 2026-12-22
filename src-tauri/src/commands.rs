@@ -1,7 +1,7 @@
 // Everything the page can ask of the app (adapter.js calls these). Each one first checks who is asking.
 use std::sync::{Arc, Mutex};
 
-use morph_core::error_log;
+use morph_core::{error_log, library};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -132,6 +132,7 @@ pub async fn library_request(
     app: AppHandle,
     backend: tauri::State<'_, native::AppBackend>,
     request: Value,
+    since: Option<u64>,
 ) -> Result<Value, String> {
     verify_main_window(&window)?;
     let dispatcher = backend.dispatcher()?;
@@ -143,6 +144,7 @@ pub async fn library_request(
         let on_idle = || on_idle_notify(&app);
         dispatcher
             .dispatch(&request, &host, &on_progress, &on_idle)
+            .and_then(|answer| Ok(library::get(dispatcher.library_store())?.with_news(answer, since)))
             .map_err(|failure| noted("library", failure.message))
     })
     .await
@@ -157,6 +159,7 @@ pub async fn explorer_request(
     backend: tauri::State<'_, native::AppBackend>,
     media: tauri::State<'_, morph_core::media_server::MediaServer>,
     request: Value,
+    since: Option<u64>,
 ) -> Result<Value, String> {
     verify_main_window(&window)?;
     let (explorer, settings_store, media_base) = backend.explorer()?;
@@ -164,7 +167,10 @@ pub async fn explorer_request(
         Arc::new(native::TauriExplorerHost { app: app.clone(), settings_store, media_base, warm: media.warm_handle() });
     tokio::task::spawn_blocking(move || {
         let on_idle = || on_idle_notify(&app);
-        explorer.dispatch(&request, host, &on_idle).map_err(|failure| noted("explorer", failure.message))
+        explorer
+            .dispatch(&request, host, &on_idle)
+            .and_then(|answer| Ok(library::get(explorer.library_store())?.with_news(answer, since)))
+            .map_err(|failure| noted("explorer", failure.message))
     })
     .await
     .map_err(|err| err.to_string())?
@@ -179,6 +185,7 @@ pub async fn explorer_subtitle_drop(
     media: tauri::State<'_, morph_core::media_server::MediaServer>,
     row_id: String,
     drop_id: String,
+    since: Option<u64>,
 ) -> Result<Value, String> {
     verify_main_window(&window)?;
     if drop_id.is_empty() || drop_id.len() > 64 || !drop_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
@@ -192,7 +199,10 @@ pub async fn explorer_subtitle_drop(
             return Err("需由檔案總管拖入實際字幕檔".to_string());
         }
         let on_idle = || on_idle_notify(&app);
-        explorer.dropped_subtitle(&row_id, &file, &host, &on_idle).map_err(|failure| noted("explorer", failure.message))
+        explorer
+            .dropped_subtitle(&row_id, &file, &host, &on_idle)
+            .and_then(|answer| Ok(library::get(explorer.library_store())?.with_news(answer, since)))
+            .map_err(|failure| noted("explorer", failure.message))
     })
     .await
     .map_err(|err| err.to_string())?

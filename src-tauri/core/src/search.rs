@@ -1,10 +1,10 @@
-// The search index: every folder's searchable values in a local SQLite file. It is thrown away and made anew at every
-// start and can always be rebuilt from the folders' records. Which values a folder is found by: library/index.rs.
+// The search index: every folder's searchable values in a SQLite database in memory, made anew at every start from the
+// folders' records. A search looks through all the values: they are small, and an index of their parts took longer to
+// make than all the searches it could speed up (R-698). Which values a folder is found by: library/index.rs.
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::types::Value as Sql;
 use rusqlite::{params_from_iter, Connection};
@@ -81,7 +81,12 @@ struct Index {
     context: Context,
     /// The folders in it, each with the signature of what was written.
     known: HashMap<String, u64>,
+    /// The state of the collection it was last brought up to.
+    synced: Option<Synced>,
 }
+
+/// A collection and the version of its state.
+pub type Synced = (String, u64);
 
 type Indexes = HashMap<PathBuf, Arc<Mutex<Index>>>;
 static INDEXES: LazyLock<Mutex<Indexes>> = LazyLock::new(Mutex::default);
@@ -92,46 +97,21 @@ pub fn beside(path: &Path, ending: &str) -> PathBuf {
     name.into()
 }
 
-fn checked(path: &Path) -> Result<Connection, rusqlite::Error> {
-    let db = Connection::open(path)?;
-    db.query_row("PRAGMA quick_check", [], |_| Ok(()))?;
-    Ok(db)
-}
-
+/// `path` names the index. Versions up to 0.45.0-beta.1 kept it in a file there, which is deleted.
 pub fn open(path: &Path) -> Result<(), Failure> {
-    let mut indexes = locked(&INDEXES);
-    indexes.remove(path);
-    if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-    // The last index is thrown away whole; emptying it row by row took seconds. When another program holds the file for
-    // a moment, its tables are dropped below.
     for ending in ["", "-wal", "-shm"] {
         let _ = std::fs::remove_file(beside(path, ending));
     }
-    let db = checked(path).or_else(|_| {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
-        let _ = std::fs::rename(path, beside(path, &format!(".damaged-{now}")));
-        Connection::open(path)
-    })?;
-    // foreign_keys comes after the DROPs, which would go through every row with it. Nothing here needs to survive a
-    // power cut, so writes do not wait for the disk.
+    let db = Connection::open_in_memory()?;
     db.execute_batch(
-        "PRAGMA foreign_keys=OFF; PRAGMA journal_mode=WAL; PRAGMA synchronous=OFF;
-        DROP TABLE IF EXISTS grams; DROP TABLE IF EXISTS vals; DROP TABLE IF EXISTS docs;
-        PRAGMA foreign_keys=ON;
+        "PRAGMA foreign_keys=ON;
         CREATE TABLE docs(id TEXT PRIMARY KEY,project TEXT,name TEXT,path TEXT);
         CREATE TABLE vals(doc TEXT REFERENCES docs(id) ON DELETE CASCADE,field TEXT,key TEXT,type TEXT,text TEXT);
         CREATE INDEX by_project ON docs(project); CREATE INDEX by_field ON vals(field,doc);
-        CREATE INDEX by_doc ON vals(doc,field);
-        CREATE TABLE grams(gram TEXT,doc TEXT REFERENCES docs(id) ON DELETE CASCADE,field TEXT,
-            PRIMARY KEY(gram,doc,field)) WITHOUT ROWID;
-        CREATE INDEX grams_doc ON grams(doc);",
+        CREATE INDEX by_doc ON vals(doc,field);",
     )?;
-    indexes.insert(
-        path.to_path_buf(),
-        Arc::new(Mutex::new(Index { db, context: Context::default(), known: HashMap::new() })),
-    );
+    let index = Index { db, context: Context::default(), known: HashMap::new(), synced: None };
+    locked(&INDEXES).insert(path.to_path_buf(), Arc::new(Mutex::new(index)));
     Ok(())
 }
 
@@ -143,9 +123,16 @@ fn index_at(path: &Path) -> Result<Arc<Mutex<Index>>, Failure> {
     locked(&INDEXES).get(path).cloned().ok_or_else(|| "the search index is not open".into())
 }
 
+/// Whether the index already holds this state.
+pub fn holds(path: &Path, state: &Synced) -> Result<bool, Failure> {
+    let index = index_at(path)?;
+    let held = locked(&index).synced.as_ref() == Some(state);
+    Ok(held)
+}
+
 /// Makes the index hold these folders. Only what changed since the last time is written, all of it or nothing; `force`
-/// writes everything again.
-pub fn sync(path: &Path, context: Context, rows: &[Row], force: bool) -> Result<(), Failure> {
+/// writes everything again. `state`: what they were taken from.
+pub fn sync(path: &Path, context: Context, rows: &[Row], state: Option<Synced>, force: bool) -> Result<(), Failure> {
     let index = index_at(path)?;
     let mut index = locked(&index);
     let present: HashSet<&str> = rows.iter().map(|row| row.id.as_str()).collect();
@@ -161,7 +148,6 @@ pub fn sync(path: &Path, context: Context, rows: &[Row], force: bool) -> Result<
             let mut remove = change.prepare("DELETE FROM docs WHERE id=?")?;
             let mut doc = change.prepare("INSERT INTO docs VALUES(?,?,?,?)")?;
             let mut val = change.prepare("INSERT INTO vals VALUES(?,?,?,?,?)")?;
-            let mut gram = change.prepare("INSERT INTO grams VALUES(?,?,?)")?;
             for id in &removed {
                 remove.execute([id])?;
             }
@@ -171,9 +157,6 @@ pub fn sync(path: &Path, context: Context, rows: &[Row], force: bool) -> Result<
                 for entry in &row.values {
                     let text = normalize(&entry.value, &entry.kind);
                     val.execute([&row.id, &entry.field, &entry.key, &entry.kind, &text])?;
-                    for part in grams(&text).into_iter().collect::<HashSet<_>>() {
-                        gram.execute([part, &row.id, &entry.field])?;
-                    }
                 }
             }
         }
@@ -184,13 +167,8 @@ pub fn sync(path: &Path, context: Context, rows: &[Row], force: bool) -> Result<
         index.known.extend(changed.into_iter().map(|(row, signature)| (row.id.clone(), signature)));
     }
     index.context = context;
+    index.synced = state;
     Ok(())
-}
-
-// Every three characters in a row.
-fn grams(text: &str) -> Vec<&str> {
-    let starts: Vec<usize> = text.char_indices().map(|(at, _)| at).chain([text.len()]).collect();
-    starts.windows(4).map(|part| &text[part[0]..part[3]]).collect()
 }
 
 /// `query`, or a saved search in `saved`; in one project or all; a page of the folders found.
@@ -227,7 +205,6 @@ pub fn search(path: &Path, args: &Value) -> Result<Value, Failure> {
         "fields": fields,
         "incomplete": unread.map(|linked| &linked.root).collect::<Vec<_>>(),
         "parsed": query::describe(&groups),
-        "index": "SQLite · 三字索引／短字範圍掃描",
     });
     if !saved.is_null() {
         result["resolvedQuery"] = json!(query::text(&groups));
@@ -341,10 +318,6 @@ impl Conditions<'_> {
             condition = self.one_of(&searched);
         }
         let value = normalize(&json!(text), kind);
-        if let Some(gram) = grams(&value).first() {
-            condition += " AND EXISTS(SELECT 1 FROM grams g WHERE g.gram=? AND g.doc=v.doc AND g.field=v.field)";
-            self.values.push(Sql::Text(gram.to_string()));
-        }
         condition += " AND instr(v.text,?)>0";
         self.values.push(Sql::Text(value));
         condition

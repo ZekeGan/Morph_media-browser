@@ -17,6 +17,7 @@ export const retired = [
   { term: 'Node 後端', use: 'Rust 後端（R-664）' },
   { term: 'withoutFlush', use: '直接呼叫；記錄由 Rust 寫（R-695）' },
   { term: 'Dagre', use: '左對齊遞迴樹佈局（R-607）' },
+  { term: 'search.sqlite', use: '搜尋索引只在記憶體（R-698）' },
 ]
 
 // Every retired term in a document: [{ line, term, use }], line numbers from 1.
