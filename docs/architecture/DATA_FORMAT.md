@@ -2,9 +2,9 @@
 
 > 最後確認：2026-12-22（R-659）。可攜記錄與應用程式資料的格式；型別以 `src/shared/model.ts`、`src/shared/workspace.ts` 為準，升級在 `src-tauri/core/src/records/upgrade.rs`（規則見[下面](#格式升級與相容規則)），各格式的版本在 `src-tauri/core/src/format.rs`。
 
-M:orph 的資料以**可攜的 JSON 記錄**為準，SQLite 搜尋索引只是可重建的副本。此頁列出各檔案的位置與欄位，讓其他工具或貢獻者能讀懂；設計理由見 [資料模型](FOLDER_PROJECT_MODEL.md) 與 [儲存安全](STORAGE_OPTIONS.md)，型別定義的原始碼是 [src/shared/model.ts](../../src/shared/model.ts)、[src/shared/explorer.ts](../../src/shared/explorer.ts)、[src/shared/workspace.ts](../../src/shared/workspace.ts)，驗證在同檔的 `validate*` 函式。
+M:orph 的資料以**可攜的 JSON 記錄**為準，SQLite 搜尋索引只是可重建的副本。此頁列出各檔案的位置與欄位，讓其他工具或貢獻者能讀懂；設計理由見 [資料模型](FOLDER_PROJECT_MODEL.md) 與 [儲存安全](STORAGE_OPTIONS.md)，型別定義的原始碼是 [src/shared/model.ts](../../src/shared/model.ts)、[src/shared/explorer.ts](../../src/shared/explorer.ts)、[src/shared/workspace.ts](../../src/shared/workspace.ts)，驗證在 [records/check.rs](../../src-tauri/core/src/records/check.rs) 與 [requests.rs](../../src-tauri/core/src/requests.rs)。
 
-> 欄位以現行程式為準；`schemaVersion` 與應用程式版本號無關；資料夾記錄是 `2`、專案記錄是 `4`，其餘都是 `1`。改格式時的自動升級規則見[格式升級與相容規則](#格式升級與相容規則)。
+> 欄位以現行程式為準；`schemaVersion` 與應用程式版本號無關；資料夾記錄是 `2`、專案記錄是 `4`、專案匯出是 `2`，其餘都是 `1`。改格式時的自動升級規則見[格式升級與相容規則](#格式升級與相容規則)。
 
 ## 檔案位置
 
@@ -120,7 +120,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 
 備份裡的每個專案用這個格式。資料夾名稱 `M-orph-export-<專案名>-<時間>/`（同名時加 `-2`、`-3`…），不改動專案本身，也不含媒體檔：
 
-- `manifest.json`：`kind: "media-viewer.project-export"`、`schemaVersion`（目前 `1`）、`exportedAt`、`appVersion`、`projectId`、`projectName`，以及 `files`（相對路徑、`sha256`、大小）。
+- `manifest.json`：`kind: "media-viewer.project-export"`、`schemaVersion`（目前 `2`）、`exportedAt`、`appVersion`、`projectId`、`projectName`，以及 `files`（相對路徑、`sha256`、大小）。
 - `files/<相對根資料夾的路徑>`：專案定義、各資料夾的 `folder.json`、圖片資產與字幕。`.bak` 與已移除專案的封存不匯出，只匯出根層的這個專案定義。
 
 還原時每個專案依序預覽（逐檔驗證 `sha256`、列出新增／相同／內容不同）再套用：
@@ -128,7 +128,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 - 路徑只允許 `.morph`（以及相容匯入舊版 `.media-viewer`）內本程式會建立的檔案；目標資料夾不存在、或位於遊戲邊界內的項目會略過。
 - 預設保留目標已有的內容；勾選覆寫只會替換內容不同的專案定義與資產，覆寫前先備份到本機 `import-backups`（含 `.bak`）。已有記錄的資料夾一律保留現有身分與內容。
 - 專案的根資料夾身分會改成目標根的記錄；同一專案仍連結在另一個位置時不能匯入。任何一步失敗都會還原已寫入的檔案。
-- **升級掛鉤：** 匯入時每筆記錄先經 `src-tauri/core/src/records/export.rs` 的 `upgrade` 依 `schemaVersion` 逐版升級，再用目前的驗證函式檢查。日後資料模型改變（例如每個資料夾的類型），遞增 `EXPORT_VERSION` 並新增升級步驟，舊匯出就能匯入成新格式。
+- **升級掛鉤：** 匯入時每筆記錄先經 `src-tauri/core/src/records/export.rs` 的 `upgrade` 依 `schemaVersion` 逐版升級，再用目前的驗證函式檢查。日後資料模型改變（例如每個資料夾的類型），遞增同檔的 `VERSION` 並新增升級步驟，舊匯出就能匯入成新格式。
 
 ## 讀寫與相容規則
 
@@ -137,7 +137,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 - **版本衝突**：`revision` 不符的寫入一律拒絕，保留使用者草稿。
 - **未知資料保留**：程式不認得的檔案與資料夾不會被清理；清理只移除 M:orph 自己建立的受管資料，並先預覽。
 - **遊戲保護**：遊戲根目錄可以有自己的記錄，內部不建立記錄、不修改原始檔。
-- **升級**：資料夾記錄是 `schemaVersion: 2`、專案記錄是 `4`，其餘是 `1`；舊版記錄讀取時自動升級，規則見下節。
+- **升級**：資料夾記錄是 `schemaVersion: 2`、專案記錄是 `4`、專案匯出是 `2`，其餘是 `1`；舊版記錄讀取時自動升級，規則見下節。
 
 ## 格式升級與相容規則
 
