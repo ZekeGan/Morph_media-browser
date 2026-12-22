@@ -9,7 +9,7 @@ import { chooseSubtitleTrack, trackPreference } from '../src/shared/subtitleTrac
 import type { DesktopOperations } from './support/explorer'
 import { readFolder } from './support/files'
 import { isExplorerRequest } from './support/ipc'
-import { validateDetails } from './support/modelValidation'
+import { validateDetails } from './support/records'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 const track = (
@@ -94,29 +94,29 @@ test('the IPC shapes of the external player and the track preference refuse bad 
   }
 })
 
-test('the remembered subtitle track is validated with size caps', () => {
+test('the remembered subtitle track is validated with size caps', async () => {
   const ok = (value: unknown) =>
-    assert.doesNotThrow(() => validateDetails({ schemaVersion: 1, subtitleTrack: value }))
+    assert.doesNotReject(() => validateDetails({ schemaVersion: 1, subtitleTrack: value }))
   const bad = (value: unknown) =>
-    assert.throws(
+    assert.rejects(
       () => validateDetails({ schemaVersion: 1, subtitleTrack: value }),
       /字幕軌偏好不合法/
     )
-  assert.doesNotThrow(() => validateDetails({ schemaVersion: 1 }))
-  ok({ name: 'Traditional' })
-  ok({ language: 'jpn' })
-  ok({ name: 'n'.repeat(200), language: 'l'.repeat(35) })
-  bad(null)
-  bad([])
-  bad('jpn')
-  bad({})
-  bad({ name: '' })
-  bad({ language: '' })
-  bad({ name: 'n'.repeat(201) })
-  bad({ language: 'l'.repeat(36) })
-  bad({ name: 5 })
-  bad({ language: ['jpn'] })
-  bad({ name: 'x', extra: 'field' })
+  await assert.doesNotReject(() => validateDetails({ schemaVersion: 1 }))
+  await ok({ name: 'Traditional' })
+  await ok({ language: 'jpn' })
+  await ok({ name: 'n'.repeat(200), language: 'l'.repeat(35) })
+  await bad(null)
+  await bad([])
+  await bad('jpn')
+  await bad({})
+  await bad({ name: '' })
+  await bad({ language: '' })
+  await bad({ name: 'n'.repeat(201) })
+  await bad({ language: 'l'.repeat(36) })
+  await bad({ name: 5 })
+  await bad({ language: ['jpn'] })
+  await bad({ name: 'x', extra: 'field' })
 })
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }, player?: string) {

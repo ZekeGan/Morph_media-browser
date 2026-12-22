@@ -13,6 +13,7 @@ use morph_core::host::Failure;
 use morph_core::library_dispatch::{ActivityTracker, LibraryDispatcher, LibraryHost};
 use morph_core::media_server::{MediaHost, MediaWarmHandle};
 use morph_core::native_text::text as native_text;
+use morph_core::requests::{self, WorkspaceCommand};
 use morph_core::sources::net;
 use morph_core::thumbnail;
 use serde_json::{json, Value};
@@ -115,9 +116,7 @@ impl AppBackend {
     }
 
     pub fn workspace_update(&self, command: &Value, on_idle: &dyn Fn()) -> Result<Value, String> {
-        if !morph_core::ipc_shape::is_workspace_command(command) {
-            return Err("無效的操作".into());
-        }
+        requests::read::<WorkspaceCommand>(command).map_err(|e| e.message)?;
         let _guard = self.activity.enter(false, on_idle);
         let lib_store = self
             .library_store

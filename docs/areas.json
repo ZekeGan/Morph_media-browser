@@ -595,7 +595,8 @@
         "src/shared/message*"
       ],
       "ui": [
-        "appearance-ui"
+        "appearance-ui",
+        "idle-memory-ui"
       ],
       "tests": [
         "appearance.test.ts",
@@ -741,7 +742,8 @@
         "src/ui/env.d.ts",
         "src-tauri/core/src/lib.rs",
         "src-tauri/core/src/host*",
-        "src-tauri/core/src/ipc_shape.rs",
+        "src-tauri/core/src/requests.rs",
+        "src/shared/requests.ts",
         "src-tauri/core/src/library_dispatch.rs",
         "src-tauri/core/src/native_text.rs",
         "src-tauri/core/src/main.rs",

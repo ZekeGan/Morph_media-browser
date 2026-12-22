@@ -104,9 +104,7 @@ impl ExplorerDispatcher {
         Ok((entry_mime, bytes))
     }
 
-    pub(super) fn dispatch_archive(&self, req: &Value, media_base: &str) -> Result<Value, Failure> {
-        let row_id = str_arg(req, "rowId");
-        let file_id = str_arg(req, "fileId");
+    pub(super) fn open_archive(&self, row_id: &str, file_id: &str, media_base: &str) -> Result<Value, Failure> {
         let served = self.served_file(row_id, file_id)?;
         let mime = served["mime"].as_str().unwrap_or("");
         if !matches!(mime, "application/zip" | "application/vnd.comicbook-rar" | "application/x-7z-compressed") {
@@ -138,9 +136,13 @@ impl ExplorerDispatcher {
         Ok(json!({ "content": { "entries": entries, "notices": [] } }))
     }
 
-    pub(super) fn dispatch_novel(&self, req: &Value, media_base: &str) -> Result<Value, Failure> {
-        let row_id = str_arg(req, "rowId");
-        let file_id = str_arg(req, "fileId");
+    pub(super) fn open_novel(
+        &self,
+        row_id: &str,
+        file_id: &str,
+        summary: bool,
+        media_base: &str,
+    ) -> Result<Value, Failure> {
         let served = self.served_file(row_id, file_id)?;
         let file_path = PathBuf::from(served["file"].as_str().unwrap_or(""));
         if !has_ext(&file_path, &[".txt", ".epub", ".md"]) {
@@ -164,7 +166,6 @@ impl ExplorerDispatcher {
             }
             book["images"] = Value::Object(img_map);
         }
-        let summary = req["summary"] == true;
         let is_epub = book["format"].as_str() == Some("epub");
         let has_cover = book.get("cover").is_some_and(Value::is_string);
         if is_epub && (!summary || has_cover) {

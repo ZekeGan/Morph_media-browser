@@ -6,10 +6,11 @@ use serde_json::{json, Map, Value};
 use crate::host::{sentence, Failure, Reply};
 use crate::keys;
 use crate::library;
+use crate::requests::{Ref, SearchSource, Text, Uuid};
 use crate::settings;
 use crate::sources::{self, address};
 
-use super::{as_int_u64, opt_str, str_arg, ExplorerDispatcher, ExplorerHost};
+use super::{ExplorerDispatcher, ExplorerHost};
 
 const KEY_MISSING: &str = "這個網站需要你自己的金鑰；請到「應用程式設定 → 網站金鑰」填入";
 const KEY_MAYBE_NSFW: &str = "找不到作品，或是需要權杖的成人作品；可到「應用程式設定 → 網站金鑰」填入權杖";
@@ -61,6 +62,13 @@ fn data_url(mime: &str, bytes: &[u8]) -> String {
     format!("data:{mime};base64,{}", B64.encode(bytes))
 }
 
+/// Which version of an album to merge in (R-449): Some(None) is album data only.
+#[derive(Default)]
+pub(super) struct Version {
+    pub(super) release: Option<Option<Uuid>>,
+    pub(super) track_count: Option<i64>,
+}
+
 impl ExplorerDispatcher {
     fn key_for(&self, site: &str) -> Value {
         keys::request(&self.user_data, &json!({ "do": "get", "site": site }))
@@ -73,8 +81,7 @@ impl ExplorerDispatcher {
         &self,
         source_url: &str,
         expected: Option<&str>,
-        release: Option<&Value>,
-        track_count: Option<u64>,
+        version: Version,
         hold: bool,
         bypass_cache: bool,
         host: &dyn ExplorerHost,
@@ -99,11 +106,11 @@ impl ExplorerDispatcher {
             "languages": settings::source_languages(&self.settings_store),
             "agent": user_agent(&host.version()),
         });
-        if let Some(rel) = release {
-            args["release"] = rel.clone();
+        if let Some(release) = version.release {
+            args["release"] = json!(release);
         }
-        if let Some(tc) = track_count {
-            args["trackCount"] = json!(tc);
+        if let Some(count) = version.track_count {
+            args["trackCount"] = json!(count);
         }
         if bypass_cache {
             args["bypassCache"] = json!(true);
@@ -160,19 +167,24 @@ impl ExplorerDispatcher {
         Ok(preview)
     }
 
-    pub(super) fn dispatch_metadata_search(&self, req: &Value, host: &dyn ExplorerHost) -> Result<Value, Failure> {
+    pub(super) fn search_websites(
+        &self,
+        query: &Text,
+        websites: Option<&[SearchSource]>,
+        host: &dyn ExplorerHost,
+    ) -> Result<Value, Failure> {
         let mut keys_map = Map::new();
         for site in ["tmdb", "bangumi", "steamgriddb", "googlebooks"] {
             keys_map.insert(site.into(), self.key_for(site));
         }
         let mut args = json!({
-            "query": req["query"],
+            "query": query,
             "languages": settings::source_languages(&self.settings_store),
             "keys": Value::Object(keys_map),
             "agent": user_agent(&host.version()),
         });
-        if let Some(src) = req.get("sources") {
-            args["sources"] = src.clone();
+        if let Some(websites) = websites {
+            args["sources"] = json!(websites);
         }
         let reply = sources::search(&args).map_err(|e| map_source_error(e).1)?;
         match reply {
@@ -181,49 +193,33 @@ impl ExplorerDispatcher {
         }
     }
 
-    pub(super) fn dispatch_keys(&self, action: &str, req: &Value, host: &dyn ExplorerHost) -> Result<Value, Failure> {
-        match action {
-            "keyStatus" => {
-                let status = keys::request(&self.user_data, &json!({ "do": "status" }))?;
-                Ok(json!({ "keys": status }))
-            }
-            "setKey" => {
-                keys::request(
-                    &self.user_data,
-                    &json!({ "do": "set", "site": str_arg(req, "site"), "values": req["values"] }),
-                )?;
-                let status = keys::request(&self.user_data, &json!({ "do": "status" }))?;
-                Ok(json!({ "keys": status }))
-            }
-            "clearKey" => {
-                keys::request(&self.user_data, &json!({ "do": "clear", "site": str_arg(req, "site") }))?;
-                let status = keys::request(&self.user_data, &json!({ "do": "status" }))?;
-                Ok(json!({ "keys": status }))
-            }
-            "testKey" => {
-                let site = str_arg(req, "site");
-                let Some(sample) = key_site_sample(site) else {
-                    return Err("沒有這個網站".into());
-                };
-                let mut result = "ok";
-                if let Err((kind, err)) = self.fetch_metadata_preview(sample, None, None, None, false, true, host) {
-                    if matches!(kind, Some("restricted") | Some("keyRejected")) || err.message == KEY_REJECTED {
-                        result = "failed";
-                    } else if matches!(kind, Some("offline") | Some("busy") | Some("slow")) {
-                        return Err(err);
-                    }
-                }
-                keys::request(&self.user_data, &json!({ "do": "mark", "site": site, "test": result }))?;
-                let status = keys::request(&self.user_data, &json!({ "do": "status" }))?;
-                Ok(json!({ "keys": status }))
-            }
-            _ => Err("不支援的操作".into()),
-        }
+    pub(super) fn key_status(&self) -> Result<Value, Failure> {
+        Ok(json!({ "keys": keys::request(&self.user_data, &json!({ "do": "status" }))? }))
     }
 
-    pub(super) fn dispatch_image_url_preview(&self, req: &Value, host: &dyn ExplorerHost) -> Result<Value, Failure> {
+    pub(super) fn change_key(&self, change: &Value) -> Result<Value, Failure> {
+        keys::request(&self.user_data, change)?;
+        self.key_status()
+    }
+
+    pub(super) fn test_key(&self, site: &Ref, host: &dyn ExplorerHost) -> Result<Value, Failure> {
+        let Some(sample) = key_site_sample(site) else {
+            return Err("沒有這個網站".into());
+        };
+        let mut result = "ok";
+        if let Err((kind, err)) = self.fetch_metadata_preview(sample, None, Version::default(), false, true, host) {
+            if matches!(kind, Some("restricted") | Some("keyRejected")) || err.message == KEY_REJECTED {
+                result = "failed";
+            } else if matches!(kind, Some("offline") | Some("busy") | Some("slow")) {
+                return Err(err);
+            }
+        }
+        self.change_key(&json!({ "do": "mark", "site": site, "test": result }))
+    }
+
+    pub(super) fn preview_picture(&self, url: &Text, host: &dyn ExplorerHost) -> Result<Value, Failure> {
         let args = json!({
-            "url": str_arg(req, "url"),
+            "url": url,
             "agent": user_agent(&host.version()),
         });
         let reply = library::hold_picture(&args).map_err(|e| map_source_error(e).1)?;
@@ -242,18 +238,14 @@ impl ExplorerDispatcher {
         }))
     }
 
-    pub(super) fn dispatch_metadata_preview(&self, req: &Value, host: &dyn ExplorerHost) -> Result<Value, Failure> {
-        let preview = self
-            .fetch_metadata_preview(
-                str_arg(req, "source"),
-                opt_str(req, "provider"),
-                req.get("release"),
-                req.get("trackCount").and_then(as_int_u64),
-                true,
-                false,
-                host,
-            )
-            .map_err(|(_, e)| e)?;
+    pub(super) fn preview_source(
+        &self,
+        source: &Text,
+        provider: Option<&str>,
+        version: Version,
+        host: &dyn ExplorerHost,
+    ) -> Result<Value, Failure> {
+        let preview = self.fetch_metadata_preview(source, provider, version, true, false, host).map_err(|(_, e)| e)?;
         Ok(json!({ "preview": preview }))
     }
 }

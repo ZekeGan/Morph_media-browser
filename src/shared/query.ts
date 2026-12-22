@@ -57,35 +57,6 @@ export function stabilizeQuery(query: string, fields: QueryField[]): StableQuery
   }
 }
 
-export function validStableQuery(value: unknown): value is StableQuery {
-  if (!value || typeof value !== 'object') return false
-  const query = value as StableQuery
-  return (
-    query.version === 1 &&
-    Array.isArray(query.groups) &&
-    query.groups.length > 0 &&
-    query.groups.length <= 50 &&
-    query.groups.every(
-      (group) =>
-        Array.isArray(group) &&
-        group.every(
-          (term) =>
-            !!term &&
-            typeof term.value === 'string' &&
-            term.value.length <= 2000 &&
-            typeof term.exclude === 'boolean' &&
-            (term.field === undefined ||
-              (typeof term.field === 'string' &&
-                /^(?:@name|@path|[\w-]{1,100})$/.test(term.field) &&
-                typeof term.type === 'string' &&
-                term.type.length <= 40))
-        )
-    ) &&
-    query.groups.flat().length <= 50 &&
-    query.groups.flat().reduce((sum, term) => sum + term.value.length, 0) <= 2000
-  )
-}
-
 export function parseQuery(source: string): Term[][] {
   if (typeof source !== 'string' || source.length > 2000) throw new Error('搜尋字串最多 2,000 字')
   const groups: Term[][] = [[]]

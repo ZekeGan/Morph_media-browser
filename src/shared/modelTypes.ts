@@ -1,6 +1,7 @@
 import type { ActionTemplate, FolderDetails } from './explorer'
 import type { Notice } from './notifications'
 import type { StableQuery } from './query'
+import type { LibraryRequest } from './requests'
 
 export const DATA_DIR = '.morph'
 export const LEGACY_DATA_DIR = '.media-viewer'
@@ -361,41 +362,7 @@ export interface FieldDeletionPreview {
   recoveryPath: string
 }
 
-export interface ProjectInput {
-  name: string
-  depth: Project['depth']
-  scanAll?: boolean
-}
-
-export type Request =
-  | {
-      action: 'snapshot' | 'scan' | 'cancelScan' | 'chooseRoot'
-    }
-  | { action: 'link'; rootToken?: string }
-  | { action: 'create'; input: ProjectInput; rootToken?: string }
-  | { action: 'saveProject'; project: Project }
-  | { action: 'unlink'; projectId: string }
-  | { action: 'removeProjectPreview'; projectId: string }
-  | { action: 'removeProject'; token: string }
-  | { action: 'fullRemovalPreview'; projectId: string }
-  | { action: 'fullRemoval'; token: string }
-  | { action: 'deleteFieldPreview'; projectId: string; attributeId: string }
-  | { action: 'deleteField'; token: string }
-  | { action: 'unifyFieldPreview'; projectId: string; attributeId: string }
-  | { action: 'unifyField'; token: string }
-  | { action: 'copyFieldValue'; rowId: string; attributeId: string }
-  | { action: 'copyPath'; rowId: string }
-  | { action: 'restoreProject'; projectId: string }
-  | { action: 'saveFolder'; rowId: string; revision: number; values: Record<string, string> }
-  | { action: 'image'; rowId: string; revision: number; cellId?: string }
-  | { action: 'open' | 'restore' | 'copyIdentity' | 'resume'; rowId: string }
-  | { action: 'cleanupPreview'; rowId: string; scope: 'folder' | 'private' | 'tree' }
-  | { action: 'cleanup'; token: string; restart: boolean }
-  | { action: 'createBackup' | 'listBackups' }
-  | { action: 'deleteBackup' | 'exportBackup'; id: string }
-  | { action: 'previewBackup'; id?: string }
-  | { action: 'locateBackup'; token: string; projectId: string }
-  | { action: 'restoreBackup'; token: string; settings: boolean; projects: string[] }
+export type { LibraryRequest as Request, ProjectInput } from './requests'
 
 export interface Response {
   snapshot: Snapshot
@@ -423,7 +390,7 @@ export interface RootSelection {
 }
 
 export interface MediaApi {
-  request(request: Request): Promise<Response>
+  request(request: LibraryRequest): Promise<Response>
   onProgress(callback: (progress: ScanProgress) => void): () => void
 }
 

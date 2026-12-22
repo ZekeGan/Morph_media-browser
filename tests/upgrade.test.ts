@@ -5,15 +5,15 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { detectFolderKind } from '../src/shared/kind'
+import { plainMessage } from '../src/shared/message'
 import { type Cell, type FolderRow, type Project } from '../src/shared/model'
 import { classifyError, errorMessage } from '../src/shared/notifications'
-import { FORMAT_VERSION, isNewerFormat, NewerFormatError } from '../src/shared/upgrade'
+import { isNewerFormat } from '../src/shared/upgrade'
 
 import { ensureFolder, folderFile, readFolder, saveFolder } from './support/files'
 import { Library } from './support/library'
 import { modelProject } from './support/model-fixtures'
-import { validateProject } from './support/modelValidation'
-import { readJson, readRecord } from './support/records'
+import { FORMAT_VERSION, readJson, readRecord, validateProject } from './support/records'
 import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
 
@@ -195,18 +195,17 @@ test('app settings of a newer version are shown and never saved over', async (t)
   const blocked = new WorkspaceStore(root)
   await blocked.init()
   assert.equal(
-    (await blocked.read([])).error,
-    new NewerFormatError('project', 9).message
-      .replace('專案設定', '應用程式設定')
-      .replace(String(FORMAT_VERSION.project), '1'),
-    'Rust words it as src/shared/upgrade.ts does'
+    plainMessage((await blocked.read([])).error!),
+    '這份應用程式設定來自較新版本的 M:orph（格式 v9，這個版本只認得到 v1）；請更新程式，在那之前只能查看，不會寫入或覆蓋。'
   )
   await assert.rejects(blocked.update({ action: 'createGroup', name: 'H' }, []))
   assert.equal(await fs.readFile(file, 'utf8'), newer)
 })
 
-test('newer-version errors survive the error prefix and are classified for the window', () => {
-  const text = errorMessage(`Error: ${new NewerFormatError('project', 3).message}`)
+test('newer-version errors survive the error prefix and are classified for the window', async () => {
+  const refused = await validateProject({ schemaVersion: 9 }).catch((error: Error) => error)
+  assert.ok(refused instanceof Error)
+  const text = errorMessage(`Error: ${refused.message}`)
   assert.equal(classifyError(text), 'newer')
   assert.equal(isNewerFormat(text), true)
   assert.equal(classifyError('記錄損壞、版本不支援或不屬於本程式；原檔保留'), 'unknown')
@@ -241,7 +240,7 @@ test('projects v1 -> v2: book and content templates become panel layouts, older 
     await fs.readFile(path.resolve('tests/fixtures/project-v1.json'), 'utf8')
   ) as Record<string, unknown>
   const next = await readRecord<Project>(v1)
-  validateProject(next)
+  await validateProject(next)
   assert.equal(next.schemaVersion, FORMAT_VERSION.project)
   for (const key of [
     'contentCells',
@@ -303,12 +302,12 @@ test('projects v2 -> v3: game cover, album info and video info become cover imag
   assert.equal(album.at(-1)!.imageRole, 'hero')
   assert.deepEqual(next.panelPresets!.slice(0, -1), (v2.panelPresets as unknown[]).slice(0, -1))
   // A v1 project goes the whole way in one read.
-  validateProject(next)
+  await validateProject(next)
   const whole = await readRecord<Project>(
     JSON.parse(readFileSync(path.resolve('tests/fixtures/project-v1.json'), 'utf8'))
   )
   assert.equal(whole.schemaVersion, FORMAT_VERSION.project)
-  validateProject(whole)
+  await validateProject(whole)
 })
 
 // R-469: a project as version 3 wrote it: album facts four rows tall, video facts one column wide and two columns wide,
@@ -318,7 +317,7 @@ test('projects v3 -> v4: album facts, video facts and the book card become small
     readFileSync(path.resolve('tests/fixtures/project-v3.json'), 'utf8')
   ) as Record<string, unknown>
   const next = await readRecord<Project>(v3)
-  validateProject(next)
+  await validateProject(next)
   assert.equal(next.schemaVersion, 4)
   const shape = (cells: Cell[]) =>
     cells.map((c) => [c.cellId, c.systemInfo ?? c.kind, c.grid.x, c.grid.y, c.grid.w, c.grid.h])
@@ -374,7 +373,7 @@ test('projects v3 -> v4: a list that the split would take past 50 components kee
   ]
   const full = { ...v3, panelPresets: [{ id: 'full', name: 'Full', cells }] }
   const next = await readRecord<Project>(full)
-  validateProject(next)
+  await validateProject(next)
   const list = next.panelPresets![0].cells
   assert.equal(list.length, 48)
   assert.deepEqual(
@@ -386,7 +385,7 @@ test('projects v3 -> v4: a list that the split would take past 50 components kee
     ...v3,
     panelPresets: [{ id: 'r', name: 'R', cells: cells.slice(0, 2) }],
   })
-  validateProject(roomy)
+  await validateProject(roomy)
   const split = roomy.panelPresets![0].cells
   assert.equal(split.length, 6)
   assert.ok(split.every((c) => c.cellId.length <= 100))

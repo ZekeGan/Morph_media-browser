@@ -1,6 +1,7 @@
 import type { BrowseState } from './explorer'
 import type { FolderKind } from './kind'
 import type { LocaleId } from './locales'
+import type { WorkspaceCommand } from './requests'
 import type { SearchSourceId } from './sources'
 import type { ThemeId } from './themes'
 
@@ -76,28 +77,7 @@ export interface WorkspaceState {
   cancelled?: boolean
 }
 
-export type WorkspaceCommand =
-  | { action: 'exportPackage' }
-  | { action: 'previewPackage'; value: unknown }
-  | { action: 'applyPackage'; token: string; mode: 'merge' | 'replace' }
-  | { action: 'restorePackage'; backupId: string }
-  | { action: 'listBackups' }
-  | { action: 'videoAudio'; value: { volume: number; muted: boolean } }
-  | { action: 'playOrder'; value: PlayOrder }
-  | { action: 'appearance'; theme: ThemeId; locale: LocaleId }
-  | { action: 'sourceLanguages'; value: LocaleId[] }
-  | { action: 'searchSources'; kind: FolderKind; value: SearchSourceId[] }
-  | { action: 'createGroup'; name: string }
-  | { action: 'renameGroup'; id: string; name: string }
-  | { action: 'removeGroup'; id: string }
-  | { action: 'collapseGroup'; id: string; value: boolean }
-  | { action: 'moveProject'; projectId: string; groupId: string | null; beforeId?: string }
-  | { action: 'reorderSections'; ids: string[] }
-  | { action: 'reorderProject'; projectId: string; sectionId: string; beforeId?: string }
-  | { action: 'favorite'; projectId: string; value: boolean }
-  | { action: 'collapseSection'; section: 'favorites' | 'unclassified'; value: boolean }
-  | { action: 'layout'; sidebarWidth?: number; sidebarHidden?: boolean }
-  | { action: 'browse'; projectId: string; value: BrowseState }
+export type { WorkspaceCommand } from './requests'
 
 export type WindowAction = 'state' | 'minimize' | 'toggleMaximize' | 'close'
 

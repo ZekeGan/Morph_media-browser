@@ -1,4 +1,4 @@
-// R-661 / R-667: dispatches `explorer:request` (all 57 actions) and `explorer:subtitleDrop` directly in Rust.
+// R-661 / R-667: dispatches `explorer:request` (ExplorerRequest in requests.rs) and `explorer:subtitleDrop` directly in Rust.
 // Domain handlers live in sibling modules: archive, subtitles, metadata, game, and host_bridge.
 mod archive;
 mod game;
@@ -18,17 +18,19 @@ use crate::embedded_subtitles::EmbeddedManager;
 use crate::facts;
 use crate::foreign;
 use crate::host::Failure;
-use crate::ipc_shape::is_explorer_request;
-use crate::library;
+use crate::library::{self, Library};
 use crate::library_dispatch::ActivityTracker;
 use crate::native_text::{completion_notice, fmt};
+use crate::probe;
+use crate::requests::{self, ExplorerRequest, Int, Ref};
 use crate::search::{self, locked};
 
 pub use archive::host_archive_read;
 pub use host_bridge::host_dispatch;
 
 use archive::CachedArchive;
-use subtitles::ExternalSubtitle;
+use metadata::Version;
+use subtitles::{ExternalSubtitle, SubtitleFrom};
 
 const THUMB_EDGE: u64 = 640;
 
@@ -82,10 +84,6 @@ fn str_arg<'a>(req: &'a Value, key: &str) -> &'a str {
     req[key].as_str().unwrap_or("")
 }
 
-fn opt_str<'a>(req: &'a Value, key: &str) -> Option<&'a str> {
-    req.get(key).and_then(Value::as_str)
-}
-
 fn js_number(n: f64) -> String {
     if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 {
         format!("{}", n as i64)
@@ -130,16 +128,6 @@ fn parse_http_url(value: &str) -> Option<String> {
     } else {
         None
     }
-}
-
-fn as_int_i64(v: &Value) -> Option<i64> {
-    v.as_i64().or_else(|| {
-        v.as_f64().filter(|n| n.is_finite() && n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0).map(|n| n as i64)
-    })
-}
-
-fn as_int_u64(v: &Value) -> Option<u64> {
-    as_int_i64(v).and_then(|n| u64::try_from(n).ok())
 }
 
 fn has_ext(path: &Path, exts: &[&str]) -> bool {
@@ -238,6 +226,52 @@ impl ExplorerDispatcher {
         }))
     }
 
+    // One change of a folder's record. The library reads the rest of the request itself, as the window sent it.
+    fn edit(
+        self: &Arc<Self>,
+        lib: &Arc<Library>,
+        row_id: &Ref,
+        revision: Int,
+        request: &Value,
+    ) -> Result<Value, Failure> {
+        let args = json!({ "rowId": row_id, "revision": revision, "request": request.to_string(), "file": "" });
+        lib.run_op("edit", &args, &|_| {})?;
+        Ok(self.after(lib.snapshot()))
+    }
+
+    // The same against the revision the record has now, naming the file whose place it keeps.
+    fn edit_now(
+        self: &Arc<Self>,
+        lib: &Arc<Library>,
+        row_id: &Ref,
+        file: &str,
+        request: &Value,
+    ) -> Result<Value, Failure> {
+        lib.run_op("editNow", &json!({ "rowId": row_id, "request": request.to_string(), "file": file }), &|_| {})?;
+        Ok(self.after(lib.snapshot()))
+    }
+
+    // Many folders at once; what one folder refuses is told beside what was saved.
+    fn edit_many(self: &Arc<Self>, lib: &Arc<Library>, request: &Value, done: &'static str) -> Result<Value, Failure> {
+        let result = lib.run_op("editMany", &json!({ "request": request.to_string() }), &|_| {})?;
+        let saved = result["saved"].as_u64().unwrap_or(0) as usize;
+        let failures: Vec<String> = result["failed"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|pair| Some(format!("{}: Error: {}", pair[0].as_str()?, pair[1].as_str()?)))
+            .collect();
+        let more = if failures.is_empty() {
+            String::new()
+        } else {
+            format!("\n{}\n{}", fmt("失敗（已成功項目保留）：", &[]), failures.join("\n"))
+        };
+        let message = fmt(done, &[&saved.to_string(), &more]);
+        let mut out = self.after(lib.snapshot());
+        out["notice"] = completion_notice(saved, failures.len(), message);
+        Ok(out)
+    }
+
     /// Runs one `explorer:request` from the renderer (or test harness).
     pub fn dispatch(
         self: &Arc<Self>,
@@ -245,40 +279,35 @@ impl ExplorerDispatcher {
         host: Arc<dyn ExplorerHost>,
         on_idle: &dyn Fn(),
     ) -> Result<Value, Failure> {
-        if !is_explorer_request(req) {
-            return Err("無效的操作".into());
-        }
+        use ExplorerRequest as Ask;
+        let ask: Ask = requests::read(req)?;
         let _guard = self.activity.enter(false, on_idle);
-        let action = str_arg(req, "action");
         let noop = |_: Value| {};
 
         // R-418: metadataSearch only asks websites; needs neither library nor explorer.
-        if action == "metadataSearch" {
-            return self.dispatch_metadata_search(req, host.as_ref());
+        if let Ask::MetadataSearch { query, sources } = &ask {
+            return self.search_websites(query, sources.as_deref(), host.as_ref());
         }
 
         let lib = library::get(&self.library_store)?;
         let media_base = host.media_base();
 
-        match action {
-            "visit" => {
-                lib.run_op("visit", &json!({ "rowId": str_arg(req, "rowId") }), &noop)?;
+        match ask {
+            // Answered above.
+            Ask::MetadataSearch { .. } => Ok(Value::Null),
+            Ask::Visit { row_id } => {
+                lib.run_op("visit", &json!({ "rowId": row_id }), &noop)?;
                 Ok(self.after(lib.snapshot()))
             }
-            "warmThumbnails" => {
-                let Some(arr) = req.get("rowIds").and_then(Value::as_array) else {
-                    return Err("縮圖預備範圍不合法".into());
-                };
-                if arr.len() > 100 || arr.iter().any(|v| !v.is_string()) {
-                    return Err("縮圖預備範圍不合法".into());
-                }
-                let ids: Vec<String> = arr.iter().filter_map(|v| v.as_str().map(String::from)).collect();
-                host.warm_thumbnails(ids)?;
+            Ask::WarmThumbnails { row_ids } => {
+                host.warm_thumbnails(row_ids.iter().map(|id| id.to_string()).collect())?;
                 Ok(Value::Null)
             }
-            "archive" => self.dispatch_archive(req, &media_base),
-            "novel" => self.dispatch_novel(req, &media_base),
-            "overview" => {
+            Ask::Archive { row_id, file_id } => self.open_archive(&row_id, &file_id, &media_base),
+            Ask::Novel { row_id, file_id, summary } => {
+                self.open_novel(&row_id, &file_id, summary == Some(true), &media_base)
+            }
+            Ask::Overview { .. } => {
                 let mut asked = req.as_object().cloned().unwrap_or_default();
                 asked.remove("action");
                 asked.insert("store".into(), json!(self.library_store));
@@ -292,166 +321,142 @@ impl ExplorerDispatcher {
                 }
                 Ok(json!({ "overview": result }))
             }
-            "content" => {
-                let row_id = str_arg(req, "rowId");
+            Ask::Content { row_id, limit, cursor, sort } => {
                 let mut args = json!({ "store": self.library_store, "rowId": row_id });
-                if let Some(lim) = req.get("limit") {
-                    args["limit"] = lim.clone();
+                if let Some(limit) = limit {
+                    args["limit"] = json!(limit);
                 }
-                if let Some(cur) = req.get("cursor") {
-                    args["cursor"] = cur.clone();
+                if let Some(cursor) = cursor {
+                    args["cursor"] = json!(cursor);
                 }
-                if let Some(sort) = req.get("sort") {
-                    args["sort"] = sort.clone();
+                if let Some(sort) = sort {
+                    args["sort"] = json!(sort);
                 }
                 let mut result = content::request(&args)?;
                 if let Some(entries) = result["entries"].as_array_mut() {
                     for entry in entries.iter_mut() {
-                        let updated = serve_entry(&media_base, row_id, entry.take());
+                        let updated = serve_entry(&media_base, &row_id, entry.take());
                         *entry = updated;
                     }
                 }
                 Ok(json!({ "content": result }))
             }
-            "fileProbe" | "openFile" | "revealFile" | "openExternalPlayer" | "openExternal" => {
-                self.dispatch_file_open(action, req, host.as_ref())
+            Ask::OpenExternal { url } => {
+                host.open_external(&parse_http_url(&url).ok_or("網址無法開啟")?)?;
+                Ok(json!({}))
             }
-            "subtitleTrack" | "attributes" | "restoreAttribute" | "removeSource" | "boundary" | "banner"
-            | "actionVisible" | "targetLocale" | "targetArgs" | "unbindTarget" | "cellImage" => {
-                lib.run_op(
-                    "edit",
-                    &json!({
-                        "rowId": str_arg(req, "rowId"),
-                        "revision": req["revision"],
-                        "request": req.to_string(),
-                        "file": "",
-                    }),
-                    &noop,
-                )?;
-                Ok(self.after(lib.snapshot()))
+            Ask::OpenFile { row_id, file_id } => self.open_file(&row_id, &file_id, host.as_ref()),
+            Ask::RevealFile { row_id, file_id } => {
+                let served = self.served_file(&row_id, &file_id)?;
+                host.reveal(served["file"].as_str().unwrap_or(""))?;
+                Ok(json!({}))
             }
-            "search" => {
+            Ask::FileProbe { row_id, file_id } => {
+                let served = self.served_file(&row_id, &file_id)?;
+                let kind = probe::probe(Path::new(served["file"].as_str().unwrap_or("")))?;
+                Ok(json!({ "probe": { "kind": kind } }))
+            }
+            Ask::OpenExternalPlayer { row_id, file_id, time } => {
+                self.open_in_player(&row_id, &file_id, time, host.as_ref())
+            }
+            Ask::SubtitleTrack { row_id, revision, .. }
+            | Ask::Attributes { row_id, revision, .. }
+            | Ask::RestoreAttribute { row_id, revision, .. }
+            | Ask::RemoveSource { row_id, revision, .. }
+            | Ask::Boundary { row_id, revision, .. }
+            | Ask::Banner { row_id, revision, .. }
+            | Ask::ActionVisible { row_id, revision, .. }
+            | Ask::TargetLocale { row_id, revision, .. }
+            | Ask::TargetArgs { row_id, revision, .. }
+            | Ask::UnbindTarget { row_id, revision, .. }
+            | Ask::CellImage { row_id, revision, .. } => self.edit(&lib, &row_id, revision, req),
+            Ask::Search { query, query_ast, project_id, offset, limit } => {
                 self.sync_index(false)?;
                 let _lock = locked(&self.index_lock);
                 let mut args = json!({
-                    "query": req["query"],
-                    "offset": req.get("offset").and_then(as_int_i64).unwrap_or(0),
-                    "limit": req.get("limit").and_then(as_int_i64).unwrap_or(100),
+                    "query": query,
+                    "offset": offset.map_or(0, Int::get),
+                    "limit": limit.map_or(100, Int::get),
                 });
-                if let Some(pid) = req.get("projectId") {
-                    args["projectId"] = pid.clone();
+                if let Some(id) = project_id {
+                    args["projectId"] = json!(id);
                 }
-                if let Some(ast) = req.get("queryAst") {
-                    args["saved"] = ast.clone();
+                if let Some(saved) = query_ast {
+                    args["saved"] = json!(saved);
                 }
                 let result = search::search(&self.search_index, &args)?;
                 Ok(json!({ "search": result }))
             }
-            "rebuildIndex" => {
+            Ask::RebuildIndex => {
                 self.sync_index(true)?;
                 Ok(json!({ "notice": { "level": "success", "message": "索引已依資料夾資訊重建" } }))
             }
-            "batch" | "folderKinds" => {
-                let res = lib.run_op("editMany", &json!({ "request": req.to_string() }), &noop)?;
-                let saved = res["saved"].as_u64().unwrap_or(0) as usize;
-                let failures: Vec<String> = res["failed"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|pair| {
-                        let arr = pair.as_array()?;
-                        Some(format!("{}: Error: {}", arr.first()?.as_str()?, arr.get(1)?.as_str()?))
-                    })
-                    .collect();
-                let more = if failures.is_empty() {
-                    String::new()
-                } else {
-                    format!("\n{}\n{}", fmt("失敗（已成功項目保留）：", &[]), failures.join("\n"))
-                };
-                let saved_str = saved.to_string();
-                let msg = if action == "batch" {
-                    fmt("批次保存 {0} 筆{1}", &[&saved_str, &more])
-                } else {
-                    fmt("已指定 {0} 個資料夾的類型{1}", &[&saved_str, &more])
-                };
-                let snapshot = lib.snapshot();
-                self.keep_indexed();
-                Ok(json!({
-                    "snapshot": snapshot,
-                    "notice": completion_notice(saved, failures.len(), msg),
-                }))
-            }
-            "reading" => {
-                lib.run_op(
-                    "editNow",
-                    &json!({ "rowId": str_arg(req, "rowId"), "request": req.to_string(), "file": "" }),
-                    &noop,
-                )?;
-                Ok(self.after(lib.snapshot()))
-            }
-            "folderKind" => {
-                lib.run_op(
-                    "edit",
-                    &json!({
-                        "rowId": str_arg(req, "rowId"),
-                        "revision": req["revision"],
-                        "request": req.to_string(),
-                        "file": "",
-                    }),
-                    &noop,
-                )?;
-                let mut out = self.after(lib.snapshot());
+            Ask::Batch { .. } => self.edit_many(&lib, req, "批次保存 {0} 筆{1}"),
+            Ask::FolderKinds { .. } => self.edit_many(&lib, req, "已指定 {0} 個資料夾的類型{1}"),
+            Ask::Reading { row_id, .. } => self.edit_now(&lib, &row_id, "", req),
+            Ask::FolderKind { row_id, revision, .. } => {
+                let mut out = self.edit(&lib, &row_id, revision, req)?;
                 out["notice"] = json!({ "level": "success", "message": "已更新資料夾類型" });
                 Ok(out)
             }
-            "playback" => {
-                let served = self.served_file(str_arg(req, "rowId"), str_arg(req, "fileId"))?;
+            Ask::Playback { row_id, revision, file_id, .. } => {
+                let served = self.served_file(&row_id, &file_id)?;
                 if !served["mime"].as_str().unwrap_or("").starts_with("video/") {
                     return Err("不是影片".into());
                 }
-                lib.run_op(
-                    "edit",
-                    &json!({
-                        "rowId": str_arg(req, "rowId"),
-                        "revision": req["revision"],
-                        "request": req.to_string(),
-                        "file": "",
-                    }),
-                    &noop,
-                )?;
+                self.edit(&lib, &row_id, revision, req)
+            }
+            Ask::NovelProgress { row_id, file_id, .. } | Ask::VolumeProgress { row_id, file_id, .. } => {
+                let served = self.served_file(&row_id, &file_id)?;
+                let file = Path::new(served["file"].as_str().unwrap_or(""));
+                let name = file.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+                self.edit_now(&lib, &row_id, &name, req)
+            }
+            Ask::ChooseSaveFolder { row_id, revision, clear: Some(true) } => self.edit(&lib, &row_id, revision, req),
+            Ask::BindTarget { row_id, revision, .. } | Ask::ChooseSaveFolder { row_id, revision, .. } => {
+                self.pick_for_game(&lib, &row_id, revision, req, host.as_ref())
+            }
+            Ask::RunTarget { row_id, template_id } => self.run_target(&lib, &row_id, &template_id, host.as_ref()),
+            Ask::GameExtras { row_id } => self.game_extras(&lib, &row_id, host.as_ref()),
+            Ask::GameAvailability { row_ids } => {
+                let args = json!({
+                    "rowIds": json!(row_ids).to_string(),
+                    "steamReady": host.protocol_ready("steam"),
+                    "home": host.home_dir(),
+                });
+                Ok(json!({ "availability": lib.run_op("availability", &args, &noop)? }))
+            }
+            Ask::RunExtra { row_id, extra } => {
+                let args = json!({
+                    "rowId": row_id,
+                    "extra": extra,
+                    "steamReady": host.protocol_ready("steam"),
+                    "home": host.home_dir(),
+                });
+                let plan = lib.run_op("extra", &args, &noop)?;
+                self.carry_out(&plan, host.as_ref())?;
+                Ok(json!({}))
+            }
+            Ask::AddSuggestion { row_id, revision, name } => {
+                let args = json!({ "rowId": row_id, "revision": revision, "name": json!(name).to_string() });
+                lib.run_op("addSuggestion", &args, &noop)?;
                 Ok(self.after(lib.snapshot()))
             }
-            "novelProgress" | "volumeProgress" => {
-                let row_id = str_arg(req, "rowId");
-                let served = self.served_file(row_id, str_arg(req, "fileId"))?;
-                let file_name = Path::new(served["file"].as_str().unwrap_or(""))
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default();
-                lib.run_op(
-                    "editNow",
-                    &json!({ "rowId": row_id, "request": req.to_string(), "file": file_name }),
-                    &noop,
-                )?;
-                Ok(self.after(lib.snapshot()))
+            Ask::ListShortcuts { row_id } => {
+                Ok(json!({ "shortcuts": lib.run_op("shortcuts", &json!({ "rowId": row_id }), &noop)? }))
             }
-            "bindTarget"
-            | "chooseSaveFolder"
-            | "runTarget"
-            | "gameExtras"
-            | "gameAvailability"
-            | "runExtra"
-            | "addSuggestion"
-            | "listShortcuts"
-            | "chooseLocaleEmulator"
-            | "chooseFlashPlayer"
-            | "chooseVideoPlayer" => self.dispatch_game(action, req, &lib, host.as_ref()),
-            "keyStatus" | "setKey" | "clearKey" | "testKey" => self.dispatch_keys(action, req, host.as_ref()),
-            "folderFacts" => {
+            Ask::ChooseLocaleEmulator { clear } => self.choose_program("localeEmulator", clear, host.as_ref()),
+            Ask::ChooseFlashPlayer { clear } => self.choose_program("flashPlayer", clear, host.as_ref()),
+            Ask::ChooseVideoPlayer { clear } => self.choose_program("videoPlayer", clear, host.as_ref()),
+            Ask::KeyStatus => self.key_status(),
+            Ask::SetKey { site, values } => self.change_key(&json!({ "do": "set", "site": site, "values": values })),
+            Ask::ClearKey { site } => self.change_key(&json!({ "do": "clear", "site": site })),
+            Ask::TestKey { site } => self.test_key(&site, host.as_ref()),
+            Ask::FolderFacts { row_ids } => {
                 self.ensure_facts_open()?;
                 let mut out = Map::new();
                 let mut seen = HashSet::new();
-                for row_id in req["rowIds"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                for row_id in &row_ids {
                     if !seen.insert(row_id) {
                         continue;
                     }
@@ -463,17 +468,16 @@ impl ExplorerDispatcher {
                 }
                 Ok(json!({ "folderFacts": Value::Object(out) }))
             }
-            "audioTags" => {
+            Ask::AudioTags { row_id, file_ids } => {
                 let _ = self.ensure_facts_open();
-                let row_id = str_arg(req, "rowId");
                 let mut out = Map::new();
                 let mut seen = HashSet::new();
-                for file_id in req["fileIds"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                for file_id in &file_ids {
                     if !seen.insert(file_id) {
                         continue;
                     }
                     let _audio_guard = locked(&self.audio_lock);
-                    let tags = match self.served_file(row_id, file_id) {
+                    let tags = match self.served_file(&row_id, file_id) {
                         Ok(served) if served["mime"].as_str().unwrap_or("").starts_with("audio/") => {
                             facts::track_tags(&self.facts_index, Path::new(served["file"].as_str().unwrap_or("")))
                         }
@@ -483,49 +487,47 @@ impl ExplorerDispatcher {
                 }
                 Ok(json!({ "audioTags": Value::Object(out) }))
             }
-            "chooseSubtitle" => self.choose_subtitle(str_arg(req, "rowId"), None, host.as_ref()),
-            "embeddedSubtitles" | "embeddedSubtitle" | "embeddedPictures" => self.dispatch_embedded(action, req, host),
-            "subtitle" => self.dispatch_subtitle(req, &lib),
-            "deleteImage" => {
-                lib.run_op(
-                    "deleteImage",
-                    &json!({
-                        "rowId": str_arg(req, "rowId"),
-                        "revision": req["revision"],
-                        "assetId": req["assetId"].to_string(),
-                    }),
-                    &noop,
-                )?;
+            Ask::ChooseSubtitle { row_id } => self.choose_subtitle(&row_id, None, host.as_ref()),
+            Ask::EmbeddedSubtitles { row_id, file_id, early } => {
+                let video = self.embedded_source(&row_id, &file_id, early, host)?;
+                self.embedded.list(video)
+            }
+            Ask::EmbeddedSubtitle { row_id, file_id, track, early, time } => {
+                let video = self.embedded_source(&row_id, &file_id, early, host)?;
+                self.embedded.text(video, track.get(), time)
+            }
+            Ask::EmbeddedPictures { row_id, file_id, track, early, time } => {
+                let video = self.embedded_source(&row_id, &file_id, early, host)?;
+                self.embedded.pictures(video, track.get(), time.unwrap_or(0.0))
+            }
+            Ask::Subtitle { row_id, file_id, external_token, import, encoding } => {
+                let from = file_id.as_ref().map(SubtitleFrom::Folder);
+                let from = from.or(external_token.as_ref().map(SubtitleFrom::Chosen)).ok_or("外部字幕未授權")?;
+                let encoding = encoding.as_deref().unwrap_or("utf-8");
+                self.read_subtitle(&lib, &row_id, from, import == Some(true), encoding)
+            }
+            Ask::DeleteImage { row_id, revision, asset_id } => {
+                let args = json!({ "rowId": row_id, "revision": revision, "assetId": json!(asset_id).to_string() });
+                lib.run_op("deleteImage", &args, &noop)?;
                 Ok(self.after(lib.snapshot()))
             }
-            "imageUrlPreview" => self.dispatch_image_url_preview(req, host.as_ref()),
-            "imageUrlApply" => {
-                lib.run_op(
-                    "importPicture",
-                    &json!({
-                        "rowId": str_arg(req, "rowId"),
-                        "revision": req["revision"],
-                        "request": json!({ "token": req["token"], "cover": req["cover"] }).to_string(),
-                    }),
-                    &noop,
-                )?;
+            Ask::ImageUrlPreview { url } => self.preview_picture(&url, host.as_ref()),
+            Ask::ImageUrlApply { row_id, revision, token, cover } => {
+                let request = json!({ "token": token, "cover": cover }).to_string();
+                let args = json!({ "rowId": row_id, "revision": revision, "request": request });
+                lib.run_op("importPicture", &args, &noop)?;
                 Ok(self.after(lib.snapshot()))
             }
-            "metadataPreview" => self.dispatch_metadata_preview(req, host.as_ref()),
-            "metadataApply" => {
-                lib.run_op(
-                    "importSource",
-                    &json!({
-                        "rowId": str_arg(req, "rowId"),
-                        "revision": req["revision"],
-                        "request": req.to_string(),
-                    }),
-                    &noop,
-                )?;
+            Ask::MetadataPreview { source, provider, release, track_count } => {
+                let version = Version { release, track_count: track_count.map(Int::get) };
+                self.preview_source(&source, provider.as_deref(), version, host.as_ref())
+            }
+            Ask::MetadataApply { row_id, revision, .. } => {
+                let args = json!({ "rowId": row_id, "revision": revision, "request": req.to_string() });
+                lib.run_op("importSource", &args, &noop)?;
                 crate::sources::clear_preview_cache();
                 Ok(self.after(lib.snapshot()))
             }
-            _ => Err("不支援的操作".into()),
         }
     }
 }

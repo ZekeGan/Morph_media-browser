@@ -131,6 +131,18 @@ impl EmbeddedJob {
     }
 }
 
+/// The video whose subtitles are asked for, as it is on the disk now.
+pub struct EmbeddedVideo {
+    pub file: PathBuf,
+    pub size: u64,
+    pub mtime_ms: f64,
+    pub row_id: String,
+    pub file_id: String,
+    /// Answer as soon as something can be shown; reading goes on in the background.
+    pub early: bool,
+    pub on_progress: Arc<dyn Fn(Value) + Send + Sync>,
+}
+
 pub struct EmbeddedManager {
     root: PathBuf,
     kept: Mutex<VecDeque<(String, Vec<Value>)>>,
@@ -239,15 +251,8 @@ impl EmbeddedManager {
         locked(&self.kept).clear();
     }
 
-    fn start_or_get(
-        self: &Arc<Self>,
-        file: PathBuf,
-        size: u64,
-        mtime_ms: f64,
-        row_id: String,
-        file_id: String,
-        on_progress: Arc<dyn Fn(Value) + Send + Sync>,
-    ) -> Result<FoundJob, Failure> {
+    fn start_or_get(self: &Arc<Self>, video: EmbeddedVideo) -> Result<FoundJob, Failure> {
+        let EmbeddedVideo { file, size, mtime_ms, row_id, file_id, on_progress, .. } = video;
         let lower = file.to_string_lossy().to_ascii_lowercase();
         if !(lower.ends_with(".mkv") || lower.ends_with(".webm") || lower.ends_with(".mka")) {
             return Err("只有 Matroska（MKV／WebM）影片能讀內嵌字幕".into());
@@ -404,17 +409,9 @@ impl EmbeddedManager {
         Ok(FoundJob::Running(job, file))
     }
 
-    pub fn list(
-        self: &Arc<Self>,
-        file: PathBuf,
-        size: u64,
-        mtime_ms: f64,
-        row_id: String,
-        file_id: String,
-        early: bool,
-        on_progress: Arc<dyn Fn(Value) + Send + Sync>,
-    ) -> Result<Value, Failure> {
-        let found = self.start_or_get(file, size, mtime_ms, row_id, file_id.clone(), on_progress)?;
+    pub fn list(self: &Arc<Self>, video: EmbeddedVideo) -> Result<Value, Failure> {
+        let (file_id, early) = (video.file_id.clone(), video.early);
+        let found = self.start_or_get(video)?;
         let (tracks, reading) = match found {
             FoundJob::Cached(tracks, _) => (tracks, false),
             FoundJob::Running(job, _) if early => job.wait_ready()?,
@@ -428,19 +425,9 @@ impl EmbeddedManager {
         Ok(json!({ "embedded": embedded }))
     }
 
-    pub fn text(
-        self: &Arc<Self>,
-        file: PathBuf,
-        size: u64,
-        mtime_ms: f64,
-        row_id: String,
-        file_id: String,
-        number: i64,
-        early: bool,
-        time: Option<f64>,
-        on_progress: Arc<dyn Fn(Value) + Send + Sync>,
-    ) -> Result<Value, Failure> {
-        let found = self.start_or_get(file, size, mtime_ms, row_id, file_id, on_progress)?;
+    pub fn text(self: &Arc<Self>, video: EmbeddedVideo, number: i64, time: Option<f64>) -> Result<Value, Failure> {
+        let early = video.early;
+        let found = self.start_or_get(video)?;
         let (tracks, partial) = match found {
             FoundJob::Cached(tracks, _) => (tracks, false),
             FoundJob::Running(job, _) if early => {
@@ -486,19 +473,9 @@ impl EmbeddedManager {
         Ok(json!({ "subtitle": subtitle }))
     }
 
-    pub fn pictures(
-        self: &Arc<Self>,
-        file: PathBuf,
-        size: u64,
-        mtime_ms: f64,
-        row_id: String,
-        file_id: String,
-        number: i64,
-        early: bool,
-        time: f64,
-        on_progress: Arc<dyn Fn(Value) + Send + Sync>,
-    ) -> Result<Value, Failure> {
-        let found = self.start_or_get(file, size, mtime_ms, row_id, file_id, on_progress)?;
+    pub fn pictures(self: &Arc<Self>, video: EmbeddedVideo, number: i64, time: f64) -> Result<Value, Failure> {
+        let early = video.early;
+        let found = self.start_or_get(video)?;
         let (tracks, partial, path) = match found {
             FoundJob::Cached(tracks, path) => (tracks, false, path),
             FoundJob::Running(job, path) if early => {

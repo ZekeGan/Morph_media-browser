@@ -12,9 +12,8 @@ import { dateConditionCount, switchDateToText, switchTextToDate } from '../src/u
 import { tinyPng } from './support/archive-fixture'
 import { folderFile, readFolder } from './support/files'
 import { modelProject } from './support/model-fixtures'
-import { validateProject } from './support/modelValidation'
 import { setNetwork } from './support/network'
-import { rule } from './support/records'
+import { rule, validateProject } from './support/records'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
 test('dates written as text are read when they name a full day, and nothing else is', () => {
@@ -140,13 +139,13 @@ const row = (value: unknown): FolderRow =>
     },
   }) as unknown as FolderRow
 
-test('a text field becomes a date field only when every value reads as a date', () => {
+test('a text field becomes a date field only when every value reads as a date', async () => {
   const project = withField('string', [cell({})])
   const refused = switchTextToDate(project, 'released', 'date', ['12 Nov, 2020', '1999', 'TBA', ''])
   assert.deepEqual(refused, { error: 'unreadable', values: ['1999', 'TBA'] })
   const done = switchTextToDate(project, 'released', 'date', ['12 Nov, 2020', '2021-01-02', ''])
   assert.ok('project' in done)
-  validateProject(done.project)
+  await validateProject(done.project)
   const shown = done.project.cells.find((c) => c.attributeId === 'released')!
   assert.equal(shown.kind, 'field-date-only')
   assert.equal(done.project.fieldBindings.find((f) => f.attributeId === 'released')!.type, 'date')
@@ -171,7 +170,7 @@ test('a text field becomes a date field only when every value reads as a date', 
   })
 })
 
-test('a date field becomes text and loses only the conditions comparing it as a date', () => {
+test('a date field becomes text and loses only the conditions comparing it as a date', async () => {
   const layout = cell({
     kind: 'static-text',
     attributeId: undefined,
@@ -185,11 +184,11 @@ test('a date field becomes text and loses only the conditions comparing it as a 
     ],
   })
   const project = withField('date', [cell({ kind: 'field-date-only' }), layout])
-  validateProject(project)
+  await validateProject(project)
   assert.equal(dateConditionCount(project, 'released'), 2)
   const done = switchDateToText(project, 'released')
   assert.ok('project' in done)
-  validateProject(done.project)
+  await validateProject(done.project)
   const shown = done.project.cells.find((c) => c.attributeId === 'released')!
   assert.equal(shown.kind, 'field-text')
   const text = done.project.cells.find((c) => c.cellId === layout.cellId)!

@@ -13,8 +13,7 @@ import { type Cell, fieldValue, type FolderRow, type Project } from '../src/shar
 
 import { fieldSource, fieldSourceGroups, rowFieldAttributes } from '../src/ui/editor/fieldSources'
 import { modelProject } from './support/model-fixtures'
-import { validateProject } from './support/modelValidation'
-import { cellsWithoutField } from './support/records'
+import { cellsWithoutField, validateProject } from './support/records'
 
 const row = (values: Record<string, unknown>): FolderRow =>
   ({
@@ -73,13 +72,20 @@ test('fallback fields are validated and follow field deletion', async () => {
   })
   const other = { alias: 'OTHER', attributeId: 'other', type: 'string' }
   const count = { alias: 'COUNT', attributeId: 'count', type: 'number' }
-  assert.doesNotThrow(() => validateProject(project(['other'], [other])))
-  assert.doesNotThrow(() => validateProject(project(['other'], [{ ...other, type: 'tags' }])))
-  assert.throws(() => validateProject(project(['other'], [count, { ...other, type: 'number' }])))
-  assert.throws(() => validateProject(project(['missing'], [other])), /備用欄位/)
-  assert.throws(() => validateProject(project(['title'], [other])), 'the main field cannot repeat')
-  assert.throws(() => validateProject(project(['other', 'other'], [other])), 'no duplicates')
-  assert.throws(() => validateProject(project([], [other])), 'an empty list is not stored')
+  await assert.doesNotReject(() => validateProject(project(['other'], [other])))
+  await assert.doesNotReject(() =>
+    validateProject(project(['other'], [{ ...other, type: 'tags' }]))
+  )
+  await assert.rejects(() =>
+    validateProject(project(['other'], [count, { ...other, type: 'number' }]))
+  )
+  await assert.rejects(() => validateProject(project(['missing'], [other])), /備用欄位/)
+  await assert.rejects(
+    () => validateProject(project(['title'], [other])),
+    'the main field cannot repeat'
+  )
+  await assert.rejects(() => validateProject(project(['other', 'other'], [other])), 'no duplicates')
+  await assert.rejects(() => validateProject(project([], [other])), 'an empty list is not stored')
 
   // Deleting a field: the cell moves to its next field instead of vanishing; fallback entries are dropped.
   const full = cell()
@@ -121,12 +127,12 @@ test('text and tags share fallback displays without changing source values', asy
     ],
     cells: [text],
   }
-  validateProject(project)
-  assert.throws(
+  await validateProject(project)
+  await assert.rejects(
     () => validateProject({ ...project, cells: [{ ...text, attributeId: 'missing' }] }),
     /備用欄位/
   )
-  assert.throws(
+  await assert.rejects(
     () =>
       validateProject({
         ...project,
@@ -136,9 +142,9 @@ test('text and tags share fallback displays without changing source values', asy
       }),
     /備用欄位/
   )
-  validateProject({ ...project, cells: [tags] })
+  await validateProject({ ...project, cells: [tags] })
   const promoted = await cellsWithoutField([tags], 'dlsite')
-  validateProject({ ...project, cells: promoted })
+  await validateProject({ ...project, cells: promoted })
   assert.deepEqual(cellField(promoted[0], original).value, values.steam)
 })
 
@@ -176,7 +182,7 @@ test('field website identity survives manual editing and stays separate from pri
   assert.equal(fieldSource('manual-id'), fieldSource('other-manual-id'))
 })
 
-test('launch cells validate their fallback actions', () => {
+test('launch cells validate their fallback actions', async () => {
   const base = modelProject()
   const launch = (patch: Partial<Cell>) => ({
     ...base,
@@ -189,17 +195,19 @@ test('launch cells validate their fallback actions', () => {
       },
     ],
   })
-  assert.doesNotThrow(() => validateProject(launch({ fallbackActionIds: ['le'] })))
-  assert.doesNotThrow(() => validateProject(launch({ actionId: 'a', fallbackActionIds: ['le'] })))
-  assert.throws(() => validateProject(launch({ fallbackActionIds: [] })))
-  assert.throws(() => validateProject(launch({ actionId: 'le', fallbackActionIds: ['le'] })))
-  assert.throws(() => validateProject(launch({ fallbackActionIds: ['le', 'le'] })))
-  assert.throws(() =>
+  await assert.doesNotReject(() => validateProject(launch({ fallbackActionIds: ['le'] })))
+  await assert.doesNotReject(() =>
+    validateProject(launch({ actionId: 'a', fallbackActionIds: ['le'] }))
+  )
+  await assert.rejects(() => validateProject(launch({ fallbackActionIds: [] })))
+  await assert.rejects(() => validateProject(launch({ actionId: 'le', fallbackActionIds: ['le'] })))
+  await assert.rejects(() => validateProject(launch({ fallbackActionIds: ['le', 'le'] })))
+  await assert.rejects(() =>
     validateProject({ ...launch({}), cells: [cell({ fallbackActionIds: ['le'] })] })
   )
 })
 
-test('only long text and tag cells can scroll', () => {
+test('only long text and tag cells can scroll', async () => {
   const base = modelProject()
   const withCell = (c: Cell) => ({
     ...base,
@@ -208,17 +216,17 @@ test('only long text and tag cells can scroll', () => {
     fieldBindings: [...base.fieldBindings, { alias: 'TAGS', attributeId: 'steam', type: 'tags' }],
     cells: [c],
   })
-  assert.doesNotThrow(() =>
+  await assert.doesNotReject(() =>
     validateProject(withCell(cell({ kind: 'field-tags', fallbackIds: undefined, scroll: true })))
   )
-  assert.throws(() =>
+  await assert.rejects(() =>
     validateProject(
       withCell(
         cell({ kind: 'open-folder', attributeId: undefined, fallbackIds: undefined, scroll: true })
       )
     )
   )
-  assert.throws(() =>
+  await assert.rejects(() =>
     validateProject(
       withCell({
         ...cell({ kind: 'field-tags', fallbackIds: undefined }),
@@ -228,7 +236,7 @@ test('only long text and tag cells can scroll', () => {
   )
 })
 
-test('growMax is a bounded option for tall-content kinds and excludes scroll (R-398)', () => {
+test('growMax is a bounded option for tall-content kinds and excludes scroll (R-398)', async () => {
   const base = modelProject()
   const withCell = (c: Cell) => ({
     ...base,
@@ -237,13 +245,13 @@ test('growMax is a bounded option for tall-content kinds and excludes scroll (R-
     cells: [c],
   })
   const text = (patch: Partial<Cell>) => cell({ fallbackIds: undefined, ...patch })
-  assert.doesNotThrow(() => validateProject(withCell(text({ growMax: 3 }))))
-  assert.doesNotThrow(() => validateProject(withCell(text({ growMax: 20 }))))
+  await assert.doesNotReject(() => validateProject(withCell(text({ growMax: 3 }))))
+  await assert.doesNotReject(() => validateProject(withCell(text({ growMax: 20 }))))
   for (const growMax of [0, 21, 1.5, '3']) {
-    assert.throws(() => validateProject(withCell(text({ growMax: growMax as number }))))
+    await assert.rejects(() => validateProject(withCell(text({ growMax: growMax as number }))))
   }
-  assert.throws(() => validateProject(withCell(text({ growMax: 2, scroll: true }))))
-  assert.throws(() =>
+  await assert.rejects(() => validateProject(withCell(text({ growMax: 2, scroll: true }))))
+  await assert.rejects(() =>
     validateProject(
       withCell(
         cell({ kind: 'open-folder', attributeId: undefined, fallbackIds: undefined, growMax: 2 })
@@ -252,7 +260,7 @@ test('growMax is a bounded option for tall-content kinds and excludes scroll (R-
   )
 })
 
-test('optional text, box and colour styles are validated', () => {
+test('optional text, box and colour styles are validated', async () => {
   const base = modelProject()
   const withStyle = (style: Record<string, unknown>, patch: Record<string, unknown> = {}) => ({
     ...base,
@@ -266,7 +274,7 @@ test('optional text, box and colour styles are validated', () => {
       },
     ],
   })
-  assert.doesNotThrow(() =>
+  await assert.doesNotReject(() =>
     validateProject(
       withStyle({
         fontSize: 'xlarge',
@@ -285,7 +293,7 @@ test('optional text, box and colour styles are validated', () => {
       })
     )
   )
-  assert.doesNotThrow(() => validateProject(withStyle({ padding: 'none' })))
+  await assert.doesNotReject(() => validateProject(withStyle({ padding: 'none' })))
   for (const bad of [
     { fontSize: 'huge' },
     { weight: 'heavy' },
@@ -297,11 +305,11 @@ test('optional text, box and colour styles are validated', () => {
     { borderWidth: 'wide' },
     { opacity: 0.5 },
   ]) {
-    assert.throws(() => validateProject(withStyle(bad)), JSON.stringify(bad))
+    await assert.rejects(() => validateProject(withStyle(bad)), JSON.stringify(bad))
   }
   // Tag styles only belong to tag cells.
-  assert.throws(() => validateProject(withStyle({}, { tagColors: 'namespace' })))
-  assert.throws(() => validateProject(withStyle({}, { tagPrefix: false })))
+  await assert.rejects(() => validateProject(withStyle({}, { tagColors: 'namespace' })))
+  await assert.rejects(() => validateProject(withStyle({}, { tagPrefix: false })))
   // Choice colours: only enum fields, only listed options, only hex colours.
   const choice = (optionColors: unknown, type = 'enum') => ({
     ...base,
@@ -312,10 +320,10 @@ test('optional text, box and colour styles are validated', () => {
       { alias: 'S', attributeId: 's', type, options: ['A', 'B'], optionColors },
     ],
   })
-  assert.doesNotThrow(() => validateProject(choice({ A: '#2f9e44' })))
-  assert.throws(() => validateProject(choice({ C: '#2f9e44' })), 'unknown option')
-  assert.throws(() => validateProject(choice({ A: 'green' })), 'not hex')
-  assert.throws(() => validateProject(choice({ A: '#2f9e44' }, 'string')), 'not an enum')
+  await assert.doesNotReject(() => validateProject(choice({ A: '#2f9e44' })))
+  await assert.rejects(() => validateProject(choice({ C: '#2f9e44' })), 'unknown option')
+  await assert.rejects(() => validateProject(choice({ A: 'green' })), 'not hex')
+  await assert.rejects(() => validateProject(choice({ A: '#2f9e44' }, 'string')), 'not an enum')
 })
 
 test('a folder takes the layout set for its kind unless it picks its own', () => {
@@ -348,7 +356,7 @@ test('a folder takes the layout set for its kind unless it picks its own', () =>
   )
 })
 
-test('common fields are added with matching cells, skipping names already in use', () => {
+test('common fields are added with matching cells, skipping names already in use', async () => {
   const names = { rating: '評分', tags: '標籤', status: '狀態', statuses: ['a', 'b'], note: '備註' }
   const base = { ...modelProject(), fieldBindings: [], cells: [] } as unknown as Project
   const next = addCommonFields(base, names)
@@ -366,7 +374,7 @@ test('common fields are added with matching cells, skipping names already in use
   )
   assert.ok(next.cells.every((c, i) => c.attributeId === next.fieldBindings[i].attributeId))
   assert.deepEqual(next.fieldBindings[2].options, ['a', 'b'])
-  validateProject(next)
+  await validateProject(next)
   const again = addCommonFields({ ...next, cells: [] } as Project, names)
   assert.equal(again.fieldBindings.length, 4, 'existing names are not duplicated')
   assert.equal(again.cells.length, 0)

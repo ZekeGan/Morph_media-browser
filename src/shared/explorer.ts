@@ -1,10 +1,10 @@
 import { bookCover, panelCover, visibleCells } from './layouts'
 
 export { bookCover }
-import type { AssetRole, Attribute, Cell, Snapshot } from './model'
+import type { AssetRole, Cell, Snapshot } from './model'
 import type { Notice } from './notifications'
-import type { StableQuery } from './query'
-import type { MetadataSourceId, SearchSourceId } from './sources'
+import type { ExplorerRequest } from './requests'
+import type { MetadataSourceId } from './sources'
 
 export type BrowseMode = 'CARD' | 'TREE' | 'TABLE'
 
@@ -173,9 +173,6 @@ export interface FolderDetails {
 // 'shortcut': a .lnk/.url file inside the game folder, opened through the system so its own arguments and compatibility settings apply.
 // 'file': a file inside the game folder (a manual, a readme) opened with the system's default application (R-306).
 export type ActionKind = 'exe' | 'folder' | 'file-app' | 'url' | 'shortcut' | 'file'
-// A 'file' action opens documents only: opening a program or script this way would run it. CHM help files are left out:
-// they can carry scripts and start programs.
-export const documentFile = (name: string) => /\.(pdf|html?|txt|md|rtf)$/i.test(name)
 
 export interface ActionTemplate {
   id: string
@@ -327,221 +324,7 @@ export interface MetadataVersion {
   matches?: boolean
 }
 
-export type ExplorerRequest =
-  | { action: 'archive'; rowId: string; fileId: string }
-  | {
-      action: 'overview'
-      rowId: string
-      scope: 'current' | 'descendants'
-      limit?: number
-      cursor?: string
-      // R-492: each folder's files come in this order (folders still follow one another by path).
-      sort?: import('./media').MediaSort
-    }
-  | { action: 'openExternal'; url: string }
-  // Playback failure help: classify a file by its first bytes, open it with the system default app, or show it in Explorer.
-  | { action: 'fileProbe' | 'openFile' | 'revealFile'; rowId: string; fileId: string }
-  | {
-      action: 'search'
-      query: string
-      queryAst?: StableQuery
-      projectId?: string
-      offset?: number
-      limit?: number
-    }
-  // R-492: `sort` is the order the list shows; the batches come in that order.
-  | {
-      action: 'content'
-      rowId: string
-      limit?: number
-      cursor?: string
-      sort?: import('./media').MediaSort
-    }
-  | { action: 'visit'; rowId: string }
-  // R-505: make thumbnails for these folders' first pictures while the window is idle; an empty list stops it.
-  | { action: 'warmThumbnails'; rowIds: string[] }
-  | { action: 'attributes'; rowId: string; revision: number; values: Attribute[]; private: boolean }
-  | { action: 'restoreAttribute'; rowId: string; revision: number; attributeId: string }
-  | { action: 'removeSource'; rowId: string; revision: number; provider: string }
-  | {
-      action: 'batch'
-      rows: { rowId: string; revision: number }[]
-      attributeId: string
-      value: unknown
-      mode: 'replace' | 'add' | 'remove'
-    }
-  | { action: 'reading'; rowId: string; prefs: ReadingPrefs }
-  | {
-      action: 'folderKind'
-      rowId: string
-      revision: number
-      kind: import('./kind').FolderKind | null
-    }
-  | {
-      action: 'folderKinds'
-      rows: { rowId: string; revision: number }[]
-      kind: import('./kind').FolderKind | null
-    }
-  | {
-      action: 'playback'
-      rowId: string
-      revision: number
-      fileId: string
-      time: number
-      subtitle?: string
-      settings?: SubtitlePrefs
-    }
-  | {
-      action: 'boundary'
-      rowId: string
-      revision: number
-      state: 'root' | 'not-game' | 'candidate'
-      // R-457: with state root, true makes it a tool; any other change leaves the folder a game or not-game.
-      tool?: boolean
-    }
-  | { action: 'banner'; rowId: string; revision: number; assetId: string }
-  | { action: 'cellImage'; rowId: string; revision: number; cellId: string; assetId: string | null }
-  | { action: 'deleteImage'; rowId: string; revision: number; assetId: string }
-  | {
-      action: 'bindTarget'
-      rowId: string
-      revision: number
-      templateId: string
-      args: string[]
-      url?: string
-      // File name (not a path) of a shortcut inside the game folder, for 'shortcut' actions.
-      shortcut?: string
-      // EXE actions: start through Locale Emulator (R-309).
-      localeEmulator?: boolean
-    }
-  | {
-      action: 'actionVisible'
-      rowId: string
-      revision: number
-      templateId: string
-      visible: boolean
-    }
-  | { action: 'listShortcuts'; rowId: string }
-  | { action: 'runTarget'; rowId: string; templateId: string }
-  // R-305–R-310: what the game folder offers beyond its bound actions, worked out by main.
-  | { action: 'gameExtras'; rowId: string }
-  | { action: 'gameAvailability'; rowIds: string[] }
-  | { action: 'runExtra'; rowId: string; extra: 'steam' | 'store' | 'save' }
-  | { action: 'chooseSaveFolder'; rowId: string; revision: number; clear?: boolean }
-  // R-306: bind a suggested file (by its name in the game folder) as an action.
-  | { action: 'addSuggestion'; rowId: string; revision: number; name: string }
-  | { action: 'chooseLocaleEmulator'; clear?: boolean }
-  | { action: 'chooseFlashPlayer'; clear?: boolean }
-  // R-431: the external video player (app settings), and opening a video in it (time = where to start, seconds).
-  | { action: 'chooseVideoPlayer'; clear?: boolean }
-  | { action: 'openExternalPlayer'; rowId: string; fileId: string; time?: number }
-  // R-432: remember the embedded subtitle track picked in this folder (no fields = forget it).
-  | {
-      action: 'subtitleTrack'
-      rowId: string
-      revision: number
-      name?: string
-      language?: string
-    }
-  | {
-      action: 'targetLocale'
-      rowId: string
-      revision: number
-      templateId: string
-      value: boolean | string
-    }
-  | {
-      action: 'targetArgs'
-      rowId: string
-      revision: number
-      templateId: string
-      args: string[]
-    }
-  | {
-      action: 'unbindTarget'
-      rowId: string
-      revision: number
-      templateId: string
-    }
-  // R-282: open a text book, and keep where it was left.
-  // R-285: website keys. Values only ever travel from the window to main, never back.
-  | { action: 'keyStatus' }
-  | { action: 'setKey'; site: string; values: Record<string, string> }
-  | { action: 'clearKey'; site: string }
-  | { action: 'testKey'; site: string }
-  | { action: 'novel'; rowId: string; fileId: string; summary?: boolean }
-  // R-390: the tags and length of some audio files of one folder (at most 24 a request), read without their covers.
-  | { action: 'audioTags'; rowId: string; fileIds: string[] }
-  // R-438: what cards say about album and video folders (file counts, the album's name, artist, year and length),
-  // for the folders on screen (at most 60 a request), from a local index. Folders that cannot be read are left out.
-  | { action: 'folderFacts'; rowIds: string[] }
-  // Only this book's place changes, so main writes it against the record's current revision.
-  | { action: 'novelProgress'; rowId: string; fileId: string; progress: NovelProgress }
-  // R-407: the place in a comic archive, and (when the reader changed them) the folder's shared reading settings.
-  | {
-      action: 'volumeProgress'
-      rowId: string
-      fileId: string
-      page: number
-      total: number
-      prefs?: ReadingPrefs
-    }
-  | {
-      action: 'subtitle'
-      rowId: string
-      fileId?: string
-      externalToken?: string
-      import?: boolean
-      encoding?: string
-    }
-  | { action: 'chooseSubtitle'; rowId: string }
-  // R-412: the subtitle tracks inside an MKV/WebM video, and one of them as subtitle text.
-  // R-417: early answers as soon as the track list is known (reading goes on in the background) and gives a track's
-  // cues read so far; time is the playback position to read first.
-  | { action: 'embeddedSubtitles'; rowId: string; fileId: string; early?: boolean }
-  | {
-      action: 'embeddedSubtitle'
-      rowId: string
-      fileId: string
-      track: number
-      early?: boolean
-      time?: number
-    }
-  // R-421: the picture cues of a VobSub track around a playback time.
-  | {
-      action: 'embeddedPictures'
-      rowId: string
-      fileId: string
-      track: number
-      early?: boolean
-      time?: number
-    }
-  | { action: 'imageUrlPreview'; url: string }
-  | { action: 'imageUrlApply'; rowId: string; revision: number; token: string; cover: boolean }
-  | {
-      action: 'metadataPreview'
-      source: string
-      provider?: MetadataSourceId
-      // R-449 (MusicBrainz albums): the version to merge in (a release ID), null for album data only, absent to pick
-      // one; trackCount is the folder's music file count the pick compares with.
-      release?: string | null
-      trackCount?: number
-    }
-  | { action: 'metadataSearch'; query: string; sources?: SearchSourceId[] }
-  | {
-      action: 'metadataApply'
-      rowId: string
-      revision: number
-      token: string
-      keys: string[]
-      image: boolean
-      mode?: 'fill' | 'replace'
-      // R-422: positions in the preview's images to keep.
-      images?: number[]
-      // R-449: also keep the album's own cover (MusicBrainz), beside or instead of the version's.
-      albumImage?: boolean
-    }
-  | { action: 'rebuildIndex' }
+export type { ExplorerRequest } from './requests'
 
 export interface ExplorerResponse {
   overview?: OverviewResult

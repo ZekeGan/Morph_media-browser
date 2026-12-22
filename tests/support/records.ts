@@ -14,6 +14,13 @@ export async function rule<T>(name: string, value: unknown, field = ''): Promise
   return JSON.parse(await coreOperation<string>('recordRules', args)) as T
 }
 
+// The versions this build writes: the same as in src-tauri/core/src/format.rs.
+export const FORMAT_VERSION = { folder: 2, details: 1, project: 4 }
+
+// Whether Rust would keep this as a project, or as a folder's details; rejects with what is wrong.
+export const validateProject = (value: unknown) => rule<null>('checkProject', value)
+export const validateDetails = (value: unknown) => rule<null>('checkDetails', value)
+
 // A record of any version in today's format, or an error when it may not be used.
 export const readRecord = <T = Record<string, any>>(value: unknown) => rule<T>('read', value)
 

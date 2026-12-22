@@ -7,7 +7,7 @@ import zlib from 'node:zlib'
 import { coreOperation } from './support/core'
 import type { DesktopOperations } from './support/explorer'
 import { readFolder, saveFolder } from './support/files'
-import { validateDetails } from './support/modelValidation'
+import { validateDetails } from './support/records'
 import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
@@ -134,7 +134,7 @@ test('bundled tools and manuals are suggested, installers are not, and adding on
   const after = (await explorer.request({ action: 'gameExtras', rowId: row().rowId })).extras!
   assert.deepEqual(after.suggestions.map((s) => s.name).sort(), ['readme.txt', '環境設定.exe'])
   // A document action never opens a program or script: that would run it.
-  assert.throws(() =>
+  await assert.rejects(() =>
     validateDetails({
       schemaVersion: 1,
       targets: { x: { kind: 'file', path: 'Game.exe', relative: true, args: [] } },
@@ -144,13 +144,13 @@ test('bundled tools and manuals are suggested, installers are not, and adding on
     { kind: 'file', path: 'help.chm', relative: true, args: [] },
     { kind: 'file', path: 'run.bat', relative: true, args: [] },
   ]) {
-    assert.throws(() => validateDetails({ schemaVersion: 1, targets: { x: target } }))
+    await assert.rejects(() => validateDetails({ schemaVersion: 1, targets: { x: target } }))
   }
   // A save folder outside the game must be a local drive path, never a network share.
-  assert.throws(() =>
+  await assert.rejects(() =>
     validateDetails({ schemaVersion: 1, saveFolder: { path: '\\\\host\\share', relative: false } })
   )
-  validateDetails({ schemaVersion: 1, saveFolder: { path: 'C:\\Saves', relative: false } })
+  await validateDetails({ schemaVersion: 1, saveFolder: { path: 'C:\\Saves', relative: false } })
   await explorer.request({ action: 'runTarget', rowId: row().rowId, templateId: manual.id })
   assert.deepEqual(calls.open, [path.join(media, 'manual.pdf')])
   assert.equal(calls.launch.length, 0)
@@ -335,10 +335,10 @@ test('Locale Emulator launches go through LEProc.exe and direct launches are tim
   // Only a GUID or true is ever stored, so nothing else can reach LEProc's arguments.
   const record = await readFolder(media)
   record.details!.targets!['default-launch-game'].localeEmulator = '--evil' as unknown as true
-  assert.throws(() => validateDetails(record.details), /不合法/)
+  await assert.rejects(() => validateDetails(record.details), /不合法/)
   // An older record with false (never written by M:orph, but valid before) still passes.
   record.details!.targets!['default-launch-game'].localeEmulator = false as unknown as true
-  validateDetails(record.details)
+  await validateDetails(record.details)
 })
 
 test('play time is stored locally per folder and validated (R-308)', async (t) => {

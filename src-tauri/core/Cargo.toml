@@ -47,5 +47,8 @@ windows = { version = "0.62", features = [
   "Win32_System_Time",
 ] }
 
+[dev-dependencies]
+ts-rs = { version = "12", features = ["no-serde-warnings"] }
+
 [build-dependencies]
 cc = "1"

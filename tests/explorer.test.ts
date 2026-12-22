@@ -11,8 +11,8 @@ import { parseSubtitles } from '../src/shared/subtitles'
 import { type DesktopOperations, STREAM_PART } from './support/explorer'
 import { exists, folderFile, readFolder } from './support/files'
 import { Library } from './support/library'
-import { validateProject } from './support/modelValidation'
 import { metadata, setNetwork } from './support/network'
+import { validateProject } from './support/records'
 import { SearchIndex } from './support/rust-core'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
 
@@ -820,7 +820,7 @@ test('multiple optional image CELL slots remain independent and survive portable
     grid: { x: 0, y: 7, w: 12, h: 1 },
   }
   p = { ...p, cells: [...p.cells, one, two, divider] }
-  validateProject(p)
+  await validateProject(p)
   snapshot = await lib.saveProject(p)
   let row = snapshot.rows[0]
   assert.equal(row.record!.assets.length, 0)

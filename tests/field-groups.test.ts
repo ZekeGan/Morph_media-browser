@@ -18,8 +18,7 @@ import {
 import { type Cell, type FolderRow, type Project } from '../src/shared/model'
 
 import { modelProject } from './support/model-fixtures'
-import { validateProject } from './support/modelValidation'
-import { readRecord, withoutField } from './support/records'
+import { readRecord, validateProject, withoutField } from './support/records'
 
 const style = { textColor: '#ffffff', backgroundColor: 'transparent' }
 const cell = (patch: Partial<Cell>): Cell => ({
@@ -67,13 +66,13 @@ const row = (values: Record<string, unknown>, folderId = 'folder-1'): FolderRow 
     assets: [],
   },
 })
-const valid = (p: Project) => {
-  validateProject(p)
+const valid = async (p: Project) => {
+  await validateProject(p)
   return p
 }
 
-test('a group shows its first member with a value, in order', () => {
-  const p = valid(createGroup(base(), ['steam', 'dlsite'], 'Title', 'g1'))
+test('a group shows its first member with a value, in order', async () => {
+  const p = await valid(createGroup(base(), ['steam', 'dlsite'], 'Title', 'g1'))
   const group = p.fieldGroups![0]
   assert.equal(groupValue(p, group, row({ dlsite: 'B' })).value, 'B')
   assert.equal(groupValue(p, group, row({ steam: 'A', dlsite: 'B' })).value, 'A')
@@ -83,9 +82,9 @@ test('a group shows its first member with a value, in order', () => {
   assert.equal(cellField(shown, row({ dlsite: 'B' }), p).index, 1)
 })
 
-test('a folder can choose its member; an empty choice falls back to the order and says so', () => {
+test('a folder can choose its member; an empty choice falls back to the order and says so', async () => {
   let p = createGroup(base(), ['steam', 'dlsite'], 'Title', 'g1')
-  p = valid(setGroupSource(p, 'folder-1', 'g1', 'dlsite'))
+  p = await valid(setGroupSource(p, 'folder-1', 'g1', 'dlsite'))
   const group = p.fieldGroups![0]
   assert.equal(groupValue(p, group, row({ steam: 'A', dlsite: 'B' })).value, 'B')
   const empty = groupValue(p, group, row({ steam: 'A' }))
@@ -94,14 +93,14 @@ test('a folder can choose its member; an empty choice falls back to the order an
   // Other folders keep the order.
   assert.equal(groupValue(p, group, row({ steam: 'A', dlsite: 'B' }, 'folder-2')).value, 'A')
   // Removing the chosen member clears the choice.
-  p = valid(removeFromGroup(p, 'dlsite'))
+  p = await valid(removeFromGroup(p, 'dlsite'))
   assert.equal(p.groupSources, undefined)
   // Going back to the order removes the entry.
   p = setGroupSource(createGroup(base(), ['steam', 'dlsite'], 'Title', 'g1'), 'f', 'g1', 'dlsite')
   assert.equal(setGroupSource(p, 'f', 'g1', undefined).groupSources, undefined)
 })
 
-test('joining checks type, size and membership; text and tags may share a group', () => {
+test('joining checks type, size and membership; text and tags may share a group', async () => {
   const p = createGroup(base(), ['steam'], 'Title', 'g1')
   assert.equal(joinRefusal(p, { groupId: 'g1' }, 'rating'), 'type')
   assert.equal(joinRefusal(p, { groupId: 'g1' }, 'steam'), 'same')
@@ -109,38 +108,38 @@ test('joining checks type, size and membership; text and tags may share a group'
   assert.equal(joinRefusal(p, { attributeId: 'status' }, 'steam'), 'type')
   assert.throws(() => addToGroup(p, 'g1', 'rating'), /type/)
   assert.throws(() => createGroup(p, ['rating', 'steam'], 'X', 'g2'), /type/)
-  valid(addToGroup(p, 'g1', 'vndb'))
+  await valid(addToGroup(p, 'g1', 'vndb'))
 })
 
-test('a field belongs to one group: joining another moves it, and an emptied group is dissolved', () => {
+test('a field belongs to one group: joining another moves it, and an emptied group is dissolved', async () => {
   let p = createGroup(base(), ['steam', 'dlsite'], 'Title', 'g1')
   p = createGroup(p, ['vndb'], 'Other', 'g2')
-  p = valid(addToGroup(p, 'g2', 'dlsite', 0))
+  p = await valid(addToGroup(p, 'g2', 'dlsite', 0))
   assert.deepEqual(p.fieldGroups!.find((g) => g.groupId === 'g2')!.memberIds, ['dlsite', 'vndb'])
   assert.deepEqual(p.fieldGroups!.find((g) => g.groupId === 'g1')!.memberIds, ['steam'])
-  p = valid(removeFromGroup(p, 'steam'))
+  p = await valid(removeFromGroup(p, 'steam'))
   assert.equal(
     p.fieldGroups!.some((g) => g.groupId === 'g1'),
     false
   )
 })
 
-test('cells follow the group: removed member, last member and dissolving rebind to the first member', () => {
+test('cells follow the group: removed member, last member and dissolving rebind to the first member', async () => {
   let p = createGroup(base(), ['steam', 'dlsite'], 'Title', 'g1')
   const group = p.fieldGroups![0]
   p = { ...p, cells: [bindCellToGroup(cell({}), group)] }
   p = { ...p, layoutPresets: [{ id: 'preset', name: 'Default', cells: structuredClone(p.cells) }] }
-  valid(p)
+  await valid(p)
   // Removing the member the cell names moves it to the next one and keeps the group.
-  let next = valid(removeFromGroup(p, 'steam'))
+  let next = await valid(removeFromGroup(p, 'steam'))
   assert.equal(next.cells[0].groupId, 'g1')
   assert.equal(next.cells[0].attributeId, 'dlsite')
   // Removing the last member leaves the cell on that field.
-  next = valid(removeFromGroup(next, 'dlsite'))
+  next = await valid(removeFromGroup(next, 'dlsite'))
   assert.equal(next.cells[0].groupId, undefined)
   assert.equal(next.cells[0].attributeId, 'dlsite')
   // Reordering then dissolving binds to the new first member, in every layout.
-  next = valid(dissolveGroup(reorderGroup(p, 'g1', ['dlsite', 'steam']), 'g1'))
+  next = await valid(dissolveGroup(reorderGroup(p, 'g1', ['dlsite', 'steam']), 'g1'))
   assert.equal(next.fieldGroups, undefined)
   assert.equal(next.cells[0].attributeId, 'dlsite')
   assert.equal(next.layoutPresets![0].cells[0].attributeId, 'dlsite')
@@ -156,28 +155,28 @@ test('group names are unique and differ from field names', () => {
   assert.equal(freeGroupName(p, 'Steam title'), 'Steam title 2')
 })
 
-test('validation refuses broken groups', () => {
+test('validation refuses broken groups', async () => {
   const p = createGroup(base(), ['steam', 'dlsite'], 'Title', 'g1')
-  const bad = (patch: Partial<Project>) => assert.throws(() => validateProject({ ...p, ...patch }))
-  bad({ fieldGroups: [{ groupId: 'g1', name: 'Title', memberIds: ['missing'] }] })
-  bad({ fieldGroups: [{ groupId: 'g1', name: 'Title', memberIds: ['steam', 'rating'] }] })
-  bad({
+  const bad = (patch: Partial<Project>) => assert.rejects(() => validateProject({ ...p, ...patch }))
+  await bad({ fieldGroups: [{ groupId: 'g1', name: 'Title', memberIds: ['missing'] }] })
+  await bad({ fieldGroups: [{ groupId: 'g1', name: 'Title', memberIds: ['steam', 'rating'] }] })
+  await bad({
     fieldGroups: [
       { groupId: 'g1', name: 'Title', memberIds: ['steam'] },
       { groupId: 'g2', name: 'Other', memberIds: ['steam'] },
     ],
   })
-  bad({ fieldGroups: [{ groupId: 'g1', name: 'Rating', memberIds: ['steam'] }] })
-  bad({ groupSources: { f: { g1: 'rating' } } })
-  bad({ cells: [cell({ groupId: 'missing' })] })
-  bad({ cells: [cell({ groupId: 'g1', attributeId: 'rating', kind: 'field-number' })] })
-  bad({ cells: [cell({ groupId: 'g1', fallbackIds: ['dlsite'] })] })
-  bad({ fieldGroups: undefined, groupSources: { f: { g1: 'steam' } } })
+  await bad({ fieldGroups: [{ groupId: 'g1', name: 'Rating', memberIds: ['steam'] }] })
+  await bad({ groupSources: { f: { g1: 'rating' } } })
+  await bad({ cells: [cell({ groupId: 'missing' })] })
+  await bad({ cells: [cell({ groupId: 'g1', attributeId: 'rating', kind: 'field-number' })] })
+  await bad({ cells: [cell({ groupId: 'g1', fallbackIds: ['dlsite'] })] })
+  await bad({ fieldGroups: undefined, groupSources: { f: { g1: 'steam' } } })
 })
 
-test('an older component with fallbacks becomes a group in the same order', () => {
+test('an older component with fallbacks becomes a group in the same order', async () => {
   const old = cell({ attributeId: 'steam', fallbackIds: ['dlsite'] })
-  const p = valid(groupFromFallbacks(base([old]), old.cellId, 'Title', 'g1'))
+  const p = await valid(groupFromFallbacks(base([old]), old.cellId, 'Title', 'g1'))
   assert.deepEqual(p.fieldGroups![0].memberIds, ['steam', 'dlsite'])
   assert.equal(p.cells[0].groupId, 'g1')
   assert.equal(p.cells[0].fallbackIds, undefined)
@@ -193,17 +192,17 @@ test('deleting a field takes it out of its group; cells keep showing the group',
     activeLayoutId: undefined,
   }
   p = setGroupSource(p, 'f', 'g1', 'steam')
-  const next = valid(await withoutField(p, 'steam'))
+  const next = await valid(await withoutField(p, 'steam'))
   assert.deepEqual(next.fieldGroups![0].memberIds, ['dlsite'])
   assert.equal(next.cells[0].attributeId, 'dlsite')
   assert.equal(next.groupSources, undefined)
   // Deleting the only member dissolves the group and the cell showing it goes too.
-  const gone = valid(await withoutField(next, 'dlsite'))
+  const gone = await valid(await withoutField(next, 'dlsite'))
   assert.equal(gone.fieldGroups, undefined)
   assert.equal(gone.cells.length, 0)
 })
 
-test('a saved search on a dissolved group searches its first member', () => {
+test('a saved search on a dissolved group searches its first member', async () => {
   let p = createGroup(base(), ['steam', 'dlsite'], 'Title', 'g1')
   p = {
     ...p,
@@ -219,7 +218,7 @@ test('a saved search on a dissolved group searches its first member', () => {
       },
     ],
   }
-  const next = valid(dissolveGroup(p, 'g1'))
+  const next = await valid(dissolveGroup(p, 'g1'))
   assert.equal(next.savedSearches![0].queryAst!.groups[0][0].field, 'steam')
 })
 
@@ -246,8 +245,8 @@ test('a project an older version changed is settled on reading instead of refuse
     activeLayoutId: undefined,
     groupSources: { f: { g1: 'steam' }, h: { g1: 'vndb' } },
   }
-  assert.throws(() => validateProject(old))
-  const read = valid(await readRecord<Project>(old))
+  await assert.rejects(() => validateProject(old))
+  const read = await valid(await readRecord<Project>(old))
   assert.deepEqual(read.fieldGroups![0].memberIds, ['dlsite', 'vndb'])
   assert.equal(read.fieldGroups![0].name, 'Title 2')
   assert.equal(read.cells[0].attributeId, 'dlsite')
@@ -262,10 +261,10 @@ test('a project an older version changed is settled on reading instead of refuse
   assert.equal(empty.cells[0].groupId, undefined)
 })
 
-test('a component must be able to show its group type', () => {
+test('a component must be able to show its group type', async () => {
   const p = createGroup(base(), ['steam'], 'Title', 'g1')
-  assert.throws(() =>
+  await assert.rejects(() =>
     validateProject({ ...p, cells: [cell({ kind: 'field-number', groupId: 'g1' })] })
   )
-  valid({ ...p, cells: [cell({ kind: 'field-tags', groupId: 'g1' })] })
+  await valid({ ...p, cells: [cell({ kind: 'field-tags', groupId: 'g1' })] })
 })

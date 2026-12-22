@@ -19,7 +19,7 @@ import { defaultWorkspace } from '../src/shared/workspace'
 
 import { readFolder } from './support/files'
 import { modelProject } from './support/model-fixtures'
-import { validateProject } from './support/modelValidation'
+import { validateProject } from './support/records'
 import { WorkspaceStore } from './support/settings'
 import { openExplorer, openLibrary, settingsPackage, testFolder } from './support/workspace'
 
@@ -55,7 +55,7 @@ test('new field values preserve unknown and false and reject unsafe URLs and inv
   assert.equal(validFieldValue('date', '2025-02-29'), false)
   assert.equal(validFieldValue('date', '2025-01-01T00:00'), false)
 })
-test('preset drafts keep unsaved copies independent, reject duplicate names, and fall back after deletion', () => {
+test('preset drafts keep unsaved copies independent, reject duplicate names, and fall back after deletion', async () => {
   const project = modelProject()
   const before = structuredClone(project)
   let draft = presetDraft(project)
@@ -71,7 +71,7 @@ test('preset drafts keep unsaved copies independent, reject duplicate names, and
   draft = addPreset(draft, 'Empty', 'empty', false)
   assert.deepEqual(draft.cells, [])
   draft = removePreset(draft)
-  validateProject(draft)
+  await validateProject(draft)
   assert.deepEqual(project, before)
   assert.throws(() => removePreset(presetDraft(project)), /至少保留/)
 })

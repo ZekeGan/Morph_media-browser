@@ -9,7 +9,7 @@ import { DATA_DIR } from '../src/shared/model'
 
 import { ensureFolder, exists, folderFile, projectFile } from './support/files'
 import { Library } from './support/library'
-import { validateProject } from './support/modelValidation'
+import { validateProject } from './support/records'
 import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
 
@@ -71,17 +71,17 @@ test('all-depth inventory and independent CARD/TREE/TABLE display; presets keep 
   )
   assert.deepEqual(changed.cardView, single.cardView)
   assert.equal(changed.list.pageSize, 20)
-  validateProject(changed)
+  await validateProject(changed)
   const before = await fs.readFile(projectFile(media, p.projectId), 'utf8')
   await lib.saveProject(changed)
   assert.equal(await fs.readFile(projectFile(media, p.projectId) + '.bak', 'utf8'), before)
   await assert.rejects(lib.saveProject(changed), /衝突/)
-  assert.throws(() => validateProject({ ...p, cardView: { mode: 'single', level: 'all' } }))
-  validateProject({ ...p, cardView: { mode: 'single', level: 51 } })
-  assert.throws(() =>
+  await assert.rejects(() => validateProject({ ...p, cardView: { mode: 'single', level: 'all' } }))
+  await validateProject({ ...p, cardView: { mode: 'single', level: 51 } })
+  await assert.rejects(() =>
     validateProject({ ...p, cardView: { mode: 'single', level: Number.MAX_SAFE_INTEGER + 1 } })
   )
-  assert.throws(() =>
+  await assert.rejects(() =>
     validateProject({
       ...p,
       layoutPresets: [

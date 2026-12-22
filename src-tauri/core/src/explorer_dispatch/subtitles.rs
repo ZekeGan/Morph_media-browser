@@ -5,20 +5,27 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 
 use crate::content;
+use crate::embedded_subtitles::EmbeddedVideo;
 use crate::host::Failure;
-use crate::ipc_shape::is_ref;
 use crate::library::{self, Library};
+use crate::requests::Ref;
 use crate::search::locked;
 use crate::subtitle_files;
 use crate::subtitles_text::parse_subtitles;
 
-use super::{as_int_i64, has_ext, opt_str, str_arg, ExplorerDispatcher, ExplorerHost};
+use super::{has_ext, ExplorerDispatcher, ExplorerHost};
 
 const SUBTITLE_EXTENSIONS: &[&str] = &[".srt", ".vtt", ".ass", ".ssa"];
 
 pub(super) struct ExternalSubtitle {
     pub(super) row_id: String,
     pub(super) file: PathBuf,
+}
+
+/// Where a subtitle comes from: a file of the folder, or one the user chose elsewhere.
+pub(super) enum SubtitleFrom<'a> {
+    Folder(&'a Ref),
+    Chosen(&'a Ref),
 }
 
 impl ExplorerDispatcher {
@@ -69,84 +76,62 @@ impl ExplorerDispatcher {
         host: &dyn ExplorerHost,
         on_idle: &dyn Fn(),
     ) -> Result<Value, Failure> {
-        if !is_ref(&json!(row_id)) || !is_ref(&json!(file_path)) {
+        if Ref::new(row_id).is_none() || Ref::new(file_path).is_none() {
             return Err("無效的操作".into());
         }
         let _guard = self.activity.enter(false, on_idle);
         self.choose_subtitle(row_id, Some(file_path), host)
     }
 
-    pub(super) fn dispatch_embedded(
+    pub(super) fn embedded_source(
         &self,
-        action: &str,
-        req: &Value,
+        row_id: &Ref,
+        file_id: &Ref,
+        early: Option<bool>,
         host: Arc<dyn ExplorerHost>,
-    ) -> Result<Value, Failure> {
-        let row_id = str_arg(req, "rowId").to_string();
-        let file_id = str_arg(req, "fileId").to_string();
-        let served = self.served_file(&row_id, &file_id)?;
-        let file_path = PathBuf::from(served["file"].as_str().unwrap_or(""));
-        let size = served["stat"]["size"].as_u64().unwrap_or(0);
-        let mtime_ms = served["stat"]["mtimeMs"].as_f64().unwrap_or(0.0);
-        let early = req["early"] == true;
-        let host_cb = Arc::clone(&host);
-        let on_prog: Arc<dyn Fn(Value) + Send + Sync> =
-            Arc::new(move |progress| host_cb.on_subtitle_progress(progress));
-        match action {
-            "embeddedSubtitles" => self.embedded.list(file_path, size, mtime_ms, row_id, file_id, early, on_prog),
-            "embeddedSubtitle" => self.embedded.text(
-                file_path,
-                size,
-                mtime_ms,
-                row_id,
-                file_id,
-                as_int_i64(&req["track"]).unwrap_or(0),
-                early,
-                req.get("time").and_then(Value::as_f64),
-                on_prog,
-            ),
-            _ => self.embedded.pictures(
-                file_path,
-                size,
-                mtime_ms,
-                row_id,
-                file_id,
-                as_int_i64(&req["track"]).unwrap_or(0),
-                early,
-                req.get("time").and_then(Value::as_f64).unwrap_or(0.0),
-                on_prog,
-            ),
-        }
+    ) -> Result<EmbeddedVideo, Failure> {
+        let served = self.served_file(row_id, file_id)?;
+        Ok(EmbeddedVideo {
+            file: PathBuf::from(served["file"].as_str().unwrap_or("")),
+            size: served["stat"]["size"].as_u64().unwrap_or(0),
+            mtime_ms: served["stat"]["mtimeMs"].as_f64().unwrap_or(0.0),
+            row_id: row_id.to_string(),
+            file_id: file_id.to_string(),
+            early: early == Some(true),
+            on_progress: Arc::new(move |progress| host.on_subtitle_progress(progress)),
+        })
     }
 
-    pub(super) fn dispatch_subtitle(&self, req: &Value, lib: &Arc<Library>) -> Result<Value, Failure> {
+    pub(super) fn read_subtitle(
+        &self,
+        lib: &Arc<Library>,
+        row_id: &Ref,
+        from: SubtitleFrom,
+        import: bool,
+        encoding: &str,
+    ) -> Result<Value, Failure> {
         let noop = |_: Value| {};
-        let row_id = str_arg(req, "rowId");
-        let mut portable = false;
-        let mut token = opt_str(req, "fileId").or_else(|| opt_str(req, "externalToken")).unwrap_or("").to_string();
-        let file_path = if let Some(fid) = opt_str(req, "fileId") {
-            let served = self.served_file(row_id, fid)?;
-            let path = PathBuf::from(served["file"].as_str().unwrap_or(""));
-            if !has_ext(&path, SUBTITLE_EXTENSIONS) {
-                return Err("字幕格式未支援".into());
+        let (mut token, mut portable, file_path) = match from {
+            SubtitleFrom::Folder(file_id) => {
+                let served = self.served_file(row_id, file_id)?;
+                let path = PathBuf::from(served["file"].as_str().unwrap_or(""));
+                if !has_ext(&path, SUBTITLE_EXTENSIONS) {
+                    return Err("字幕格式未支援".into());
+                }
+                (file_id.to_string(), true, path)
             }
-            portable = true;
-            path
-        } else {
-            let ext =
-                locked(&self.externals).get(&format!("{row_id}/{token}")).map(|e| (e.row_id.clone(), e.file.clone()));
-            let Some((ext_row, path)) = ext.filter(|(r, _)| r == row_id) else {
-                return Err("外部字幕未授權".into());
-            };
-            let _ = ext_row;
-            path
+            SubtitleFrom::Chosen(token) => {
+                let externals = locked(&self.externals);
+                let known = externals.get(&format!("{}/{}", &**row_id, &**token));
+                let known = known.filter(|known| known.row_id == **row_id).ok_or("外部字幕未授權")?;
+                (token.to_string(), false, known.file.clone())
+            }
         };
-        let encoding = opt_str(req, "encoding").unwrap_or("utf-8");
         let decoded = subtitle_files::text(&file_path, encoding)?;
         let text = decoded["text"].as_str().unwrap_or("").to_string();
         let checked = decoded["checked"].as_str().unwrap_or("").to_string();
         parse_subtitles(&text)?;
-        if req["import"] == true && !portable {
+        if import && !portable {
             let imported = lib.run_op(
                 "importSubtitle",
                 &json!({ "rowId": row_id, "file": file_path, "checked": checked }),

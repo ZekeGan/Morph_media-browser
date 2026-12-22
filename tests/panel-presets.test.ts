@@ -12,8 +12,7 @@ import {
 import { type Cell, type FolderRow, type Project } from '../src/shared/model'
 
 import { modelProject } from './support/model-fixtures'
-import { validateProject } from './support/modelValidation'
-import { withoutField } from './support/records'
+import { validateProject, withoutField } from './support/records'
 
 // R-409: the right-panel layouts (book templates before), edited with the editor's layout tools.
 const style = { textColor: '#e4e6e8', backgroundColor: 'transparent' }
@@ -31,7 +30,7 @@ const folder = (folderId: string) =>
   ({ rowId: folderId, depth: 2, record: { folderId } }) as unknown as FolderRow
 const builtin = () => [cell('builtin')]
 
-test('panel layouts go through the editor layout tools and back, card layouts untouched', () => {
+test('panel layouts go through the editor layout tools and back, card layouts untouched', async () => {
   // Without a layout for the kind, the editor starts "<kind> 預設" from the built-in panel.
   const opened = panelEditorProject(card, 'book', [cell('cover')])
   assert.deepEqual(
@@ -42,7 +41,7 @@ test('panel layouts go through the editor layout tools and back, card layouts un
   // Add a second layout and save with it chosen: it becomes the kind's layout.
   const added = addPreset(opened, 'Short', 'short', false)
   const saved = fromPanelEditor(card, { ...added, cells: [cell('only')] }, 'book', false)
-  validateProject(saved)
+  await validateProject(saved)
   assert.deepEqual(
     saved.panelPresets!.map((p) => [p.id, p.cells[0].cellId]),
     [
@@ -61,7 +60,7 @@ test('panel layouts go through the editor layout tools and back, card layouts un
   assert.equal(panelCells(saved, folder('x'), 'game', builtin)[0].cellId, 'builtin')
 })
 
-test('a folder own layout opened in the editor leaves the kind layout alone', () => {
+test('a folder own layout opened in the editor leaves the kind layout alone', async () => {
   const project: Project = {
     ...card,
     panelPresets: [
@@ -70,7 +69,7 @@ test('a folder own layout opened in the editor leaves the kind layout alone', ()
     ],
     layoutRules: { panel: { types: { book: 'default' }, folders: { f2: 'mine' } } },
   }
-  validateProject(project)
+  await validateProject(project)
   const opened = panelEditorProject(project, 'book', builtin(), 'mine')
   assert.equal(opened.activeLayoutId, 'mine')
   const saved = fromPanelEditor(project, { ...opened, cells: [cell('changed')] }, 'book', true)
@@ -108,10 +107,10 @@ test('a folder own layout opened in the editor leaves the kind layout alone', ()
   assert.deepEqual(without.layoutRules, { panel: { types: { book: 'default' } } })
 })
 
-test('panel layout lists are checked like card layouts', () => {
+test('panel layout lists are checked like card layouts', async () => {
   const base: Project = { ...modelProject(), panelPresets: undefined }
-  assert.throws(() => validateProject({ ...base, panelPresets: [] }), /詳情版面不合法/)
-  assert.throws(
+  await assert.rejects(() => validateProject({ ...base, panelPresets: [] }), /詳情版面不合法/)
+  await assert.rejects(
     () =>
       validateProject({
         ...base,
@@ -122,7 +121,7 @@ test('panel layout lists are checked like card layouts', () => {
       }),
     /名稱重複/
   )
-  assert.throws(
+  await assert.rejects(
     () =>
       validateProject({
         ...base,
@@ -131,7 +130,7 @@ test('panel layout lists are checked like card layouts', () => {
       }),
     /詳情預設版面不存在/
   )
-  assert.throws(() => validateProject({ ...base, panelPresetId: 'a' }), /清單不存在/)
+  await assert.rejects(() => validateProject({ ...base, panelPresetId: 'a' }), /清單不存在/)
 })
 
 test('removing a field and changing groups reach panel layouts, so the project still saves', async () => {
@@ -169,16 +168,16 @@ test('removing a field and changing groups reach panel layouts, so the project s
     ],
     layoutRules: { panel: { types: { book: 'default' } } },
   }
-  validateProject(project)
+  await validateProject(project)
   const dissolved = dissolveGroup(project, 'g1')
-  validateProject(dissolved)
+  await validateProject(dissolved)
   assert.ok(dissolved.panelPresets!.every((p) => p.cells.every((c) => !c.groupId)))
   const removed = await withoutField(dissolved, 'b')
-  validateProject(removed)
+  await validateProject(removed)
   assert.ok(removed.panelPresets!.every((p) => p.cells.every((c) => c.attributeId !== 'b')))
   // A group dissolved inside the panel editor settles the card layouts restored on saving.
   const opened = panelEditorProject(project, 'book', builtin())
   const saved = fromPanelEditor(project, dissolveGroup(opened, 'g1'), 'book', false)
-  validateProject(saved)
+  await validateProject(saved)
   assert.ok(saved.cells.every((c) => !c.groupId))
 })

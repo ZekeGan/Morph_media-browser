@@ -1,21 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import {
-  type CellListKind,
-  cellListKinds,
-  cellLists,
-  mapCellLists,
-  withOnlyCells,
-} from '../src/shared/cellLists'
+import { type CellListKind, cellListKinds, cellLists, mapCellLists } from '../src/shared/cellLists'
 import { createGroup, dissolveGroup } from '../src/shared/fieldGroups'
 import { projectImageCells } from '../src/shared/layouts'
 import { type Cell, type Project } from '../src/shared/model'
 
 import { switchTextType } from '../src/ui/editor/fieldTypes'
 import { modelProject } from './support/model-fixtures'
-import { validateProject } from './support/modelValidation'
-import { readRecord, withoutField } from './support/records'
+import { readRecord, validateProject, withoutField } from './support/records'
 
 // R-368: every routine that must reach every list of layout components goes through src/shared/cellLists. The fixture
 // puts one cell bound to the same field in every kind of list the module knows, and each check below walks the
@@ -52,7 +45,6 @@ function fixture(): Project {
     ],
     panelPresetId: 'default',
   }
-  validateProject(project)
   return project
 }
 
@@ -60,7 +52,8 @@ function fixture(): Project {
 const kindsOf = (lists: { where: CellListKind }[]) => new Set(lists.map((list) => list.where))
 const allKinds = new Set<CellListKind>(cellListKinds)
 
-test('R-368: the fixture holds every kind of list the module knows', () => {
+test('R-368: the fixture holds every kind of list the module knows', async () => {
+  await validateProject(fixture())
   assert.deepEqual(kindsOf(cellLists(fixture())), allKinds)
 })
 
@@ -88,17 +81,9 @@ test('R-368: one change reaches every list, and absent holders stay absent', () 
   }
 })
 
-test('R-368: validation checks each saved list without its own holders', () => {
-  const only = withOnlyCells(fixture() as unknown as Record<string, unknown>, [field('x')])
-  assert.equal(only.layoutPresets, undefined)
-  assert.equal(only.activeLayoutId, undefined)
-  assert.equal(only.panelPresets, undefined)
-  assert.equal(only.panelPresetId, undefined)
-})
-
 test('R-368: removing a field empties it from every list', async () => {
   const removed = await withoutField(fixture(), 'note')
-  validateProject(removed)
+  await validateProject(removed)
   const lists = cellLists(removed)
   assert.deepEqual(kindsOf(lists), allKinds)
   for (const list of lists) {
@@ -109,13 +94,13 @@ test('R-368: removing a field empties it from every list', async () => {
   }
 })
 
-test('R-368: dissolving a group settles cells in every list', () => {
+test('R-368: dissolving a group settles cells in every list', async () => {
   const grouped = mapCellLists(createGroup(fixture(), ['note', 'other'], 'NG', 'g1'), (cells) =>
     cells.map((cell) => (cell.attributeId === 'note' ? { ...cell, groupId: 'g1' } : cell))
   )
-  validateProject(grouped)
+  await validateProject(grouped)
   const dissolved = dissolveGroup(grouped, 'g1')
-  validateProject(dissolved)
+  await validateProject(dissolved)
   const lists = cellLists(dissolved)
   assert.deepEqual(kindsOf(lists), allKinds)
   for (const list of lists) {
@@ -126,10 +111,10 @@ test('R-368: dissolving a group settles cells in every list', () => {
   }
 })
 
-test('R-368: changing a field type converts its components in every list', () => {
+test('R-368: changing a field type converts its components in every list', async () => {
   const result = switchTextType(fixture(), 'note', 'enum', ['One', 'Two'])
   assert.ok('project' in result, JSON.stringify(result))
-  validateProject(result.project)
+  await validateProject(result.project)
   const lists = cellLists(result.project)
   assert.deepEqual(kindsOf(lists), allKinds)
   for (const list of lists) {

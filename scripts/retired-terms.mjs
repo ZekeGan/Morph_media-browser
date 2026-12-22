@@ -10,6 +10,7 @@ export const retired = [
   { term: 'WorkspaceStore', use: '`src-tauri/core/src/library/`（R-664）' },
   { term: 'src/backend', use: '`src-tauri/core/src/`（R-664）' },
   { term: '`rust/', use: '`src-tauri/`（R-685）' },
+  { term: 'ipc_shape', use: '`src-tauri/core/src/requests.rs`（R-686）' },
   { term: '側車', use: 'Rust 後端（R-664）', except: /移除 Node 側車/ },
   // Not "Electron" alone: games built with it are detected.
   { term: 'Electron 版', use: 'Tauri 版（R-638）', except: /舊 Electron 版/ },

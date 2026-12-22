@@ -5,8 +5,7 @@ import { cellVisible, ruleText } from '../src/shared/cells'
 import { type Cell, type FolderRow, type Project } from '../src/shared/model'
 
 import { modelProject } from './support/model-fixtures'
-import { validateProject } from './support/modelValidation'
-import { cellsWithoutField } from './support/records'
+import { cellsWithoutField, validateProject } from './support/records'
 
 // Display conditions with several parts, relative dates, and layout text chosen by rules (R-239).
 const style = { textColor: '#ffffff', backgroundColor: 'transparent' }
@@ -85,25 +84,25 @@ test('layout text takes the first rule that holds, then its own text', () => {
   assert.equal(ruleText({ ...rules, text: '' }, row({}), undefined, now), '', 'empty means nothing')
 })
 
-test('validation keeps the new condition parts consistent', () => {
+test('validation keeps the new condition parts consistent', async () => {
   const ok = (c: Partial<Cell>) => validateProject(project([cell(c)]))
-  const bad = (c: Partial<Cell>) => assert.throws(() => validateProject(project([cell(c)])))
-  ok({ condition: { attributeId: 'released', operator: 'within', value: 30 } })
-  bad({ condition: { attributeId: 'score', operator: 'within', value: 30 } })
-  bad({ condition: { attributeId: 'released', operator: 'within', value: 0 } })
-  bad({ moreConditions: [{ attributeId: 'note', operator: 'set' }] })
-  bad({ condition: { attributeId: 'note', operator: 'set' }, conditionMode: 'any' })
-  ok({
+  const bad = (c: Partial<Cell>) => assert.rejects(() => validateProject(project([cell(c)])))
+  await ok({ condition: { attributeId: 'released', operator: 'within', value: 30 } })
+  await bad({ condition: { attributeId: 'score', operator: 'within', value: 30 } })
+  await bad({ condition: { attributeId: 'released', operator: 'within', value: 0 } })
+  await bad({ moreConditions: [{ attributeId: 'note', operator: 'set' }] })
+  await bad({ condition: { attributeId: 'note', operator: 'set' }, conditionMode: 'any' })
+  await ok({
     textRules: [{ when: { attributeId: 'note', operator: 'set' }, text: 'Has note' }],
   })
-  ok({ textRules: [{ when: { attributeId: 'note', operator: 'set' }, text: '' }] })
-  bad({
+  await ok({ textRules: [{ when: { attributeId: 'note', operator: 'set' }, text: '' }] })
+  await bad({
     textRules: Array.from({ length: 11 }, () => ({
       when: { attributeId: 'note', operator: 'set' as const },
       text: 'x',
     })),
   })
-  assert.throws(() =>
+  await assert.rejects(() =>
     validateProject(
       project([
         {

@@ -2,11 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { type Cell } from '../src/shared/model'
-import { FORMAT_VERSION } from '../src/shared/upgrade'
 
 import { bleedStyle, cellColors } from '../src/ui/cells/cellStyle'
 import { buildStarterCells, duplicateCell, removeCell } from '../src/ui/editor/editorOps'
-import { validateProject } from './support/modelValidation'
+import { FORMAT_VERSION, validateProject } from './support/records'
 
 const style = { textColor: '#e4e6e8', backgroundColor: 'transparent' }
 const mk = (
@@ -47,7 +46,7 @@ test('R-576: duplicateCell places copy below last row and enforces limits; remov
   assert.equal(buildStarterCells('simple', () => 'id').length, 3)
 })
 
-test('R-574: bleedStyle applies negative card margins on touched edges and padding none produces 0px', () => {
+test('R-574: bleedStyle applies negative card margins on touched edges and padding none produces 0px', async () => {
   const topBanner = mk('img', 'image', { x: 0, y: 0, w: 12, h: 4 }, { imageBleed: true })
   assert.deepEqual(bleedStyle(topBanner, 0, 4, 6), {
     padding: '0px',
@@ -71,7 +70,7 @@ test('R-574: bleedStyle applies negative card margins on touched edges and paddi
   assert.equal(cellColors(plain).padding, '0px')
   assert.equal(bleedStyle(plain, 0, 1, 1), undefined)
 
-  validateProject({
+  await validateProject({
     kind: 'media-viewer.project',
     schemaVersion: FORMAT_VERSION.project,
     projectId: 'p1',

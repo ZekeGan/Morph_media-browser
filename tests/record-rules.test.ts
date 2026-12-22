@@ -1,6 +1,6 @@
-// R-645: Rust reads and writes the portable records (src-tauri/core/src/records), and the window checks what is being edited
-// (src/shared). Here both are asked about the same records, good ones and thousands that were changed at random: what
-// the window accepts must be accepted and kept the same by Rust, and what Rust reads must be good for the window.
+// R-645: Rust reads and writes the portable records (src-tauri/core/src/records). It is asked about good records and
+// thousands that were changed at random: what it accepts passes its checks again and reads the same a second time
+// (R-687). The few rules the window has too (src/shared) must give the same answer in both.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -12,7 +12,7 @@ import { stabilizeQuery } from '../src/shared/query'
 
 import { coreOperation } from './support/core'
 import { randomOf } from './support/damage'
-import { validateDetails, validateProject } from './support/modelValidation'
+import { validateDetails, validateProject } from './support/records'
 
 // More of them when the rules change: RECORD_COPIES=200000.
 const COPIES = Number(process.env.RECORD_COPIES ?? 4000)
@@ -67,29 +67,16 @@ async function same(
   return answer
 }
 
-// What Rust makes of a record, checked against the window's rules for what it edits: projects and folder details.
+// What Rust makes of a record. What it accepts is what it would write: good by its own checks, and unchanged when read again.
 async function read(record: Json): Promise<Answer> {
   const answer = await rust('read', record)
+  if (answer.text === undefined) return answer
   const whole = JSON.stringify(record).slice(0, 6000)
-  if (answer.text !== undefined) {
-    const now = JSON.parse(answer.text) as Json
-    if (now.kind === 'media-viewer.project') validateProject(now)
-    else if (now.details !== undefined) validateDetails(now.details)
-  }
-  if (record.kind === 'media-viewer.project' && record.schemaVersion === 4) {
-    const window = windowSays(() => validateProject(record))
-    // Rust settles the field groups before it checks them, so it may find something else wrong after them.
-    if (!window) assert.equal(answer.error, undefined, whole)
-    else if (answer.error && window !== 'TypeError' && !window.includes('群組')) {
-      assert.equal(answer.error, window, whole)
-    }
-  }
+  const now = JSON.parse(answer.text) as Json
+  if (now.kind === 'media-viewer.project') await validateProject(now)
+  else if (now.details !== undefined) await validateDetails(now.details)
+  assert.equal((await rust('read', now)).text, answer.text, whole)
   return answer
-}
-
-const windowSays = (check: () => void) => {
-  const { error } = window(() => void check())
-  return error
 }
 
 const good = [
@@ -241,7 +228,7 @@ async function many(count: number, one: (n: number) => Promise<unknown>) {
   }
 }
 
-test('R-645: records changed at random are read or refused as the window would', async () => {
+test('R-645: records changed at random are refused, or kept the same from then on', async () => {
   const random = randomOf(SEED)
   let accepted = 0
   await many(COPIES, async (n) => {
@@ -254,8 +241,8 @@ test('R-645: records changed at random are read or refused as the window would',
   await many(COPIES / 2, async () => {
     const details = spoil(folder.details, random)
     const answer = await rust('read', { ...folder, details })
-    const says = windowSays(() => validateDetails(details))
-    if (says !== 'TypeError') assert.equal(answer.error, says, JSON.stringify(details))
+    const alone = await rust('checkDetails', details)
+    assert.equal(answer.error, alone.error, JSON.stringify(details))
   })
 })
 
@@ -264,7 +251,7 @@ test('R-645: a removed field leaves a good project, and pictures are found in th
   const ids = [...project.fieldBindings.map((field: Json) => field.attributeId), 'missing']
   for (const id of ids) {
     const left = await rust('withoutField', project, id)
-    validateProject(JSON.parse(left.text!))
+    await validateProject(JSON.parse(left.text!))
     if (id !== 'missing') assert.ok(!left.text!.includes(`"attributeId":"${id}"`), id)
   }
   await many(COPIES / 2, async (n) => {
@@ -272,7 +259,7 @@ test('R-645: a removed field leaves a good project, and pictures are found in th
     if (!text) return
     const record = JSON.parse(text) as Json
     const left = await rust('withoutField', record, ids[n % ids.length])
-    validateProject(JSON.parse(left.text!))
+    await validateProject(JSON.parse(left.text!))
     await same('pictures', record, () => projectImageCells(record as Project))
   })
 })

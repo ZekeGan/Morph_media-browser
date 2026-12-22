@@ -10,8 +10,7 @@ import { localDragPosition } from '../src/ui/editor/editorDrag'
 import { folderFile } from './support/files'
 import { Library } from './support/library'
 import { modelFolder, modelProject } from './support/model-fixtures'
-import { validateProject } from './support/modelValidation'
-import { withoutField } from './support/records'
+import { validateProject, withoutField } from './support/records'
 import { testFolder } from './support/workspace'
 
 const row: FolderRow = {
@@ -63,9 +62,9 @@ test('copy values retain falsy values, reject missing/malformed values and numer
   assert.deepEqual(numericDisplay(120, 100), { value: 120, maximum: 100, percent: 100 })
   assert.equal(numericDisplay(undefined, 5), undefined)
 })
-test('optional CELL capabilities validate and roundtrip without changing schema or old cells', () => {
+test('optional CELL capabilities validate and roundtrip without changing schema or old cells', async () => {
   const project = modelProject()
-  validateProject(project)
+  await validateProject(project)
   project.fieldBindings.push({ attributeId: 'flag', alias: 'Flag', type: 'boolean' })
   project.cells = [
     cell({
@@ -77,8 +76,8 @@ test('optional CELL capabilities validate and roundtrip without changing schema 
       condition: { attributeId: 'flag', operator: 'equals', value: false },
     }),
   ]
-  validateProject(project)
-  validateProject(JSON.parse(JSON.stringify(project)))
+  await validateProject(project)
+  await validateProject(JSON.parse(JSON.stringify(project)))
   for (const extra of [
     { presentation: 'script' },
     { presentation: 'badge' },
@@ -89,7 +88,9 @@ test('optional CELL capabilities validate and roundtrip without changing schema 
     { condition: { attributeId: 'flag', operator: 'equals', value: 'false' } },
     { condition: { attributeId: 'flag', operator: 'script' } },
   ]) {
-    assert.throws(() => validateProject({ ...project, cells: [{ ...project.cells[0], ...extra }] }))
+    await assert.rejects(() =>
+      validateProject({ ...project, cells: [{ ...project.cells[0], ...extra }] })
+    )
   }
 })
 test('field deletion removes condition references from all template scopes without changing unrelated cells', async () => {

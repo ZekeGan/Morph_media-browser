@@ -22,6 +22,9 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Memory goes back to Windows after 15 seconds in another program or two minutes without input, except while something plays or a viewer is open (R-681).
+- What the page may ask of the program is written once, in Rust: the page's types are generated from it, and an action nobody handles no longer compiles (R-686).
+- Tests ask Rust itself whether a record is good; the second copy of those rules in TypeScript (1,081 lines) is gone (R-687).
 - The Rust side follows Tauri's own layout: `rust/` is now `src-tauri/`, `main.rs` only starts the app, and the window, start-up and page commands have their own files (R-685).
 - Clean-up: code nothing used, the unused `@dagrejs/dagre` package and comments naming removed files are gone; Rust code is formatted by rustfmt and checked by clippy on commit and in CI (R-684).
 - Docs: one spec per area (frame and projects, browsing, files, detail panel, media playback) replaces WORKSPACE_REVISION and MEDIA_WORKSPACE, and UX_PRINCIPLES keeps principles only; the manga spec now matches how immersive reading works (R-682). Commits are stopped when a living document uses a retired name (R-683).

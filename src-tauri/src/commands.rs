@@ -105,7 +105,7 @@ pub async fn workspace_read(window: tauri::WebviewWindow, app: AppHandle) -> Res
     .map_err(|err| err.to_string())?
 }
 
-/// R-663: answers `workspace:update` directly from Rust settings after ipc_shape validation.
+/// R-663: answers `workspace:update` directly from Rust settings once it reads as a WorkspaceCommand.
 #[tauri::command]
 pub async fn workspace_update(window: tauri::WebviewWindow, app: AppHandle, command: Value) -> Result<Value, String> {
     verify_main_window(&window)?;

@@ -9,9 +9,9 @@ use serde_json::{json, Map, Value};
 use crate::backup;
 use crate::folder::exact;
 use crate::host::Failure;
-use crate::ipc_shape::is_library_request;
 use crate::library::{self, Row};
 use crate::native_text::{completion_notice, fmt, text as native_text};
+use crate::requests::{self, LibraryRequest};
 use crate::search::locked;
 use crate::settings;
 
@@ -116,14 +116,6 @@ pub struct LibraryDispatcher {
     // Serializes library requests (except cancelScan and startup/recovered snapshot fast-paths), matching library.run().
     queue: Mutex<()>,
     activity: Arc<ActivityTracker>,
-}
-
-fn str_arg<'a>(request: &'a Value, key: &str) -> &'a str {
-    request[key].as_str().unwrap_or("")
-}
-
-fn opt_str<'a>(request: &'a Value, key: &str) -> Option<&'a str> {
-    request.get(key).and_then(Value::as_str)
 }
 
 /// Mirrors src/shared/modelCells.ts `fieldValue`.
@@ -269,17 +261,14 @@ impl LibraryDispatcher {
         on_progress: &dyn Fn(Value),
         on_idle: &dyn Fn(),
     ) -> Result<Value, Failure> {
-        if !is_library_request(request) {
-            return Err("無效的操作".into());
-        }
+        let request: LibraryRequest = requests::read(request)?;
         let lib = library::get(&self.library_store)?;
-        let action = str_arg(request, "action");
 
-        if action == "cancelScan" {
+        if matches!(request, LibraryRequest::CancelScan) {
             lib.cancel_scan();
             return Ok(json!({ "snapshot": lib.snapshot() }));
         }
-        if action == "snapshot" {
+        if matches!(request, LibraryRequest::Snapshot) {
             if let Some(error) = locked(&self.startup_error).clone() {
                 return Ok(json!({
                     "snapshot": lib.snapshot(),
@@ -297,7 +286,7 @@ impl LibraryDispatcher {
             // renders immediately while a background startup or refresh scan is running.
             return Ok(json!({ "snapshot": lib.snapshot() }));
         }
-        let is_scan = action == "scan";
+        let is_scan = matches!(request, LibraryRequest::Scan);
         let Some(_guard) = self.activity.enter(is_scan, on_idle) else {
             return Ok(json!({ "snapshot": lib.snapshot() }));
         };
@@ -311,14 +300,16 @@ impl LibraryDispatcher {
         let nt = |source: &'static str| native_text(source, &locale);
         let mut extra = Map::new();
 
-        match action {
-            "copyPath" => {
-                let row = lib.readable_row(str_arg(request, "rowId"))?;
+        match request {
+            // Answered above, without waiting for the queue.
+            LibraryRequest::Snapshot | LibraryRequest::CancelScan => {}
+            LibraryRequest::CopyPath { row_id } => {
+                let row = lib.readable_row(&row_id)?;
                 let _ = host.write_clipboard(&row.path.to_string_lossy());
             }
-            "copyFieldValue" => {
-                let row = lib.readable_row(str_arg(request, "rowId"))?;
-                let attr_id = str_arg(request, "attributeId");
+            LibraryRequest::CopyFieldValue { row_id, attribute_id } => {
+                let row = lib.readable_row(&row_id)?;
+                let attr_id = &attribute_id;
                 let state = lib.current_state();
                 let has_field = state
                     .projects
@@ -337,10 +328,10 @@ impl LibraryDispatcher {
                 };
                 let _ = host.write_clipboard(&value);
             }
-            "scan" => {
+            LibraryRequest::Scan => {
                 lib.run_op("scan", &json!({}), on_progress)?;
             }
-            "chooseRoot" => {
+            LibraryRequest::ChooseRoot => {
                 if let Some(root) = host.choose_folder(None, false)? {
                     let (token, path) = self.remember_choice(root.clone());
                     let existing = lib.run_op("projectsAt", &json!({ "root": PathBuf::from(&root) }), on_progress)?;
@@ -349,18 +340,18 @@ impl LibraryDispatcher {
                     extra.insert("cancelled".into(), json!(true));
                 }
             }
-            "create" => {
-                let root_token = opt_str(request, "rootToken");
+            LibraryRequest::Create { input, root_token } => {
+                let root_token = root_token.as_deref();
                 if let Some(root) = self.take_or_choose_root(root_token, host)? {
-                    let input_str = serde_json::to_string(&request["input"]).unwrap_or_default();
+                    let input_str = serde_json::to_string(&input).unwrap_or_default();
                     lib.run_op("create", &json!({ "root": PathBuf::from(&root), "input": input_str }), on_progress)?;
                     self.forget_choice(root_token);
                 } else {
                     extra.insert("cancelled".into(), json!(true));
                 }
             }
-            "link" => {
-                let root_token = opt_str(request, "rootToken");
+            LibraryRequest::Link { root_token } => {
+                let root_token = root_token.as_deref();
                 if let Some(root) = self.take_or_choose_root(root_token, host)? {
                     lib.run_op("link", &json!({ "root": PathBuf::from(&root) }), on_progress)?;
                     self.forget_choice(root_token);
@@ -368,84 +359,79 @@ impl LibraryDispatcher {
                     extra.insert("cancelled".into(), json!(true));
                 }
             }
-            "unlink" => {
-                lib.run_op("unlink", &json!({ "projectId": str_arg(request, "projectId") }), on_progress)?;
+            LibraryRequest::Unlink { project_id } => {
+                lib.run_op("unlink", &json!({ "projectId": project_id }), on_progress)?;
             }
-            "removeProjectPreview" => {
-                let val =
-                    lib.run_op("removalPreview", &json!({ "projectId": str_arg(request, "projectId") }), on_progress)?;
+            LibraryRequest::RemoveProjectPreview { project_id } => {
+                let val = lib.run_op("removalPreview", &json!({ "projectId": project_id }), on_progress)?;
                 extra.insert("removalPreview".into(), val);
             }
-            "removeProject" => {
-                let val = lib.run_op("removal", &json!({ "token": str_arg(request, "token") }), on_progress)?;
+            LibraryRequest::RemoveProject { token } => {
+                let val = lib.run_op("removal", &json!({ "token": token }), on_progress)?;
                 extra.insert("removal".into(), val);
             }
-            "fullRemovalPreview" => {
-                let val = lib.run_op(
-                    "fullRemovalPreview",
-                    &json!({ "projectId": str_arg(request, "projectId") }),
-                    on_progress,
-                )?;
+            LibraryRequest::FullRemovalPreview { project_id } => {
+                let val = lib.run_op("fullRemovalPreview", &json!({ "projectId": project_id }), on_progress)?;
                 extra.insert("fullRemovalPreview".into(), val);
             }
-            "fullRemoval" => {
-                let val = lib.run_op("fullRemoval", &json!({ "token": str_arg(request, "token") }), on_progress)?;
+            LibraryRequest::FullRemoval { token } => {
+                let val = lib.run_op("fullRemoval", &json!({ "token": token }), on_progress)?;
                 extra.insert("removal".into(), val);
             }
-            "deleteFieldPreview" => {
+            LibraryRequest::DeleteFieldPreview { project_id, attribute_id } => {
                 let val = lib.run_op(
                     "fieldRemovalPreview",
                     &json!({
-                        "projectId": str_arg(request, "projectId"),
-                        "attributeId": str_arg(request, "attributeId"),
+                        "projectId": project_id,
+                        "attributeId": attribute_id,
                     }),
                     on_progress,
                 )?;
                 extra.insert("fieldDeletionPreview".into(), val);
             }
-            "deleteField" => {
-                let val = lib.run_op("fieldRemoval", &json!({ "token": str_arg(request, "token") }), on_progress)?;
+            LibraryRequest::DeleteField { token } => {
+                let val = lib.run_op("fieldRemoval", &json!({ "token": token }), on_progress)?;
                 extra.insert("recoveryPath".into(), val);
             }
-            "unifyFieldPreview" => {
+            LibraryRequest::UnifyFieldPreview { project_id, attribute_id } => {
                 let val = lib.run_op(
                     "fieldDatesPreview",
                     &json!({
-                        "projectId": str_arg(request, "projectId"),
-                        "attributeId": str_arg(request, "attributeId"),
+                        "projectId": project_id,
+                        "attributeId": attribute_id,
                     }),
                     on_progress,
                 )?;
                 extra.insert("fieldUnifyPreview".into(), val);
             }
-            "unifyField" => {
-                let val = lib.run_op("fieldDates", &json!({ "token": str_arg(request, "token") }), on_progress)?;
+            LibraryRequest::UnifyField { token } => {
+                let val = lib.run_op("fieldDates", &json!({ "token": token }), on_progress)?;
                 extra.insert("recoveryPath".into(), val);
             }
-            "saveProject" => {
-                let project_str = serde_json::to_string(&request["project"]).unwrap_or_default();
+            LibraryRequest::SaveProject { project } => {
+                let project_str = serde_json::to_string(&project).unwrap_or_default();
                 lib.run_op("saveProject", &json!({ "project": project_str }), on_progress)?;
             }
-            "saveFolder" => {
-                let values_str = serde_json::to_string(&request["values"]).unwrap_or_default();
+            LibraryRequest::SaveFolder { row_id, revision, values } => {
+                let values_str = serde_json::to_string(&values).unwrap_or_default();
                 lib.run_op(
                     "saveValues",
                     &json!({
-                        "rowId": str_arg(request, "rowId"),
-                        "revision": request["revision"],
+                        "rowId": row_id,
+                        "revision": revision,
                         "values": values_str,
                     }),
                     on_progress,
                 )?;
             }
-            "image" => {
+            LibraryRequest::Image { row_id, revision, cell_id } => {
                 if let Some(selected) = host.choose_file(nt("圖片"), IMAGE_EXTENSIONS)? {
                     let mut args = json!({
-                        "rowId": str_arg(request, "rowId"),
-                        "revision": request["revision"],
+                        "rowId": row_id,
+                        "revision": revision,
                         "source": PathBuf::from(selected),
                     });
-                    if let Some(cell_id) = opt_str(request, "cellId") {
+                    if let Some(cell_id) = cell_id.as_deref() {
                         args["cellId"] = json!(cell_id);
                     }
                     lib.run_op("addImage", &args, on_progress)?;
@@ -453,8 +439,8 @@ impl LibraryDispatcher {
                     extra.insert("cancelled".into(), json!(true));
                 }
             }
-            "open" => {
-                let row = lib.checked_row(str_arg(request, "rowId"), false)?;
+            LibraryRequest::Open { row_id } => {
+                let row = lib.checked_row(&row_id, false)?;
                 if !std::fs::symlink_metadata(exact(&row.path)).is_ok_and(|meta| meta.is_dir()) {
                     return Err("目前位置已是另一資料夾，請重新掃描".into());
                 }
@@ -463,35 +449,27 @@ impl LibraryDispatcher {
                     return Err(error.into());
                 }
             }
-            "restore" => {
-                lib.run_op("restore", &json!({ "rowId": str_arg(request, "rowId") }), on_progress)?;
+            LibraryRequest::Restore { row_id } => {
+                lib.run_op("restore", &json!({ "rowId": row_id }), on_progress)?;
             }
-            "restoreProject" => {
-                lib.run_op("restoreProject", &json!({ "projectId": str_arg(request, "projectId") }), on_progress)?;
+            LibraryRequest::RestoreProject { project_id } => {
+                lib.run_op("restoreProject", &json!({ "projectId": project_id }), on_progress)?;
             }
-            "copyIdentity" => {
-                lib.run_op("copyIdentity", &json!({ "rowId": str_arg(request, "rowId") }), on_progress)?;
+            LibraryRequest::CopyIdentity { row_id } => {
+                lib.run_op("copyIdentity", &json!({ "rowId": row_id }), on_progress)?;
             }
-            "resume" => {
-                lib.run_op("resume", &json!({ "rowId": str_arg(request, "rowId") }), on_progress)?;
+            LibraryRequest::Resume { row_id } => {
+                lib.run_op("resume", &json!({ "rowId": row_id }), on_progress)?;
             }
-            "cleanupPreview" => {
-                let val = lib.run_op(
-                    "cleanupPreview",
-                    &json!({ "rowId": str_arg(request, "rowId"), "scope": str_arg(request, "scope") }),
-                    on_progress,
-                )?;
+            LibraryRequest::CleanupPreview { row_id, scope } => {
+                let val = lib.run_op("cleanupPreview", &json!({ "rowId": row_id, "scope": scope }), on_progress)?;
                 extra.insert("preview".into(), val);
             }
-            "cleanup" => {
-                let val = lib.run_op(
-                    "cleanup",
-                    &json!({ "token": str_arg(request, "token"), "restart": request["restart"] == true }),
-                    on_progress,
-                )?;
+            LibraryRequest::Cleanup { token, restart } => {
+                let val = lib.run_op("cleanup", &json!({ "token": token, "restart": restart }), on_progress)?;
                 extra.insert("cleanup".into(), val);
             }
-            "createBackup" => {
+            LibraryRequest::CreateBackup => {
                 let result = backup::create_kept_backup(&self.library_store, &self.settings_store, &host.version())?;
                 let projects_count = result["projects"].as_u64().unwrap_or(0) as usize;
                 let skipped: Vec<&str> =
@@ -505,19 +483,19 @@ impl LibraryDispatcher {
                 extra.insert("notice".into(), completion_notice(projects_count, skipped.len(), msg));
                 extra.insert("backups".into(), json!(backup::list(lib.user_data())));
             }
-            "listBackups" => {
+            LibraryRequest::ListBackups => {
                 extra.insert("backups".into(), json!(backup::list(lib.user_data())));
             }
-            "deleteBackup" => {
-                backup::delete(lib.user_data(), &json!({ "id": str_arg(request, "id") }))?;
+            LibraryRequest::DeleteBackup { id } => {
+                backup::delete(lib.user_data(), &json!({ "id": id }))?;
                 extra.insert("backups".into(), json!(backup::list(lib.user_data())));
             }
-            "exportBackup" => {
+            LibraryRequest::ExportBackup { id } => {
                 if let Some(chosen) = host.choose_folder(Some(nt("選擇備份位置")), true)? {
                     let roots = lib.project_roots();
                     let target = backup::export(
                         lib.user_data(),
-                        &json!({ "id": str_arg(request, "id"), "to": PathBuf::from(chosen), "roots": roots }),
+                        &json!({ "id": id, "to": PathBuf::from(chosen), "roots": roots }),
                     )?;
                     let target_str = target.to_string_lossy();
                     extra.insert("notice".into(), completion_notice(1, 0, fmt("已匯出備份：{0}", &[&target_str])));
@@ -525,8 +503,8 @@ impl LibraryDispatcher {
                     extra.insert("cancelled".into(), json!(true));
                 }
             }
-            "previewBackup" => {
-                let dir = if let Some(id) = opt_str(request, "id") {
+            LibraryRequest::PreviewBackup { id } => {
+                let dir = if let Some(id) = id.as_deref() {
                     Some(backup::find(lib.user_data(), &json!({ "id": id }))?)
                 } else {
                     host.choose_folder(Some(nt("選擇備份資料夾")), false)?.map(PathBuf::from)
@@ -538,33 +516,19 @@ impl LibraryDispatcher {
                     extra.insert("cancelled".into(), json!(true));
                 }
             }
-            "locateBackup" => {
+            LibraryRequest::LocateBackup { token, project_id } => {
                 if let Some(root) = host.choose_folder(None, false)? {
-                    let preview = backup::locate_backup_project(
-                        &self.library_store,
-                        str_arg(request, "token"),
-                        str_arg(request, "projectId"),
-                        &PathBuf::from(root),
-                    )?;
+                    let preview =
+                        backup::locate_backup_project(&self.library_store, &token, &project_id, &PathBuf::from(root))?;
                     extra.insert("backup".into(), preview);
                 } else {
                     extra.insert("cancelled".into(), json!(true));
                 }
             }
-            "restoreBackup" => {
-                let projects: Vec<String> = request["projects"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|v| v.as_str().map(String::from))
-                    .collect();
-                let result = backup::apply_backup(
-                    &self.library_store,
-                    &self.settings_store,
-                    str_arg(request, "token"),
-                    request["settings"] == true,
-                    &projects,
-                )?;
+            LibraryRequest::RestoreBackup { token, settings, projects } => {
+                let projects: Vec<String> = projects.iter().map(|id| id.to_string()).collect();
+                let result =
+                    backup::apply_backup(&self.library_store, &self.settings_store, &token, settings, &projects)?;
                 let restored_projects: Vec<&str> =
                     result["projects"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
                 let failed: Vec<&str> =
@@ -589,7 +553,6 @@ impl LibraryDispatcher {
                 extra.insert("backups".into(), json!(backup::list(lib.user_data())));
                 extra.insert("notice".into(), notice);
             }
-            _ => return Err("不支援的操作".into()),
         }
 
         if let Some(cleanup) = extra.get("cleanup").or_else(|| extra.get("removal")).cloned() {

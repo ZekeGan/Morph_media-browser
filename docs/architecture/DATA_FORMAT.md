@@ -143,7 +143,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 
 使用者的目標：資料結構在版本之間改變時，使用者不必做任何多餘操作，`%APPDATA%` 與資料夾裡的私有資料都自動轉換。階段與承諾範圍見 [RELEASING](RELEASING.md#階段)：Alpha 不承諾相容，**Beta 起必須符合本節**。決策見 [DECISIONS C-119](../DECISIONS.md#c-119版本階段打-tag-與資料自動升級2026-11-04)。
 
-> 實作：版本與升級步驟在 `src-tauri/core/src/format.rs` 與 `src-tauri/core/src/records/upgrade.rs`，檢查在同一個資料夾（`src-tauri/core/src/records/check.rs`）；已有的步驟列在[下面](#已有的升級步驟)。資料夾與專案記錄（含 `.bak`）一律經 `src-tauri/core/src/library/record_files.rs` 讀取，讀到就已是最新格式，新增讀取路徑不必自己呼叫升級；較新版本回報「來自較新版本的 M:orph」。測試側對照驗證在 `tests/support/modelValidation.ts`（版本號在 `src/shared/upgrade.ts`），規則有改時可透過 `tests/record-rules.test.ts`（必要時設 `RECORD_COPIES=100000`）比對 Rust 與測試對照表。測試在 `tests/upgrade.test.ts`：用 `tests/fixtures` 的舊格式樣本走真正的升級步驟。
+> 實作：版本與升級步驟在 `src-tauri/core/src/format.rs` 與 `src-tauri/core/src/records/upgrade.rs`，檢查在同一個資料夾（`src-tauri/core/src/records/check.rs`）；已有的步驟列在[下面](#已有的升級步驟)。資料夾與專案記錄（含 `.bak`）一律經 `src-tauri/core/src/library/record_files.rs` 讀取，讀到就已是最新格式，新增讀取路徑不必自己呼叫升級；較新版本回報「來自較新版本的 M:orph」。檢查規則只有 Rust 這一份，測試經 `tests/support/records.ts` 直接問它；規則有改時用 `tests/record-rules.test.ts`（必要時設 `RECORD_COPIES=100000`）隨機改壞記錄，確認不會當掉、收下的記錄再讀一次仍相同。測試在 `tests/upgrade.test.ts`：用 `tests/fixtures` 的舊格式樣本走真正的升級步驟。
 
 **什麼時候要升 `schemaVersion`**
 

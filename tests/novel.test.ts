@@ -17,7 +17,7 @@ import {
 import { tinyPng, zipFixture } from './support/archive-fixture'
 import { readDamaged } from './support/damage'
 import { readFolder } from './support/files'
-import { validateDetails } from './support/modelValidation'
+import { validateDetails } from './support/records'
 import { readNovel } from './support/rust-core'
 import { testBase } from './support/test-base'
 import { openExplorer, openLibrary, testFolder } from './support/workspace'
@@ -170,7 +170,7 @@ test('a folder of text books opens in the novel reader and keeps its place in th
     { 'x.txt': { ...progress, position: 2 } },
     { 'x.txt': { ...progress, updated: 'yesterday' } },
   ]) {
-    assert.throws(() => validateDetails({ schemaVersion: 1, novels: bad as never }))
+    await assert.rejects(() => validateDetails({ schemaVersion: 1, novels: bad as never }))
   }
 })
 

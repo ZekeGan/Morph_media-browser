@@ -14,7 +14,7 @@ import {
 } from '../src/ui/editor/fieldTypes'
 import { t as tr } from '../src/ui/i18n'
 import { modelProject } from './support/model-fixtures'
-import { validateProject } from './support/modelValidation'
+import { validateProject } from './support/records'
 
 const style = { textColor: '#ffffff', backgroundColor: 'transparent' }
 const cell = (patch: Partial<Cell>): Cell => ({
@@ -32,23 +32,23 @@ const project = (cells: Cell[], fields: Project['fieldBindings'] = []): Project 
   layoutPresets: [{ id: 'preset', name: 'Default', cells: structuredClone(cells) }],
   activeLayoutId: 'preset',
 })
-const switched = (result: ReturnType<typeof switchTextType>) => {
+const switched = async (result: ReturnType<typeof switchTextType>) => {
   assert.ok('project' in result, JSON.stringify(result))
-  validateProject(result.project)
+  await validateProject(result.project)
   return result.project
 }
 
-test('multiple values only changes the field type; components keep their display', () => {
-  const p = switched(switchTextType(project([cell({ wrap: true })]), 'note', 'tags', []))
+test('multiple values only changes the field type; components keep their display', async () => {
+  const p = await switched(switchTextType(project([cell({ wrap: true })]), 'note', 'tags', []))
   assert.equal(p.fieldBindings[0].type, 'tags')
   assert.equal(p.cells[0].kind, 'field-text')
   assert.equal(p.cells[0].wrap, true)
 })
 
-test('fixed options take their options from stored values and move components to the choice display', () => {
+test('fixed options take their options from stored values and move components to the choice display', async () => {
   const layout = cell({ wrap: true, scroll: true })
   const other = cell({ cellId: 'other', kind: 'field-tags', tagPrefix: true })
-  const p = switched(
+  const p = await switched(
     switchTextType(
       {
         ...project([layout]),
@@ -71,7 +71,7 @@ test('fixed options take their options from stored values and move components to
   assert.equal(p.panelPresets![0].cells[0].kind, 'field-enum')
 })
 
-test('leaving fixed options keeps the options for later but drops their colours', () => {
+test('leaving fixed options keeps the options for later but drops their colours', async () => {
   const start = project([cell({ kind: 'field-enum', presentation: 'badge' })])
   start.fieldBindings[0] = {
     alias: 'Note',
@@ -80,7 +80,7 @@ test('leaving fixed options keeps the options for later but drops their colours'
     options: ['A'],
     optionColors: { A: '#ff0000' },
   }
-  const p = switched(switchTextType(start, 'note', 'tags', []))
+  const p = await switched(switchTextType(start, 'note', 'tags', []))
   assert.deepEqual(p.fieldBindings[0], {
     alias: 'Note',
     attributeId: 'note',
@@ -90,7 +90,7 @@ test('leaving fixed options keeps the options for later but drops their colours'
   assert.equal(p.cells[0].kind, 'field-tags')
   assert.equal(p.cells[0].presentation, undefined)
   // Back to fixed options: the kept options are used again.
-  const back = switched(switchTextType(p, 'note', 'enum', []))
+  const back = await switched(switchTextType(p, 'note', 'enum', []))
   assert.deepEqual(back.fieldBindings[0].options, ['A'])
 })
 
@@ -137,10 +137,10 @@ test('switches that would leave an invalid layout are refused with a reason', ()
   assert.equal(optionsFromValues(['a', 'a', ['b']])!.join(), 'a,b')
 })
 
-test('fixed options keep earlier options, add newer values and respect equals conditions', () => {
+test('fixed options keep earlier options, add newer values and respect equals conditions', async () => {
   const start = project([])
   start.fieldBindings[0] = { alias: 'Note', attributeId: 'note', type: 'string', options: ['A'] }
-  const merged = switched(switchTextType(start, 'note', 'enum', ['B', 'A']))
+  const merged = await switched(switchTextType(start, 'note', 'enum', ['B', 'A']))
   assert.deepEqual(merged.fieldBindings[0].options, ['A', 'B'])
   const condition = (value: string) =>
     project([
@@ -153,7 +153,7 @@ test('fixed options keep earlier options, add newer values and respect equals co
   assert.deepEqual(switchTextType(condition(''), 'note', 'enum', ['Ready']), {
     error: 'condition-option',
   })
-  switched(switchTextType(condition('Ready'), 'note', 'enum', ['Ready']))
+  await switched(switchTextType(condition('Ready'), 'note', 'enum', ['Ready']))
 })
 
 test('all eight field types have a purpose with an example', () => {
@@ -246,11 +246,11 @@ test('date and date-and-time switch into each other; components follow (R-234)',
       },
     ],
   }
-  const next = switched(switchDateType(withCondition, 'when', 'date'))
+  const next = await switched(switchDateType(withCondition, 'when', 'date'))
   assert.equal(next.fieldBindings.find((f) => f.attributeId === 'when')!.type, 'date')
   assert.equal(next.cells[0].kind, 'field-date-only')
   assert.equal(next.cells[0].condition!.value, '2025-01-02', 'a condition keeps only the date')
-  const back = switched(switchDateType(next, 'when', 'datetime'))
+  const back = await switched(switchDateType(next, 'when', 'datetime'))
   assert.equal(back.cells[0].kind, 'field-date')
 })
 
@@ -261,11 +261,11 @@ test('yes/no wording is optional, 1-20 characters, and only on yes/no fields (R-
     ...p,
     fieldBindings: p.fieldBindings.map((f) => (f.attributeId === 'owned' ? { ...f, ...patch } : f)),
   })
-  validateProject(labelled({ trueLabel: '已收藏', falseLabel: '未收藏' }))
-  assert.throws(() => validateProject(labelled({ trueLabel: ' ' })))
-  assert.throws(() => validateProject(labelled({ trueLabel: 'Done', falseLabel: 'done ' })))
-  assert.throws(() => validateProject(labelled({ falseLabel: 'x'.repeat(21) })))
-  assert.throws(() =>
+  await validateProject(labelled({ trueLabel: '已收藏', falseLabel: '未收藏' }))
+  await assert.rejects(() => validateProject(labelled({ trueLabel: ' ' })))
+  await assert.rejects(() => validateProject(labelled({ trueLabel: 'Done', falseLabel: 'done ' })))
+  await assert.rejects(() => validateProject(labelled({ falseLabel: 'x'.repeat(21) })))
+  await assert.rejects(() =>
     validateProject({
       ...p,
       fieldBindings: p.fieldBindings.map((f) =>

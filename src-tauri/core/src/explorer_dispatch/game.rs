@@ -7,9 +7,10 @@ use serde_json::{json, Value};
 use crate::host::Failure;
 use crate::library::{self, Library};
 use crate::probe;
+use crate::requests::{Int, Ref};
 use crate::settings;
 
-use super::{js_number, parse_http_url, str_arg, ExplorerDispatcher, ExplorerHost};
+use super::{js_number, ExplorerDispatcher, ExplorerHost};
 
 pub(super) fn external_player_args(program: &str, file: &str, time: Option<f64>) -> Vec<String> {
     let name = program.rsplit(['\\', '/']).next().unwrap_or("").to_ascii_lowercase();
@@ -37,7 +38,7 @@ pub(super) fn external_player_args(program: &str, file: &str, time: Option<f64>)
 }
 
 impl ExplorerDispatcher {
-    fn carry_out(&self, plan: &Value, host: &dyn ExplorerHost) -> Result<(), Failure> {
+    pub(super) fn carry_out(&self, plan: &Value, host: &dyn ExplorerHost) -> Result<(), Failure> {
         if let Some(url) = plan["external"].as_str() {
             host.open_external(url)?;
         } else if let Some(file) = plan["open"].as_str() {
@@ -54,8 +55,13 @@ impl ExplorerDispatcher {
         Ok(())
     }
 
-    fn choose_program(&self, kind: &str, clear: bool, host: &dyn ExplorerHost) -> Result<Value, Failure> {
-        if clear {
+    pub(super) fn choose_program(
+        &self,
+        kind: &str,
+        clear: Option<bool>,
+        host: &dyn ExplorerHost,
+    ) -> Result<Value, Failure> {
+        if clear == Some(true) {
             settings::set_program(&self.settings_store, kind, None)?;
             return Ok(json!({}));
         }
@@ -68,186 +74,112 @@ impl ExplorerDispatcher {
         Ok(json!({ kind: checked }))
     }
 
-    pub(super) fn dispatch_file_open(
+    // Only films and sound are handed to other programs, never something that could run.
+    fn served_media(&self, row_id: &Ref, file_id: &Ref, refusal: &'static str) -> Result<String, Failure> {
+        let served = self.served_file(row_id, file_id)?;
+        let mime = served["mime"].as_str().unwrap_or("");
+        if !(mime.starts_with("video/") || mime.starts_with("audio/")) {
+            return Err(refusal.into());
+        }
+        Ok(served["file"].as_str().unwrap_or("").to_string())
+    }
+
+    fn open_by_default(file: &str, host: &dyn ExplorerHost) -> Result<Value, Failure> {
+        let error = host.open_path(file)?;
+        if !error.is_empty() {
+            return Err(error.into());
+        }
+        Ok(json!({}))
+    }
+
+    pub(super) fn open_file(&self, row_id: &Ref, file_id: &Ref, host: &dyn ExplorerHost) -> Result<Value, Failure> {
+        let file = self.served_media(row_id, file_id, "只能用系統預設程式開啟影音檔案")?;
+        Self::open_by_default(&file, host)
+    }
+
+    pub(super) fn open_in_player(
         &self,
-        action: &str,
-        req: &Value,
+        row_id: &Ref,
+        file_id: &Ref,
+        time: Option<f64>,
         host: &dyn ExplorerHost,
     ) -> Result<Value, Failure> {
-        if action == "openExternal" {
-            let Some(normalized) = parse_http_url(str_arg(req, "url")) else {
-                return Err("網址無法開啟".into());
-            };
-            host.open_external(&normalized)?;
-            return Ok(json!({}));
+        let file = self.served_media(row_id, file_id, "只能用外部播放器開啟影音檔案")?;
+        let Some(player) = settings::get_program(&self.settings_store, "videoPlayer") else {
+            return Self::open_by_default(&file, host);
+        };
+        if !probe::is_file(Path::new(&player)) {
+            return Err("找不到外部播放器；請到應用程式設定重新指定".into());
         }
-        let served = self.served_file(str_arg(req, "rowId"), str_arg(req, "fileId"))?;
-        let file_str = served["file"].as_str().unwrap_or("");
-        let mime = served["mime"].as_str().unwrap_or("");
-        match action {
-            "openFile" => {
-                if !(mime.starts_with("video/") || mime.starts_with("audio/")) {
-                    return Err("只能用系統預設程式開啟影音檔案".into());
-                }
-                let err = host.open_path(file_str)?;
-                if !err.is_empty() {
-                    return Err(err.into());
-                }
-                Ok(json!({}))
+        let args = external_player_args(&player, &file, time);
+        host.launch(&player, &args, None, self.settings_store.clone())?;
+        Ok(json!({}))
+    }
+
+    // Asks for one file or folder after another until the library has all that the change needs.
+    pub(super) fn pick_for_game(
+        self: &Arc<Self>,
+        lib: &Arc<Library>,
+        row_id: &Ref,
+        revision: Int,
+        request: &Value,
+        host: &dyn ExplorerHost,
+    ) -> Result<Value, Failure> {
+        let mut chosen: Vec<String> = Vec::new();
+        loop {
+            let args = json!({
+                "rowId": row_id,
+                "revision": revision,
+                "request": request.to_string(),
+                "chosen": json!(chosen).to_string(),
+            });
+            let next = lib.run_op("pick", &args, &|_| {})?;
+            if next.is_null() {
+                return Ok(self.after(lib.snapshot()));
             }
-            "revealFile" => {
-                host.reveal(file_str)?;
-                Ok(json!({}))
-            }
-            "fileProbe" => {
-                let kind = probe::probe(Path::new(file_str))?;
-                Ok(json!({ "probe": { "kind": kind } }))
-            }
-            "openExternalPlayer" => {
-                if !(mime.starts_with("video/") || mime.starts_with("audio/")) {
-                    return Err("只能用外部播放器開啟影音檔案".into());
-                }
-                let Some(player) = settings::get_program(&self.settings_store, "videoPlayer") else {
-                    let err = host.open_path(file_str)?;
-                    if !err.is_empty() {
-                        return Err(err.into());
-                    }
-                    return Ok(json!({}));
-                };
-                if !probe::is_file(Path::new(&player)) {
-                    return Err("找不到外部播放器；請到應用程式設定重新指定".into());
-                }
-                let args = external_player_args(&player, file_str, req.get("time").and_then(Value::as_f64));
-                host.launch(&player, &args, None, self.settings_store.clone())?;
-                Ok(json!({}))
-            }
-            _ => Err("不支援的操作".into()),
+            let kind = next["choose"].as_str().unwrap_or("file");
+            let at = next["at"].as_str().filter(|s| !s.is_empty());
+            let Some(picked) = host.choose(kind, at)? else {
+                return Ok(json!({ "cancelled": true }));
+            };
+            chosen.push(picked);
         }
     }
 
-    pub(super) fn dispatch_game(
-        self: &Arc<Self>,
-        action: &str,
-        req: &Value,
+    pub(super) fn run_target(
+        &self,
         lib: &Arc<Library>,
+        row_id: &Ref,
+        template_id: &Ref,
         host: &dyn ExplorerHost,
     ) -> Result<Value, Failure> {
-        let noop = |_: Value| {};
-        match action {
-            "bindTarget" | "chooseSaveFolder" => {
-                if action == "chooseSaveFolder" && req["clear"] == true {
-                    lib.run_op(
-                        "edit",
-                        &json!({
-                            "rowId": str_arg(req, "rowId"),
-                            "revision": req["revision"],
-                            "request": req.to_string(),
-                            "file": "",
-                        }),
-                        &noop,
-                    )?;
-                    return Ok(self.after(lib.snapshot()));
-                }
-                let mut chosen: Vec<String> = Vec::new();
-                loop {
-                    let next = lib.run_op(
-                        "pick",
-                        &json!({
-                            "rowId": str_arg(req, "rowId"),
-                            "revision": req["revision"],
-                            "request": req.to_string(),
-                            "chosen": serde_json::to_string(&chosen).unwrap_or_else(|_| "[]".into()),
-                        }),
-                        &noop,
-                    )?;
-                    if next.is_null() {
-                        break;
-                    }
-                    let kind = next["choose"].as_str().unwrap_or("file");
-                    let at = next["at"].as_str().filter(|s| !s.is_empty());
-                    let Some(picked) = host.choose(kind, at)? else {
-                        return Ok(json!({ "cancelled": true }));
-                    };
-                    chosen.push(picked);
-                }
-                Ok(self.after(lib.snapshot()))
+        let mut args = json!({ "rowId": row_id, "templateId": template_id });
+        for program in ["flashPlayer", "localeEmulator"] {
+            if let Some(path) = settings::get_program(&self.settings_store, program) {
+                args[program] = json!(path);
             }
-            "runTarget" => {
-                let mut args = json!({
-                    "rowId": str_arg(req, "rowId"),
-                    "templateId": str_arg(req, "templateId"),
-                });
-                if let Some(p) = settings::get_program(&self.settings_store, "flashPlayer") {
-                    args["flashPlayer"] = json!(p);
-                }
-                if let Some(p) = settings::get_program(&self.settings_store, "localeEmulator") {
-                    args["localeEmulator"] = json!(p);
-                }
-                let plan = lib.run_op("launch", &args, &noop)?;
-                self.carry_out(&plan, host)?;
-                Ok(json!({ "notice": { "level": "success", "message": "已開啟指定目標" } }))
-            }
-            "gameExtras" => {
-                let mut args = json!({
-                    "rowId": str_arg(req, "rowId"),
-                    "steamReady": host.protocol_ready("steam"),
-                    "flashPlayer": settings::get_program(&self.settings_store, "flashPlayer").is_some(),
-                    "home": host.home_dir(),
-                });
-                if let Some(p) = settings::get_program(&self.settings_store, "localeEmulator") {
-                    args["localeEmulator"] = json!(p);
-                }
-                let extras = lib.run_op("extras", &args, &noop)?;
-                Ok(json!({ "extras": extras }))
-            }
-            "gameAvailability" => {
-                let ids = serde_json::to_string(&req["rowIds"]).unwrap_or_else(|_| "[]".into());
-                let availability = lib.run_op(
-                    "availability",
-                    &json!({
-                        "rowIds": ids,
-                        "steamReady": host.protocol_ready("steam"),
-                        "home": host.home_dir(),
-                    }),
-                    &noop,
-                )?;
-                Ok(json!({ "availability": availability }))
-            }
-            "runExtra" => {
-                let plan = lib.run_op(
-                    "extra",
-                    &json!({
-                        "rowId": str_arg(req, "rowId"),
-                        "extra": str_arg(req, "extra"),
-                        "steamReady": host.protocol_ready("steam"),
-                        "home": host.home_dir(),
-                    }),
-                    &noop,
-                )?;
-                self.carry_out(&plan, host)?;
-                Ok(json!({}))
-            }
-            "addSuggestion" => {
-                lib.run_op(
-                    "addSuggestion",
-                    &json!({
-                        "rowId": str_arg(req, "rowId"),
-                        "revision": req["revision"],
-                        "name": req["name"].to_string(),
-                    }),
-                    &noop,
-                )?;
-                Ok(self.after(lib.snapshot()))
-            }
-            "listShortcuts" => {
-                let shortcuts = lib.run_op("shortcuts", &json!({ "rowId": str_arg(req, "rowId") }), &noop)?;
-                Ok(json!({ "shortcuts": shortcuts }))
-            }
-            "chooseLocaleEmulator" => self.choose_program("localeEmulator", req["clear"] == true, host),
-            "chooseFlashPlayer" => self.choose_program("flashPlayer", req["clear"] == true, host),
-            "chooseVideoPlayer" => self.choose_program("videoPlayer", req["clear"] == true, host),
-            _ => Err("不支援的操作".into()),
         }
+        let plan = lib.run_op("launch", &args, &|_| {})?;
+        self.carry_out(&plan, host)?;
+        Ok(json!({ "notice": { "level": "success", "message": "已開啟指定目標" } }))
+    }
+
+    pub(super) fn game_extras(
+        &self,
+        lib: &Arc<Library>,
+        row_id: &Ref,
+        host: &dyn ExplorerHost,
+    ) -> Result<Value, Failure> {
+        let mut args = json!({
+            "rowId": row_id,
+            "steamReady": host.protocol_ready("steam"),
+            "flashPlayer": settings::get_program(&self.settings_store, "flashPlayer").is_some(),
+            "home": host.home_dir(),
+        });
+        if let Some(path) = settings::get_program(&self.settings_store, "localeEmulator") {
+            args["localeEmulator"] = json!(path);
+        }
+        Ok(json!({ "extras": lib.run_op("extras", &args, &|_| {})? }))
     }
 }
 

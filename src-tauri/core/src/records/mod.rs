@@ -1,7 +1,7 @@
 // The collection's portable records: what a folder's and a project's file may hold, how an older one is brought up to date,
 // and what removing a field changes in them (C-155, R-645). Nothing here reads or writes a file. The window needs some
-// of the rules while something is edited, so src/shared has them too: modelValidation.ts (projects and folder details),
-// cellLists.ts, fieldGroups.ts, fields.ts and query.ts. tests/record-rules.test.ts asks both and compares.
+// of the rules while something is edited, so src/shared has them too: cellLists.ts, fieldGroups.ts, fields.ts and
+// query.ts. tests/record-rules.test.ts asks both and compares.
 //
 // Records are kept as the JSON they came as: what this version does not know is written back unchanged.
 pub mod cells;
@@ -76,8 +76,8 @@ pub fn without_group_cells(value: &mut Value) {
     }
 }
 
-/// One rule, for the tests that compare it with the window's. A record travels as text, so that an odd one cannot spoil
-/// the request.
+/// One rule, for the tests of the records and those that compare it with the window's. A record travels as text, so that
+/// an odd one cannot spoil the request.
 pub fn rules(args: &Value) -> Result<Value, Failure> {
     let text = |key: &str| args[key].as_str().unwrap_or("");
     let mut value = json::parse(text("value")).map_err(|error| error.to_string())?;
@@ -89,6 +89,8 @@ pub fn rules(args: &Value) -> Result<Value, Failure> {
             if project { check::project(&value) } else { check::folder(&value) }?;
             value
         }
+        "checkProject" => check::project(&value).map(|()| Value::Null)?,
+        "checkDetails" => check::details(&value).map(|()| Value::Null)?,
         "withoutField" => {
             without_field(value.as_object_mut().ok_or("not a project")?, field);
             value

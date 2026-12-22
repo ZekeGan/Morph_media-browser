@@ -7,7 +7,6 @@ import { test } from 'node:test'
 
 import { plainMessage } from '../src/shared/message'
 import { DATA_DIR, LEGACY_DATA_DIR } from '../src/shared/model'
-import { FORMAT_VERSION } from '../src/shared/upgrade'
 
 import { createBackup, previewBackup } from './support/backup'
 import { coreOperation } from './support/core'
@@ -22,7 +21,7 @@ import {
   saveFolder,
 } from './support/files'
 import { Library } from './support/library'
-import { rule } from './support/records'
+import { FORMAT_VERSION, rule } from './support/records'
 import { WorkspaceStore } from './support/settings'
 import { hiddenNames } from './support/workspace'
 

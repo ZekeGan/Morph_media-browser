@@ -4,10 +4,10 @@ import { test } from 'node:test'
 import { type Cell } from '../src/shared/model'
 
 import { modelProject } from './support/model-fixtures'
-import { validateProject } from './support/modelValidation'
+import { validateProject } from './support/records'
 
 // R-511: the banner, logo and icon choices are gone, but a project saved with one still opens (shown as the cover).
-test('an older image component set to an imported banner, logo or icon still validates', () => {
+test('an older image component set to an imported banner, logo or icon still validates', async () => {
   const base = modelProject()
   const image = (patch: Partial<Cell>): Cell => ({
     cellId: 'picture',
@@ -23,15 +23,17 @@ test('an older image component set to an imported banner, logo or icon still val
     cells: [cell],
   })
   for (const imageRole of ['hero', 'logo', 'icon'] as const) {
-    assert.doesNotThrow(() => validateProject(project(image({ imageRole }))))
+    await assert.doesNotReject(() => validateProject(project(image({ imageRole }))))
   }
-  assert.throws(() =>
+  await assert.rejects(() =>
     validateProject(project(image({ imageRole: 'screenshot' as Cell['imageRole'] })))
   )
-  assert.throws(
+  await assert.rejects(
     () => validateProject(project(image({ imageRole: 'hero', imageCover: true }))),
     'one fallback at a time'
   )
-  assert.throws(() => validateProject(project(image({ imageRole: 'logo', imageIndex: 2 }))))
-  assert.throws(() => validateProject(project({ ...image({ imageRole: 'icon' }), kind: 'name' })))
+  await assert.rejects(() => validateProject(project(image({ imageRole: 'logo', imageIndex: 2 }))))
+  await assert.rejects(() =>
+    validateProject(project({ ...image({ imageRole: 'icon' }), kind: 'name' }))
+  )
 })

@@ -55,17 +55,3 @@ export function mapCellLists(project: Project, map: (cells: Cell[]) => Cell[]): 
   }
   return next
 }
-
-// The value with one list as its card and no other list: what validation checks each saved list as, so a list is
-// checked once and not again inside every other one. It runs on values still being validated, so it takes the raw
-// record, not a Project.
-export function withOnlyCells(
-  value: Record<string, unknown>,
-  cells: unknown
-): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...value, cells }
-  for (const { key, refs } of holders) for (const name of [key, ...refs]) next[name] = undefined
-  // The layout rules are checked once with the project, not again with every list of cells (R-413).
-  next.layoutRules = undefined
-  return next
-}
