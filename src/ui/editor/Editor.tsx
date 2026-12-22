@@ -1,6 +1,5 @@
-import { Alert, Button, Group, Menu, Modal, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import GridLayout, { type Layout, useContainerWidth } from 'react-grid-layout'
+import { type Layout, useContainerWidth } from 'react-grid-layout'
 import { transformStrategy } from 'react-grid-layout/core'
 
 import { cellFieldIds, isFilled } from '../../shared/cells'
@@ -13,13 +12,9 @@ import {
   editorFields,
   extremePreviewRow,
   presetDraft,
-  removePreset,
   renamePreset,
   samplePreviewRow,
   selectPreset,
-  starterCardCells,
-  type StarterCardTemplate,
-  syncPresetDraft,
 } from '../../shared/layouts'
 import { isGameFolder } from '../../shared/media'
 import {
@@ -33,22 +28,20 @@ import {
   type Response,
 } from '../../shared/model'
 
-import { CellContent } from '../cells/Card'
 import { cellHasContent, cellHints, cellLabels } from '../cells/cellRegistry'
-import { cellColors } from '../cells/cellStyle'
-import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
-import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { commonFieldNames } from './commonFields'
+import { EditorCanvas } from './EditorCanvas'
+import { EditorDialogs } from './EditorDialogs'
 import { localDragPosition } from './editorDrag'
 import { EditorInspector, type InspectorTab } from './EditorInspector'
-import { buildStarterCells, duplicateCell, removeCell } from './editorOps'
+import { buildStarterCells, duplicateCell, EXTREME, removeCell } from './editorOps'
 import { EditorPalette } from './EditorPalette'
+import { EditorToolbar } from './EditorToolbar'
 import { refusalText } from './FieldGroupPalette'
 import { fieldSource, rowFieldAttributes } from './fieldSources'
 import { importedFieldLabels } from './importedFieldLabels'
-import { layoutName } from './layoutName'
 import { settleGrid } from './settleGrid'
 import { useOverflowMeasure } from './useOverflowMeasure'
 
@@ -59,12 +52,6 @@ const withoutGroup = (cell: Cell): Cell => {
   return plain
 }
 
-// Preview choices that are not a folder (row ids are hashes, so these cannot collide).
-const EXTREME = {
-  longest: 'extreme:longest',
-  shortest: 'extreme:shortest',
-  sample: 'extreme:sample',
-}
 const TAB_KEY = 'editor.inspectorTab'
 
 export function Editor({
@@ -621,423 +608,67 @@ export function Editor({
   }
   return (
     <section className="editor-page">
-      <header className="editor-toolbar">
-        {/* R-550: 4-group focused top bar — 1. back + title, 2. layout dropdown (+ starter templates), 3. preview, 4. undo/redo + save. */}
-        <Group className="editor-back" gap="xs" wrap="nowrap">
-          <Button
-            size="xs"
-            variant="subtle"
-            leftSection={<Icon name="arrow-left" size={14} />}
-            onClick={leave}
-          >
-            {dirty ? tr('放棄變更') : tr('關閉')}
-          </Button>
-          <strong title={project.name}>
-            {tr('版面編輯')} · {targetLabel}
-            {dirty && <span className="tab-dirty-dot" role="img" aria-label={tr('未保存')} />}
-          </strong>
-        </Group>
-        {presetUi && (
-          <div className="scheme-toolbar">
-            <Menu position="bottom-start" shadow="md" width={230}>
-              <Menu.Target>
-                <Button
-                  size="xs"
-                  variant="default"
-                  className="scheme-dropdown-button"
-                  aria-label={tr('卡片外觀')}
-                  rightSection={<Icon name="chevron-down" size={12} />}
-                  title={
-                    draft.layoutPresets!.find((preset) => preset.id === draft.activeLayoutId)?.name
-                  }
-                >
-                  {layoutName(
-                    draft.layoutPresets!.find((preset) => preset.id === draft.activeLayoutId)!
-                  )}
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Label>{tr('切換版面')}</Menu.Label>
-                {draft.layoutPresets!.map((preset) => (
-                  <Menu.Item
-                    key={preset.id}
-                    leftSection={
-                      preset.id === draft.activeLayoutId ? <Icon name="check" size={14} /> : null
-                    }
-                    onClick={() => switchTo(preset.id)}
-                  >
-                    {layoutName(preset)}
-                  </Menu.Item>
-                ))}
-                {!panelKind && (
-                  <>
-                    <Menu.Divider />
-                    <Menu.Label>{tr('套用起手範本')}</Menu.Label>
-                    {(
-                      [
-                        ['cover', tr('大封面極簡')],
-                        ['detailed', tr('資訊完整')],
-                        ['compact', tr('緊湊清單')],
-                      ] as [StarterCardTemplate, string][]
-                    ).map(([template, label]) => (
-                      <Menu.Item
-                        key={template}
-                        onClick={() => {
-                          change({ ...draft, cells: starterCardCells(template, draft) })
-                          setSelected('')
-                        }}
-                      >
-                        {label}
-                      </Menu.Item>
-                    ))}
-                  </>
-                )}
-                <Menu.Divider />
-                <Menu.Item
-                  leftSection={<Icon name="plus" size={14} />}
-                  onClick={() => {
-                    setSchemeName('')
-                    setSchemeAction('new')
-                  }}
-                >
-                  {tr('新增外觀')}
-                </Menu.Item>
-                <Menu.Item
-                  onClick={() => {
-                    setSchemeName('')
-                    setSchemeAction('copy')
-                  }}
-                >
-                  {tr('複製外觀')}
-                </Menu.Item>
-                <Menu.Item
-                  onClick={() => {
-                    setSchemeName(
-                      draft.layoutPresets!.find((p) => p.id === draft.activeLayoutId)!.name
-                    )
-                    setSchemeAction('rename')
-                  }}
-                >
-                  {tr('重新命名')}
-                </Menu.Item>
-                <Menu.Item
-                  color="red"
-                  disabled={draft.layoutPresets!.length < 2}
-                  onClick={() => change(removePreset(draft))}
-                >
-                  {tr('刪除外觀')}
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
-          </div>
-        )}
-        <Group className="editor-preview" gap={4} wrap="nowrap">
-          <TipIconButton
-            label={tr('上一個資料夾')}
-            size="sm"
-            variant="subtle"
-            disabled={!rows.length}
-            onClick={() => step(-1)}
-          >
-            <Icon name="chevron-left" />
-          </TipIconButton>
-          <Select
-            size="xs"
-            aria-label={tr('使用真實資料預覽')}
-            title={tr('使用真實資料預覽')}
-            placeholder={tr('尚無資料夾')}
-            leftSection={<Icon name="eye" size={14} />}
-            data={[
-              ...(rows.length
-                ? [
-                    {
-                      group: tr('極端情況'),
-                      items: [
-                        { value: EXTREME.sample, label: tr('範例資料（沒有值的欄位填示意值）') },
-                        ...(rows.length > 1
-                          ? [
-                              { value: EXTREME.longest, label: tr('各欄位最長的資料') },
-                              { value: EXTREME.shortest, label: tr('各欄位最短的資料') },
-                            ]
-                          : []),
-                      ],
-                    },
-                  ]
-                : []),
-              {
-                group: tr('資料夾'),
-                items: rows.map((r) => ({ value: r.rowId, label: `${r.name} · ${r.path}` })),
-              },
-            ]}
-            searchable
-            allowDeselect={false}
-            comboboxProps={{ width: 360, position: 'bottom-start' }}
-            value={previewId ?? null}
-            onChange={(v) => setPreviewId(v ?? undefined)}
-          />
-          <TipIconButton
-            label={tr('下一個資料夾')}
-            size="sm"
-            variant="subtle"
-            disabled={!rows.length}
-            onClick={() => step(1)}
-          >
-            <Icon name="chevron-right" />
-          </TipIconButton>
-        </Group>
-        <Group className="editor-save" gap={6} wrap="nowrap">
-          <TipIconButton
-            label={tr('復原')}
-            size="sm"
-            variant="subtle"
-            disabled={!past.length}
-            onClick={() => {
-              setFuture([draft, ...future])
-              setDraft(past.at(-1)!)
-              setPast(past.slice(0, -1))
-            }}
-          >
-            <Icon name="undo" />
-          </TipIconButton>
-          <TipIconButton
-            label={tr('重做')}
-            size="sm"
-            variant="subtle"
-            disabled={!future.length}
-            onClick={() => {
-              setPast([...past, draft])
-              setDraft(future[0])
-              setFuture(future.slice(1))
-            }}
-          >
-            <Icon name="redo" />
-          </TipIconButton>
-          <Button
-            size="xs"
-            loading={spinning === 'save'}
-            disabled={busy && pending !== 'save'}
-            onClick={() =>
-              void runPending('save', async () => {
-                if (await save(presetUi ? syncPresetDraft(draft) : draft)) close()
-              })
-            }
-          >
-            {tr('儲存')}
-          </Button>
-        </Group>
-      </header>
-      <Modal
-        opened={!!fieldDeletion}
-        onClose={() => !busy && setFieldDeletion(undefined)}
-        title={tr('刪除自訂欄位')}
-        zIndex={400}
-      >
-        <Stack>
-          {fieldDeletion && (
-            <>
-              <Text>{tr('刪除欄位「{0}」及其資料', fieldDeletion.name)}</Text>
-              <Text size="sm" c="dimmed">
-                {tr('用到這個欄位的組件和常用搜尋會一起刪掉；其他欄位不受影響。')}
-              </Text>
-              <Text size="sm">
-                {tr(
-                  '會刪掉 {0} 個欄位，{1} 個資料夾裡共 {2} 個值',
-                  fieldDeletion.fields,
-                  fieldDeletion.folders,
-                  fieldDeletion.values
-                )}
-              </Text>
-              <Text size="sm">
-                {tr(
-                  '用到它的：版面 {0} 個、表格 {1} 個、常用搜尋 {2} 個',
-                  fieldDeletion.layouts,
-                  fieldDeletion.tables,
-                  fieldDeletion.searches
-                )}
-              </Text>
-              {!!fieldDeletion.groups?.length && (
-                <Text size="sm">{tr('會從群組移出：{0}', fieldDeletion.groups.join('、'))}</Text>
-              )}
-              <Text size="sm">{tr('已驗證備份：{0}', fieldDeletion.backups)}</Text>
-              <Alert color="orange">
-                {tr('下列專案會受影響；你的檔案不會被刪。')}
-                {fieldDeletion.projects.map((ref) => (
-                  <Text size="sm" key={ref.projectId}>
-                    {ref.name}
-                    <small className="path"> · {ref.root}</small>
-                  </Text>
-                ))}
-              </Alert>
-              {fieldDeletion.skipped.map((text) => (
-                <Text key={text} size="xs" c="dimmed">
-                  {tr(text)}
-                </Text>
-              ))}
-              <Text size="xs" className="path">
-                {tr('復原位置：')}
-                {fieldDeletion.recoveryPath}
-              </Text>
-              <Group justify="flex-end">
-                <Button
-                  variant="default"
-                  disabled={busy}
-                  onClick={() => setFieldDeletion(undefined)}
-                >
-                  {tr('取消')}
-                </Button>
-                <Button
-                  color="red"
-                  loading={spinning === 'deleteField'}
-                  disabled={busy && pending !== 'deleteField'}
-                  onClick={() =>
-                    void runPending('deleteField', async () => {
-                      const result = await act({
-                        action: 'deleteField',
-                        token: fieldDeletion.token,
-                      })
-                      if (result?.recoveryPath) {
-                        const saved = result.snapshot.projects.find(
-                          (ref) => ref.projectId === project.projectId
-                        )?.project
-                        if (saved) {
-                          const base = fromSaved ? fromSaved(saved) : saved
-                          const next = presetUi
-                            ? presetDraft(base)
-                            : {
-                                ...base,
-                                cells: base.cells,
-                              }
-                          setDraft(next)
-                          setInitial(structuredClone(next))
-                          setPast([])
-                          setFuture([])
-                          setSelected('')
-                        }
-                      }
-                      setFieldDeletion(undefined)
-                    })
-                  }
-                >
-                  {tr('確認刪除欄位及資料')}
-                </Button>
-              </Group>
-            </>
-          )}
-        </Stack>
-      </Modal>
-      <Modal
-        opened={!!schemeAction}
-        onClose={() => setSchemeAction(undefined)}
-        title={
-          schemeAction === 'new'
-            ? tr('新增外觀')
-            : schemeAction === 'copy'
-              ? tr('複製外觀')
-              : tr('重新命名')
-        }
-      >
-        <Stack>
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
-          <TextInput
-            label={tr('外觀名稱')}
-            value={schemeName}
-            maxLength={100}
-            onChange={(event) => setSchemeName(event.currentTarget.value)}
-          />
-          <Button disabled={!schemeName.trim()} onClick={applyScheme}>
-            {tr('確認')}
-          </Button>
-        </Stack>
-      </Modal>
-      <Modal
-        opened={!!pendingPreset}
-        onClose={() => setPendingPreset(undefined)}
-        title={tr('目前外觀有未保存的調整')}
-      >
-        <Stack>
-          <Button
-            loading={spinning === 'saveAndSwitch'}
-            disabled={busy && pending !== 'saveAndSwitch'}
-            onClick={() =>
-              void runPending('saveAndSwitch', async () => {
-                const synced = syncPresetDraft(draft)
-                const saved = await save(synced)
-                if (saved) {
-                  const updated: Project = { ...synced, revision: saved.revision }
-                  setInitial(updated)
-                  setDraft(selectPreset(updated, pendingPreset!))
-                  setPast([])
-                  setFuture([])
-                  setPendingPreset(undefined)
-                }
-              })
-            }
-          >
-            {tr('保存後切換')}
-          </Button>
-          <Button
-            variant="default"
-            onClick={() => {
-              const current = draft.layoutPresets!.find((p) => p.id === draft.activeLayoutId)!
-              change(
-                selectPreset({ ...draft, cells: structuredClone(current.cells) }, pendingPreset!)
-              )
-              setPendingPreset(undefined)
-            }}
-          >
-            {tr('捨棄')}
-          </Button>
-          <Button variant="subtle" onClick={() => setPendingPreset(undefined)}>
-            {tr('繼續編輯')}
-          </Button>
-        </Stack>
-      </Modal>
-      <Modal
-        opened={!!renaming}
-        onClose={() => setRenaming(undefined)}
-        title={tr('重新命名欄位')}
-        size="sm"
-        zIndex={400}
-      >
-        {renaming && (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              applyRename()
-            }}
-          >
-            <Stack gap="sm">
-              <TextInput
-                data-autofocus
-                label={tr('欄位名稱')}
-                value={renaming.name}
-                maxLength={100}
-                error={
-                  renaming.name === ''
-                    ? undefined
-                    : renameError(renaming.name, renaming.id) || undefined
-                }
-                onChange={(event) => setRenaming({ ...renaming, name: event.currentTarget.value })}
-              />
-              <Text size="xs" c="dimmed">
-                {tr('只改名字，資料夾裡的資料不變；搜尋時也改用新名字。')}
-              </Text>
-              <Group justify="flex-end">
-                <Button variant="default" onClick={() => setRenaming(undefined)}>
-                  {tr('取消')}
-                </Button>
-                <Button type="submit" disabled={!!renameError(renaming.name, renaming.id)}>
-                  {tr('確認')}
-                </Button>
-              </Group>
-            </Stack>
-          </form>
-        )}
-      </Modal>
+      <EditorToolbar
+        leave={leave}
+        dirty={dirty}
+        project={project}
+        targetLabel={targetLabel}
+        presetUi={presetUi}
+        draft={draft}
+        switchTo={switchTo}
+        panelKind={panelKind}
+        change={change}
+        setSelected={setSelected}
+        setSchemeName={setSchemeName}
+        setSchemeAction={setSchemeAction}
+        rows={rows}
+        step={step}
+        previewId={previewId}
+        setPreviewId={setPreviewId}
+        past={past}
+        setFuture={setFuture}
+        future={future}
+        setDraft={setDraft}
+        setPast={setPast}
+        spinning={spinning}
+        busy={busy}
+        pending={pending}
+        runPending={runPending}
+        save={save}
+        close={close}
+      />
+      <EditorDialogs
+        fieldDeletion={fieldDeletion}
+        busy={busy}
+        setFieldDeletion={setFieldDeletion}
+        spinning={spinning}
+        pending={pending}
+        runPending={runPending}
+        act={act}
+        project={project}
+        fromSaved={fromSaved}
+        presetUi={presetUi}
+        setDraft={setDraft}
+        setInitial={setInitial}
+        setPast={setPast}
+        setFuture={setFuture}
+        setSelected={setSelected}
+        schemeAction={schemeAction}
+        setSchemeAction={setSchemeAction}
+        error={error}
+        schemeName={schemeName}
+        setSchemeName={setSchemeName}
+        applyScheme={applyScheme}
+        pendingPreset={pendingPreset}
+        setPendingPreset={setPendingPreset}
+        draft={draft}
+        save={save}
+        change={change}
+        renaming={renaming}
+        setRenaming={setRenaming}
+        applyRename={applyRename}
+        renameError={renameError}
+      />
       {error && (
         <p role="alert" className="error">
           {error}
@@ -1080,277 +711,35 @@ export function Editor({
           }
           cardEditor={presets}
         />
-        <main
-          className="canvas-wrap"
-          onClick={(event) => {
-            // A click on the empty canvas (not on a component or a control) deselects, showing the whole card.
-            if (
-              !(event.target as HTMLElement).closest(
-                '.editor-cell, .cell-float-toolbar, .canvas-status, button, input'
-              )
-            ) {
-              setSelected('')
-            }
-          }}
-        >
-          {previewId === EXTREME.sample && (
-            <div className="canvas-sample-note">
-              <Icon name="eye" size={14} />
-              {tr('範例資料：沒有值的欄位以示意值顯示，不是真實資料')}
-            </div>
-          )}
-          <div className="canvas-status" role="status">
-            {selectedCell && overflowing.includes(selectedCell.cellId) ? (
-              <div className="cell-overflow-fix">
-                <Icon name="flag" size={14} />
-                <span>
-                  {selectedCell.kind === 'image'
-                    ? tr('這張圖片在預覽中被裁切')
-                    : tr('這個組件的內容在預覽中被截掉')}
-                </span>
-                {selectedCell.kind === 'image' ? (
-                  <>
-                    <Button
-                      size="compact-xs"
-                      variant="default"
-                      onClick={() => updateCell({ imageFit: 'contain' })}
-                    >
-                      {tr('完整顯示')}
-                    </Button>
-                    <Button
-                      size="compact-xs"
-                      variant="default"
-                      onClick={() => updateCell({ imageFit: 'blur' })}
-                    >
-                      {tr('模糊填滿')}
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    {['name', 'path', 'field-text'].includes(selectedCell.kind) &&
-                      !selectedCell.wrap &&
-                      !selectedCell.scroll && (
-                        <Button
-                          size="compact-xs"
-                          variant="default"
-                          onClick={() => updateCell({ wrap: true })}
-                        >
-                          {tr('換行')}
-                        </Button>
-                      )}
-                    {['field-text', 'field-tags', 'static-text'].includes(selectedCell.kind) &&
-                      !selectedCell.scroll && (
-                        <Button
-                          size="compact-xs"
-                          variant="default"
-                          onClick={() => updateCell({ scroll: true })}
-                        >
-                          {tr('內容多時可捲動')}
-                        </Button>
-                      )}
-                    {selectedCell.grid.y + selectedCell.grid.h < 100 && (
-                      <Button
-                        size="compact-xs"
-                        variant="default"
-                        onClick={() =>
-                          updateCell({ grid: { ...selectedCell.grid, h: selectedCell.grid.h + 1 } })
-                        }
-                      >
-                        {tr('加高一格')}
-                      </Button>
-                    )}
-                  </>
-                )}
-              </div>
-            ) : overflowing.length ? (
-              <span className="canvas-status-warn">
-                <Icon name="flag" size={14} />
-                {tr('{0} 個組件在預覽中被截掉（橘框），點選組件可快速處理', overflowing.length)}
-              </span>
-            ) : level.length ? (
-              <span className="canvas-status-ok">
-                <Icon name="check" size={14} />
-                {tr('預覽中沒有內容被截掉')}
-              </span>
-            ) : null}
-          </div>
-          <div ref={containerRef as React.RefObject<HTMLDivElement>} className="canvas">
-            {!level.length && (
-              <Stack
-                gap={10}
-                align="center"
-                className={'canvas-empty' + (dragOverCanvas ? ' stepped-aside' : '')}
-              >
-                <Text fw={600}>{tr('從範本開始')}</Text>
-                <Group gap="sm" justify="center">
-                  {(
-                    [
-                      ['simple', tr('簡潔'), tr('名稱、路徑、開啟資料夾')],
-                      [
-                        'fields',
-                        tr('加入評分與標籤'),
-                        tr('名稱、路徑，再加評分、標籤、狀態、備註'),
-                      ],
-                      ['game', tr('遊戲卡片'), tr('封面、名稱、啟動遊戲')],
-                    ] as const
-                  ).map(([id, title, hint]) => (
-                    <button
-                      type="button"
-                      key={id}
-                      className="template-card"
-                      onClick={() => startFrom(id)}
-                    >
-                      <strong>{title}</strong>
-                      <small>{hint}</small>
-                    </button>
-                  ))}
-                </Group>
-                <Button variant="subtle" size="compact-sm" onClick={() => add('static-text')}>
-                  {tr('加入第一個組件')}
-                </Button>
-                <Text size="xs" c="dimmed">
-                  {tr('或從左側把組件、欄位拖進這裡')}
-                </Text>
-              </Stack>
-            )}
-            {mounted && (
-              <GridLayout
-                positionStrategy={gridPosition}
-                width={width}
-                style={{ minHeight: 320 }}
-                layout={level.map((c) => ({
-                  i: c.cellId,
-                  ...c.grid,
-                  ...(c.kind === 'spacer'
-                    ? { static: true, isDraggable: true, isResizable: true }
-                    : {}),
-                }))}
-                gridConfig={{
-                  cols: 12,
-                  rowHeight: 42,
-                  maxRows: 100,
-                  margin: [4, 4],
-                  containerPadding: [0, 0],
-                }}
-                dropConfig={{
-                  enabled: true,
-                  defaultItem: { w: 6, h: 1 },
-                  onDragOver: () => ({
-                    dragOffsetX: (width / 2 - 2) / 2 - dragGrab.current.x,
-                    dragOffsetY: 21 - dragGrab.current.y,
-                  }),
-                }}
-                onDrop={(layout, item, event) => {
-                  if (cancelGridDrop.current) return
-                  const transfer = (event as DragEvent).dataTransfer
-                  const kind = transfer?.getData('text/plain') as CellKind
-                  const id = transfer?.getData('application/x-media-viewer-field')
-                  const groupId = transfer?.getData('application/x-media-viewer-group') || undefined
-                  const source = id
-                    ? (draft.fieldBindings.find((f) => f.attributeId === id) ??
-                      availableFields
-                        .filter((f) => !f.conflict)
-                        .map((f) => ({ attributeId: f.attributeId, alias: f.key, type: f.type }))
-                        .find((f) => f.attributeId === id))
-                    : undefined
-                  if (id && !source) {
-                    setError(tr('這個欄位已改過或格式不合，請重新選一個'))
-                    return
-                  }
-                  // A palette row may carry a preset ("system-info:albumName"); add() splits it. Only the
-                  // palette's own rows may (R-453), so text dragged in from elsewhere cannot name a setting.
-                  const preset =
-                    String(kind).startsWith('system-info:') &&
-                    !!transfer?.types.includes('application/x-media-viewer-component')
-                  if (!(kind in labels) && !preset) return
-                  if (item) {
-                    add(
-                      kind,
-                      { x: item.x, y: item.y, w: item.w, h: item.h },
-                      layout,
-                      source,
-                      groupId
-                    )
-                    return
-                  }
-                  // A quick throw can drop before the grid has rendered its placeholder (it is added on dragover
-                  // through state), and the grid then reports no item. Place it under the pointer ourselves.
-                  const grid = containerRef.current
-                    ?.querySelector<HTMLElement>('.react-grid-layout')
-                    ?.getBoundingClientRect()
-                  const drop = event as DragEvent
-                  if (!grid) {
-                    add(kind, undefined, layout, source, groupId)
-                    return
-                  }
-                  const column = (width - 4 * 11) / 12
-                  const w = 6
-                  const left = drop.clientX - grid.left - (column * w + 4 * (w - 1)) / 2
-                  const x = Math.min(12 - w, Math.max(0, Math.round(left / (column + 4))))
-                  const y = Math.max(0, Math.round((drop.clientY - grid.top - 21) / (42 + 4)))
-                  add(kind, { x, y, w, h: 1 }, layout, source, groupId)
-                }}
-                onDragStart={() => setMoving(true)}
-                onResizeStart={() => setMoving(true)}
-                onDragStop={(layout) => {
-                  setMoving(false)
-                  layoutChange(layout)
-                }}
-                onResizeStop={(layout) => {
-                  setMoving(false)
-                  layoutChange(layout)
-                }}
-              >
-                {level.map((cell) => (
-                  <div
-                    key={cell.cellId}
-                    onDragStart={(event) => event.preventDefault()}
-                    data-cell-id={cell.cellId}
-                    title={overflowing.includes(cell.cellId) ? tr('內容被截掉') : undefined}
-                    className={`editor-cell ${selected === cell.cellId ? 'selected' : ''} ${overflowing.includes(cell.cellId) ? 'cell-overflow' : ''}`}
-                    style={{
-                      ...cellColors(cell),
-                      ...(cell.kind === 'image' && cell.imageBleed ? { padding: '0px' } : {}),
-                    }}
-                    tabIndex={0}
-                    onFocus={() => setSelected(cell.cellId)}
-                    onClick={() => setSelected(cell.cellId)}
-                  >
-                    <CellContent cell={cell} row={preview} project={draft} preview />
-                  </div>
-                ))}
-              </GridLayout>
-            )}
-            {selectedCell && floatAt && !moving && (
-              <div
-                className="cell-float-toolbar"
-                role="toolbar"
-                aria-label={tr('組件操作')}
-                style={{ left: floatAt.left, top: floatAt.top }}
-              >
-                <TipIconButton
-                  label={tr('複製組件') + ' (Ctrl+D)'}
-                  size="sm"
-                  variant="subtle"
-                  aria-label={tr('複製組件')}
-                  onClick={duplicateSelected}
-                >
-                  <Icon name="copy" size={14} />
-                </TipIconButton>
-                <TipIconButton
-                  label={tr('移除組件') + ' (Delete)'}
-                  size="sm"
-                  variant="subtle"
-                  color="red"
-                  aria-label={tr('移除組件')}
-                  onClick={removeSelected}
-                >
-                  <Icon name="close" size={14} />
-                </TipIconButton>
-              </div>
-            )}
-          </div>
-        </main>
+        <EditorCanvas
+          setSelected={setSelected}
+          previewId={previewId}
+          selectedCell={selectedCell}
+          overflowing={overflowing}
+          updateCell={updateCell}
+          level={level}
+          containerRef={containerRef}
+          dragOverCanvas={dragOverCanvas}
+          startFrom={startFrom}
+          add={add}
+          mounted={mounted}
+          gridPosition={gridPosition}
+          width={width}
+          dragGrab={dragGrab}
+          cancelGridDrop={cancelGridDrop}
+          draft={draft}
+          availableFields={availableFields}
+          setError={setError}
+          labels={labels}
+          setMoving={setMoving}
+          layoutChange={layoutChange}
+          selected={selected}
+          preview={preview}
+          floatAt={floatAt}
+          moving={moving}
+          duplicateSelected={duplicateSelected}
+          removeSelected={removeSelected}
+        />
         <EditorInspector
           selectedCell={selectedCell}
           draft={draft}

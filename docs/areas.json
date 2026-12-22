@@ -43,6 +43,8 @@
       ],
       "code": [
         "src/ui/browse/BrowseWorkspace*",
+        "src/ui/browse/panelMotion*",
+        "src/ui/browse/backInViewer*",
         "src/ui/browse/BrowseToolbar*",
         "src/ui/browse/BrowsePanel*",
         "src/ui/browse/BrowseNav*",
@@ -231,6 +233,7 @@
       "code": [
         "src/ui/reader/Reader*",
         "src/ui/reader/Webtoon*",
+        "src/ui/reader/turnMotion*",
         "src/ui/common/readerInput*",
         "src/shared/reader*"
       ],
@@ -282,6 +285,7 @@
       ],
       "code": [
         "src/ui/video/Video*",
+        "src/ui/video/useVideo*",
         "src/ui/video/embeddedLabel*",
         "src/ui/video/video-player.css",
         "src/shared/subtitles*",

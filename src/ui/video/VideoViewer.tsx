@@ -2,31 +2,21 @@ import { Accordion, Button } from '@mantine/core'
 import { Video, VideoPlayer } from '@videojs/react/video'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import {
-  defaultSubtitle,
-  type EmbeddedPictures,
-  type EmbeddedSubtitleInfo,
-  type ExplorerRequest,
-  type ExplorerResponse,
-  type MediaEntry,
-  type SubtitlePrefs,
-} from '../../shared/explorer'
+import type { ExplorerRequest, ExplorerResponse, MediaEntry } from '../../shared/explorer'
 import type { FolderRow } from '../../shared/model'
-import { type Cue, parseSubtitles } from '../../shared/subtitles'
-import { chooseSubtitleTrack, trackPreference } from '../../shared/subtitleTrack'
 
-import { Icon } from '../common/icons'
 import { keyboardNavigation } from '../common/inputModality'
 import { requestMemoryTrim, useActiveMedia } from '../common/memoryTrim'
 import { t as tr, useLocale } from '../i18n'
 import { podcastFolder } from '../media/podcast'
 import { useVideoAudio } from '../media/useVideoAudio'
 import { clockText, resumeAt, saveVideoPlace, videoPlace } from '../media/videoPlace'
-import { describeError } from '../notices/errors'
-import { embeddedLabel } from './embeddedLabel'
+import { useVideoKeys } from './useVideoKeys'
+import { useVideoSubtitles } from './useVideoSubtitles'
 import { VideoControls } from './VideoControls'
 import { VideoPictureSubtitle } from './VideoPictureSubtitle'
-import { type EmbeddedState, VideoSubtitleSettings } from './VideoSubtitleSettings'
+import { VideoStrip } from './VideoStrip'
+import { VideoSubtitleSettings } from './VideoSubtitleSettings'
 
 type UpNext = {
   fileId: string
@@ -69,22 +59,6 @@ export function VideoViewer({
   const subtitles = entries.filter((entry) => entry.kind === 'subtitle')
 
   const [fileId, setFileId] = useState(initialFileId ?? videos[0]?.id)
-  const [subtitle, setSubtitle] = useState<ExplorerResponse['subtitle']>()
-  const [cues, setCues] = useState<Cue[]>([])
-  // R-412: the subtitle tracks inside the playing MKV/WebM, read when the subtitle settings are opened.
-  const [embedded, setEmbedded] = useState<EmbeddedState>()
-  // R-417: the embedded track shown while its cues are still being read, and when it was last fetched again.
-  const partialTrack = useRef<EmbeddedSubtitleInfo | undefined>(undefined)
-  const partialRefreshed = useRef(0)
-  // R-421: the chosen picture (VobSub) track: the stretch of cues around the playback time, the track it is
-  // from, and the time last asked for.
-  const [pictures, setPictures] = useState<EmbeddedPictures>()
-  const pictureTrack = useRef<EmbeddedSubtitleInfo | undefined>(undefined)
-  const pictureAsked = useRef(0)
-  const offsetLive = useRef(0)
-  const subtitleLive = useRef<ExplorerResponse['subtitle']>(undefined)
-
-  const [settings, setSettings] = useState(defaultSubtitle)
   const [error, setError] = useState('')
   const [failure, setFailure] = useState<{ fileId: string; probe?: string }>()
   const [files, setFiles] = useState<File[]>([])
@@ -120,7 +94,6 @@ export function VideoViewer({
   const video = useRef<HTMLVideoElement | null>(null)
   const latest = useRef(row)
   const mounted = useRef(false)
-  const saving = useRef(false)
   const wantsPlayback = useRef(initialFileId ? true : autoplay)
   const pendingStart = useRef(false)
   // R-405: the latest place of the playing video and when it was last written; kept on this computer only.
@@ -150,8 +123,6 @@ export function VideoViewer({
   const index = videos.findIndex((entry) => entry.id === file?.id)
 
   latest.current = row
-  // R-432: whether a subtitle is already loaded now, read when the embedded track list arrives.
-  subtitleLive.current = subtitle
   audioLive.current = audio
   speed.current = rate
   filesLive.current = videos
@@ -354,7 +325,7 @@ export function VideoViewer({
     setTime(node.currentTime)
     showControls()
     // R-417: a jump while the chosen embedded track is still being read moves the reading there.
-    if (partialTrack.current) void loadEmbedded(partialTrack.current, true)
+    subs.refreshPartial()
   }
 
   // R-431: the external player (app settings; the system default without one) starts at the current position. Only
@@ -424,172 +395,6 @@ export function VideoViewer({
     }
   }
 
-  const save = async () => {
-    if (!file || !subtitle || row.readonly || !latest.current.record || saving.current) return
-
-    saving.current = true
-
-    try {
-      await run({
-        action: 'playback',
-        rowId: row.rowId,
-        revision: latest.current.record.revision,
-        fileId: file.id,
-        time: 0,
-        subtitle: subtitle.token,
-        settings,
-      })
-    } finally {
-      saving.current = false
-    }
-  }
-
-  const apply = (value: ExplorerResponse['subtitle']) => {
-    if (!value) return
-    if (!value.partial) partialTrack.current = undefined
-    pictureTrack.current = undefined
-    setPictures(undefined)
-
-    try {
-      // R-417: an embedded track still being read may have nothing yet near the start.
-      const parsed = value.partial && !value.text.trim() ? [] : parseSubtitles(value.text)
-      setCues(parsed)
-      setSubtitle(value)
-      setCaptions(true)
-      setSettings(
-        latest.current.record?.details?.playback?.[file?.id ?? '']?.settings?.[value.token] ??
-          defaultSubtitle()
-      )
-      setError('')
-    } catch (reason) {
-      setError(String(reason))
-    }
-  }
-
-  const load = async (entry?: MediaEntry, external?: File) => {
-    const target = currentFile.current
-
-    try {
-      const result = external
-        ? await window.explorer.dropSubtitle(row.rowId, external)
-        : await window.explorer.request(
-            entry
-              ? {
-                  action: 'subtitle',
-                  rowId: row.rowId,
-                  fileId: entry.id,
-                  encoding: settings.encoding,
-                }
-              : { action: 'chooseSubtitle', rowId: row.rowId }
-          )
-      if (mounted.current && currentFile.current === target) apply(result.subtitle)
-    } catch (reason) {
-      if (mounted.current && currentFile.current === target) setError(String(reason))
-    }
-  }
-  // R-412: one embedded track; main returns it as SRT text, so it loads like a subtitle file.
-  // R-417: while the video is still being read, main gives the cues read so far (partial) and reads near the
-  // playback time first; the track is fetched again as reading goes on (refresh keeps the subtitle settings).
-  const loadEmbedded = async (track: EmbeddedSubtitleInfo, refresh = false) => {
-    if (track.picture) return loadPictures(track, refresh)
-    const target = currentFile.current
-    if (!target) return
-    try {
-      const result = await window.explorer.request({
-        action: 'embeddedSubtitle',
-        rowId: row.rowId,
-        fileId: target,
-        track: track.number,
-        early: true,
-        time: video.current?.currentTime ?? 0,
-      })
-      if (!mounted.current || currentFile.current !== target || !result.subtitle) return
-      if (refresh && partialTrack.current?.number !== track.number) return
-      const value = { ...result.subtitle, name: embeddedLabel(track) }
-      partialTrack.current = value.partial ? track : undefined
-      if (!refresh) apply(value)
-      else {
-        setCues(value.text.trim() ? parseSubtitles(value.text) : [])
-        setSubtitle(value)
-      }
-    } catch (reason) {
-      if (mounted.current && currentFile.current === target) setError(describeError(reason).message)
-    }
-  }
-  // R-421: a picture (VobSub) track. Main answers with the cues around the asked time only, so this is asked again
-  // as playback moves on (refresh), and while the video is still being read like a text track.
-  const loadPictures = async (track: EmbeddedSubtitleInfo, refresh = false) => {
-    const target = currentFile.current
-    if (!target) return
-    const token = 'emb-' + track.number
-    const saved =
-      latest.current.record?.details?.playback?.[target]?.settings?.[token] ?? defaultSubtitle()
-    // The cues that show now are the ones timed before the subtitle delay.
-    const asked = Math.max(
-      0,
-      (video.current?.currentTime ?? 0) - (refresh ? offsetLive.current : saved.offset)
-    )
-    pictureAsked.current = asked
-    try {
-      const result = await window.explorer.request({
-        action: 'embeddedPictures',
-        rowId: row.rowId,
-        fileId: target,
-        track: track.number,
-        early: true,
-        time: asked,
-      })
-      if (!mounted.current || currentFile.current !== target || !result.pictures) return
-      if (refresh && pictureTrack.current?.number !== track.number) return
-      const value = { ...result.pictures, name: embeddedLabel(track) }
-      partialTrack.current = value.partial ? track : undefined
-      pictureTrack.current = track
-      if (!refresh) {
-        setCues([])
-        setSubtitle({ token, name: value.name, text: '', portable: false })
-        setCaptions(true)
-        setSettings(saved)
-        setError('')
-      }
-      setPictures(value)
-    } catch (reason) {
-      if (mounted.current && currentFile.current === target) setError(describeError(reason).message)
-    }
-  }
-  const importSubtitle = async () => {
-    if (!subtitle) return
-    const result = await run({
-      action: 'subtitle',
-      rowId: row.rowId,
-      externalToken: subtitle.token,
-      import: true,
-      encoding: settings.encoding,
-    })
-    apply(result?.subtitle)
-  }
-
-  const changeSubtitleEncoding = async (v: string | null) => {
-    if (!subtitle || !v) return
-    try {
-      const result = await window.explorer.request({
-        action: 'subtitle',
-        rowId: row.rowId,
-        ...(subtitles.some((s) => s.id === subtitle.token)
-          ? { fileId: subtitle.token }
-          : { externalToken: subtitle.token }),
-        encoding: v,
-      })
-      if (result.subtitle) {
-        const parsed = parseSubtitles(result.subtitle.text)
-        setCues(parsed)
-        setSubtitle(result.subtitle)
-        setSettings((s) => ({ ...s, encoding: v as SubtitlePrefs['encoding'] }))
-      }
-    } catch (e) {
-      setError(String(e))
-    }
-  }
-
   useEffect(() => {
     mounted.current = true
 
@@ -634,110 +439,20 @@ export function VideoViewer({
     return () => clearTimeout(timer)
   }, [resumed])
 
-  // R-412: the tracks inside an MKV/WebM, read by main (with a cache, so opening the same video again is quick).
-  // R-417: reading starts as soon as the video opens; the track list comes back first and the cues are read in the
-  // background with progress, so the subtitle settings usually find them ready.
-  const matroska = !!file && /\.(mkv|webm)$/i.test(file.name)
-  const listEmbedded = (target: string, early: boolean) =>
-    window.explorer
-      .request({ action: 'embeddedSubtitles', rowId: row.rowId, fileId: target, early })
-      .then((result) => {
-        if (mounted.current && currentFile.current === target) {
-          setEmbedded((state) => ({
-            fileId: target,
-            status: result.embedded?.reading ? 'loading' : 'done',
-            progress: result.embedded?.reading && state?.fileId === target ? state.progress : 1,
-            tracks: result.embedded?.tracks ?? [],
-          }))
-          return result.embedded?.tracks
-        }
-      })
-  // R-432: the track list has arrived: the track of the name (else language) picked in this folder before opens,
-  // else the file's own default track. A subtitle the user already has for this file wins: one saved for it, or one
-  // loaded now. A track only picked here (not by hand) is not remembered.
-  const autoSelectTrack = (target: string, tracks?: EmbeddedSubtitleInfo[]) => {
-    if (!tracks?.length || !mounted.current || currentFile.current !== target) return
-    const details = latest.current.record?.details
-    if (details?.playback?.[target]?.subtitle || subtitleLive.current) return
-    const track = chooseSubtitleTrack(tracks, details?.subtitleTrack)
-    if (track) void loadEmbedded(track)
-  }
-  // The user picked a track by hand: the folder remembers its name and language for the other videos.
-  const pickEmbedded = async (track: EmbeddedSubtitleInfo) => {
-    await loadEmbedded(track)
-    if (!mounted.current) return
-    const wanted = trackPreference(track)
-    const record = latest.current.record
-    const known = record?.details?.subtitleTrack
-    if (
-      wanted &&
-      record &&
-      !row.readonly &&
-      (known?.name !== wanted.name || known?.language !== wanted.language)
-    ) {
-      await run({
-        action: 'subtitleTrack',
-        rowId: row.rowId,
-        revision: record.revision,
-        ...wanted,
-      })
-    }
-  }
-  useEffect(() => {
-    if (!matroska || !file || embedded?.fileId === file.id) return
-    const target = file.id
-    setEmbedded({ fileId: target, status: 'loading', progress: 0, tracks: [] })
-    void listEmbedded(target, true)
-      .then((tracks) => autoSelectTrack(target, tracks))
-      // The second answer waits for the whole read: final counts, and the chosen track in full.
-      .then(() => listEmbedded(target, false))
-      .then(() => {
-        if (partialTrack.current) void loadEmbedded(partialTrack.current, true)
-      })
-      .catch((reason) => {
-        if (mounted.current && currentFile.current === target) {
-          setEmbedded({
-            fileId: target,
-            status: 'error',
-            progress: 0,
-            tracks: [],
-            error: describeError(reason).message,
-          })
-        }
-      })
-  }, [matroska, file?.id])
-  useEffect(
-    () =>
-      window.explorer.onSubtitleProgress((progress) => {
-        if (progress.rowId !== row.rowId || progress.fileId !== currentFile.current) return
-        setEmbedded((state) =>
-          state?.status === 'loading' && state.fileId === progress.fileId
-            ? { ...state, progress: progress.fraction }
-            : state
-        )
-        // R-417: the chosen track fills in as it is read, at most every two seconds.
-        if (partialTrack.current && Date.now() - partialRefreshed.current > 2000) {
-          partialRefreshed.current = Date.now()
-          void loadEmbedded(partialTrack.current, true)
-        }
-      }),
-    [row.rowId]
-  )
-
-  // R-421: playback left the stretch of picture cues that was fetched (or comes near its end): the next one is
-  // asked for, at most once per five seconds of movement.
-  offsetLive.current = settings.offset
-  useEffect(() => {
-    const track = pictureTrack.current
-    if (!pictures || !track || pictures.partial) return
-    const at = time - settings.offset
-    if (
-      (at < pictures.from || (pictures.until !== undefined && at > pictures.until - 15)) &&
-      Math.abs(Math.max(0, at) - pictureAsked.current) > 5
-    ) {
-      void loadPictures(track, true)
-    }
-  }, [time, pictures, settings.offset])
+  const subs = useVideoSubtitles({
+    row,
+    file,
+    latest,
+    currentFile,
+    mounted,
+    video,
+    subtitles,
+    time,
+    run,
+    setError,
+    setCaptions,
+  })
+  const { subtitle, cues, pictures, settings } = subs
 
   useEffect(() => {
     if (previousFile.current === file?.id) {
@@ -749,12 +464,7 @@ export function VideoViewer({
     dormant.current = false
     pendingSeek.current = undefined
     setResumed(undefined)
-    partialTrack.current = undefined
-    pictureTrack.current = undefined
-    setPictures(undefined)
-    setEmbedded(undefined)
-    setSubtitle(undefined)
-    setCues([])
+    subs.reset()
     setError('')
     setFailure(undefined)
     setTime(0)
@@ -945,66 +655,17 @@ export function VideoViewer({
     return () => element.removeEventListener('wheel', wheel)
   }, [entries])
 
-  const keyboard = (event: React.KeyboardEvent) => {
-    if (
-      event.ctrlKey ||
-      event.altKey ||
-      event.metaKey ||
-      event.nativeEvent.isComposing ||
-      menuOpen
-    ) {
-      return
-    }
-
-    const target = event.target as HTMLElement
-
-    if (target.closest('input,select,textarea,[contenteditable="true"]')) return
-
-    const key = event.key.toLowerCase()
-    const node = video.current
-    if (!node) return
-
-    if (event.repeat && ['k', ' ', 'm', 'f', 'c'].includes(key)) return
-
-    if (key === ' ' && target.closest('button')) return
-
-    if (
-      [
-        'k',
-        ' ',
-        'm',
-        'f',
-        'c',
-        'j',
-        'l',
-        'arrowleft',
-        'arrowright',
-        'arrowup',
-        'arrowdown',
-      ].includes(key)
-    ) {
-      event.preventDefault()
-      event.stopPropagation()
-      showControls()
-
-      if (key === 'k' || key === ' ') togglePlay()
-      else if (key === 'm') {
-        changeAudio(audio.volume || 0.5, audio.volume === 0 ? false : !audio.muted)
-      } else if (key === 'f') void toggleFullscreen()
-      else if (key === 'c') toggleCaptions()
-      else if (['j', 'l', 'arrowleft', 'arrowright'].includes(key)) {
-        seek(
-          node.currentTime +
-            (['j', 'arrowleft'].includes(key) ? -1 : 1) * (['j', 'l'].includes(key) ? 10 : 5)
-        )
-      } else {
-        changeAudio(
-          Math.max(0, Math.min(1, audio.volume + (key === 'arrowup' ? 0.05 : -0.05))),
-          false
-        )
-      }
-    }
-  }
+  const { keyboard } = useVideoKeys({
+    menuOpen,
+    video,
+    showControls,
+    togglePlay,
+    changeAudio,
+    audio,
+    toggleFullscreen,
+    toggleCaptions,
+    seek,
+  })
 
   const controlsVisible = active || paused || audioDragging || menuOpen || !!error || !!upNext
 
@@ -1057,12 +718,12 @@ export function VideoViewer({
           const id = event.dataTransfer.getData('application/x-media-subtitle')
           if (id) {
             const entry = subtitles.find((item) => item.id === id)
-            if (entry) void load(entry)
+            if (entry) void subs.load(entry)
           } else {
             const incoming = [...event.dataTransfer.files]
             setFiles(incoming)
             if (incoming.length > 1) openSubtitles()
-            if (incoming.length === 1) void load(undefined, incoming[0])
+            if (incoming.length === 1) void subs.load(undefined, incoming[0])
           }
         }}
       >
@@ -1355,22 +1016,18 @@ export function VideoViewer({
                     picture={!!pictures}
                     files={files}
                     subtitles={subtitles}
-                    embedded={matroska ? embedded : undefined}
-                    loadEmbedded={pickEmbedded}
+                    embedded={subs.embedded}
+                    loadEmbedded={subs.pickEmbedded}
                     settings={settings}
                     readonly={row.readonly}
-                    load={load}
+                    load={subs.load}
                     clear={() => {
-                      partialTrack.current = undefined
-                      pictureTrack.current = undefined
-                      setPictures(undefined)
-                      setSubtitle(undefined)
-                      setCues([])
+                      subs.clear()
                     }}
-                    save={save}
-                    importSubtitle={importSubtitle}
-                    changeEncoding={changeSubtitleEncoding}
-                    setSettings={setSettings}
+                    save={subs.save}
+                    importSubtitle={subs.importSubtitle}
+                    changeEncoding={subs.changeSubtitleEncoding}
+                    setSettings={subs.setSettings}
                   />
                 </Accordion.Panel>
               </Accordion.Item>
@@ -1381,34 +1038,13 @@ export function VideoViewer({
         />
       </div>
 
-      {!hideStrip && (
-        <div ref={strip} className="video-strip" aria-label={tr('資料夾影片')}>
-          {videos.map((entry) => (
-            <button
-              key={entry.id}
-              className={'video-tile ' + (entry.id === file.id ? 'active' : '')}
-              aria-label={tr('播放 ') + entry.name}
-              title={entry.name}
-              onClick={() => selectVideo(entry)}
-            >
-              {entry.thumb ? (
-                <img
-                  src={entry.thumb}
-                  alt=""
-                  onError={(event) => {
-                    event.currentTarget.style.display = 'none'
-                  }}
-                />
-              ) : (
-                <span className="video-symbol">
-                  <Icon name="play" size={24} />
-                </span>
-              )}
-              <span>{entry.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      <VideoStrip
+        hideStrip={hideStrip}
+        strip={strip}
+        videos={videos}
+        file={file}
+        selectVideo={selectVideo}
+      />
     </div>
   )
 }

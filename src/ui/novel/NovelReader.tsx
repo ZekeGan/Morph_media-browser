@@ -1,19 +1,6 @@
-import {
-  ActionIcon,
-  Button,
-  DirectionProvider,
-  FocusTrap,
-  Menu,
-  Popover,
-  SegmentedControl,
-  Slider,
-  Stack,
-  Text,
-  TextInput,
-  Tooltip,
-} from '@mantine/core'
+import { ActionIcon, Button, FocusTrap, Menu } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import type {
@@ -24,127 +11,31 @@ import type {
   NovelProgress,
 } from '../../shared/explorer'
 import type { FolderRow } from '../../shared/model'
-import { bookPercent, canPrefetchNovel } from '../../shared/novel'
+import { bookPercent } from '../../shared/novel'
 
 import { Icon, type IconName } from '../common/icons'
 import { consume, focusNextFrame, useCapturedKeys, useWheel } from '../common/readerInput'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
-import { describeError } from '../notices/errors'
-import { MarkdownChapter } from './MarkdownChapter'
-import { chapterText, HtmlChapter, TextChapter } from './NovelContent'
+import { bookCacheKey, markdownHeadings, prefetchedBooks, useNovelBook } from './novelBooks'
+import { chapterText } from './NovelContent'
+import { NovelPages } from './NovelPages'
+import { NovelPanel } from './NovelPanel'
+import { NovelProgressBar } from './NovelProgressBar'
+import { NovelSettings } from './NovelSettings'
+import { loadSettings, type Settings, settingsKey } from './readingSettings'
+import { useNovelSearch } from './useNovelSearch'
 
 import './novel.css'
 
-// R-282: the novel reader. Reading settings are this computer's (they suit the screen and the reader, not the book);
-// the place in each book is kept in the folder record with the other reading records.
-type Settings = {
-  vertical: boolean
-  paged: boolean
-  font: 'serif' | 'sans'
-  size: number
-  lineHeight: number
-  margin: number
-  chars: number
-  theme: 'paper' | 'light' | 'dark'
-}
-
-const defaults: Settings = {
-  vertical: false,
-  paged: true,
-  font: 'serif',
-  size: 18,
-  lineHeight: 1.8,
-  margin: 6,
-  chars: 0,
-  theme: 'paper',
-}
-const settingsKey = 'morph.novel.settings'
-
-function loadSettings(): Settings {
-  try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(settingsKey) ?? '{}') }
-  } catch {
-    return defaults
-  }
-}
-
 type Run = (request: ExplorerRequest) => Promise<ExplorerResponse | undefined>
 
-// R-624: the first headings of Markdown files already read for the contents, by row and file.
-const markdownHeadings = new Map<string, string>()
 // R-624: another book opens in a new reader (R-345); the side panel left open goes with it, as it stays open when
 // the chapter changes. Taken by the reader of that file only, once.
 let carriedPanel: { name: string; panel: 'toc' | 'marks' | 'search' } | undefined
 // R-625: keep the last measured scroller size across chapter-file swaps so a prefetched book never lays out into a
 // 1×1 px CSS multi-column grid on its first render before ResizeObserver measures the viewport.
 let lastScrollerBox = { width: 1, height: 1 }
-
-// R-625: bounded in-memory prefetch cache for adjacent chapter files (prev/current/next) so switching files renders
-// immediately on the first frame without waiting on IPC, and clears completely once the novel reader closes.
-type BookRef = { id: string; name: string; size?: number; modified?: number }
-
-const PREFETCH_MAX_TOTAL_BYTES = 4 * 1024 * 1024
-const PREFETCH_DELAY_MS = 150
-const prefetchedBooks = new Map<string, { book: NovelBook; bytes: number }>()
-const prefetchInFlight = new Map<string, Promise<NovelBook | undefined>>()
-let mountedReaders = 0
-let prefetchClearTimer: ReturnType<typeof setTimeout> | undefined
-
-function bookCacheKey(rowId: string, entry: { id: string; modified?: number; size?: number }) {
-  return `${rowId}/${entry.id}:${entry.modified ?? ''}:${entry.size ?? ''}`
-}
-
-function estimateBookBytes(novel: NovelBook) {
-  let chars = 0
-  for (const ch of novel.chapters) chars += (ch.text?.length ?? 0) + (ch.html?.length ?? 0)
-  return chars * 2
-}
-
-function prunePrefetch(keepKeys: Set<string>, currentKey: string) {
-  for (const key of prefetchedBooks.keys()) {
-    if (!keepKeys.has(key)) prefetchedBooks.delete(key)
-  }
-  let total = 0
-  for (const item of prefetchedBooks.values()) total += item.bytes
-  if (total <= PREFETCH_MAX_TOTAL_BYTES) return
-  for (const [key, item] of prefetchedBooks) {
-    if (key === currentKey) continue
-    prefetchedBooks.delete(key)
-    total -= item.bytes
-    if (total <= PREFETCH_MAX_TOTAL_BYTES) break
-  }
-}
-
-function loadNovelBook(rowId: string, entry: BookRef, remember: boolean) {
-  const key = bookCacheKey(rowId, entry)
-  const hit = prefetchedBooks.get(key)
-  if (hit) return Promise.resolve(hit.book)
-  const pending = prefetchInFlight.get(key)
-  if (pending) return pending
-  const request = window.explorer
-    .request({ action: 'novel', rowId, fileId: entry.id })
-    .then((result) => {
-      const novel = result.novel
-      if (novel) {
-        if (novel.markdown && novel.chapters.length === 1) {
-          markdownHeadings.set(rowId + '/' + entry.id, novel.chapters[0].title ?? '')
-        }
-        if (remember && canPrefetchNovel(entry)) {
-          const bytes = estimateBookBytes(novel)
-          if (bytes <= PREFETCH_MAX_TOTAL_BYTES) {
-            prefetchedBooks.set(key, { book: novel, bytes })
-          }
-        }
-      }
-      return novel
-    })
-    .finally(() => {
-      if (prefetchInFlight.get(key) === request) prefetchInFlight.delete(key)
-    })
-  prefetchInFlight.set(key, request)
-  return request
-}
 
 export function NovelReader({
   row,
@@ -224,82 +115,7 @@ export function NovelReader({
       restore.current = position
       return next
     })
-  // R-625: release all prefetched chapters shortly after the last NovelReader unmounts (survives key-based book swaps).
-  useEffect(() => {
-    mountedReaders++
-    if (prefetchClearTimer !== undefined) {
-      clearTimeout(prefetchClearTimer)
-      prefetchClearTimer = undefined
-    }
-    return () => {
-      mountedReaders = Math.max(0, mountedReaders - 1)
-      if (mountedReaders === 0) {
-        prefetchClearTimer = setTimeout(() => {
-          prefetchClearTimer = undefined
-          if (mountedReaders === 0) {
-            prefetchedBooks.clear()
-            prefetchInFlight.clear()
-          }
-        }, 150)
-      }
-    }
-  }, [])
-  useEffect(() => {
-    const cached = prefetchedBooks.get(currentKey)?.book
-    if (cached) {
-      setBook((prev) => prev ?? cached)
-      return
-    }
-    let alive = true
-    void loadNovelBook(row.rowId, file, true)
-      .then((novel) => {
-        if (!alive || !novel) return
-        setBook(novel)
-        setChapter((value) => Math.min(value, novel.chapters.length - 1))
-      })
-      .catch((reason) => alive && setError(describeError(reason).message))
-    return () => {
-      alive = false
-    }
-  }, [row.rowId, file.id, currentKey])
-  // R-625: once the current chapter is loaded, prefetch the next and previous eligible chapter files in the background
-  // and evict anything outside the 3-file window so switching chapters renders on the first frame without IPC delay.
-  useEffect(() => {
-    if (!book) return
-    const adjacent: BookRef[] = []
-    if (books && books.length > 1) {
-      const idx = books.findIndex((entry) => entry.id === file.id)
-      if (idx >= 0) {
-        if (books[idx + 1]) adjacent.push(books[idx + 1])
-        if (books[idx - 1]) adjacent.push(books[idx - 1])
-      }
-    } else if (next?.id && next.id !== file.id) {
-      adjacent.push({ id: next.id, name: next.name, size: next.size, modified: next.modified })
-    }
-    const keepKeys = new Set([
-      currentKey,
-      ...adjacent.map((entry) => bookCacheKey(row.rowId, entry)),
-    ])
-    prunePrefetch(keepKeys, currentKey)
-    const targets = adjacent.filter(
-      (entry) => canPrefetchNovel(entry) && !prefetchedBooks.has(bookCacheKey(row.rowId, entry))
-    )
-    if (!targets.length) return
-    let alive = true
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        for (const target of targets) {
-          if (!alive) return
-          await loadNovelBook(row.rowId, target, true).catch(() => undefined)
-          if (alive) prunePrefetch(keepKeys, currentKey)
-        }
-      })()
-    }, PREFETCH_DELAY_MS)
-    return () => {
-      alive = false
-      window.clearTimeout(timer)
-    }
-  }, [book, books, next?.id, row.rowId, file.id, currentKey])
+  useNovelBook({ currentKey, setBook, row, file, setChapter, setError, book, books, next })
   // R-624: the loading lines show only when the book takes longer than a moment, so a quick load does not flash.
   const [slow, setSlow] = useState(false)
   useEffect(() => {
@@ -780,69 +596,18 @@ export function NovelReader({
   })
   // --- Search: every chapter's text, then the n-th match highlighted after its chapter is shown. ---
   const texts = useMemo(() => book?.chapters.map(chapterText) ?? [], [book])
-  const search = () => {
-    const needle = query.trim().toLowerCase()
-    if (!needle) return setHits(undefined)
-    const found: { chapter: number; at: number; before: string; match: string; after: string }[] =
-      []
-    texts.forEach((text, index) => {
-      const lower = text.toLowerCase()
-      let at = lower.indexOf(needle)
-      let nth = 0
-      while (at >= 0 && found.length < 500) {
-        found.push({
-          chapter: index,
-          at: nth++,
-          // R-323: the snippet keeps the match apart so the list can mark it.
-          before: text.slice(Math.max(0, at - 20), at).replace(/\s+/g, ' '),
-          match: text.slice(at, at + needle.length),
-          after: text.slice(at + needle.length, at + needle.length + 30).replace(/\s+/g, ' '),
-        })
-        at = lower.indexOf(needle, at + needle.length)
-      }
-    })
-    setHits(found)
-  }
-  const showMatch = (text: string, nth: number) => {
-    const root = scroller.current?.querySelector(`[data-chapter="${chapter}"]`)
-    if (!root) return
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode: (node) =>
-        node.parentElement?.closest('rt,rp') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
-    })
-    const needle = text.toLowerCase()
-    let seen = 0
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const value = (node.textContent ?? '').toLowerCase()
-      let at = value.indexOf(needle)
-      while (at >= 0) {
-        if (seen++ === nth) {
-          const range = document.createRange()
-          range.setStart(node, at)
-          range.setEnd(node, at + needle.length)
-          const highlights = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights
-          const Highlight = (window as unknown as { Highlight?: new (range: Range) => unknown })
-            .Highlight
-          if (highlights && Highlight) highlights.set('novel-search', new Highlight(range))
-          const rect = range.getBoundingClientRect()
-          const element = scroller.current!
-          const frame = element.getBoundingClientRect()
-          const { page, max } = extent()
-          const offset = paged
-            ? vertical
-              ? element.scrollTop + rect.top - frame.top
-              : element.scrollLeft + rect.left - frame.left
-            : vertical
-              ? Math.abs(element.scrollLeft) + (frame.right - rect.right) - frame.width / 3
-              : element.scrollTop + rect.top - frame.top - frame.height / 3
-          scrollTo(Math.min(max, Math.max(0, paged ? Math.floor(offset / page) * page : offset)))
-          track()
-          return
-        }
-        at = value.indexOf(needle, at + needle.length)
-      }
-    }
-  }
+  const { showMatch, search } = useNovelSearch({
+    query,
+    setHits,
+    texts,
+    scroller,
+    chapter,
+    extent,
+    paged,
+    vertical,
+    scrollTo,
+    track,
+  })
   const openHit = (hit: { chapter: number; at: number }) => {
     const text = query.trim()
     if (hit.chapter === chapter) showMatch(text, hit.at)
@@ -1065,136 +830,15 @@ export function NovelReader({
               {tool(tr('加入書籤'), 'bookmark', addBookmark)}
             </>
           )}
-          <Popover
-            position="bottom-end"
-            withinPortal={false}
-            shadow="md"
-            width={300}
-            opened={settingsOpen}
-            onChange={setSettingsOpen}
-            transitionProps={{ transition: 'fade' }}
-          >
-            <Popover.Target>
-              <ActionIcon
-                aria-label={tr('閱讀設定')}
-                size="lg"
-                variant={settingsOpen ? 'light' : 'subtle'}
-                color="gray"
-                onClick={() => setSettingsOpen((open) => !open)}
-              >
-                <Icon name="typography" />
-              </ActionIcon>
-            </Popover.Target>
-            <Popover.Dropdown>
-              <Stack gap="sm" className="novel-settings">
-                <div className="novel-setting-row">
-                  <Text size="xs">{tr('排版')}</Text>
-                  <SegmentedControl
-                    size="xs"
-                    aria-label={tr('排版')}
-                    value={vertical ? 'vertical' : 'horizontal'}
-                    onChange={(value) => setSettings({ vertical: value === 'vertical' })}
-                    data={[
-                      { value: 'horizontal', label: tr('橫排') },
-                      { value: 'vertical', label: tr('直排') },
-                    ]}
-                  />
-                </div>
-                <div className="novel-setting-row">
-                  <Text size="xs">{tr('翻頁')}</Text>
-                  <SegmentedControl
-                    size="xs"
-                    aria-label={tr('翻頁')}
-                    value={paged ? 'paged' : 'scrolled'}
-                    onChange={(value) => setSettings({ paged: value === 'paged' })}
-                    data={[
-                      { value: 'paged', label: tr('分頁') },
-                      { value: 'scrolled', label: tr('捲動') },
-                    ]}
-                  />
-                </div>
-                <div className="novel-setting-row">
-                  <Text size="xs">{tr('字型')}</Text>
-                  <SegmentedControl
-                    size="xs"
-                    aria-label={tr('字型')}
-                    value={settings.font}
-                    onChange={(value) => setSettings({ font: value as Settings['font'] })}
-                    data={[
-                      { value: 'serif', label: tr('明體') },
-                      { value: 'sans', label: tr('黑體') },
-                    ]}
-                  />
-                </div>
-                <Text size="xs">{tr('字級 {0}', settings.size)}</Text>
-                <Slider
-                  aria-label={tr('字級')}
-                  min={12}
-                  max={36}
-                  value={settings.size}
-                  onChange={(size) => setSettings({ size })}
-                />
-                <Text size="xs">{tr('行距 {0}', settings.lineHeight.toFixed(1))}</Text>
-                <Slider
-                  aria-label={tr('行距')}
-                  min={1.2}
-                  max={2.6}
-                  step={0.1}
-                  label={null}
-                  value={settings.lineHeight}
-                  onChange={(lineHeight) => setSettings({ lineHeight })}
-                />
-                <Text size="xs">{tr('邊界 {0}%', settings.margin)}</Text>
-                <Slider
-                  aria-label={tr('邊界')}
-                  min={0}
-                  max={20}
-                  value={settings.margin}
-                  onChange={(margin) => setSettings({ margin })}
-                />
-                <Text size="xs">
-                  {settings.chars ? tr('每行 {0} 字', settings.chars) : tr('每行字數：自動')}
-                </Text>
-                <Slider
-                  aria-label={tr('每行字數')}
-                  min={0}
-                  max={60}
-                  step={5}
-                  label={null}
-                  value={settings.chars}
-                  onChange={(chars) => setSettings({ chars })}
-                />
-                <div className="novel-setting-row">
-                  <Text size="xs">{tr('背景')}</Text>
-                  <div className="novel-swatches" role="radiogroup" aria-label={tr('背景')}>
-                    {(
-                      [
-                        ['paper', tr('米色')],
-                        ['light', tr('白色')],
-                        ['dark', tr('深色')],
-                      ] as const
-                    ).map(([value, label]) => (
-                      <Tooltip key={value} zIndex={510} label={label}>
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={settings.theme === value}
-                          aria-label={label}
-                          className={'novel-swatch novel-theme-' + value}
-                          onClick={() => setSettings({ theme: value })}
-                        />
-                      </Tooltip>
-                    ))}
-                  </div>
-                </div>
-                {book?.format === 'txt' && (
-                  <Text size="xs" c="dimmed">
-                    {tr('編碼：{0}', book.encoding.toUpperCase())}
-                  </Text>
-                )}
-              </Stack>
-            </Popover.Dropdown>
-          </Popover>
+          <NovelSettings
+            settingsOpen={settingsOpen}
+            setSettingsOpen={setSettingsOpen}
+            vertical={vertical}
+            setSettings={setSettings}
+            paged={paged}
+            settings={settings}
+            book={book}
+          />
           {book?.markdown &&
             tool(tr('Markdown 排版'), 'eye', () => setPlainText((value) => !value), !plainText)}
           {tool(tr('沉浸閱讀'), 'focus', () => void toggleImmersive(), immersive, 'F11 / T')}
@@ -1209,281 +853,61 @@ export function NovelReader({
               onClick={() => setPanel(undefined)}
             />
           )}
-          {panel && (
-            <aside
-              className={'novel-panel' + (floating ? ' floating' : '')}
-              style={immersive ? barSpace : undefined}
-              aria-label={tr('目錄、書籤與搜尋')}
-            >
-              <SegmentedControl
-                size="xs"
-                fullWidth
-                value={panel}
-                onChange={(value) => setPanel(value as typeof panel)}
-                data={[
-                  { value: 'toc', label: tr('目錄') },
-                  { value: 'marks', label: tr('書籤') },
-                  { value: 'search', label: tr('搜尋') },
-                ]}
-              />
-              {panel === 'toc' && (
-                <nav className="novel-list" aria-label={tr('目錄')} ref={panelList}>
-                  {(shelf ? books! : [undefined]).map((other) =>
-                    other && other.id !== file.id ? (
-                      <button
-                        key={other.id}
-                        type="button"
-                        className="novel-book"
-                        onClick={() => openBook(other)}
-                      >
-                        {headings[other.id] || other.name.replace(/\.(txt|epub|md)$/i, '')}
-                      </button>
-                    ) : (
-                      <Fragment key={file.id}>
-                        {/* R-624: this book's own name above its chapters, unless it is a single chapter
-                          (a Markdown book's file), which stands in the list as that chapter. */}
-                        {/* R-624: until this book loads, its entry keeps its place in the list under the name
-                          already known, so the entries after it do not move up and back. */}
-                        {shelf && !book && (
-                          <button type="button" aria-current="true">
-                            {markdownHeadings.get(row.rowId + '/' + file.id) ||
-                              file.name.replace(/\.(txt|epub|md)$/i, '')}
-                          </button>
-                        )}
-                        {shelf && (book?.chapters.length ?? 0) > 1 && (
-                          <div className="novel-book is-current">{title}</div>
-                        )}
-                        {book?.chapters.map((_, index) => (
-                          <button
-                            key={index}
-                            type="button"
-                            className={
-                              shelf && book.chapters.length > 1 ? 'novel-chapter' : undefined
-                            }
-                            aria-current={index === chapter ? 'true' : undefined}
-                            onClick={() => {
-                              goChapter(index)
-                              if (floating) setPanel(undefined)
-                            }}
-                          >
-                            {shelf && book.chapters.length === 1 && !book.chapters[0].title
-                              ? file.name.replace(/\.(txt|epub|md)$/i, '')
-                              : chapterLabel(index)}
-                          </button>
-                        ))}
-                      </Fragment>
-                    )
-                  )}
-                </nav>
-              )}
-              {panel === 'marks' && (
-                <div className="novel-list">
-                  {!bookmarks.length && (
-                    <Text size="sm" c="dimmed">
-                      {tr('還沒有書籤')}
-                    </Text>
-                  )}
-                  {bookmarks.map((mark, index) => (
-                    <div key={index} className="novel-mark">
-                      <button type="button" onClick={() => goChapter(mark.chapter, mark.position)}>
-                        {mark.label}
-                      </button>
-                      <ActionIcon
-                        size="sm"
-                        variant="subtle"
-                        color="gray"
-                        aria-label={tr('刪除書籤 {0}', mark.label)}
-                        onClick={() => setBookmarks((list) => list.filter((_, i) => i !== index))}
-                      >
-                        <Icon name="close" size={14} />
-                      </ActionIcon>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {panel === 'search' && (
-                <div className="novel-list">
-                  <TextInput
-                    size="xs"
-                    data-autofocus
-                    autoFocus
-                    aria-label={tr('搜尋全文')}
-                    placeholder={tr('搜尋全文')}
-                    value={query}
-                    onChange={(event) => setQuery(event.currentTarget.value)}
-                    onKeyDown={(event) => event.key === 'Enter' && search()}
-                    rightSection={
-                      <ActionIcon
-                        size="sm"
-                        variant="subtle"
-                        aria-label={tr('搜尋')}
-                        onClick={search}
-                      >
-                        <Icon name="search" size={14} />
-                      </ActionIcon>
-                    }
-                  />
-                  {hits && (
-                    <Text size="xs" c="dimmed">
-                      {tr('找到 {0} 處', hits.length)}
-                    </Text>
-                  )}
-                  {hits?.map((hit, index) => (
-                    <button key={index} type="button" onClick={() => openHit(hit)}>
-                      <small>{chapterLabel(hit.chapter)}</small>
-                      <span>
-                        {hit.before}
-                        <mark className="novel-hit">{hit.match}</mark>
-                        {hit.after}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </aside>
-          )}
-          <div
-            ref={scroller}
-            tabIndex={0}
-            className={
-              'novel-page reader-stage novel-theme-' +
-              settings.theme +
-              (vertical ? ' vertical' : ' horizontal') +
-              (paged ? ' paged' : ' scrolled')
-            }
-            onScroll={track}
-            onClick={(event) => {
-              if ((event.target as HTMLElement).closest('a,button')) return
-              const bounds = event.currentTarget.getBoundingClientRect()
-              const middle =
-                event.clientX > bounds.left + bounds.width / 3 &&
-                event.clientX < bounds.right - bounds.width / 3
-              // R-351: in immersive reading a click in the middle third (anywhere in scroll mode, but not the end of a
-              // text selection) shows or hides the bars.
-              if (immersive && (middle || !paged)) {
-                if (!getSelection()?.toString()) showBars(!bars)
-                return
-              }
-              if (!paged) return
-              const left = event.clientX < bounds.left + bounds.width / 2
-              // Vertical text reads right to left: the left half is the next page.
-              turn(left === vertical ? 1 : -1)
-            }}
-          >
-            {error ? (
-              <p role="alert" className="novel-message">
-                {error}
-              </p>
-            ) : !book || !current ? (
-              // R-624: nothing for a quick load, lines standing in for the text once it takes longer.
-              slow && (
-                <div className="novel-skeleton" role="status" aria-label={tr('載入內容…')}>
-                  {[92, 100, 96, 100, 88, 100, 97, 64].map((width, index) => (
-                    <span key={index} style={{ width: width + '%' }} />
-                  ))}
-                </div>
-              )
-            ) : (
-              <div className={'novel-content novel-font-' + settings.font} style={contentStyle}>
-                {(paged
-                  ? [chapter]
-                  : Array.from({ length: laid.to - laid.from + 1 }, (_, k) => laid.from + k)
-                )
-                  .filter((index) => index >= 0 && index < book.chapters.length)
-                  .map((index) => {
-                    const part = book.chapters[index]
-                    return (
-                      <section
-                        key={index}
-                        data-chapter={index}
-                        className="novel-section"
-                        lang={/[぀-ヿ]/.test(texts[index]?.slice(0, 2000) ?? '') ? 'ja' : undefined}
-                      >
-                        {part.html !== undefined ? (
-                          <HtmlChapter
-                            html={part.html}
-                            path={part.path ?? ''}
-                            images={book.images ?? {}}
-                            vertical={vertical}
-                          />
-                        ) : book.markdown && !plainText ? (
-                          <MarkdownChapter text={part.text ?? ''} />
-                        ) : (
-                          <TextChapter
-                            title={part.title}
-                            text={part.text ?? ''}
-                            vertical={vertical}
-                          />
-                        )}
-                        {!paged && index < book.chapters.length - 1 && (
-                          <div className="novel-chapter-divider" role="separator">
-                            {tr('{0} 完', chapterLabel(index))}
-                          </div>
-                        )}
-                      </section>
-                    )
-                  })}
-                {/* R-342: in paged mode a chapter ends with a page of its own; turning it goes on. On the last chapter the
-                    page says the book is done and offers the next book. In scroll mode a line marks the end. */}
-                {paged ? (
-                  <div
-                    className="novel-end-page"
-                    style={{
-                      blockSize: Math.max(1, (vertical ? box.width : box.height) - 2 * edge),
-                      // R-428: the last column has no padding after it, so the scroll range ended a padding short of
-                      // a whole page and the end page stood off centre. Extending the page by that padding
-                      // (and keeping the card in the column) lets the view stop exactly on it.
-                      marginInlineEnd: -inlinePad,
-                      paddingInlineEnd: inlinePad,
-                    }}
-                  >
-                    {chapter < book.chapters.length - 1 ? (
-                      <button
-                        type="button"
-                        className="novel-end-card"
-                        onClick={() => goChapter(chapter + 1)}
-                      >
-                        <strong>{tr('{0} 完', chapterLabel(chapter))}</strong>
-                        <span>{tr('下一章：{0}', chapterLabel(chapter + 1))}</span>
-                        <small>
-                          {tr(
-                            '還有 {0} 章 · 全書 {1}%',
-                            book.chapters.length - chapter - 1,
-                            Math.round(bookPercent(lengths, chapter + 1, 0) * 100)
-                          )}
-                        </small>
-                        <small className="novel-end-hint">{tr('翻頁繼續')}</small>
-                      </button>
-                    ) : (
-                      <div className="novel-end-card">
-                        <strong>{tr('全書完')}</strong>
-                        {next && (
-                          <>
-                            <span>{tr('下一本：{0}', nextName ?? '')}</span>
-                            <Button variant="outline" onClick={() => openBook(next)}>
-                              {tr('開啟下一本')}
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  laid.to >= book.chapters.length - 1 && (
-                    <div className="novel-chapter-end" role="separator">
-                      {next ? (
-                        <Button variant="outline" onClick={() => openBook(next)}>
-                          {tr('下一本：{0}', nextName ?? '')}
-                        </Button>
-                      ) : (
-                        <span>{tr('全書完')}</span>
-                      )}
-                    </div>
-                  )
-                )}
-              </div>
-            )}
-          </div>
+          <NovelPanel
+            panel={panel}
+            floating={floating}
+            immersive={immersive}
+            barSpace={barSpace}
+            setPanel={setPanel}
+            panelList={panelList}
+            shelf={shelf}
+            books={books}
+            file={file}
+            openBook={openBook}
+            headings={headings}
+            book={book}
+            row={row}
+            title={title}
+            chapter={chapter}
+            goChapter={goChapter}
+            chapterLabel={chapterLabel}
+            bookmarks={bookmarks}
+            setBookmarks={setBookmarks}
+            query={query}
+            setQuery={setQuery}
+            search={search}
+            hits={hits}
+            openHit={openHit}
+          />
+          <NovelPages
+            scroller={scroller}
+            settings={settings}
+            vertical={vertical}
+            paged={paged}
+            track={track}
+            immersive={immersive}
+            showBars={showBars}
+            bars={bars}
+            turn={turn}
+            error={error}
+            book={book}
+            current={current}
+            slow={slow}
+            contentStyle={contentStyle}
+            chapter={chapter}
+            laid={laid}
+            texts={texts}
+            plainText={plainText}
+            chapterLabel={chapterLabel}
+            box={box}
+            edge={edge}
+            inlinePad={inlinePad}
+            goChapter={goChapter}
+            lengths={lengths}
+            next={next}
+            nextName={nextName}
+            openBook={openBook}
+          />
         </div>
         {ending && (
           <div className="reader-notice reader-end" role="status">
@@ -1499,56 +923,26 @@ export function NovelReader({
             </Button>
           </div>
         )}
-        <div className={'novel-progress' + (vertical ? ' rtl' : '')} ref={progress}>
-          {tool(tr('上一章'), vertical ? 'chevron-right' : 'chevron-left', () =>
-            goChapter(chapter - 1)
-          )}
-          {/* Vertical text reads right to left, so the slider runs that way too. */}
-          <DirectionProvider
-            key={String(vertical)}
-            initialDirection={vertical ? 'rtl' : 'ltr'}
-            detectDirection={false}
-          >
-            <div className="novel-progress-slider" dir={vertical ? 'rtl' : 'ltr'}>
-              <Slider
-                aria-label={tr('全書進度')}
-                min={0}
-                max={1000}
-                value={dragging ?? Math.round(bookPercent(lengths, chapter, position) * 1000)}
-                label={(value) => {
-                  const place = placeAt(value)
-                  return chapterLabel(place.chapter) + ' · ' + Math.round(value / 10) + '%'
-                }}
-                marks={
-                  lengths.length > 1 && lengths.length <= 200
-                    ? starts
-                        .slice(1)
-                        .map((start) => ({ value: Math.round((start / total) * 1000) }))
-                    : undefined
-                }
-                onChange={setDragging}
-                onChangeEnd={(value) => {
-                  setDragging(undefined)
-                  const place = placeAt(value)
-                  goChapter(place.chapter, place.position)
-                }}
-              />
-            </div>
-          </DirectionProvider>
-          {tool(tr('下一章'), vertical ? 'chevron-left' : 'chevron-right', () =>
-            goChapter(chapter + 1)
-          )}
-          <div className="reader-info novel-info" aria-live="polite">
-            <strong>
-              {book
-                ? narrow
-                  ? `${chapter + 1}/${book.chapters.length} · ${percent}%`
-                  : tr('第 {0} / {1} 章 · {2}%', chapter + 1, book.chapters.length, percent)
-                : ''}
-            </strong>
-            {!narrow && paged && left !== undefined && <span>{tr('本章剩 {0} 頁', left)}</span>}
-          </div>
-        </div>
+        <NovelProgressBar
+          vertical={vertical}
+          progress={progress}
+          tool={tool}
+          goChapter={goChapter}
+          chapter={chapter}
+          dragging={dragging}
+          lengths={lengths}
+          position={position}
+          placeAt={placeAt}
+          chapterLabel={chapterLabel}
+          starts={starts}
+          total={total}
+          setDragging={setDragging}
+          book={book}
+          narrow={narrow}
+          percent={percent}
+          paged={paged}
+          left={left}
+        />
       </div>
     </FocusTrap>
   )

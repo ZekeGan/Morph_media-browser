@@ -1,4 +1,4 @@
-import { Button, FocusTrap, Group, Popover, Select, Slider, Tooltip } from '@mantine/core'
+import { Button, FocusTrap, Slider } from '@mantine/core'
 import {
   type ReactNode,
   useCallback,
@@ -22,167 +22,24 @@ import {
   spreadGeometry,
 } from '../../shared/reader'
 
-import { Icon, type IconName } from '../common/icons'
+import { Icon } from '../common/icons'
 import { releaseImageNode, requestMemoryTrim, useActiveMedia } from '../common/memoryTrim'
 import { consume, focusNextFrame, useCapturedKeys, useWheel } from '../common/readerInput'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
+import type { CachedImage, Frame } from './ReaderImages'
+import { ReaderInfo } from './ReaderInfo'
+import { ReaderStage } from './ReaderStage'
+import { type ReaderTool, ReaderToolbar } from './ReaderToolbar'
+import { lastTurnMotion, rememberTurnMotion } from './turnMotion'
 import {
   clampWidth,
   lastWebtoonWidth,
   looksLikeWebtoon,
   rememberWebtoonWidth,
   Webtoon,
-  WEBTOON_MAX,
-  WEBTOON_MIN,
   type WebtoonHandle,
 } from './Webtoon'
-
-interface Frame {
-  key: string
-  token: number
-  indices: number[]
-  sizes: ImageSize[]
-  loaded: Set<number>
-  committed?: boolean
-  // R-270: the side a page turn slides this frame in from; none for loads, mode changes and jumps from the queue.
-  enter?: 'left' | 'right'
-  // R-669: true when this frame uses original full-res URLs (after zooming >100%); upgrade swaps silently in place.
-  hd?: boolean
-  upgrade?: boolean
-}
-
-// R-378: whether a page turn slides or the new page just appears. A reading habit, so it is kept for this computer
-// and every book rather than in each book's record.
-const turnMotionKey = 'morph.readerTurnMotion'
-
-function lastTurnMotion() {
-  try {
-    return localStorage.getItem(turnMotionKey) !== 'off'
-  } catch {
-    return true
-  }
-}
-
-function rememberTurnMotion(value: boolean) {
-  try {
-    localStorage.setItem(turnMotionKey, value ? 'on' : 'off')
-  } catch {}
-}
-
-interface CachedImage {
-  image: HTMLImageElement
-  promise: Promise<ImageSize>
-  animated: boolean
-  settled: boolean
-  priority: 'high' | 'low'
-}
-
-// R-670: draws the instant thumbnail placeholder using the exact same spreadGeometry math and viewport origin as the
-// active Frame so transitioning from low-res thumbnail to HD never shifts, clips, or distorts aspect ratio.
-function LoadingThumb({
-  entry,
-  knownSize,
-  fit,
-  box,
-  zoom,
-}: {
-  entry: MediaEntry
-  knownSize?: ImageSize
-  fit: 'height' | 'width'
-  box: ImageSize
-  zoom: number
-}) {
-  const ref = useRef<HTMLImageElement | null>(null)
-  const wanted = useRef(entry.thumb ?? '')
-  wanted.current = entry.thumb ?? ''
-  const [measured, setMeasured] = useState<ImageSize | undefined>(knownSize)
-  const record = useCallback((node: HTMLImageElement) => {
-    if (node.naturalWidth > 0) {
-      setMeasured((prev) =>
-        prev && prev.width === node.naturalWidth && prev.height === node.naturalHeight
-          ? prev
-          : { width: node.naturalWidth, height: node.naturalHeight }
-      )
-    }
-  }, [])
-  const bind = useCallback(
-    (node: HTMLImageElement | null) => {
-      const previous = ref.current
-      ref.current = node
-      if (previous && previous !== node) releaseImageNode(previous)
-      if (node) {
-        if (wanted.current && !node.getAttribute('src')) node.src = wanted.current
-        if (node.complete && node.naturalWidth > 0) record(node)
-      }
-    },
-    [record]
-  )
-  const size = knownSize ?? measured
-  const geo = size ? spreadGeometry([size], fit, box, zoom) : undefined
-  const left = geo ? Math.max(0, (box.width - geo.width) / 2) : 0
-  const top = geo ? Math.max(0, (box.height - geo.height) / 2) : 0
-  return (
-    <img
-      ref={bind}
-      className="reader-loading-thumb"
-      src={entry.thumb}
-      alt={entry.name}
-      draggable={false}
-      style={
-        geo
-          ? { left, top, width: geo.width, height: geo.height }
-          : { left: 0, top: 0, width: 1, height: 1, opacity: 0 }
-      }
-      onLoad={(event) => record(event.currentTarget)}
-    />
-  )
-}
-
-// R-634: detaches decoded image bitmaps as soon as a reader frame or peek unmounts (StrictMode-safe re-attach).
-function ReaderImg({
-  src,
-  alt,
-  style,
-  priority,
-  onReady,
-  onError,
-}: {
-  src: string
-  alt: string
-  style?: React.CSSProperties
-  priority?: 'high' | 'low'
-  onReady?: (node: HTMLImageElement) => void
-  onError?: () => void
-}) {
-  const ref = useRef<HTMLImageElement | null>(null)
-  const wanted = useRef(src)
-  const readyRef = useRef(onReady)
-  wanted.current = src
-  readyRef.current = onReady
-  const bind = useCallback((node: HTMLImageElement | null) => {
-    const previous = ref.current
-    ref.current = node
-    if (previous && previous !== node) releaseImageNode(previous)
-    if (node) {
-      if (wanted.current && !node.getAttribute('src')) node.src = wanted.current
-      if (node.complete && node.naturalWidth) readyRef.current?.(node)
-    }
-  }, [])
-  return (
-    <img
-      ref={bind}
-      src={src}
-      alt={alt}
-      decoding="async"
-      fetchPriority={priority}
-      draggable={false}
-      style={style}
-      onLoad={(event) => onReady?.(event.currentTarget)}
-      onError={onError}
-    />
-  )
-}
 
 export function Reader({
   images,
@@ -1182,14 +1039,6 @@ export function Reader({
 
   // One list of tools for the top toolbar and the immersive left rail (R-263): icons only, name and shortcut in the
   // tooltip, the mode in use marked as pressed.
-  type ReaderTool = {
-    label: string
-    key: string
-    icon: IconName
-    action: () => void
-    disabled?: boolean
-    pressed?: boolean
-  }
 
   // R-553: split high-frequency view modes (single/spread/webtoon) from lower-frequency reading settings.
   const primaryModeTools: ReaderTool[] = manga
@@ -1440,141 +1289,36 @@ export function Reader({
             <Icon name="close" />
           </TipIconButton>
         )}
-        {toolbar && (
-          <div className="reader-toolbar">
-            <Group className="reader-tool-group" gap={3} wrap="nowrap">
-              {!webtoon &&
-                iconTool(
-                  rtl ? tr('下一頁') : tr('上一頁'),
-                  '←',
-                  'prev',
-                  () => step(rtl ? 1 : -1),
-                  rtl ? !canForward : groupIndex === 0
-                )}
-              {manga ? (
-                <>
-                  <Tooltip zIndex={510} label={tr('跳至頁碼 · G')}>
-                    <div className="reader-page-select">
-                      <Select
-                        ref={select}
-                        size="xs"
-                        aria-label={tr('頁碼')}
-                        comboboxProps={{ zIndex: 510 }}
-                        classNames={{ dropdown: 'reader-page-options' }}
-                        searchable
-                        allowDeselect={false}
-                        dropdownOpened={pageDropdown}
-                        onDropdownOpen={() => setPageDropdown(true)}
-                        onDropdownClose={() => setPageDropdown(false)}
-                        rightSectionPointerEvents="none"
-                        value={String(groupIndex)}
-                        data={groups.map((indices, index) => ({
-                          value: String(index),
-                          label: pageLabel(indices),
-                        }))}
-                        onChange={(value) => value !== null && goToGroup(Number(value))}
-                        onOptionSubmit={() => {
-                          setPageDropdown(false)
-                          focusStage()
-                        }}
-                        w={85}
-                      />
-                    </div>
-                  </Tooltip>
-                  <span className="reader-page-total">/ {images.length}</span>
-                </>
-              ) : (
-                <span className="reader-page-total">
-                  {pageLabel(group)} / {images.length}
-                </span>
-              )}
-              {!webtoon &&
-                iconTool(
-                  rtl ? tr('上一頁') : tr('下一頁'),
-                  '→',
-                  'next',
-                  () => step(rtl ? -1 : 1),
-                  rtl ? groupIndex === 0 : !canForward
-                )}
-            </Group>
-            <Group className="reader-tool-group" gap={3} wrap="nowrap">
-              {primaryModeTools.map((tool) => toolButton(tool))}
-            </Group>
-            <Group className="reader-tool-group reader-zoom-tools" gap={3} wrap="nowrap">
-              {webtoon ? (
-                // The column width replaces fitting and zoom in webtoon mode (Ctrl + wheel changes it too).
-                <Tooltip zIndex={510} label={tr('條漫寬度 · Ctrl＋滾輪')}>
-                  <div className="reader-webtoon-width">
-                    <Slider
-                      aria-label={tr('條漫寬度')}
-                      min={WEBTOON_MIN}
-                      max={WEBTOON_MAX}
-                      step={5}
-                      label={null}
-                      value={webtoonWidth}
-                      onChange={setWebtoonWidth}
-                    />
-                    <span className="reader-zoom-value">{webtoonWidth}%</span>
-                  </div>
-                </Tooltip>
-              ) : (
-                <>
-                  {toolButton(zoomOut)}
-                  <span
-                    className="reader-zoom-value"
-                    title={manga ? tr('100%＝貼合可視區高度；可繼續放大查看細節') : undefined}
-                  >
-                    {Math.round(zoom * 100)}%
-                  </span>
-                  {toolButton(zoomIn)}
-                  {toolButton(zoomReset)}
-                </>
-              )}
-              {toolButton(immersiveTool)}
-              {extraTools}
-              {secondaryModeTools.length > 0 && (
-                <Popover position="bottom-end" withArrow shadow="md" zIndex={510} width={220}>
-                  <Popover.Target>
-                    <TipIconButton
-                      label={tr('閱讀設定')}
-                      tooltipProps={{ zIndex: 510 }}
-                      size="lg"
-                      variant="subtle"
-                      color="gray"
-                    >
-                      <Icon name="settings" />
-                    </TipIconButton>
-                  </Popover.Target>
-                  <Popover.Dropdown className="reader-settings-popover">
-                    <div className="reader-settings-list">
-                      {secondaryModeTools.map((tool) => (
-                        <Button
-                          key={tool.icon}
-                          size="xs"
-                          fullWidth
-                          justify="space-between"
-                          variant={tool.pressed ? 'light' : 'subtle'}
-                          color={tool.pressed ? undefined : 'gray'}
-                          aria-pressed={tool.pressed}
-                          disabled={tool.disabled}
-                          leftSection={<Icon name={tool.icon} size={15} />}
-                          rightSection={
-                            tool.key ? (
-                              <span className="reader-setting-key">{tool.key}</span>
-                            ) : undefined
-                          }
-                          onClick={tool.action}
-                        >
-                          {tool.label}
-                        </Button>
-                      ))}
-                    </div>
-                  </Popover.Dropdown>
-                </Popover>
-              )}
-            </Group>
-          </div>
-        )}
+        <ReaderToolbar
+          toolbar={toolbar}
+          webtoon={webtoon}
+          iconTool={iconTool}
+          rtl={rtl}
+          step={step}
+          canForward={canForward}
+          groupIndex={groupIndex}
+          manga={manga}
+          select={select}
+          pageDropdown={pageDropdown}
+          setPageDropdown={setPageDropdown}
+          groups={groups}
+          pageLabel={pageLabel}
+          goToGroup={goToGroup}
+          focusStage={focusStage}
+          images={images}
+          group={group}
+          primaryModeTools={primaryModeTools}
+          toolButton={toolButton}
+          webtoonWidth={webtoonWidth}
+          setWebtoonWidth={setWebtoonWidth}
+          zoomOut={zoomOut}
+          zoom={zoom}
+          zoomIn={zoomIn}
+          zoomReset={zoomReset}
+          immersiveTool={immersiveTool}
+          extraTools={extraTools}
+          secondaryModeTools={secondaryModeTools}
+        />
         {webtoon ? (
           <Webtoon
             ref={strip}
@@ -1586,219 +1330,39 @@ export function Reader({
             onEnd={setEnding}
           />
         ) : (
-          <div
-            ref={viewport}
-            className={
-              'reader-viewport reader-stage' +
-              (geometry.width > box.width || geometry.height > box.height ? ' can-pan' : '')
-            }
-            tabIndex={0}
-            onPointerDown={(event) => {
-              if (event.button !== 0) return
-              const element = event.currentTarget
-              const bounds = element.getBoundingClientRect()
-              const pan = geometry.width > box.width || geometry.height > box.height
-              if (pan) event.preventDefault()
-              drag.current = {
-                x: event.clientX,
-                y: event.clientY,
-                left: element.scrollLeft,
-                top: element.scrollTop,
-                pan,
-                moved: false,
-                time: performance.now(),
-                edge:
-                  event.clientX - bounds.left < 24 ||
-                  bounds.right - event.clientX < 24 ||
-                  bounds.bottom - event.clientY < 24,
-              }
-              element.setPointerCapture(event.pointerId)
-            }}
-            onPointerMove={(event) => {
-              const start = drag.current
-              if (!start) return
-              if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) {
-                start.moved = true
-              }
-              if (start.pan && start.moved) {
-                event.currentTarget.scrollLeft = start.left - (event.clientX - start.x)
-                event.currentTarget.scrollTop = start.top - (event.clientY - start.y)
-              }
-              // R-392: a page that fits follows the pointer sideways while it is dragged. With the page-turn
-              // transition off (or the system asking for less motion) it stays still: the swipe still turns the page
-              // on release, and the new page simply appears, as it does for keys and clicks.
-              if (
-                manga &&
-                !start.pan &&
-                start.moved &&
-                !start.edge &&
-                turnMotion &&
-                !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-              ) {
-                followDrag(
-                  Math.abs(event.clientX - start.x) > Math.abs(event.clientY - start.y)
-                    ? event.clientX - start.x
-                    : 0
-                )
-              }
-            }}
-            onPointerUp={(event) => {
-              const start = drag.current
-              drag.current = undefined
-              // R-264: a sideways drag on a page that fits turns it, like a swipe. Short drags stay clicks, a zoomed
-              // page keeps panning, and drags starting at the left, right or bottom edge belong to the edge panels.
-              if (manga && start && !start.pan && start.moved) {
-                const bounds = event.currentTarget.getBoundingClientRect()
-                const dx = event.clientX - start.x
-                const dy = event.clientY - start.y
-                const fast = Math.abs(dx) > 40 && performance.now() - start.time < 250
-                if (
-                  !start.edge &&
-                  Math.abs(dx) > Math.abs(dy) &&
-                  (Math.abs(dx) > bounds.width * 0.15 || fast)
-                ) {
-                  releaseDrag(dx)
-                  step(readerArrowStep(dx < 0 ? 'ArrowRight' : 'ArrowLeft', rtl))
-                } else releaseDrag(0)
-                return
-              }
-              // R-392 / R-558 / R-559: middle third toggles immersive HUD; left/right thirds turn pages in both manga and image viewer.
-              if (
-                start &&
-                !start.moved &&
-                Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 5
-              ) {
-                const bounds = event.currentTarget.getBoundingClientRect()
-                const third = (event.clientX - bounds.left) / bounds.width
-                if (third >= 1 / 3 && third <= 2 / 3) toggleChrome()
-                else {
-                  step(
-                    readerArrowStep(third < 0.5 ? 'ArrowLeft' : 'ArrowRight', manga ? rtl : false)
-                  )
-                }
-              }
-            }}
-            onPointerCancel={() => {
-              drag.current = undefined
-              releaseDrag(0)
-            }}
-          >
-            <div
-              className="reader-surface"
-              style={
-                {
-                  width: surface.width,
-                  height: surface.height,
-                  '--peek-left': (peeks.find((p) => p.side === 'left')?.offset ?? box.width) + 'px',
-                  '--peek-right':
-                    (peeks.find((p) => p.side === 'right')?.offset ?? box.width) + 'px',
-                } as React.CSSProperties
-              }
-            >
-              {frames.map((frame) => {
-                const size = spreadGeometry(frame.sizes, fit, box, zoom)
-                const isActive = frame.key === activeKey
-                const isPrevious = !!active && frame.token < active.token
-                return (
-                  <div
-                    key={frame.key}
-                    className={
-                      'reader-frame-layer ' +
-                      (isActive ? 'is-active' : isPrevious ? 'is-previous' : 'is-pending') +
-                      (isActive && frame.enter ? ' enter-' + frame.enter : '') +
-                      (isPrevious && active?.enter
-                        ? ' leave-' + (active.enter === 'right' ? 'left' : 'right')
-                        : '')
-                    }
-                    aria-hidden={!isActive}
-                    data-pages={pageLabel(frame.indices)}
-                    style={{ zIndex: isActive ? 2 : isPrevious ? 1 : 3 }}
-                  >
-                    <div
-                      className={'reader-spread' + (rtl ? ' rtl' : '')}
-                      style={{
-                        left: Math.max(0, (surface.width - size.width) / 2),
-                        top: Math.max(0, (surface.height - size.height) / 2),
-                        width: size.width,
-                        height: size.height,
-                      }}
-                    >
-                      {frame.indices.map((index, position) => (
-                        <ReaderImg
-                          key={mediaIdentity(images[index])}
-                          src={frameSrc(images[index], frame.hd)}
-                          alt={images[index].name}
-                          priority="high"
-                          style={{ width: size.widths[position], height: size.height }}
-                          onReady={(node) => void frameReady(node, frame, index)}
-                          onError={() => {
-                            if (frame.token === sequence.current) {
-                              setPendingThumb(undefined)
-                              setLoading(false)
-                              setError(tr('無法載入 ') + images[index].name)
-                            }
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )
-              })}
-              {peeks.map(({ side, indices, size }) => (
-                <div
-                  key={side + indices.join('-')}
-                  className={'reader-peek reader-peek-' + side}
-                  aria-hidden="true"
-                >
-                  <div
-                    className={'reader-peek-spread' + (rtl ? ' rtl' : '') + (size ? ' sized' : '')}
-                  >
-                    {indices.map((index, position) => (
-                      <ReaderImg
-                        key={mediaIdentity(images[index])}
-                        src={fitSrc(images[index])}
-                        alt=""
-                        priority="low"
-                        style={
-                          size ? { width: size.widths[position], height: size.height } : undefined
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
-              {(!active || pendingThumb) && (
-                <div
-                  className="reader-loading"
-                  style={{
-                    left: viewport.current?.scrollLeft ?? 0,
-                    top: viewport.current?.scrollTop ?? 0,
-                    width: box.width,
-                    height: box.height,
-                    ...(pendingThumb ? { zIndex: 3, background: 'var(--viewer-bg)' } : {}),
-                  }}
-                >
-                  {(() => {
-                    const thumbEntry =
-                      pendingThumb ?? (group.length === 1 ? images[page] : undefined)
-                    if (thumbEntry?.thumb) {
-                      return (
-                        <LoadingThumb
-                          key={mediaIdentity(thumbEntry)}
-                          entry={thumbEntry}
-                          knownSize={sizes.current.get(thumbEntry.url)}
-                          fit={fit}
-                          box={box}
-                          zoom={zoom}
-                        />
-                      )
-                    }
-                    return images.length ? tr('載入圖片…') : tr('沒有圖片')
-                  })()}
-                </div>
-              )}
-            </div>
-          </div>
+          <ReaderStage
+            viewport={viewport}
+            geometry={geometry}
+            box={box}
+            drag={drag}
+            manga={manga}
+            turnMotion={turnMotion}
+            followDrag={followDrag}
+            releaseDrag={releaseDrag}
+            step={step}
+            rtl={rtl}
+            toggleChrome={toggleChrome}
+            surface={surface}
+            peeks={peeks}
+            frames={frames}
+            fit={fit}
+            zoom={zoom}
+            activeKey={activeKey}
+            active={active}
+            pageLabel={pageLabel}
+            images={images}
+            frameSrc={frameSrc}
+            frameReady={frameReady}
+            sequence={sequence}
+            setPendingThumb={setPendingThumb}
+            setLoading={setLoading}
+            setError={setError}
+            fitSrc={fitSrc}
+            pendingThumb={pendingThumb}
+            group={group}
+            page={page}
+            sizes={sizes}
+          />
         )}
         {edges}
         {suggest && (
@@ -1870,91 +1434,22 @@ export function Reader({
             </Button>
           </div>
         )}
-        {toolbar && (
-          <div className="reader-info" aria-live="polite">
-            <strong>
-              {webtoon
-                ? tr('第 {0} / {1} 頁', String(page + 1), images.length)
-                : active
-                  ? tr('第 {0} / {1} 頁', pageLabel(active.indices), images.length)
-                  : ''}
-            </strong>
-            <span
-              className="reader-image-info"
-              title={active?.indices
-                .map(
-                  (index, position) =>
-                    images[index].name +
-                    ' · ' +
-                    active.sizes[position].width +
-                    ' × ' +
-                    active.sizes[position].height +
-                    ' · ' +
-                    images[index].mime
-                )
-                .join(' ｜ ')}
-            >
-              {webtoon ? (
-                images[page]?.name
-              ) : error ? (
-                <span role="alert">
-                  {error}
-                  <Button
-                    size="compact-xs"
-                    variant="subtle"
-                    onClick={() => {
-                      for (const index of group) {
-                        for (const url of [fitSrc(images[index]), hdSrc(images[index])]) {
-                          const item = cache.current.get(url)
-                          if (item) {
-                            cache.current.delete(url)
-                            releaseImageNode(item.image)
-                          }
-                        }
-                      }
-                      setRetry((value) => value + 1)
-                    }}
-                  >
-                    {tr('重試')}
-                  </Button>
-                </span>
-              ) : loading ? (
-                tr('載入第 {0} 頁…', pageLabel(group))
-              ) : (
-                active?.indices
-                  .map(
-                    (index, position) =>
-                      images[index].name +
-                      ' · ' +
-                      active.sizes[position].width +
-                      ' × ' +
-                      active.sizes[position].height +
-                      ' · ' +
-                      images[index].mime +
-                      ' · ' +
-                      (images[index].size / 1024).toFixed(1) +
-                      ' KB'
-                  )
-                  .join(' ｜ ')
-              )}
-            </span>
-            {openFolder && (
-              <TipIconButton
-                label={tr('開啟所在資料夾')}
-                size="sm"
-                variant="subtle"
-                onClick={openFolder}
-              >
-                <Icon name="folder" size={14} />
-              </TipIconButton>
-            )}
-            <span>
-              {webtoon
-                ? tr('Ctrl＋滾輪調整寬度 · V 切換條漫 · ESC 返回')
-                : tr('滾輪翻頁 · Ctrl＋滾輪縮放 · F11 沉浸閱讀 · ESC 返回')}
-            </span>
-          </div>
-        )}
+        <ReaderInfo
+          toolbar={toolbar}
+          webtoon={webtoon}
+          page={page}
+          images={images}
+          active={active}
+          pageLabel={pageLabel}
+          error={error}
+          group={group}
+          fitSrc={fitSrc}
+          hdSrc={hdSrc}
+          cache={cache}
+          setRetry={setRetry}
+          loading={loading}
+          openFolder={openFolder}
+        />
       </div>
     </FocusTrap>
   )

@@ -46,3 +46,10 @@ export function buildStarterCells(
       ]
     : [cell('name', 0), cell('path', 1), ...(template === 'simple' ? [cell('open-folder', 2)] : [])]
 }
+
+// Preview choices that are not a folder (row ids are hashes, so these cannot collide).
+export const EXTREME = {
+  longest: 'extreme:longest',
+  shortest: 'extreme:shortest',
+  sample: 'extreme:sample',
+}

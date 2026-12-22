@@ -22,6 +22,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- The largest window parts (card editor, video player, manga and novel readers, browse view) are split into 20 smaller files that each do one thing; nothing changes on screen (R-688).
 - Memory goes back to Windows after 15 seconds in another program or two minutes without input, except while something plays or a viewer is open (R-681).
 - What the page may ask of the program is written once, in Rust: the page's types are generated from it, and an action nobody handles no longer compiles (R-686).
 - Tests ask Rust itself whether a record is good; the second copy of those rules in TypeScript (1,081 lines) is gone (R-687).

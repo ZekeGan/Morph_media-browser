@@ -44,6 +44,7 @@ import { TipIconButton } from '../common/TipIconButton'
 import { FileOverview } from '../files/FileOverview'
 import { playValue, usePlaytimes } from '../game/playtime'
 import { currentLocale, t as tr, useLocale } from '../i18n'
+import { backInViewer } from './backInViewer'
 import { BrowseNav } from './BrowseNav'
 import { BrowsePanel } from './BrowsePanel'
 import { BrowseToolbar, type CardLayoutTarget, type ViewAxis } from './BrowseToolbar'
@@ -53,6 +54,7 @@ import { FolderMenu, type FolderMenuAt } from './FolderMenu'
 import { FolderTable } from './FolderTable'
 import { KindBatchBar } from './KindBatchBar'
 import { LayoutConfig } from './LayoutConfig'
+import { usePanelMotion, usePanelSlide } from './panelMotion'
 import { useCardSettings } from './useCardSettings'
 import { useFolderMarks } from './useFolderMarks'
 import { useTableColumns } from './useTableColumns'
@@ -79,11 +81,6 @@ const initial: BrowseState = {
 // R-609: remembers each project's last known BrowseState across remounts so switching projects
 // never flashes the default CARD view while workspace prefs reload asynchronously.
 const browseCache = new Map<string, BrowseState>()
-
-const anyShown = (selector: string) =>
-  Array.from(document.querySelectorAll(selector)).some(
-    (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden'
-  )
 
 type Act = (r: Request) => Promise<Response | undefined>
 type Run = (r: ExplorerRequest) => Promise<ExplorerResponse | undefined>
@@ -568,45 +565,8 @@ function BrowseWorkspaceBody({
   // subfolder list. Folders that may be refused go the usual way, with its notices.
   const children = useMemo(() => treeStructure(all).children, [all])
   const hideAfterExpand = useRef(false)
-  const [collapsing, setCollapsing] = useState(false)
-  const [panelSlide, setPanelSlide] = useState<'in' | 'out'>()
-  const instantFrame = useRef<number | undefined>(undefined)
-  const collapseTimer = useRef<number | undefined>(undefined)
-  const slideTimer = useRef<number | undefined>(undefined)
-  const clearSlide = () => {
-    if (slideTimer.current !== undefined) {
-      window.clearTimeout(slideTimer.current)
-      slideTimer.current = undefined
-    }
-    setPanelSlide(undefined)
-  }
-  const clearCollapse = () => {
-    if (collapseTimer.current !== undefined) {
-      window.clearTimeout(collapseTimer.current)
-      collapseTimer.current = undefined
-    }
-    setCollapsing(false)
-  }
-  const instantPanel = () => {
-    const slot = panelSlot.current
-    if (!slot) return
-    slot.dataset.instant = 'true'
-    if (instantFrame.current !== undefined) cancelAnimationFrame(instantFrame.current)
-    instantFrame.current = requestAnimationFrame(() => {
-      instantFrame.current = requestAnimationFrame(() => {
-        instantFrame.current = undefined
-        delete panelSlot.current?.dataset.instant
-      })
-    })
-  }
-  useEffect(
-    () => () => {
-      if (instantFrame.current !== undefined) cancelAnimationFrame(instantFrame.current)
-      if (collapseTimer.current !== undefined) window.clearTimeout(collapseTimer.current)
-      if (slideTimer.current !== undefined) window.clearTimeout(slideTimer.current)
-    },
-    []
-  )
+  const motion = usePanelMotion(panelSlot)
+  const { collapsing, panelSlide, clearSlide, clearCollapse, startCollapse, instantPanel } = motion
   const activate = (id: string) => {
     const row = all.find((r) => r.rowId === id)
     const healthy = !!row?.record && !row.error && !row.stopped && !row.readonly
@@ -643,12 +603,7 @@ function BrowseWorkspaceBody({
         instantPanel()
         if (hideAfterExpand.current) persist({ ...state.current, panelVisible: false })
       } else if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        setCollapsing(true)
-        if (collapseTimer.current !== undefined) window.clearTimeout(collapseTimer.current)
-        collapseTimer.current = window.setTimeout(() => {
-          collapseTimer.current = undefined
-          setCollapsing(false)
-        }, 240)
+        startCollapse()
       }
       scroll.current?.scrollTo(0, state.current.scrolls?.[state.current.mode] ?? 0)
     }
@@ -667,23 +622,6 @@ function BrowseWorkspaceBody({
       }
       setExpanded(false)
     } else navHistory(-1)
-  }
-  // R-537: while a reader or player fills the view, the mouse's Back button does what Esc does there (leaving
-  // immersive reading first, then the reader).
-  const backInViewer = () => {
-    if (!anyShown('.reader,.media-viewer-shell,.document-viewer')) return false
-    if (
-      !anyShown(
-        '.mantine-Drawer-content,.mantine-Modal-content,.mantine-Menu-dropdown,.mantine-Select-dropdown,.mantine-Popover-dropdown'
-      )
-    ) {
-      const focused =
-        document.activeElement instanceof HTMLElement ? document.activeElement : document.body
-      focused.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-      )
-    }
-    return true
   }
   // Unsaved folder settings are never dropped silently: switching waits for an answer shown in the panel.
   const [switching, setSwitching] = useState<{ id: string; enter: boolean }>()
@@ -909,46 +847,7 @@ function BrowseWorkspaceBody({
       body.removeEventListener('scroll', update)
     }
   }, [panelOpen, detail?.rowId, filePreview?.id])
-  const prevPanelOpen = useRef(panelOpen)
-  useLayoutEffect(() => {
-    const slot = panelSlot.current
-    if (!slot) return
-    if (!panelOpen && slot.contains(document.activeElement)) panelToggle.current?.focus()
-    slot.inert = !panelOpen
-    if (prevPanelOpen.current !== panelOpen) {
-      prevPanelOpen.current = panelOpen
-      if (slideTimer.current !== undefined) {
-        window.clearTimeout(slideTimer.current)
-        slideTimer.current = undefined
-      }
-      // R-602: slide the panel as a GPU-composited overlay during open/close, then dock side-by-side once settled
-      // so the center card grid reflows at most once instead of every frame.
-      if (
-        !slot.dataset.instant &&
-        !expanded &&
-        !matchMedia('(prefers-reduced-motion: reduce)').matches
-      ) {
-        setPanelSlide(panelOpen ? 'in' : 'out')
-        slideTimer.current = window.setTimeout(() => {
-          slideTimer.current = undefined
-          setPanelSlide(undefined)
-        }, 200)
-      } else {
-        setPanelSlide(undefined)
-      }
-    }
-  }, [panelOpen, expanded])
-  // R-379: the panel a project opens with is simply there. The workspace is built anew for each project and its
-  // saved folder arrives a moment later, so the panel used to slide shut and open again on every project change.
-  // Only opening or closing it afterwards slides.
-  useLayoutEffect(() => {
-    if (panelSlot.current) panelSlot.current.dataset.instant = 'true'
-  }, [])
-  useEffect(() => {
-    if (!ready) return
-    const timer = setTimeout(() => delete panelSlot.current?.dataset.instant, 600)
-    return () => clearTimeout(timer)
-  }, [ready])
+  usePanelSlide({ motion, panelSlot, panelToggle, panelOpen, expanded, ready })
   // R-603: work kinds present anywhere in this project, in canonical kind order.
   const presentKinds = useMemo(() => {
     const found = new Set<FolderKind>()
