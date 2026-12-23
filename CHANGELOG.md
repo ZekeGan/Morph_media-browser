@@ -36,6 +36,11 @@ The application version is independent of portable record `schemaVersion`.
 - Ctrl+S in the layout editor saves and stays there; Ctrl+0 also resets the zoom of a picture. (R-716)
 - A layout made for one folder kind with "New layout…" stays that kind's layout when it is saved more than once before leaving the editor. (R-716)
 - Opening a project no longer flashes a line of text for a third of a second; when it does take a while, the grey shape of its folders stands in. (R-718)
+- Settings, search, the shortcuts window, the layout editor, the tree view, the viewers and the players open about 0.3 seconds sooner the first time; a spinner or a grey shape stands in for the lines of loading text. (R-719)
+- Settings › General has "Check for a new version": it asks GitHub only when pressed, and opens the download page; nothing is downloaded or installed by itself. (R-696)
+- The window no longer stops answering while the playback queue plays: the title bar was made of some 30 native windows that were moved about all the time. (R-715)
+- Turning on and straight back in the image viewer no longer jumps forward again now and then. (R-721)
+- The folder settings asked for right after leaving the layout editor no longer stay closed now and then. (R-717)
 - "Previous" goes back to the start of a song that has played for more than three seconds, and to the song before it when pressed again; the first song goes back to its start too. Podcasts and videos still go straight to the one before. (R-708)
 
 ## 0.45.0-beta.1 — 2026-12-23

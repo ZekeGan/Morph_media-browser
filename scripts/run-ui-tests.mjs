@@ -251,21 +251,10 @@ for (const name of repeat > 1 ? files : []) {
 
 if (repeat === 1 && files.length) {
   if (jobs > 1) console.log(`Running ${files.length} UI tests with ${jobs} parallel workers.`)
-  // R-715: with sound playing in several windows at once their pages stop answering for seconds to minutes (also in
-  // 0.45), so only one of these tests runs at a time. They start first, or they would be left over.
-  const sounds = (name) => /^(audio|podcast|video|media|shortcuts)-/.test(name)
-  const queue = [...files.filter(sounds), ...files.filter((name) => !sounds(name))]
-  let sounding = false
-  const take = () => {
-    const at = queue.findIndex((name) => !sounding || !sounds(name))
-    return at < 0 ? undefined : queue.splice(at, 1)[0]
-  }
+  let nextIndex = 0
   const runWorker = async (workerId) => {
-    for (;;) {
-      // Nothing for this worker: the one with the sound goes on with what is left.
-      const name = take()
-      if (!name) return
-      if (sounds(name)) sounding = true
+    while (nextIndex < files.length) {
+      const name = files[nextIndex++]
       const started = Date.now()
       let run = await execute(name, workerId)
       let flaky = false
@@ -279,7 +268,6 @@ if (repeat === 1 && files.length) {
           console.log('First run failed:\n' + failureSummary(first.output, name))
         }
       }
-      if (sounds(name)) sounding = false
       const seconds = Math.round((Date.now() - started) / 1000)
       results.push({ name, ok: run.status === 0, seconds, flaky })
       const verdict = run.status === 0 ? (flaky ? 'FLAKY' : 'PASS') : run.stuck ? 'STUCK' : 'FAIL'

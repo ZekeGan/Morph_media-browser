@@ -1,9 +1,7 @@
 import { ActionIcon, Button, FocusTrap, Slider, Tabs } from '@mantine/core'
 import {
   createContext,
-  lazy,
   type ReactNode,
-  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -21,6 +19,8 @@ import type { FolderRow, Project } from '../../shared/model'
 import { ViewToggle } from '../browse/ViewToggle'
 import { folderCoverAsset } from '../cells/folderCover'
 import { Icon } from '../common/icons'
+import { loadable } from '../common/loadable'
+import { LoadingMark } from '../common/LoadingMark'
 import { requestMemoryTrim } from '../common/memoryTrim'
 import { useChangedKeys, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
@@ -36,12 +36,11 @@ import './media-workspace.css'
 // Seconds into a song after which "previous" means its start.
 const RESTART_AFTER = 3
 
-const VideoViewer = lazy(() =>
-  import('../video/VideoViewer').then((module) => ({ default: module.VideoViewer }))
+const VideoViewer = loadable(
+  async () => (await import('../video/VideoViewer')).VideoViewer,
+  LoadingMark
 )
-const AudioViewer = lazy(() =>
-  import('./AudioViewer').then((module) => ({ default: module.AudioViewer }))
-)
+const AudioViewer = loadable(async () => (await import('./AudioViewer')).AudioViewer, LoadingMark)
 
 type Source = { row: FolderRow; project: Project; entries: MediaEntry[] }
 type Item = Source & { id: string; file: MediaEntry }
@@ -554,44 +553,40 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     }
                   }}
                 >
-                  <Suspense
-                    fallback={<div className="media-viewer-loading">{tr('載入播放器…')}</div>}
-                  >
-                    {current.file.kind === 'audio' ? (
-                      <AudioViewer
-                        key={current.id}
-                        background
-                        file={current.file}
-                        cover={coverUrl}
-                        fallbackCover={fallbackCoverUrl}
-                        covers={current.entries.filter((file) => file.kind === 'image')}
-                        previous={previous}
-                        next={index >= 0 && index < items.length - 1 ? () => step(1) : undefined}
-                        first={index > 0 ? () => void select(items[0]) : undefined}
-                        startAt={resumeAt}
-                      />
-                    ) : (
-                      <VideoViewer
-                        key={current.id}
-                        background
-                        row={current.row}
-                        entries={[
-                          current.file,
-                          ...current.entries.filter((file) => file.kind === 'subtitle'),
-                        ]}
-                        run={(request) => window.explorer.request(request)}
-                        busy={false}
-                        autoplay
-                        autoNext={false}
-                        changeAutoNext={async () => false}
-                        changeAutoplay={async () => false}
-                        previous={index > 0 ? previous : undefined}
-                        next={index >= 0 && index < items.length - 1 ? () => step(1) : undefined}
-                        initialFileId={current.file.id}
-                        hideStrip
-                      />
-                    )}
-                  </Suspense>
+                  {current.file.kind === 'audio' ? (
+                    <AudioViewer
+                      key={current.id}
+                      background
+                      file={current.file}
+                      cover={coverUrl}
+                      fallbackCover={fallbackCoverUrl}
+                      covers={current.entries.filter((file) => file.kind === 'image')}
+                      previous={previous}
+                      next={index >= 0 && index < items.length - 1 ? () => step(1) : undefined}
+                      first={index > 0 ? () => void select(items[0]) : undefined}
+                      startAt={resumeAt}
+                    />
+                  ) : (
+                    <VideoViewer
+                      key={current.id}
+                      background
+                      row={current.row}
+                      entries={[
+                        current.file,
+                        ...current.entries.filter((file) => file.kind === 'subtitle'),
+                      ]}
+                      run={(request) => window.explorer.request(request)}
+                      busy={false}
+                      autoplay
+                      autoNext={false}
+                      changeAutoNext={async () => false}
+                      changeAutoplay={async () => false}
+                      previous={index > 0 ? previous : undefined}
+                      next={index >= 0 && index < items.length - 1 ? () => step(1) : undefined}
+                      initialFileId={current.file.id}
+                      hideStrip
+                    />
+                  )}
                 </div>
                 {full && (
                   <aside

@@ -49,7 +49,7 @@ button, input, select, textarea { font-family: inherit; }
 .app-brand { color: var(--accent-ink); padding-inline: 4px; }
 .app-brand > .app-icon { width: 23px; height: 23px; }
 .search-launcher > .app-icon { margin-right: 3px; }
-.global-settings { flex-shrink: 0; margin-inline: 3px 8px; -webkit-app-region: no-drag; }
+.global-settings { flex-shrink: 0; margin-inline: 3px 8px; --drags-window: no; }
 .window-controls { border-left: 1px solid var(--line); }
 .window-controls button { display: grid; place-items: center; }
 .folder-card, .sidebar-project, .home-projects > button, .home-empty, .sidebar-section, .search-launcher,

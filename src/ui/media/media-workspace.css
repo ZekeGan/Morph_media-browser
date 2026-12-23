@@ -329,7 +329,6 @@
     z-index: 400;
     background: var(--viewer-bg);
     color: var(--text);
-    -webkit-app-region: no-drag;
     isolation: isolate;
 }
 
@@ -740,8 +739,6 @@
     color: var(--text);
     border: 1px solid var(--line);
     box-shadow: 0 8px 32px var(--shadow);
-    /* Over the frameless title bar the OS handles drag regions before pointer events. */
-    -webkit-app-region: no-drag;
 }
 
 .playback-full {
@@ -1123,7 +1120,6 @@ html.has-bg-playback .desktop-shell {
     border-radius: calc(var(--radius) + 2px);
     box-shadow: 0 8px 24px var(--shadow);
     overflow: hidden;
-    -webkit-app-region: no-drag;
 }
 
 .playback-undo.over-bg {

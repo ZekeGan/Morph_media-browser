@@ -70,6 +70,13 @@ export function ApplicationSettings({
   const [hasNoErrors, setHasNoErrors] = useState(false)
   const showErrorLog = async () =>
     setHasNoErrors((await window.desktop?.showErrorLog?.()) === false)
+  // Its own, so that a slow answer does not hold up the backup buttons.
+  const updating = usePendingAction()
+  const [update, setUpdate] = useState<{ latest?: string; newer?: boolean }>()
+  const checkUpdate = async () => {
+    setUpdate(undefined)
+    setUpdate((await window.desktop?.checkUpdate?.().catch(() => undefined)) ?? {})
+  }
   useEffect(() => {
     onDirty(opened && !!restorePreview)
     return () => onDirty(false)
@@ -325,6 +332,47 @@ export function ApplicationSettings({
               </div>
             </section>
             <SourceLanguageSetting opened={opened} locale={appearance.savedLocale} />
+            <section className="ui-card">
+              <div className="ui-card-header">
+                <Text size="sm" fw={600}>
+                  {tr('版本')}
+                </Text>
+                <Button
+                  size="xs"
+                  variant="default"
+                  loading={!!updating.spinning}
+                  onClick={() => void updating.runPending('update', checkUpdate)}
+                >
+                  {tr('檢查新版本')}
+                </Button>
+              </div>
+              <div className="ui-card-body">
+                <Text size="xs" c="dimmed">
+                  {tr('按下時才會連到 GitHub 查詢，不會自動下載或安裝。')}
+                </Text>
+                <div role="status">
+                  {update && (
+                    <Group gap="xs" mt={6}>
+                      <Text size="xs">
+                        {!update.latest
+                          ? tr('查不到版本，請確認網路後再試一次。')
+                          : update.newer
+                            ? tr('有新版本 {0}。', update.latest)
+                            : tr('已經是最新版本。')}
+                      </Text>
+                      {update.newer && (
+                        <Button
+                          size="compact-xs"
+                          onClick={() => void window.desktop?.openReleasesPage?.()}
+                        >
+                          {tr('開啟下載頁')}
+                        </Button>
+                      )}
+                    </Group>
+                  )}
+                </div>
+              </div>
+            </section>
           </Stack>
         </Tabs.Panel>
         <Tabs.Panel value="data" pt="md">

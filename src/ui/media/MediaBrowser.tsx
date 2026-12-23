@@ -1,4 +1,13 @@
-import { Button, Menu, Popover, SegmentedControl, Select, Stack, Switch } from '@mantine/core'
+import {
+  Button,
+  Loader,
+  Menu,
+  Popover,
+  SegmentedControl,
+  Select,
+  Stack,
+  Switch,
+} from '@mantine/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
@@ -27,6 +36,7 @@ import { useRefreshNonce } from '../browse/refresh'
 import { PanelCard } from '../cells/PanelContent'
 import { iconLabel } from '../common/IconLabel'
 import { Icon } from '../common/icons'
+import { useSteadyLoading } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
 import { Gallery } from '../gallery/Gallery'
 import { t as tr, useLocale } from '../i18n'
@@ -115,6 +125,7 @@ export function MediaBrowser({
     filter: MediaFilter
   }>()
   const [opening, setOpening] = useState('')
+  const slowOpening = useSteadyLoading(!!opening)
   const alive = useRef(true)
   const operation = useRef(0)
   useEffect(() => {
@@ -568,7 +579,7 @@ export function MediaBrowser({
                 .join('\n')}
             </p>
           )}
-          {!!opening && <small role="status">{tr('載入內容…')}</small>}
+          {slowOpening && <Loader size="xs" role="status" aria-label={tr('載入內容…')} />}
         </>
       }
       list={

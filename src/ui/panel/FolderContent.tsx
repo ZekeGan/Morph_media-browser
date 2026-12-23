@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   builtinPanel,
@@ -19,6 +19,8 @@ import { useParentKind } from '../browse/folderKind'
 import { cacheFolderStats } from '../browse/folderStats'
 import { useRefreshNonce } from '../browse/refresh'
 import { PanelCard } from '../cells/PanelContent'
+import { loadable } from '../common/loadable'
+import { LoadingMark } from '../common/LoadingMark'
 import { requestMemoryTrim } from '../common/memoryTrim'
 import { Gallery } from '../gallery/Gallery'
 import { GamePage } from '../game/GamePage'
@@ -29,13 +31,14 @@ import { BookShelf, FilePage } from './FilePage'
 import { FolderPage, folderPageKind } from './FolderPage'
 import { PanelSkeleton } from './PanelSkeleton'
 
-const Reader = lazy(() => import('../reader/Reader').then((module) => ({ default: module.Reader })))
+const Reader = loadable(async () => (await import('../reader/Reader')).Reader, PanelSkeleton)
 // R-503: the document viewer comes with the first document opened (it was bundled here although lazy elsewhere).
-const DocumentViewer = lazy(() =>
-  import('../documents/DocumentViewer').then((m) => ({ default: m.DocumentViewer }))
+const DocumentViewer = loadable(
+  async () => (await import('../documents/DocumentViewer')).DocumentViewer
 )
-const VideoViewer = lazy(() =>
-  import('../video/VideoViewer').then((m) => ({ default: m.VideoViewer }))
+const VideoViewer = loadable(
+  async () => (await import('../video/VideoViewer')).VideoViewer,
+  LoadingMark
 )
 // The last folders' listings, so opening the panel on a folder seen a moment ago shows it at once while a fresh
 // listing loads behind it.
@@ -374,20 +377,18 @@ export function FolderContent({
           />
         )}
         {documentFile && (
-          <Suspense fallback={null}>
-            <DocumentViewer
-              rowId={row.rowId}
-              file={documentFile}
-              close={() => {
-                setDocumentFile(undefined)
-                onReaderClose?.()
-              }}
-              row={row}
-              run={run}
-              next={nextText(documentFile)}
-              books={textBooks(documentFile)}
-            />
-          </Suspense>
+          <DocumentViewer
+            rowId={row.rowId}
+            file={documentFile}
+            close={() => {
+              setDocumentFile(undefined)
+              onReaderClose?.()
+            }}
+            row={row}
+            run={run}
+            next={nextText(documentFile)}
+            books={textBooks(documentFile)}
+          />
         )}
       </>
     )
@@ -454,61 +455,55 @@ export function FolderContent({
         }
       >
         {documentFile && (
-          <Suspense fallback={null}>
-            <DocumentViewer
-              rowId={row.rowId}
-              file={documentFile}
-              close={() => setDocumentFile(undefined)}
-              row={row}
-              run={run}
-              next={nextText(documentFile)}
-              books={textBooks(documentFile)}
-            />
-          </Suspense>
+          <DocumentViewer
+            rowId={row.rowId}
+            file={documentFile}
+            close={() => setDocumentFile(undefined)}
+            row={row}
+            run={run}
+            next={nextText(documentFile)}
+            books={textBooks(documentFile)}
+          />
         )}
         {selectedFile.kind === 'image' && fileReader && (
-          <Suspense fallback={<PanelSkeleton />}>
-            <Reader
-              images={content.entries.filter((entry) => entry.kind === 'image')}
-              start={content.entries
-                .filter((entry) => entry.kind === 'image')
-                .findIndex((entry) => entry.id === selectedFile.id)}
-              manga={kind === 'book'}
-              // R-322: an image picked by hand opens at that image, never at the book's saved page.
-              resume={false}
-              prefs={row.record?.details?.reading}
-              close={() => setFileReader(false)}
-              save={(prefs) => {
-                if (row.record && !row.readonly && !row.stopped && !row.error) {
-                  void run({
-                    action: 'reading',
-                    rowId: row.rowId,
-                    prefs,
-                  })
-                }
-              }}
-            />
-          </Suspense>
+          <Reader
+            images={content.entries.filter((entry) => entry.kind === 'image')}
+            start={content.entries
+              .filter((entry) => entry.kind === 'image')
+              .findIndex((entry) => entry.id === selectedFile.id)}
+            manga={kind === 'book'}
+            // R-322: an image picked by hand opens at that image, never at the book's saved page.
+            resume={false}
+            prefs={row.record?.details?.reading}
+            close={() => setFileReader(false)}
+            save={(prefs) => {
+              if (row.record && !row.readonly && !row.stopped && !row.error) {
+                void run({
+                  action: 'reading',
+                  rowId: row.rowId,
+                  prefs,
+                })
+              }
+            }}
+          />
         )}
       </FilePage>
     )
   }
   if (selectedFile?.kind === 'video') {
     return (
-      <Suspense fallback={<p>{tr('載入播放器…')}</p>}>
-        <VideoViewer
-          initialFileId={selectedFile?.id}
-          key={row.rowId}
-          row={row}
-          entries={visibleEntries}
-          run={run}
-          busy={busy}
-          autoplay
-          autoNext={false}
-          changeAutoplay={async () => false}
-          changeAutoNext={async () => false}
-        />
-      </Suspense>
+      <VideoViewer
+        initialFileId={selectedFile?.id}
+        key={row.rowId}
+        row={row}
+        entries={visibleEntries}
+        run={run}
+        busy={busy}
+        autoplay
+        autoNext={false}
+        changeAutoplay={async () => false}
+        changeAutoNext={async () => false}
+      />
     )
   }
   if (page === 'game') {
@@ -575,17 +570,15 @@ export function FolderContent({
             />
           )}
           {documentFile && (
-            <Suspense fallback={null}>
-              <DocumentViewer
-                rowId={row.rowId}
-                file={documentFile}
-                close={() => setDocumentFile(undefined)}
-                row={row}
-                run={run}
-                next={nextText(documentFile)}
-                books={textBooks(documentFile)}
-              />
-            </Suspense>
+            <DocumentViewer
+              rowId={row.rowId}
+              file={documentFile}
+              close={() => setDocumentFile(undefined)}
+              row={row}
+              run={run}
+              next={nextText(documentFile)}
+              books={textBooks(documentFile)}
+            />
           )}
         </>
       }

@@ -298,7 +298,7 @@ export function AudioViewer({
       ) : (
         !coverUrl &&
         !embeddedError && (
-          <small className="muted">{coverLoading ? tr('載入內容…') : tr('尚未設定專輯封面')}</small>
+          <small className="muted">{coverLoading ? '\u00a0' : tr('尚未設定專輯封面')}</small>
         )
       )}
       {embeddedError && !cover && !chosenCover && <small role="alert">{embeddedError}</small>}

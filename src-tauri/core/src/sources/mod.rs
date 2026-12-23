@@ -11,6 +11,7 @@ mod page;
 mod search;
 mod site;
 mod steam;
+pub mod updates;
 pub(crate) mod values;
 mod vndb;
 mod works;

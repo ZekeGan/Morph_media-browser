@@ -1,6 +1,6 @@
 # 共用 UI 規則
 
-> 最後確認：2026-12-24（R-716,R-718）。本頁持有跨畫面的 **UI 設計規範（尺寸密度、容器原語、按鈕字長、語意色）**、互動焦點、介面文案用詞與三主題對比度；產品哲學、心智模型與任務流見 [UX_PRINCIPLES](UX_PRINCIPLES.md)，版型與手勢見 [外框與專案](SHELL_AND_PROJECTS.md)、[瀏覽](BROWSE.md)、[詳情面板](DETAIL_PANEL.md)，各頁面入口見 [畫面索引](UI_SCREEN_CATALOG.md)。實際像素與色碼以 `src/ui/themes/themes.css` 與 `src/ui/styles/style.css` 為準。
+> 最後確認：2026-12-24（R-719）。本頁持有跨畫面的 **UI 設計規範（尺寸密度、容器原語、按鈕字長、語意色）**、互動焦點、介面文案用詞與三主題對比度；產品哲學、心智模型與任務流見 [UX_PRINCIPLES](UX_PRINCIPLES.md)，版型與手勢見 [外框與專案](SHELL_AND_PROJECTS.md)、[瀏覽](BROWSE.md)、[詳情面板](DETAIL_PANEL.md)，各頁面入口見 [畫面索引](UI_SCREEN_CATALOG.md)。實際像素與色碼以 `src/ui/themes/themes.css` 與 `src/ui/styles/style.css` 為準。
 
 ## 設計規範
 
@@ -56,7 +56,7 @@
 | L3 全域 | 掃描、新增或接回專案、建立或還原備份、清除資訊、批次改類型（`isGlobalTask`） | 視窗頂部進度條；觸發的按鈕只停用、不轉圈。掃描另有通知顯示筆數與取消，通知不轉圈 |
 
 - 等待超過 250 毫秒才顯示，顯示後至少留 300 毫秒，避免閃一下。狀態列文字與停用狀態立即反映，不延遲。
-- 打開專案（R-718）：瀏覽頁的程式已備好就直接打開，不經過載入畫面；真的要等時顯示工具列與卡片格的灰色骨架，不顯示一行文字。這裡不用 React 的 `lazy`：它即使程式已備好也會先顯示載入畫面，並固定撐 0.3 秒。
+- 第一次用到才載入的畫面（R-718、R-719）：一律用 `src/ui/common/loadable.tsx`，不用 React 的 `lazy` 與 `Suspense`（它即使程式已備好也會先顯示載入畫面，並固定撐 0.3 秒）。程式已備好就直接顯示；要等時顯示骨架（專案 `BrowseSkeleton`、右側面板 `PanelSkeleton`）或置中的小圈（檢視器、文件、樹狀圖 `LoadingMark`），畫面上不出現「載入內容…」這類文字，只留給螢幕閱讀器。
 - 還沒轉圈前再按一次不會重複送出；請求之後的處理寫在 `runPending` 裡，重複的一次整段不執行。
 
 ## 說明文字

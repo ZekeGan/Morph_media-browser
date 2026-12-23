@@ -176,6 +176,34 @@ try {
       prev,
     beforeCounter
   )
+  // R-721: on and straight back again stays back, whenever the second press comes.
+  const undone = await page.evaluate(async () => {
+    const total = () =>
+      document.querySelector('.media-viewer-shell .reader-page-total')?.textContent?.trim()
+    const key = (name: string) =>
+      document
+        .querySelector('.media-viewer-shell .reader-stage')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: name, code: name, bubbles: true }))
+    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+    const first = total()
+    const late: number[] = []
+    for (let delay = 1; delay <= 60; delay++) {
+      key('ArrowRight')
+      const until = performance.now() + delay
+      while (performance.now() < until) {
+        await wait(0)
+      }
+      key('ArrowLeft')
+      await wait(120)
+      if (total() !== first) {
+        late.push(delay)
+        key('ArrowLeft')
+        await wait(300)
+      }
+    }
+    return { late, back: total() === first }
+  })
+  assert.deepEqual(undone, { late: [], back: true })
   // The viewer's queue follows the list's order: sorted from large to small, 002 comes before 001 (R-486).
   await page.getByRole('button', { name: '退出閱讀器', exact: true }).click()
   await page.locator('.media-viewer-shell').waitFor({ state: 'detached' })

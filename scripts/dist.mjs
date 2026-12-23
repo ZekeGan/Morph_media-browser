@@ -1,4 +1,5 @@
-// R-630: builds the Tauri version for other people's computers, into .output/release/morph <version>/:
+// R-630: builds the Tauri version for other people's computers, into .output/release/morph <version> (<date> <time>)/,
+// so that the last folder by name is the newest build (on GitHub without the date, for its workflows):
 //   Morph-Setup-<version>.exe      the installer (NSIS, for this user only)
 //   Morph-Portable-<version>.zip   the same program without installing; unpack and start Morph.exe
 //   portable/                      what is in the zip, for `pnpm check:packaged`
@@ -11,7 +12,11 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
-const out = path.join(root, '.output/release', `morph ${version}`)
+const two = (value) => String(value).padStart(2, '0')
+const now = new Date()
+const day = [now.getFullYear(), two(now.getMonth() + 1), two(now.getDate())].join('-')
+const stamp = process.env.CI ? '' : ` (${day} ${two(now.getHours())}${two(now.getMinutes())})`
+const out = path.join(root, '.output/release', `morph ${version}${stamp}`)
 const built = path.resolve(root, process.env.CARGO_TARGET_DIR || 'src-tauri/target', 'release')
 const onlyDir = process.argv.includes('--dir')
 

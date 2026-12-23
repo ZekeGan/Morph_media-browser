@@ -111,6 +111,9 @@ export interface DesktopApi {
   // R-690: a failure of the page for the error log; and that log in Explorer (false: nothing written yet).
   noteError?(message: string): void
   showErrorLog?(): Promise<boolean>
+  // R-696: the newest published version, asked of GitHub; and the page with the downloads, in the browser.
+  checkUpdate?(): Promise<{ latest: string; newer: boolean }>
+  openReleasesPage?(): Promise<void>
 }
 
 export const defaultWorkspace = (): WorkspacePrefs => ({

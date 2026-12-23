@@ -957,17 +957,26 @@ export function Reader({
     })
   }
   const openedWith = useRef(selectedId)
+  // R-721: the page this reader last reported as shown. It comes back as `selectedId` a moment later, when the person
+  // may have turned on already, and must not turn the page then; a choice in the queue does.
+  const reported = useRef<string>(undefined)
+  const report = (entry: MediaEntry) => {
+    reported.current = mediaIdentity(entry)
+    onActive?.(reported.current)
+  }
   useEffect(() => {
+    if (selectedId === reported.current) return
+    reported.current = undefined
     // The viewer's selection still points at the clicked first page while resuming elsewhere.
     if (resumeAt !== undefined && selectedId === openedWith.current) return
     const index = images.findIndex((entry) => mediaIdentity(entry) === selectedId)
     if (index >= 0 && !groups[groupIndex]?.includes(index)) setPage(index)
   }, [selectedId])
   useEffect(() => {
-    if (active && !webtoon) onActive?.(mediaIdentity(images[active.indices[0]]))
+    if (active && !webtoon) report(images[active.indices[0]])
   }, [activeKey])
   useEffect(() => {
-    if (webtoon && images[page]) onActive?.(mediaIdentity(images[page]))
+    if (webtoon && images[page]) report(images[page])
   }, [webtoon, page])
   // R-256 / R-669: suggest webtoon mode once per book after the first page is shown, probing already-cached thumbnails
   // first so opening a manga never fires 3 competing full-image decodes on millisecond 0.

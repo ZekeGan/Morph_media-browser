@@ -1,15 +1,5 @@
 import { Group, Modal, SegmentedControl, Stack, Tooltip } from '@mantine/core'
-import {
-  lazy,
-  memo,
-  Suspense,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type { MediaEntry, OverviewEntry, ReadingPrefs } from '../../shared/explorer'
 import {
@@ -23,13 +13,20 @@ import { canPreviewMedia, mediaIdentity } from '../../shared/media'
 import { viewerImageUrl } from '../../shared/mediaUrl'
 
 import { Icon } from '../common/icons'
+import { loadable } from '../common/loadable'
+import { LoadingMark } from '../common/LoadingMark'
 import { TipIconButton } from '../common/TipIconButton'
 import { currentLocale, t as tr, useLocale } from '../i18n'
 import { fileSize, friendlyType } from '../media/fileLabels'
 import { FileMenu } from '../media/FileMenu'
 import { audioCover } from '../media/MediaThumb'
 
-const Reader = lazy(() => import('../reader/Reader').then((module) => ({ default: module.Reader })))
+const ReaderWaiting = () => (
+  <div className="reader-loading-overlay">
+    <LoadingMark />
+  </div>
+)
+const Reader = loadable(async () => (await import('../reader/Reader')).Reader, ReaderWaiting)
 const Tile = memo(
   function Tile({
     entry,
@@ -333,7 +330,7 @@ export function Gallery({
   const hasImages = useMemo(() => images.some((entry) => entry.kind === 'image'), [images])
   useEffect(() => {
     if (!hasImages) return
-    const timer = window.setTimeout(() => void import('../reader/Reader'), 150)
+    const timer = window.setTimeout(() => void Reader.preload(), 150)
     return () => window.clearTimeout(timer)
   }, [hasImages])
   // R-600: all items flow in one continuous virtualized stream without a page split.
@@ -857,24 +854,16 @@ export function Gallery({
       </Modal>
 
       {reader !== undefined && (
-        <Suspense
-          fallback={
-            <div className="reader-loading-overlay" role="status">
-              {tr('開啟圖片…')}
-            </div>
-          }
-        >
-          <Reader
-            images={images}
-            start={reader}
-            // R-517: a picked picture opens there and only offers the saved page.
-            resume={false}
-            manga={manga}
-            prefs={prefs}
-            save={save}
-            close={() => setReader(undefined)}
-          />
-        </Suspense>
+        <Reader
+          images={images}
+          start={reader}
+          // R-517: a picked picture opens there and only offers the saved page.
+          resume={false}
+          manga={manga}
+          prefs={prefs}
+          save={save}
+          close={() => setReader(undefined)}
+        />
       )}
     </div>
   )

@@ -4,7 +4,14 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { closeApp, launchApp, openLayoutConfig, removeTestRoot, reportFailure } from './support/app'
+import {
+  closeApp,
+  launchApp,
+  openLayoutConfig,
+  removeTestRoot,
+  reportFailure,
+  windowBox,
+} from './support/app'
 import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
@@ -66,6 +73,30 @@ const errors: string[] = []
 const { app, page } = await launchApp(local, errors)
 let passed = false
 try {
+  // 0. The title bar drags the window (R-715), but never as a region of WebView2: that is some 30 native windows.
+  assert.deepEqual(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('*')]
+        .filter((node) => getComputedStyle(node).getPropertyValue('app-region') === 'drag')
+        .map((node) => node.className)
+    ),
+    []
+  )
+  const press = (selector: string) =>
+    page.locator(selector).first().dispatchEvent('mousedown', { button: 0, detail: 2 })
+  assert.equal((await windowBox(app)).maximized, false)
+  await press('.titlebar .search-launcher')
+  await page.waitForTimeout(300)
+  assert.equal((await windowBox(app)).maximized, false, 'a button in the title bar is no handle')
+  for (const maximized of [true, false]) {
+    await press('.titlebar')
+    const until = Date.now() + 5000
+    while ((await windowBox(app)).maximized !== maximized) {
+      assert.ok(Date.now() < until, 'a double click on the title bar: maximized ' + maximized)
+      await page.waitForTimeout(50)
+    }
+  }
+
   // 1. Sidebar hover peek (R-333 / R-360).
   await page.getByRole('button', { name: '切換專案欄', exact: true }).click()
   const slot = page.locator('.sidebar-slot')

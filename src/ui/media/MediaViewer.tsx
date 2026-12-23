@@ -1,5 +1,5 @@
 import { ActionIcon, FocusTrap } from '@mantine/core'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import type {
@@ -15,21 +15,23 @@ import type { FolderRow, Project, Request, Response } from '../../shared/model'
 
 import { folderCoverAsset } from '../cells/folderCover'
 import { Icon } from '../common/icons'
+import { loadable } from '../common/loadable'
+import { LoadingMark } from '../common/LoadingMark'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { MediaQueue } from './MediaQueue'
 
 import './media-workspace.css'
 
-const Reader = lazy(() => import('../reader/Reader').then((module) => ({ default: module.Reader })))
-const VideoViewer = lazy(() =>
-  import('../video/VideoViewer').then((module) => ({ default: module.VideoViewer }))
+const Reader = loadable(async () => (await import('../reader/Reader')).Reader, LoadingMark)
+const VideoViewer = loadable(
+  async () => (await import('../video/VideoViewer')).VideoViewer,
+  LoadingMark
 )
-const AudioViewer = lazy(() =>
-  import('./AudioViewer').then((module) => ({ default: module.AudioViewer }))
-)
-const DocumentViewer = lazy(() =>
-  import('../documents/DocumentViewer').then((module) => ({ default: module.DocumentViewer }))
+const AudioViewer = loadable(async () => (await import('./AudioViewer')).AudioViewer, LoadingMark)
+const DocumentViewer = loadable(
+  async () => (await import('../documents/DocumentViewer')).DocumentViewer,
+  LoadingMark
 )
 
 export function MediaViewer({
@@ -173,97 +175,95 @@ export function MediaViewer({
         )}
         <div className="media-viewer-layout">
           <main className="media-viewer-content">
-            <Suspense fallback={<p role="status">{tr('載入內容…')}</p>}>
-              {unavailable ? (
-                <p role="alert">{tr('檔案已不存在於目前清單，請關閉後重新整理。')}</p>
-              ) : current?.kind === 'image' ? (
-                <Reader
-                  openFolder={() => void act({ action: 'open', rowId: currentRowId })}
-                  embedded
-                  images={queue}
-                  start={index}
-                  selectedId={selected}
-                  onActive={setSelected}
-                  onImmersive={(value) => {
-                    setImmersive(value)
-                    if (value) setQueueMounted(true)
-                  }}
-                  manga={manga}
-                  nextBook={nextBook}
-                  startImmersive={startImmersive}
-                  resume={resume}
-                  prefs={row.record?.details?.reading ?? inheritedPrefs}
-                  close={close}
-                  save={(prefs) => {
-                    if (row.record && !row.readonly && !row.stopped && !row.error) {
-                      void run({
-                        action: 'reading',
-                        rowId: row.rowId,
-                        prefs,
-                      })
-                    }
-                  }}
-                  extraTools={queueButton}
-                />
-              ) : current?.kind === 'video' ? (
-                <VideoViewer
-                  row={row}
-                  entries={[...queue, ...entries.filter((entry) => entry.kind === 'subtitle')]}
-                  run={run}
-                  busy={busy}
-                  autoplay={true}
-                  autoNext={false}
-                  changeAutoNext={async () => false}
-                  changeAutoplay={async () => false}
-                  initialFileId={current?.id ?? file.id}
-                  hideStrip
-                  onSelected={(id) => {
-                    const found = queue.find((entry) => entry.id === id)
-                    if (found) setSelected(mediaIdentity(found))
-                  }}
-                />
-              ) : current?.kind === 'audio' ? (
-                <AudioViewer
-                  key={mediaIdentity(current)}
-                  file={current}
-                  cover={coverUrl}
-                  fallbackCover={fallbackCoverUrl}
-                  covers={coverEntries.filter((entry) => entry.kind === 'image')}
-                  previous={
-                    index > 0 ? () => setSelected(mediaIdentity(queue[index - 1])) : undefined
+            {unavailable ? (
+              <p role="alert">{tr('檔案已不存在於目前清單，請關閉後重新整理。')}</p>
+            ) : current?.kind === 'image' ? (
+              <Reader
+                openFolder={() => void act({ action: 'open', rowId: currentRowId })}
+                embedded
+                images={queue}
+                start={index}
+                selectedId={selected}
+                onActive={setSelected}
+                onImmersive={(value) => {
+                  setImmersive(value)
+                  if (value) setQueueMounted(true)
+                }}
+                manga={manga}
+                nextBook={nextBook}
+                startImmersive={startImmersive}
+                resume={resume}
+                prefs={row.record?.details?.reading ?? inheritedPrefs}
+                close={close}
+                save={(prefs) => {
+                  if (row.record && !row.readonly && !row.stopped && !row.error) {
+                    void run({
+                      action: 'reading',
+                      rowId: row.rowId,
+                      prefs,
+                    })
                   }
-                  next={
-                    index >= 0 && index + 1 < queue.length
-                      ? () => setSelected(mediaIdentity(queue[index + 1]))
-                      : undefined
-                  }
-                  first={index > 0 ? () => setSelected(mediaIdentity(queue[0])) : undefined}
-                />
-              ) : current && ['pdf', 'archive', 'text'].includes(current.kind) ? (
-                <DocumentViewer
-                  key={mediaIdentity(current)}
-                  embedded
-                  rowId={row.rowId}
-                  file={current}
-                  close={close}
-                  row={row}
-                  run={run}
-                  next={
-                    index >= 0 && index + 1 < queue.length
-                      ? {
-                          id: queue[index + 1].id,
-                          name: queue[index + 1].name,
-                          size: queue[index + 1].size,
-                          modified: queue[index + 1].modified,
-                          open: () => setSelected(mediaIdentity(queue[index + 1])),
-                        }
-                      : undefined
-                  }
-                />
-              ) : (
-                <p>{tr('載入內容…')}</p>
-              )}
-            </Suspense>
+                }}
+                extraTools={queueButton}
+              />
+            ) : current?.kind === 'video' ? (
+              <VideoViewer
+                row={row}
+                entries={[...queue, ...entries.filter((entry) => entry.kind === 'subtitle')]}
+                run={run}
+                busy={busy}
+                autoplay={true}
+                autoNext={false}
+                changeAutoNext={async () => false}
+                changeAutoplay={async () => false}
+                initialFileId={current?.id ?? file.id}
+                hideStrip
+                onSelected={(id) => {
+                  const found = queue.find((entry) => entry.id === id)
+                  if (found) setSelected(mediaIdentity(found))
+                }}
+              />
+            ) : current?.kind === 'audio' ? (
+              <AudioViewer
+                key={mediaIdentity(current)}
+                file={current}
+                cover={coverUrl}
+                fallbackCover={fallbackCoverUrl}
+                covers={coverEntries.filter((entry) => entry.kind === 'image')}
+                previous={
+                  index > 0 ? () => setSelected(mediaIdentity(queue[index - 1])) : undefined
+                }
+                next={
+                  index >= 0 && index + 1 < queue.length
+                    ? () => setSelected(mediaIdentity(queue[index + 1]))
+                    : undefined
+                }
+                first={index > 0 ? () => setSelected(mediaIdentity(queue[0])) : undefined}
+              />
+            ) : current && ['pdf', 'archive', 'text'].includes(current.kind) ? (
+              <DocumentViewer
+                key={mediaIdentity(current)}
+                embedded
+                rowId={row.rowId}
+                file={current}
+                close={close}
+                row={row}
+                run={run}
+                next={
+                  index >= 0 && index + 1 < queue.length
+                    ? {
+                        id: queue[index + 1].id,
+                        name: queue[index + 1].name,
+                        size: queue[index + 1].size,
+                        modified: queue[index + 1].modified,
+                        open: () => setSelected(mediaIdentity(queue[index + 1])),
+                      }
+                    : undefined
+                }
+              />
+            ) : (
+              <LoadingMark />
+            )}
           </main>
           <div
             ref={queueSlot}

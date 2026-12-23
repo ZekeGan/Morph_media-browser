@@ -257,9 +257,9 @@ try {
   await fit()
   assert.equal(
     await reader().evaluate((element) =>
-      getComputedStyle(element).getPropertyValue('-webkit-app-region')
+      getComputedStyle(element).getPropertyValue('--drags-window')
     ),
-    'no-drag'
+    ''
   )
   await reader()
     .getByRole('button', { name: '放大', exact: true })

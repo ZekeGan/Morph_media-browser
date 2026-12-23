@@ -1,5 +1,5 @@
 import { Button, FocusTrap, Group } from '@mantine/core'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import type {
@@ -11,14 +11,18 @@ import type {
 import { markdownAsBook } from '../../shared/kind'
 import type { FolderRow } from '../../shared/model'
 
+import { loadable } from '../common/loadable'
+import { LoadingMark } from '../common/LoadingMark'
 import { t as tr, useLocale } from '../i18n'
 
-const Reader = lazy(() => import('../reader/Reader').then((module) => ({ default: module.Reader })))
-const NovelReader = lazy(() =>
-  import('../novel/NovelReader').then((module) => ({ default: module.NovelReader }))
+const Reader = loadable(async () => (await import('../reader/Reader')).Reader, LoadingMark)
+const NovelReader = loadable(
+  async () => (await import('../novel/NovelReader')).NovelReader,
+  LoadingMark
 )
-const MarkdownDocument = lazy(() =>
-  import('./MarkdownDocument').then((module) => ({ default: module.MarkdownDocument }))
+const MarkdownDocument = loadable(
+  async () => (await import('./MarkdownDocument')).MarkdownDocument,
+  LoadingMark
 )
 
 export function DocumentViewer({
@@ -87,32 +91,22 @@ export function DocumentViewer({
   // book) it reads in the novel reader like a TXT book.
   if (file.kind === 'text' && /\.md$/i.test(file.name) && !(row && markdownAsBook(row))) {
     return (
-      <Suspense fallback={<p>{tr('載入內容…')}</p>}>
-        <MarkdownDocument
-          key={file.id}
-          rowId={rowId}
-          file={file}
-          close={close}
-          embedded={embedded}
-        />
-      </Suspense>
+      <MarkdownDocument key={file.id} rowId={rowId} file={file} close={close} embedded={embedded} />
     )
   }
   if (file.kind === 'text' && row) {
     return (
-      <Suspense fallback={<p>{tr('載入內容…')}</p>}>
-        <NovelReader
-          // R-345: the next book gets a fresh reader that starts from its own saved place.
-          key={file.id}
-          row={row}
-          file={file}
-          run={run}
-          close={close}
-          next={next}
-          books={books}
-          embedded={embedded}
-        />
-      </Suspense>
+      <NovelReader
+        // R-345: the next book gets a fresh reader that starts from its own saved place.
+        key={file.id}
+        row={row}
+        file={file}
+        run={run}
+        close={close}
+        next={next}
+        books={books}
+        embedded={embedded}
+      />
     )
   }
   // R-407: a comic archive of a book folder reads with the folder's shared reading settings and remembers its own page.
@@ -155,29 +149,27 @@ export function DocumentViewer({
   }
   if (images) {
     return (
-      <Suspense fallback={<p>{tr('載入內容…')}</p>}>
-        <Reader
-          key={file.id}
-          embedded={embedded}
-          images={images}
-          start={0}
-          manga
-          prefs={comic ? { ...reading, page: volume?.page } : undefined}
-          close={close}
-          save={saveReading}
-          // R-415: past the last page the reader offers the next book of the folder, as the text reader does.
-          startImmersive={carried?.immersive}
-          nextBook={
-            next && {
-              name: next.name,
-              open: (immersive, settings) => {
-                if (settings) setCarried({ settings, immersive })
-                next.open()
-              },
-            }
+      <Reader
+        key={file.id}
+        embedded={embedded}
+        images={images}
+        start={0}
+        manga
+        prefs={comic ? { ...reading, page: volume?.page } : undefined}
+        close={close}
+        save={saveReading}
+        // R-415: past the last page the reader offers the next book of the folder, as the text reader does.
+        startImmersive={carried?.immersive}
+        nextBook={
+          next && {
+            name: next.name,
+            open: (immersive, settings) => {
+              if (settings) setCarried({ settings, immersive })
+              next.open()
+            },
           }
-        />
-      </Suspense>
+        }
+      />
     )
   }
   const view = (
@@ -201,7 +193,7 @@ export function DocumentViewer({
         ) : file.kind === 'pdf' ? (
           <iframe title={file.name} src={file.url} />
         ) : (
-          <p>{tr('載入內容…')}</p>
+          <LoadingMark />
         )}
       </div>
     </FocusTrap>

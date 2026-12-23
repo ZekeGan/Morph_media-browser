@@ -32,7 +32,8 @@
         "workspace-ui",
         "shell-checks-ui",
         "audio-playback-ui",
-        "shortcuts-ui"
+        "shortcuts-ui",
+        "update-check-ui"
       ],
       "tests": [
         "workspace.test.ts",
@@ -635,6 +636,8 @@
         "src/ui/useSnapshot*",
         "src/ui/useDrafts*",
         "src/ui/common/loadingFeedback*",
+        "src/ui/common/LoadingMark*",
+        "src/ui/common/loadable*",
         "src/ui/notices/Toasts*",
         "src/ui/notices/errors*",
         "src/ui/notices/ErrorBoundary*",

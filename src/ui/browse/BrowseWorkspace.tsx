@@ -1,6 +1,4 @@
 import {
-  lazy,
-  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -40,11 +38,14 @@ import type { FolderNavigation } from '../../shared/workspace'
 
 import { Card } from '../cells/Card'
 import { Icon } from '../common/icons'
+import { loadable } from '../common/loadable'
+import { LoadingMark } from '../common/LoadingMark'
 import { useChangedKeys, usePageShortcuts, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { FileOverview } from '../files/FileOverview'
 import { playValue, usePlaytimes } from '../game/playtime'
 import { currentLocale, t as tr, useLocale } from '../i18n'
+import { PanelSkeleton } from '../panel/PanelSkeleton'
 import { type Direction, nextBox, useArrowKeys } from './arrowSelect'
 import { backInViewer } from './backInViewer'
 import { BrowseNav } from './BrowseNav'
@@ -66,13 +67,14 @@ import { useWidthDrag } from './useWidthDrag'
 
 import '../media/media-workspace.css'
 
-const FolderPanel = lazy(() =>
-  import('../panel/FolderPanel').then((m) => ({ default: m.FolderPanel }))
+const FolderPanel = loadable(
+  async () => (await import('../panel/FolderPanel')).FolderPanel,
+  PanelSkeleton
 )
-const HeadlessReaderContent = lazy(() =>
-  import('../panel/FolderContent').then((m) => ({ default: m.FolderContent }))
+const HeadlessReaderContent = loadable(
+  async () => (await import('../panel/FolderContent')).FolderContent
 )
-const Tree = lazy(() => import('./TreeView'))
+const Tree = loadable(async () => (await import('./TreeView')).default, LoadingMark)
 const initial: BrowseState = {
   mode: 'CARD',
   location: '',
@@ -185,6 +187,7 @@ function BrowseWorkspaceBody({
   const [highlight, setHighlight] = useState<string>()
   const [configId, setConfigId] = useState<string>()
   const [configDirty, setConfigDirty] = useState(false)
+  const configAsked = useRef<string | undefined>(undefined)
   const [expanded, setExpanded] = useState(false)
   const [filePreview, setFilePreview] = useState<OverviewEntry>()
   const [menu, setMenu] = useState<FolderMenuAt>()
@@ -253,9 +256,13 @@ function BrowseWorkspaceBody({
         }
         const saved = r.prefs.browse?.[project.projectId] ?? initial
         const explicitTarget = selected ? all.find((r) => r.rowId === selected) : undefined
-        const target = resume
-          ? (all.find((r) => r.rowId === (selected ?? saved.detailId)) ?? rootRow)
-          : (explicitTarget ?? rootRow)
+        // R-717: settings opened before this answer keep the panel open and stay on their folder.
+        const asked = configAsked.current && all.find((r) => r.rowId === configAsked.current)
+        const target =
+          asked ||
+          (resume
+            ? (all.find((r) => r.rowId === (selected ?? saved.detailId)) ?? rootRow)
+            : (explicitTarget ?? rootRow))
         // If the user already navigated before workspace prefs finished loading, keep their live location/selection.
         const userActed =
           navigation.current !== startNav || state.current.location !== startLocation
@@ -265,7 +272,7 @@ function BrowseWorkspaceBody({
               location: state.current.location,
               locations: undefined,
               detailId: state.current.detailId ?? target?.rowId,
-              panelVisible: state.current.panelVisible ?? saved.panelVisible ?? false,
+              panelVisible: !!asked || (state.current.panelVisible ?? saved.panelVisible ?? false),
             }
           : {
               ...saved,
@@ -278,7 +285,7 @@ function BrowseWorkspaceBody({
                   : '',
               locations: undefined,
               detailId: target?.rowId,
-              panelVisible: saved.panelVisible ?? false,
+              panelVisible: !!asked || (saved.panelVisible ?? false),
             }
         setBrowse(next)
         state.current = next
@@ -778,10 +785,13 @@ function BrowseWorkspaceBody({
     setHighlight(id)
     setConfigTab(tab)
     setConfigId(id)
+    configAsked.current = id
     if (state.current.panelVisible === false) persist({ ...state.current, panelVisible: true })
   }
   const closeConfig = () => {
-    if (!configDirty || window.confirm(tr('放棄尚未保存的資料夾設定？'))) setConfigId(undefined)
+    if (configDirty && !window.confirm(tr('放棄尚未保存的資料夾設定？'))) return
+    setConfigId(undefined)
+    configAsked.current = undefined
   }
   // The settings tab belongs to the folder shown in the panel: follow it when another folder is opened.
   useEffect(() => {
@@ -824,33 +834,31 @@ function BrowseWorkspaceBody({
   const folderMode = browse.contentMode !== 'files'
   const panelOpen = !!detail && browse.panelVisible !== false
   const settingsBody = config && (
-    <Suspense fallback={<p>{tr('載入設定…')}</p>}>
-      <FolderPanel
-        key={config.rowId}
-        initialTab={configTab}
-        row={config}
-        shared={!!config.record && sharedFolders.has(config.record.folderId)}
-        project={project}
-        busy={busy}
-        act={act}
-        run={run}
-        onDirty={reportDirty}
-        // R-460: the card layout this folder shows, with its data in the preview.
-        onEditLayout={() =>
-          config
-            ? edit(
-                undefined,
-                cardChoice(project, config, isLayoutWork(works, config.rowId)).id,
-                config.rowId
-              )
-            : edit()
-        }
-        onLayoutConfig={(target) => {
-          setLayoutsFrom({ row: config, target })
-          setLayoutsOpen(true)
-        }}
-      />
-    </Suspense>
+    <FolderPanel
+      key={config.rowId}
+      initialTab={configTab}
+      row={config}
+      shared={!!config.record && sharedFolders.has(config.record.folderId)}
+      project={project}
+      busy={busy}
+      act={act}
+      run={run}
+      onDirty={reportDirty}
+      // R-460: the card layout this folder shows, with its data in the preview.
+      onEditLayout={() =>
+        config
+          ? edit(
+              undefined,
+              cardChoice(project, config, isLayoutWork(works, config.rowId)).id,
+              config.rowId
+            )
+          : edit()
+      }
+      onLayoutConfig={(target) => {
+        setLayoutsFrom({ row: config, target })
+        setLayoutsOpen(true)
+      }}
+    />
   )
   useEffect(() => {
     const body = panelBody.current
@@ -993,7 +1001,7 @@ function BrowseWorkspaceBody({
   // opening does not wait for it.
   const preloadPanel = () => {
     void import('../panel/FolderContent')
-    void import('../panel/FolderPanel')
+    void FolderPanel.preload()
   }
   useEffect(() => {
     const timer = window.setTimeout(preloadPanel, 1200)
@@ -1254,23 +1262,21 @@ function BrowseWorkspaceBody({
               project={project}
             />
           ) : browse.mode === 'TREE' ? (
-            <Suspense fallback={<p>{tr('載入樹狀圖…')}</p>}>
-              <Tree
-                rows={filtered}
-                selected={highlight}
-                focusId={location ? currentFolder?.rowId : undefined}
-                onSelect={selectFolder}
-                move={treeMove}
-                onArrow={selectByArrow}
-                onOpen={activate}
-                onMenu={(rowId, x, y) => setMenu({ rowId, x, y })}
-                collapsed={browse.treeCollapsed}
-                onCollapsed={(treeCollapsed) => persist({ ...state.current, treeCollapsed })}
-                viewport={browse.viewport}
-                save={(viewport) => persist({ ...state.current, viewport })}
-                cards={treeCards}
-              />
-            </Suspense>
+            <Tree
+              rows={filtered}
+              selected={highlight}
+              focusId={location ? currentFolder?.rowId : undefined}
+              onSelect={selectFolder}
+              move={treeMove}
+              onArrow={selectByArrow}
+              onOpen={activate}
+              onMenu={(rowId, x, y) => setMenu({ rowId, x, y })}
+              collapsed={browse.treeCollapsed}
+              onCollapsed={(treeCollapsed) => persist({ ...state.current, treeCollapsed })}
+              viewport={browse.viewport}
+              save={(viewport) => persist({ ...state.current, viewport })}
+              cards={treeCards}
+            />
           ) : browse.mode === 'TABLE' ? (
             <FolderTable
               columns={columns}
@@ -1429,33 +1435,31 @@ function BrowseWorkspaceBody({
               ? nextCandidate
               : undefined
           return (
-            <Suspense fallback={null}>
-              <HeadlessReaderContent
-                key={headlessRow.rowId}
-                row={headlessRow}
-                project={project}
-                run={run}
-                act={act}
-                busy={busy}
-                configure={() => {}}
-                sourceRows={all}
-                onSource={(id) => void open(id)}
-                onChild={() => {}}
-                autoRead={
-                  headlessRead.resume ? 'resume' : headlessRead.immersive ? 'immersive' : 'normal'
+            <HeadlessReaderContent
+              key={headlessRow.rowId}
+              row={headlessRow}
+              project={project}
+              run={run}
+              act={act}
+              busy={busy}
+              configure={() => {}}
+              sourceRows={all}
+              onSource={(id) => void open(id)}
+              onChild={() => {}}
+              autoRead={
+                headlessRead.resume ? 'resume' : headlessRead.immersive ? 'immersive' : 'normal'
+              }
+              autoReadSettings={headlessRead.settings}
+              readerOnly
+              onReaderClose={() => setHeadlessRead(undefined)}
+              nextBook={
+                headlessNext && {
+                  name: headlessNext.name,
+                  open: (immersive: boolean, settings?: ReadingPrefs) =>
+                    setHeadlessRead({ id: headlessNext.rowId, immersive, settings }),
                 }
-                autoReadSettings={headlessRead.settings}
-                readerOnly
-                onReaderClose={() => setHeadlessRead(undefined)}
-                nextBook={
-                  headlessNext && {
-                    name: headlessNext.name,
-                    open: (immersive: boolean, settings?: ReadingPrefs) =>
-                      setHeadlessRead({ id: headlessNext.rowId, immersive, settings }),
-                  }
-                }
-              />
-            </Suspense>
+              }
+            />
           )
         })()}
     </div>

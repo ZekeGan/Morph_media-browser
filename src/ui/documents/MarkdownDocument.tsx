@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import type { MediaEntry } from '../../shared/explorer'
 
 import { Icon, type IconName } from '../common/icons'
+import { LoadingMark } from '../common/LoadingMark'
 import { isHelpOpen, shortcutIn } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
@@ -181,7 +182,7 @@ export function MarkdownDocument({
         {error ? (
           <p role="alert">{error}</p>
         ) : text === undefined ? (
-          <p>{tr('載入內容…')}</p>
+          <LoadingMark />
         ) : (
           <div className="markdown-scroll">
             <div className="markdown-body" ref={content}>

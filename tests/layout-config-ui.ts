@@ -203,8 +203,28 @@ try {
     assert.equal(now.layoutRules.card.types.music, now.layoutPresets.at(-1).id)
     assert.equal(now.activeLayoutId, before.activeLayoutId, 'the default layout stays')
   }
+  // R-717: the folder settings asked for right after leaving the editor, before the saved view has been read, stay.
+  await page.evaluate(() => {
+    const read = window.desktop.workspace
+    Object.defineProperty(window, 'desktop', {
+      configurable: true,
+      value: {
+        ...window.desktop,
+        workspace: async () => {
+          await new Promise((done) => setTimeout(done, 800))
+          return read()
+        },
+      },
+    })
+  })
   await page.getByRole('button', { name: '關閉', exact: true }).click()
   await palette.waitFor({ state: 'hidden' })
+  await page.getByRole('button', { name: '目前資料夾設定', exact: true }).click()
+  await page.waitForTimeout(1500)
+  assert.ok(
+    await page.getByRole('region', { name: '資料夾設定 · Library', exact: true }).isVisible(),
+    'the settings asked for early are open'
+  )
   assert.deepEqual(errors, [])
   passed = true
   console.log(

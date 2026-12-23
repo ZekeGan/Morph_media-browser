@@ -10,16 +10,7 @@ import {
   Text,
   TextInput,
 } from '@mantine/core'
-import {
-  lazy,
-  type ReactNode,
-  Suspense,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { FolderRow, LinkedProject, Snapshot } from '../../shared/model'
 import {
@@ -33,6 +24,7 @@ import {
 import { matchCenterGap } from '../browse/useWidthDrag'
 import { BrandMark } from '../common/BrandMark'
 import { Icon } from '../common/icons'
+import { loadable } from '../common/loadable'
 import { useSteadyLoading } from '../common/loadingFeedback'
 import { keyName, openHelp, useChangedKeys, usePageShortcuts, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
@@ -41,9 +33,7 @@ import { usePlayback } from '../media/Playback'
 import { describeError } from '../notices/errors'
 import { WindowControls } from './WindowControls'
 
-const SearchDialog = lazy(() =>
-  import('../search/SearchDialog').then((module) => ({ default: module.SearchDialog }))
-)
+const SearchDialog = loadable(async () => (await import('../search/SearchDialog')).SearchDialog)
 
 interface Props {
   projects: LinkedProject[]
@@ -1003,17 +993,15 @@ export function DesktopShell(props: Props) {
         </form>
       </Modal>
       {(searchOpen || hasOpenedSearch) && (
-        <Suspense fallback={null}>
-          <SearchDialog
-            opened={searchOpen}
-            close={() => setSearchOpen(false)}
-            selected={selected}
-            projects={projects}
-            onSelect={props.onSelect}
-            onSnapshot={props.onSnapshot}
-            dirty={props.dirty}
-          />
-        </Suspense>
+        <SearchDialog
+          opened={searchOpen}
+          close={() => setSearchOpen(false)}
+          selected={selected}
+          projects={projects}
+          onSelect={props.onSelect}
+          onSnapshot={props.onSnapshot}
+          dirty={props.dirty}
+        />
       )}
     </div>
   )

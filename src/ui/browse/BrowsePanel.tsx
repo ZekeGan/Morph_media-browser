@@ -1,5 +1,4 @@
 import { ActionIcon, Alert, Button, Group, Menu, Text } from '@mantine/core'
-import { lazy, Suspense } from 'react'
 
 import { pathKey } from '../../shared/browse'
 import type {
@@ -13,6 +12,7 @@ import { effectiveKind, templateKind } from '../../shared/kind'
 import { type FolderRow, type Project, type Request, type Response } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { loadable } from '../common/loadable'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { PanelSkeleton } from '../panel/PanelSkeleton'
@@ -22,8 +22,9 @@ import { useFolderSample } from './folderStats'
 
 import '../media/media-workspace.css'
 
-const FolderContent = lazy(() =>
-  import('../panel/FolderContent').then((m) => ({ default: m.FolderContent }))
+const FolderContent = loadable(
+  async () => (await import('../panel/FolderContent')).FolderContent,
+  PanelSkeleton
 )
 
 type Props = {
@@ -319,7 +320,7 @@ export function BrowsePanel(props: Props) {
               {settingsBody}
             </div>
           ) : (
-            <Suspense fallback={<PanelSkeleton />}>
+            <>
               {panelMounted && (folderMode || filePreview) ? (
                 <FolderContent
                   key={detail.rowId + '/' + (filePreview?.id ?? 'folder')}
@@ -361,7 +362,7 @@ export function BrowsePanel(props: Props) {
               ) : panelMounted ? (
                 <p>{tr('選擇檔案以預覽')}</p>
               ) : null}
-            </Suspense>
+            </>
           )}
         </RightPanel>
       )}

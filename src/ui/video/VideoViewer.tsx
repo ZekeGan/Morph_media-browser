@@ -493,7 +493,7 @@ export function VideoViewer({
   useEffect(() => {
     const node = video.current
     if (!node) return
-    // R-665: when VideoViewer mounts via React.lazy/Suspense, a local media error can arrive before effects run.
+    // R-665: VideoViewer comes with its first use, so a local media error can arrive before effects run.
     if (node.error) {
       reportDecodeFailure()
       return

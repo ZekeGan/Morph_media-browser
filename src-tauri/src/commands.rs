@@ -2,6 +2,7 @@
 use std::sync::{Arc, Mutex};
 
 use morph_core::requests::{self, NowPlaying};
+use morph_core::sources::updates;
 use morph_core::{error_log, library};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
@@ -268,6 +269,27 @@ pub async fn show_error_log(window: tauri::WebviewWindow, app: AppHandle) -> Res
         .await
         .map_err(|err| err.to_string())??;
     Ok(true)
+}
+
+/// R-696: asks GitHub for the newest version; only the button in the settings does this.
+#[tauri::command]
+pub async fn check_update(window: tauri::WebviewWindow, app: AppHandle) -> Result<Value, String> {
+    verify_main_window(&window)?;
+    let version = app.package_info().version.to_string();
+    tokio::task::spawn_blocking(move || updates::check(&version))
+        .await
+        .map_err(|err| err.to_string())?
+        .map_err(|_| "update".to_string())
+}
+
+/// R-696: the page with the downloads, in the browser. The address is always this one.
+#[tauri::command]
+pub async fn open_releases_page(window: tauri::WebviewWindow, app: AppHandle) -> Result<(), String> {
+    verify_main_window(&window)?;
+    tokio::task::spawn_blocking(move || native::run(&app, "openUrl", &json!({ "url": updates::RELEASES_PAGE })))
+        .await
+        .map_err(|err| err.to_string())??;
+    Ok(())
 }
 
 /// UI test helper: sets host dialog/fetch overrides and returns the recorded host calls (MEDIA_VIEWER_TEST_DATA only).

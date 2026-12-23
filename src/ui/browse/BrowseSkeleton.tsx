@@ -30,8 +30,8 @@ export function CardsSkeleton({ since }: { since: number }) {
   )
 }
 
-export function BrowseSkeleton({ since }: { since: number }) {
-  const animationDelay = useDelay(since)
+export function BrowseSkeleton({ openedAt }: { openedAt: number }) {
+  const animationDelay = useDelay(openedAt)
   return (
     <div className="project-workspace">
       <section className="center-pane">
@@ -43,7 +43,7 @@ export function BrowseSkeleton({ since }: { since: number }) {
           </div>
         </div>
         <div className="browse-main">
-          <CardsSkeleton since={since} />
+          <CardsSkeleton since={openedAt} />
         </div>
       </section>
     </div>

@@ -277,23 +277,20 @@
       void invoke('note_error', { message: String(message).slice(0, 2000) }).catch(() => {})
     },
     showErrorLog: () => invokeCommand('show_error_log'),
+    checkUpdate: () => invokeCommand('check_update'),
+    openReleasesPage: () => invokeCommand('open_releases_page'),
   }
 
   // No browser menu on right click.
   window.addEventListener('contextmenu', (event) => event.preventDefault())
 
-  // The frameless window is dragged where the CSS says -webkit-app-region: drag; WebView2 needs startDragging().
+  // The frameless window is dragged where the CSS says --drags-window: yes (inherited). Not with app-region (R-715):
+  // WebView2 makes a native window of every rectangle of such a region, some 30 for the title bar, and moving them about
+  // kept the app's main thread busy until the whole window stopped answering.
   window.addEventListener('mousedown', (event) => {
-    if (event.button !== 0) return
-    for (let node = event.target; node instanceof Element; node = node.parentElement) {
-      const style = getComputedStyle(node)
-      const region = style.getPropertyValue('-webkit-app-region') || style.appRegion
-      if (region === 'no-drag') return
-      if (region === 'drag') {
-        if (event.detail === 2) appWindow().toggleMaximize()
-        else appWindow().startDragging()
-        return
-      }
-    }
+    if (event.button !== 0 || !(event.target instanceof Element)) return
+    if (getComputedStyle(event.target).getPropertyValue('--drags-window').trim() !== 'yes') return
+    if (event.detail === 2) appWindow().toggleMaximize()
+    else appWindow().startDragging()
   })
 })()

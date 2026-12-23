@@ -497,12 +497,6 @@
     "en": "Level",
     "es": "Nivel"
   },
-  "載入樹狀圖…": {
-    "ja": "ツリーを読み込み中…",
-    "zh-CN": "载入树状图…",
-    "en": "Loading tree…",
-    "es": "Cargando árbol…"
-  },
   "調整": {
     "ja": "調整",
     "zh-CN": "调整",
@@ -586,12 +580,6 @@
     "zh-CN": "文件夹设定 ·",
     "en": "Folder settings ·",
     "es": "Ajustes de carpeta ·"
-  },
-  "載入設定…": {
-    "ja": "設定を読み込み中…",
-    "zh-CN": "载入设定…",
-    "en": "Loading settings…",
-    "es": "Cargando ajustes…"
   },
   "顯示範圍": {
     "ja": "表示範囲",
@@ -1151,12 +1139,6 @@
     "en": "Could not load folder content",
     "es": "No se pudo cargar el contenido de la carpeta"
   },
-  "載入播放器…": {
-    "ja": "プレーヤーを読み込み中…",
-    "zh-CN": "载入播放器…",
-    "en": "Loading player…",
-    "es": "Cargando reproductor…"
-  },
   "尚未設定": {
     "ja": "未関連付け",
     "zh-CN": "尚未设置",
@@ -1654,12 +1636,6 @@
     "zh-CN": "此文件夹没有直接图片。",
     "en": "No images directly in this folder.",
     "es": "No hay imágenes directamente en esta carpeta."
-  },
-  "開啟圖片…": {
-    "ja": "画像を開いています…",
-    "zh-CN": "开启图片…",
-    "en": "Opening image…",
-    "es": "Abriendo imagen…"
   },
   "一般": {
     "ja": "一般",
@@ -14332,5 +14308,41 @@
     "ja": "保存して閉じる",
     "zh-CN": "保存后离开",
     "es": "Guardar y salir"
+  },
+  "檢查新版本": {
+    "en": "Check for a new version",
+    "ja": "新しいバージョンを確認",
+    "zh-CN": "检查新版本",
+    "es": "Buscar nueva versión"
+  },
+  "按下時才會連到 GitHub 查詢，不會自動下載或安裝。": {
+    "en": "GitHub is only asked when you press this. Nothing is downloaded or installed by itself.",
+    "ja": "押したときだけ GitHub に問い合わせます。自動でダウンロードやインストールはしません。",
+    "zh-CN": "按下时才会连到 GitHub 查询，不会自动下载或安装。",
+    "es": "Solo se consulta GitHub al pulsar. No se descarga ni se instala nada automáticamente."
+  },
+  "查不到版本，請確認網路後再試一次。": {
+    "en": "The version could not be checked. Check your connection and try again.",
+    "ja": "バージョンを確認できませんでした。接続を確認してもう一度お試しください。",
+    "zh-CN": "查不到版本，请确认网络后再试一次。",
+    "es": "No se pudo comprobar la versión. Revisa la conexión e inténtalo de nuevo."
+  },
+  "有新版本 {0}。": {
+    "en": "Version {0} is available.",
+    "ja": "新しいバージョン {0} があります。",
+    "zh-CN": "有新版本 {0}。",
+    "es": "Hay una nueva versión: {0}."
+  },
+  "已經是最新版本。": {
+    "en": "You have the newest version.",
+    "ja": "最新のバージョンです。",
+    "zh-CN": "已经是最新版本。",
+    "es": "Ya tienes la versión más reciente."
+  },
+  "開啟下載頁": {
+    "en": "Open the download page",
+    "ja": "ダウンロードページを開く",
+    "zh-CN": "打开下载页",
+    "es": "Abrir la página de descarga"
   }
 }

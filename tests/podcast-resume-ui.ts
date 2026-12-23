@@ -51,13 +51,14 @@ try {
   await page.getByRole('button', { name: '開啟專案 Show', exact: true }).first().click()
   await openPanel(page)
   await page.getByRole('switch', { name: '以 Podcast 顯示', exact: true }).click()
-  // Episode 1 is heard to 2:00 and paused there.
+  // Episode 1 is heard to 2:00 and paused there. It has to play first: the place of one that never did is not kept.
   await episode('Episode 1').click()
   await page.waitForFunction(() => {
     const node = document.querySelector('audio')
     return (
       !!node &&
-      node.readyState >= 1 &&
+      node.currentTime > 0 &&
+      !node.paused &&
       !!document
         .querySelector('.podcast-episode[aria-current="true"]')
         ?.textContent?.includes('Episode 1')

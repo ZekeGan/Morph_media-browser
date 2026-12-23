@@ -70,6 +70,8 @@ pub fn run() {
             commands::now_playing,
             commands::note_error,
             commands::show_error_log,
+            commands::check_update,
+            commands::open_releases_page,
             commands::test_host
         ])
         .setup(move |app| {

@@ -643,9 +643,9 @@ try {
       assert.equal(
         await page
           .locator('.playback-mini')
-          .evaluate((node) => getComputedStyle(node).getPropertyValue('-webkit-app-region')),
-        'no-drag',
-        'mini player opts out of the title bar drag region'
+          .evaluate((node) => getComputedStyle(node).getPropertyValue('--drags-window')),
+        '',
+        'mini player is no part of the title bar'
       )
       assert.deepEqual(
         (await windowBox(app)).bounds,
