@@ -13751,12 +13751,6 @@
     "ja": "ショートカット",
     "es": "Atajos"
   },
-  "開啟這個視窗": {
-    "zh-CN": "打开这个窗口",
-    "en": "Opens this window",
-    "ja": "このウィンドウを開く",
-    "es": "Abre esta ventana"
-  },
   "用名稱尋找資料夾": {
     "zh-CN": "用名称查找文件夹",
     "en": "Finds a folder by name",
@@ -14326,5 +14320,11 @@
     "en": "Ctrl + wheel width · {0} webtoon · ESC back",
     "ja": "Ctrl＋ホイールで幅 · {0} 縦読み · ESC 戻る",
     "es": "Ctrl + rueda ancho · {0} webtoon · ESC volver"
+  },
+  "開啟或關閉這個視窗": {
+    "en": "Opens or closes this window",
+    "ja": "このウィンドウを開く／閉じる",
+    "zh-CN": "打开或关闭这个窗口",
+    "es": "Abre o cierra esta ventana"
   }
 }

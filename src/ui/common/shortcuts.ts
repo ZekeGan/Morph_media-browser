@@ -34,7 +34,7 @@ const list = [
     chapter: 'browse',
     layers: everywhere,
     name: '快捷鍵',
-    about: '開啟這個視窗',
+    about: '開啟或關閉這個視窗',
     keys: ['F1'],
   },
   {

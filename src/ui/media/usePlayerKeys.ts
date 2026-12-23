@@ -11,8 +11,9 @@ import {
   shortcutIn,
 } from '../common/shortcuts'
 
+// The video player's settings are left out: the player says itself, with `paused`, when they are open.
 const menus =
-  '.mantine-Menu-dropdown,.mantine-Select-dropdown,.mantine-Popover-dropdown,.mantine-Drawer-content,.mantine-Modal-content'
+  '.mantine-Menu-dropdown,.mantine-Select-dropdown,.mantine-Popover-dropdown:not(.player-settings),.mantine-Drawer-content,.mantine-Modal-content'
 const pagesOver =
   '.reader,.document-viewer,.media-viewer-shell:not(.global-playback),[role="dialog"]:not(.global-playback)'
 // What a key means on its own: Space presses a button, arrows move a slider or change the tab.

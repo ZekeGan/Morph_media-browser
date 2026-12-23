@@ -185,6 +185,17 @@ try {
   await page.keyboard.press('Shift+N')
   await page.locator('.audio-viewer h2').getByText('two.wav').waitFor()
   await spaceWorks('big player, next song')
+  // Pressed faster than the sound can start: the last press still counts.
+  await page.evaluate(() => {
+    for (let press = 0; press < 4; press++) {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true })
+      )
+    }
+  })
+  await page.waitForTimeout(500)
+  await paused(false, 'Space pressed four times at once ends with the music playing')
+  assert.equal(await page.locator('.audio-viewer [role="alert"]').count(), 0)
   await page.keyboard.press('Shift+P')
   await page.locator('.audio-viewer h2').getByText('one.wav').waitFor()
   await paused(false, 'the first song plays')
@@ -222,6 +233,11 @@ try {
   await page.locator('.playback-background').getByRole('button', { name: '關閉媒體檢視器' }).click()
 
   // The shortcuts window.
+  await page.keyboard.press('F1')
+  await opened('.shortcuts-window .shortcuts-row')
+  // The same key closes it and opens it again.
+  await page.keyboard.press('F1')
+  await page.locator('.shortcuts-window .shortcuts-row').first().waitFor({ state: 'detached' })
   await page.keyboard.press('F1')
   await opened('.shortcuts-window .shortcuts-row')
   assert.deepEqual(await caps('搜尋資料夾'), ['Ctrl', 'K'])
@@ -265,8 +281,11 @@ try {
   await button('改用在這裡').click()
   assert.deepEqual(await caps('重新整理'), ['Ctrl', 'K'])
   await line('搜尋資料夾').getByText('沒有按鍵').waitFor()
-  // Esc while a key is asked for only stops asking.
+  // F1 while a key is asked for is the answer, not "close"; Esc then only stops asking.
   await button('更換 搜尋資料夾').click()
+  await page.keyboard.press('F1')
+  await line('搜尋資料夾').getByText('「快捷鍵」正在用這個按鍵。').waitFor()
+  await button('換一個').click()
   await page.keyboard.press('Escape')
   await line('搜尋資料夾').getByText('用名稱尋找資料夾').waitFor()
   await line('搜尋資料夾').getByRole('button', { name: '恢復預設' }).count()

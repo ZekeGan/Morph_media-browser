@@ -109,7 +109,8 @@ export function AudioViewer({
     const current = node.current
     if (
       !current ||
-      starting.current ||
+      // Paused while it was still starting: asked again, it starts anew.
+      (starting.current && !current.paused) ||
       !current.isConnected ||
       !allowed.current ||
       (!background && document.hidden) ||
@@ -123,6 +124,8 @@ export function AudioViewer({
     try {
       await current.play()
     } catch (reason) {
+      // An abort only says that a pause or another song came in between.
+      if ((reason as Error).name === 'AbortError') return
       if (current === node.current && allowed.current && intent.current) setError(String(reason))
     } finally {
       starting.current = false

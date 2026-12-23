@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Icon, type IconName } from '../common/icons'
 import {
   giveKey,
+  isShortcut,
   keyOwner,
   keyParts,
   keysOf,
@@ -134,6 +135,19 @@ export function ShortcutsWindow({
       window.removeEventListener('blur', stop)
     }
   }, [waiting, changed])
+
+  // The key that opened the window closes it again, but not while a new key is asked for.
+  useEffect(() => {
+    if (!opened || waiting) return
+    const press = (event: KeyboardEvent) => {
+      if (event.isComposing || !isShortcut(event, 'app.help')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (!event.repeat) close()
+    }
+    window.addEventListener('keydown', press, true)
+    return () => window.removeEventListener('keydown', press, true)
+  }, [opened, waiting, close])
 
   const wanted = query.trim().toLocaleLowerCase()
   const shown = shortcuts.filter((shortcut) =>
