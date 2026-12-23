@@ -9,9 +9,9 @@ import { t as tr } from '../i18n'
 
 type Column = { id: string; label: string }
 
-// R-467: the toolbar's sort button, shared by CARD and TABLE. Up to five keys, in order: add, remove, turn around,
-// and move them (drag the grip, or Alt+↑／↓ on it). Rows equal on every key are ordered by name. "Folders first" puts
-// folders that only group others before the works.
+// R-467: the toolbar's sort button, shared by CARD, TABLE and TREE (R-705). Up to five keys, in order: add, remove,
+// turn around, and move them (drag the grip, or Alt+↑／↓ on it). Rows equal on every key are ordered by name.
+// "Folders first" puts folders that only group others before the works.
 export function SortMenu({
   columns,
   keys,

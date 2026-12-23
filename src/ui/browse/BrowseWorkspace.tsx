@@ -409,7 +409,8 @@ function BrowseWorkspaceBody({
   )
   const valueOf = (row: FolderRow, id: string) =>
     id.startsWith('@') ? playValue(row, id, plays) : columnValue(project, row, id)
-  // R-467: the sort keys and folders first are this project's saved browse choices (cards and table share them).
+  // R-467: the sort keys and folders first are this project's saved browse choices (cards, table and, since
+  // R-705, the tree share them).
   const sortKeys = useMemo(() => browse.sortKeys ?? [], [browse.sortKeys])
   const foldersFirst = browse.foldersFirst !== false
   const setSort = (keys: SortKey[]) => {
@@ -1174,7 +1175,7 @@ function BrowseWorkspaceBody({
           ) : browse.mode === 'TREE' ? (
             <Suspense fallback={<p>{tr('載入樹狀圖…')}</p>}>
               <Tree
-                rows={base}
+                rows={filtered}
                 selected={highlight}
                 focusId={location ? currentFolder?.rowId : undefined}
                 onSelect={selectFolder}

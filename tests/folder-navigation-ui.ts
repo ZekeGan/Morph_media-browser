@@ -14,12 +14,17 @@ await fs.mkdir(base, { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'folder-navigation-'))
 const media = path.join(root, 'Media')
 const multi = path.join(root, 'Multi')
+const numbered = path.join(root, 'Numbered')
 const local = path.join(root, 'local')
 await fs.mkdir(path.join(media, 'A', 'B'), { recursive: true })
 await fs.mkdir(path.join(media, 'C'))
 await fs.mkdir(path.join(multi, 'A', 'B'), { recursive: true })
 // R-340: two works (B inside the category A, and C) so "all works" shows several cards.
 await fs.mkdir(path.join(multi, 'C'))
+// R-705: Windows lists these as 1, 10, 11, 2, 20, 3, 4.
+for (const volume of [1, 2, 3, 4, 10, 11, 20]) {
+  await fs.mkdir(path.join(numbered, 'Vol ' + volume), { recursive: true })
+}
 // A plain ZIP opens like a comic archive but does not make the folder a book (R-387), so Media keeps the mixed page.
 await fs.writeFile(path.join(media, 'book.zip'), zipFixture([{ name: '001.png', bytes: tinyPng }]))
 const library = new Library(local, undefined, false)
@@ -34,6 +39,11 @@ await library.create(multi, {
   scanAll: true,
   depth: { mode: 'through', level: 3 },
 })
+await library.create(numbered, {
+  name: 'Numbered volumes',
+  scanAll: true,
+  depth: { mode: 'through', level: 2 },
+})
 const snapshot = library.snapshot()
 const projects = snapshot.projects.map((link) => link.project!)
 const multiProject = projects.find((project) => project.name === 'Multi navigation')!
@@ -46,10 +56,8 @@ for (const row of snapshot.structure ?? snapshot.rows) {
   if (row.record) originals.set(folderFile(row.path), await fs.readFile(folderFile(row.path)))
 }
 for (const project of projects) {
-  const file = projectFile(
-    project.projectId === multiProject.projectId ? multi : media,
-    project.projectId
-  )
+  const place = snapshot.projects.find((link) => link.project === project)!.root
+  const file = projectFile(place, project.projectId)
   originals.set(file, await fs.readFile(file))
 }
 originals.set(path.join(media, 'book.zip'), await fs.readFile(path.join(media, 'book.zip')))
@@ -238,7 +246,10 @@ try {
   // Outside the folder workspace, the side buttons do not navigate it.
   await side(-1, '.sidebar-section')
   await current('B')
-  await page.getByRole('button', { name: /^排序：/ }).click()
+  await page
+    .locator('.content-panel-slot')
+    .getByRole('button', { name: /^排序：/ })
+    .click()
   await page.getByRole('menu').waitFor()
   await side(-1, '.react-flow')
   await current('B')
@@ -354,6 +365,36 @@ try {
   await side(-1)
   await current('Multi')
   await buttons(false, true)
+  // R-705: the tree follows the project's sort, as the cards and the table do.
+  await button('開啟專案 Numbered volumes').first().click()
+  // Its detail panel starts closed, so only the path tells the folder.
+  await page.locator('.breadcrumb-current').getByText('Numbered', { exact: true }).waitFor()
+  await page.locator('.center-mode').getByText('樹狀圖', { exact: true }).click()
+  const treeOrder = (expected: number[]) =>
+    page
+      .waitForFunction(
+        (wanted) => {
+          const nodes = [...document.querySelectorAll('.react-flow__node.tree-leaf-item')]
+            .map((node) => ({ box: node.getBoundingClientRect(), text: node.textContent ?? '' }))
+            .sort((a, b) => a.box.top - b.box.top || a.box.left - b.box.left)
+            .map((node) => /Vol \d+/.exec(node.text)?.[0])
+          return nodes.join() === wanted
+        },
+        expected.map((volume) => 'Vol ' + volume).join()
+      )
+      .catch(async (error) => {
+        console.error(await page.locator('.react-flow__node').allInnerTexts())
+        throw error
+      })
+  await treeOrder([1, 2, 3, 4, 10, 11, 20])
+  await page.locator('.sort-menu-button').click()
+  await button('新增排序條件').click()
+  await page
+    .locator('.sort-menu')
+    .getByRole('button', { name: /：遞增$/ })
+    .click()
+  await treeOrder([20, 11, 10, 4, 3, 2, 1])
+  await page.keyboard.press('Escape')
   for (const [file, bytes] of originals) assert.deepEqual(await fs.readFile(file), bytes)
   await assert.rejects(fs.access(folderFile(path.join(media, 'Untracked'))))
   assert.deepEqual(errors, [])

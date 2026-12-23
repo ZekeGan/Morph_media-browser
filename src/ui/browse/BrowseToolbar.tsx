@@ -212,7 +212,7 @@ export function BrowseToolbar(props: Props) {
           className="workspace-file-tools"
           style={{ display: folderMode ? 'none' : undefined }}
         />
-        {folderMode && browse.mode !== 'TREE' && (
+        {folderMode && (
           <SortMenu
             columns={orderedColumns}
             keys={browse.sortKeys ?? []}

@@ -26,6 +26,7 @@ The application version is independent of portable record `schemaVersion`.
 - Much less waiting on large collections: opening a folder, saving a value and coming back to the window no longer go through the whole collection. The window is sent only what changed, a change of one folder reads only that folder again, and coming back scans only when something changed on the disk (a change deep inside a game folder needs the Refresh button or a restart). Search is ready right after the start and no longer writes an index file. (R-698, R-699, R-700, R-701)
 - The tree view's minimap shows the folders outside the view in the dark and orange paper themes too. (R-703)
 - The "queue replaced" notice has its text in the middle again, and its 8-second countdown line is visible. (R-704)
+- The tree view and its star map follow the project's sort like the cards and the table, by name with numbers in order (2 before 10) when none is set, and their toolbar has the sort button. (R-705)
 
 ## 0.45.0-beta.1 — 2026-12-23
 
