@@ -1757,12 +1757,6 @@
     "en": "Previous page",
     "es": "Página anterior"
   },
-  "跳至頁碼 · G": {
-    "ja": "ページへ移動 · G",
-    "zh-CN": "跳至页码 · G",
-    "en": "Go to page · G",
-    "es": "Ir a página · G"
-  },
   "頁碼": {
     "ja": "ページ番号",
     "zh-CN": "页码",
@@ -7157,12 +7151,6 @@
     "ja": "いいえ",
     "es": "No, gracias"
   },
-  "Ctrl＋滾輪調整寬度 · V 切換條漫 · ESC 返回": {
-    "zh-CN": "Ctrl＋滚轮调整宽度 · V 切换条漫 · ESC 返回",
-    "en": "Ctrl + wheel width · V webtoon · ESC back",
-    "ja": "Ctrl＋ホイールで幅 · V 縦読み · ESC 戻る",
-    "es": "Ctrl + rueda ancho · V webtoon · ESC volver"
-  },
   "最後閱讀": {
     "zh-CN": "最后阅读",
     "en": "Last read",
@@ -10703,12 +10691,6 @@
     "ja": "このフォルダー",
     "es": "Esta carpeta"
   },
-  "滾輪翻頁 · Ctrl＋滾輪縮放 · F11 沉浸閱讀 · ESC 返回": {
-    "zh-CN": "滚轮翻页 · Ctrl＋滚轮缩放 · F11 沉浸阅读 · ESC 返回",
-    "en": "Wheel to turn pages · Ctrl + wheel to zoom · F11 immersive · ESC back",
-    "ja": "ホイールでページ送り · Ctrl＋ホイールで拡大縮小 · F11 没入表示 · ESC 戻る",
-    "es": "Rueda para pasar página · Ctrl + rueda para zoom · F11 inmersivo · ESC volver"
-  },
   "翻頁過渡": {
     "zh-CN": "翻页过渡",
     "en": "Page-turn transition",
@@ -13762,5 +13744,587 @@
     "en": "No errors so far.",
     "ja": "エラーの記録はまだありません。",
     "es": "No hay errores registrados."
+  },
+  "快捷鍵": {
+    "zh-CN": "快捷键",
+    "en": "Shortcuts",
+    "ja": "ショートカット",
+    "es": "Atajos"
+  },
+  "開啟這個視窗": {
+    "zh-CN": "打开这个窗口",
+    "en": "Opens this window",
+    "ja": "このウィンドウを開く",
+    "es": "Abre esta ventana"
+  },
+  "用名稱尋找資料夾": {
+    "zh-CN": "用名称查找文件夹",
+    "en": "Finds a folder by name",
+    "ja": "名前でフォルダーを探す",
+    "es": "Busca una carpeta por nombre"
+  },
+  "重新讀取專案裡的資料夾": {
+    "zh-CN": "重新读取项目里的文件夹",
+    "en": "Reads the project's folders again",
+    "ja": "プロジェクトのフォルダーを読み直す",
+    "es": "Vuelve a leer las carpetas del proyecto"
+  },
+  "回到剛才看的地方": {
+    "zh-CN": "回到刚才看的地方",
+    "en": "Goes back to where you were",
+    "ja": "さっき見ていた場所に戻る",
+    "es": "Vuelve a donde estabas"
+  },
+  "返回之後，再往前一步": {
+    "zh-CN": "返回之后，再往前一步",
+    "en": "After going back, one step forward",
+    "ja": "戻ったあと、一つ先へ進む",
+    "es": "Tras volver, avanza un paso"
+  },
+  "上一層資料夾": {
+    "zh-CN": "上一层文件夹",
+    "en": "Parent folder",
+    "ja": "上のフォルダー",
+    "es": "Carpeta superior"
+  },
+  "到外面一層的資料夾": {
+    "zh-CN": "到外面一层的文件夹",
+    "en": "Goes to the folder around this one",
+    "ja": "一つ外側のフォルダーへ移動",
+    "es": "Va a la carpeta que contiene esta"
+  },
+  "移動選取": {
+    "zh-CN": "移动选取",
+    "en": "Move selection",
+    "ja": "選択を移動",
+    "es": "Mover la selección"
+  },
+  "選取旁邊的資料夾": {
+    "zh-CN": "选取旁边的文件夹",
+    "en": "Selects the folder beside it",
+    "ja": "隣のフォルダーを選ぶ",
+    "es": "Selecciona la carpeta contigua"
+  },
+  "進入資料夾": {
+    "zh-CN": "进入文件夹",
+    "en": "Enter folder",
+    "ja": "フォルダーに入る",
+    "es": "Entrar en la carpeta"
+  },
+  "打開選取的資料夾": {
+    "zh-CN": "打开选取的文件夹",
+    "en": "Opens the selected folder",
+    "ja": "選んだフォルダーを開く",
+    "es": "Abre la carpeta seleccionada"
+  },
+  "資料夾選單": {
+    "zh-CN": "文件夹菜单",
+    "en": "Folder menu",
+    "ja": "フォルダーのメニュー",
+    "es": "Menú de la carpeta"
+  },
+  "和按滑鼠右鍵相同": {
+    "zh-CN": "和按鼠标右键相同",
+    "en": "Same as a right click",
+    "ja": "右クリックと同じ",
+    "es": "Igual que el clic derecho"
+  },
+  "用卡片顯示資料夾": {
+    "zh-CN": "用卡片显示文件夹",
+    "en": "Shows folders as cards",
+    "ja": "フォルダーをカードで表示",
+    "es": "Muestra las carpetas como tarjetas"
+  },
+  "用表格顯示資料夾": {
+    "zh-CN": "用表格显示文件夹",
+    "en": "Shows folders in a table",
+    "ja": "フォルダーを表で表示",
+    "es": "Muestra las carpetas en una tabla"
+  },
+  "用樹狀圖顯示資料夾": {
+    "zh-CN": "用树状图显示文件夹",
+    "en": "Shows folders as a tree",
+    "ja": "フォルダーをツリーで表示",
+    "es": "Muestra las carpetas en un árbol"
+  },
+  "列出這裡的所有檔案": {
+    "zh-CN": "列出这里的所有文件",
+    "en": "Lists every file here",
+    "ja": "ここのファイルをすべて一覧表示",
+    "es": "Muestra todos los archivos de aquí"
+  },
+  "專案欄": {
+    "zh-CN": "项目栏",
+    "en": "Project sidebar",
+    "ja": "プロジェクト欄",
+    "es": "Barra de proyectos"
+  },
+  "顯示或隱藏左邊的專案": {
+    "zh-CN": "显示或隐藏左边的项目",
+    "en": "Shows or hides the projects on the left",
+    "ja": "左側のプロジェクトを表示・非表示",
+    "es": "Muestra u oculta los proyectos de la izquierda"
+  },
+  "顯示或隱藏右邊的詳情": {
+    "zh-CN": "显示或隐藏右边的详情",
+    "en": "Shows or hides the details on the right",
+    "ja": "右側の詳細を表示・非表示",
+    "es": "Muestra u oculta los detalles de la derecha"
+  },
+  "用 Windows 開啟選取的資料夾": {
+    "zh-CN": "用 Windows 打开选取的文件夹",
+    "en": "Opens the selected folder in Windows",
+    "ja": "選んだフォルダーを Windows で開く",
+    "es": "Abre la carpeta seleccionada en Windows"
+  },
+  "修改目前這個資料夾的設定": {
+    "zh-CN": "修改当前这个文件夹的设置",
+    "en": "Changes the settings of this folder",
+    "ja": "今のフォルダーの設定を変更",
+    "es": "Cambia los ajustes de esta carpeta"
+  },
+  "關閉目前的視窗，或退回一步": {
+    "zh-CN": "关闭当前的窗口，或退回一步",
+    "en": "Closes the window, or goes one step back",
+    "ja": "ウィンドウを閉じる、または一つ戻る",
+    "es": "Cierra la ventana o retrocede un paso"
+  },
+  "播放／暫停": {
+    "zh-CN": "播放／暂停",
+    "en": "Play / pause",
+    "ja": "再生／一時停止",
+    "es": "Reproducir / pausar"
+  },
+  "有音樂或影片時，在哪裡按都可以": {
+    "zh-CN": "有音乐或视频时，在哪里按都可以",
+    "en": "Works anywhere while music or a video is open",
+    "ja": "音楽や動画があれば、どこでも使える",
+    "es": "Funciona en cualquier lugar con música o vídeo abierto"
+  },
+  "上一個": {
+    "zh-CN": "上一个",
+    "en": "Previous",
+    "ja": "前へ",
+    "es": "Anterior"
+  },
+  "歌曲超過 3 秒時，先回到開頭": {
+    "zh-CN": "歌曲超过 3 秒时，先回到开头",
+    "en": "After 3 seconds of a song, its start first",
+    "ja": "3 秒を過ぎた曲は、まず先頭に戻る",
+    "es": "Tras 3 segundos, vuelve antes al inicio"
+  },
+  "下一個": {
+    "zh-CN": "下一个",
+    "en": "Next",
+    "ja": "次へ",
+    "es": "Siguiente"
+  },
+  "播放佇列裡的下一個": {
+    "zh-CN": "播放队列里的下一个",
+    "en": "Plays the next one in the queue",
+    "ja": "再生キューの次を再生",
+    "es": "Reproduce el siguiente de la cola"
+  },
+  "倒退 5 秒": {
+    "zh-CN": "后退 5 秒",
+    "en": "Back 5 seconds",
+    "ja": "5 秒戻る",
+    "es": "Retroceder 5 segundos"
+  },
+  "往回聽或看一小段": {
+    "zh-CN": "往回听或看一小段",
+    "en": "Goes back a little",
+    "ja": "少しだけ戻る",
+    "es": "Retrocede un poco"
+  },
+  "快轉 5 秒": {
+    "zh-CN": "快进 5 秒",
+    "en": "Forward 5 seconds",
+    "ja": "5 秒進む",
+    "es": "Avanzar 5 segundos"
+  },
+  "往後跳一小段": {
+    "zh-CN": "往后跳一小段",
+    "en": "Skips ahead a little",
+    "ja": "少しだけ先へ進む",
+    "es": "Avanza un poco"
+  },
+  "倒退 10 秒": {
+    "zh-CN": "后退 10 秒",
+    "en": "Back 10 seconds",
+    "ja": "10 秒戻る",
+    "es": "Retroceder 10 segundos"
+  },
+  "往回聽或看一段": {
+    "zh-CN": "往回听或看一段",
+    "en": "Goes back further",
+    "ja": "もう少し戻る",
+    "es": "Retrocede algo más"
+  },
+  "快轉 10 秒": {
+    "zh-CN": "快进 10 秒",
+    "en": "Forward 10 seconds",
+    "ja": "10 秒進む",
+    "es": "Avanzar 10 segundos"
+  },
+  "往後跳一段": {
+    "zh-CN": "往后跳一段",
+    "en": "Skips ahead further",
+    "ja": "もう少し先へ進む",
+    "es": "Avanza algo más"
+  },
+  "大聲一點": {
+    "zh-CN": "大声一点",
+    "en": "Louder",
+    "ja": "音量を上げる",
+    "es": "Más alto"
+  },
+  "音量增加 5%": {
+    "zh-CN": "音量增加 5%",
+    "en": "Raises the volume by 5%",
+    "ja": "音量を 5% 上げる",
+    "es": "Sube el volumen un 5%"
+  },
+  "小聲一點": {
+    "zh-CN": "小声一点",
+    "en": "Quieter",
+    "ja": "音量を下げる",
+    "es": "Más bajo"
+  },
+  "音量減少 5%": {
+    "zh-CN": "音量减少 5%",
+    "en": "Lowers the volume by 5%",
+    "ja": "音量を 5% 下げる",
+    "es": "Baja el volumen un 5%"
+  },
+  "關掉聲音，再按一次恢復": {
+    "zh-CN": "关掉声音，再按一次恢复",
+    "en": "Turns the sound off; press again to undo",
+    "ja": "音を消す。もう一度押すと戻る",
+    "es": "Quita el sonido; pulsa otra vez para volver"
+  },
+  "顯示或隱藏影片的字幕": {
+    "zh-CN": "显示或隐藏视频的字幕",
+    "en": "Shows or hides the video's subtitles",
+    "ja": "動画の字幕を表示・非表示",
+    "es": "Muestra u oculta los subtítulos"
+  },
+  "影片占滿整個螢幕": {
+    "zh-CN": "视频占满整个屏幕",
+    "en": "The video fills the screen",
+    "ja": "動画を画面いっぱいに表示",
+    "es": "El vídeo ocupa toda la pantalla"
+  },
+  "依閱讀方向，到上一頁或下一頁": {
+    "zh-CN": "按阅读方向，到上一页或下一页",
+    "en": "Previous or next page, by reading direction",
+    "ja": "読む向きに合わせて前後のページへ",
+    "es": "Página anterior o siguiente, según la lectura"
+  },
+  "往下讀": {
+    "zh-CN": "往下读",
+    "en": "Read on",
+    "ja": "読み進める",
+    "es": "Seguir leyendo"
+  },
+  "先往下捲，到底再翻頁": {
+    "zh-CN": "先往下滚，到底再翻页",
+    "en": "Scrolls down, then turns the page",
+    "ja": "下へ送り、終わりでページをめくる",
+    "es": "Baja y, al final, pasa la página"
+  },
+  "往回讀": {
+    "zh-CN": "往回读",
+    "en": "Read back",
+    "ja": "読み返す",
+    "es": "Leer hacia atrás"
+  },
+  "先往上捲，到頂再翻頁": {
+    "zh-CN": "先往上滚，到顶再翻页",
+    "en": "Scrolls up, then turns the page back",
+    "ja": "上へ戻り、先頭で前のページへ",
+    "es": "Sube y, al principio, retrocede de página"
+  },
+  "最前／最後": {
+    "zh-CN": "最前／最后",
+    "en": "Start / end",
+    "ja": "最初／最後",
+    "es": "Inicio / final"
+  },
+  "條漫與小說：跳到開頭或結尾": {
+    "zh-CN": "条漫与小说：跳到开头或结尾",
+    "en": "Webtoons and novels: to the start or end",
+    "ja": "縦読みと小説：最初か最後へ移動",
+    "es": "Webtoons y novelas: al inicio o al final"
+  },
+  "占滿整個螢幕，再按一次離開": {
+    "zh-CN": "占满整个屏幕，再按一次离开",
+    "en": "Fills the screen; press again to leave",
+    "ja": "画面いっぱいに表示。もう一度押すと終了",
+    "es": "Ocupa la pantalla; pulsa otra vez para salir"
+  },
+  "跳到某一頁": {
+    "zh-CN": "跳到某一页",
+    "en": "Go to a page",
+    "ja": "ページを指定して移動",
+    "es": "Ir a una página"
+  },
+  "漫畫：輸入頁碼，按 Enter": {
+    "zh-CN": "漫画：输入页码，按 Enter",
+    "en": "Manga: type the page, press Enter",
+    "ja": "漫画：ページ番号を入力して Enter",
+    "es": "Manga: escribe la página y pulsa Enter"
+  },
+  "單頁／雙頁": {
+    "zh-CN": "单页／双页",
+    "en": "One / two pages",
+    "ja": "単ページ／見開き",
+    "es": "Una / dos páginas"
+  },
+  "漫畫：一次看一頁或兩頁": {
+    "zh-CN": "漫画：一次看一页或两页",
+    "en": "Manga: one or two pages at a time",
+    "ja": "漫画：1 ページか 2 ページずつ表示",
+    "es": "Manga: una o dos páginas a la vez"
+  },
+  "漫畫：所有頁面上下接在一起": {
+    "zh-CN": "漫画：所有页面上下接在一起",
+    "en": "Manga: all pages in one long strip",
+    "ja": "漫画：全ページを縦につなげて表示",
+    "es": "Manga: todas las páginas en una tira"
+  },
+  "漫畫：翻頁時要不要滑動": {
+    "zh-CN": "漫画：翻页时要不要滑动",
+    "en": "Manga: pages slide when turned, or not",
+    "ja": "漫画：めくるときに動かすかどうか",
+    "es": "Manga: deslizar o no al pasar página"
+  },
+  "也可以用 Ctrl＋滾輪": {
+    "zh-CN": "也可以用 Ctrl＋滚轮",
+    "en": "Ctrl + wheel works too",
+    "ja": "Ctrl＋ホイールでも可能",
+    "es": "También con Ctrl + rueda"
+  },
+  "回到原本的大小": {
+    "zh-CN": "回到原本的大小",
+    "en": "Back to the original size",
+    "ja": "元の大きさに戻す",
+    "es": "Vuelve al tamaño original"
+  },
+  "圖片：和視窗一樣寬": {
+    "zh-CN": "图片：和窗口一样宽",
+    "en": "Pictures: as wide as the window",
+    "ja": "画像：ウィンドウの幅に合わせる",
+    "es": "Imágenes: al ancho de la ventana"
+  },
+  "圖片：和視窗一樣高": {
+    "zh-CN": "图片：和窗口一样高",
+    "en": "Pictures: as high as the window",
+    "ja": "画像：ウィンドウの高さに合わせる",
+    "es": "Imágenes: al alto de la ventana"
+  },
+  "小說與文件：尋找文字": {
+    "zh-CN": "小说与文件：查找文字",
+    "en": "Novels and documents: finds text",
+    "ja": "小説と文書：文字を探す",
+    "es": "Novelas y documentos: busca texto"
+  },
+  "小說：記住目前的位置": {
+    "zh-CN": "小说：记住当前的位置",
+    "en": "Novels: remembers this place",
+    "ja": "小説：今の位置を記録",
+    "es": "Novelas: guarda este lugar"
+  },
+  "和按「儲存」相同": {
+    "zh-CN": "和按「保存」相同",
+    "en": "Same as pressing Save",
+    "ja": "「保存」を押すのと同じ",
+    "es": "Igual que pulsar Guardar"
+  },
+  "取消版面的上一個修改": {
+    "zh-CN": "取消版面的上一个修改",
+    "en": "Undoes the last layout change",
+    "ja": "レイアウトの直前の変更を取り消す",
+    "es": "Deshace el último cambio del diseño"
+  },
+  "把復原的修改加回來": {
+    "zh-CN": "把复原的修改加回来",
+    "en": "Brings an undone change back",
+    "ja": "取り消した変更を元に戻す",
+    "es": "Recupera el cambio deshecho"
+  },
+  "在版面上多放一個相同的": {
+    "zh-CN": "在版面上多放一个相同的",
+    "en": "Adds another one like it to the layout",
+    "ja": "同じものをもう一つ置く",
+    "es": "Añade otro igual al diseño"
+  },
+  "從版面拿掉選取的組件": {
+    "zh-CN": "从版面拿掉选取的组件",
+    "en": "Takes the selected block off the layout",
+    "ja": "選んだ部品をレイアウトから外す",
+    "es": "Quita del diseño el bloque seleccionado"
+  },
+  "空白鍵": {
+    "zh-CN": "空格键",
+    "en": "Space",
+    "ja": "スペース",
+    "es": "Espacio"
+  },
+  "這個按鍵有其他用途，請換一個": {
+    "zh-CN": "这个按键有其他用途，请换一个",
+    "en": "This key has another use; choose another",
+    "ja": "このキーは別の用途があります。他のキーを選んでください",
+    "es": "Esta tecla tiene otro uso; elige otra"
+  },
+  "請加上 Ctrl 或 Alt，或用 F1～F12": {
+    "zh-CN": "请加上 Ctrl 或 Alt，或用 F1～F12",
+    "en": "Add Ctrl or Alt, or use F1–F12",
+    "ja": "Ctrl か Alt を加えるか、F1～F12 を使ってください",
+    "es": "Añade Ctrl o Alt, o usa F1–F12"
+  },
+  "跳至頁碼": {
+    "zh-CN": "跳至页码",
+    "en": "Go to page",
+    "ja": "ページへ移動",
+    "es": "Ir a la página"
+  },
+  "滾輪翻頁 · Ctrl＋滾輪縮放 · {0} 沉浸閱讀 · ESC 返回": {
+    "zh-CN": "滚轮翻页 · Ctrl＋滚轮缩放 · {0} 沉浸阅读 · ESC 返回",
+    "en": "Wheel to turn pages · Ctrl + wheel to zoom · {0} immersive · ESC back",
+    "ja": "ホイールでページ送り · Ctrl＋ホイールで拡大縮小 · {0} 没入表示 · ESC 戻る",
+    "es": "Rueda para pasar página · Ctrl + rueda para zoom · {0} inmersivo · ESC volver"
+  },
+  "瀏覽": {
+    "zh-CN": "浏览",
+    "en": "Browse",
+    "ja": "閲覧",
+    "es": "Explorar"
+  },
+  "閱讀": {
+    "zh-CN": "阅读",
+    "en": "Read",
+    "ja": "読む",
+    "es": "Leer"
+  },
+  "或": {
+    "zh-CN": "或",
+    "en": "or",
+    "ja": "または",
+    "es": "o"
+  },
+  "關閉快捷鍵": {
+    "zh-CN": "关闭快捷键",
+    "en": "Close shortcuts",
+    "ja": "ショートカットを閉じる",
+    "es": "Cerrar atajos"
+  },
+  "尋找操作或按鍵": {
+    "zh-CN": "查找操作或按键",
+    "en": "Find an action or a key",
+    "ja": "操作やキーを探す",
+    "es": "Buscar una acción o tecla"
+  },
+  "全部恢復預設": {
+    "zh-CN": "全部恢复默认",
+    "en": "Restore all",
+    "ja": "すべて既定に戻す",
+    "es": "Restaurar todo"
+  },
+  "你改過的按鍵都會變回原本的，要繼續嗎？": {
+    "zh-CN": "你改过的按键都会变回原本的，要继续吗？",
+    "en": "All keys you changed go back to the original ones. Continue?",
+    "ja": "変更したキーがすべて元に戻ります。続けますか？",
+    "es": "Todas las teclas que cambiaste volverán a las originales. ¿Continuar?"
+  },
+  "快捷鍵分類": {
+    "zh-CN": "快捷键分类",
+    "en": "Shortcut groups",
+    "ja": "ショートカットの分類",
+    "es": "Grupos de atajos"
+  },
+  "操作": {
+    "zh-CN": "操作",
+    "en": "Action",
+    "ja": "操作",
+    "es": "Acción"
+  },
+  "按鍵": {
+    "zh-CN": "按键",
+    "en": "Keys",
+    "ja": "キー",
+    "es": "Teclas"
+  },
+  "說明": {
+    "zh-CN": "说明",
+    "en": "What it does",
+    "ja": "説明",
+    "es": "Qué hace"
+  },
+  "沒有符合的快捷鍵": {
+    "zh-CN": "没有符合的快捷键",
+    "en": "No matching shortcut",
+    "ja": "一致するショートカットはありません",
+    "es": "No hay atajos que coincidan"
+  },
+  "請按下新的按鍵…": {
+    "zh-CN": "请按下新的按键…",
+    "en": "Press the new keys…",
+    "ja": "新しいキーを押してください…",
+    "es": "Pulsa las teclas nuevas…"
+  },
+  "沒有按鍵": {
+    "zh-CN": "没有按键",
+    "en": "No key",
+    "ja": "キーなし",
+    "es": "Sin tecla"
+  },
+  "按 Esc 取消": {
+    "zh-CN": "按 Esc 取消",
+    "en": "Esc cancels",
+    "ja": "Esc でキャンセル",
+    "es": "Esc cancela"
+  },
+  "固定": {
+    "zh-CN": "固定",
+    "en": "Fixed",
+    "ja": "固定",
+    "es": "Fija"
+  },
+  "「{0}」固定用這個按鍵，請換一個": {
+    "zh-CN": "「{0}」固定用这个按键，请换一个",
+    "en": "“{0}” always uses this key; choose another",
+    "ja": "「{0}」がこのキーを使います。他のキーを選んでください",
+    "es": "«{0}» usa siempre esta tecla; elige otra"
+  },
+  "「{0}」正在用這個按鍵。": {
+    "zh-CN": "「{0}」正在用这个按键。",
+    "en": "“{0}” uses this key.",
+    "ja": "「{0}」がこのキーを使っています。",
+    "es": "«{0}» usa esta tecla."
+  },
+  "改用後，它就沒有按鍵了。": {
+    "zh-CN": "改用后，它就没有按键了。",
+    "en": " It will have no key if you use it here.",
+    "ja": "ここで使うと、そちらのキーはなくなります。",
+    "es": " Se quedará sin tecla si la usas aquí."
+  },
+  "換一個": {
+    "zh-CN": "换一个",
+    "en": "Choose another",
+    "ja": "別のキー",
+    "es": "Elegir otra"
+  },
+  "改用在這裡": {
+    "zh-CN": "改用在这里",
+    "en": "Use here",
+    "ja": "ここで使う",
+    "es": "Usar aquí"
+  },
+  "Ctrl＋滾輪調整寬度 · {0} 切換條漫 · ESC 返回": {
+    "zh-CN": "Ctrl＋滚轮调整宽度 · {0} 切换条漫 · ESC 返回",
+    "en": "Ctrl + wheel width · {0} webtoon · ESC back",
+    "ja": "Ctrl＋ホイールで幅 · {0} 縦読み · ESC 戻る",
+    "es": "Ctrl + rueda ancho · {0} webtoon · ESC volver"
   }
 }

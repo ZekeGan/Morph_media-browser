@@ -5,6 +5,7 @@ import type { MediaEntry } from '../../shared/explorer'
 
 import { Icon } from '../common/icons'
 import { releaseImageNode } from '../common/memoryTrim'
+import { keyName } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import type { CachedImage, Frame } from './ReaderImages'
@@ -123,8 +124,11 @@ export function ReaderInfo({
           )}
           <span>
             {webtoon
-              ? tr('Ctrl＋滾輪調整寬度 · V 切換條漫 · ESC 返回')
-              : tr('滾輪翻頁 · Ctrl＋滾輪縮放 · F11 沉浸閱讀 · ESC 返回')}
+              ? tr('Ctrl＋滾輪調整寬度 · {0} 切換條漫 · ESC 返回', keyName('read.webtoon'))
+              : tr(
+                  '滾輪翻頁 · Ctrl＋滾輪縮放 · {0} 沉浸閱讀 · ESC 返回',
+                  keyName('read.immersive')
+                )}
           </span>
         </div>
       )}

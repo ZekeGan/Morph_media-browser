@@ -4,6 +4,7 @@ import type { Dispatch, ReactNode, RefObject, SetStateAction } from 'react'
 import type { MediaEntry } from '../../shared/explorer'
 
 import { Icon, type IconName } from '../common/icons'
+import { withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { WEBTOON_MAX, WEBTOON_MIN } from './Webtoon'
@@ -98,7 +99,7 @@ export function ReaderToolbar({
               )}
             {manga ? (
               <>
-                <Tooltip zIndex={510} label={tr('跳至頁碼 · G')}>
+                <Tooltip zIndex={510} label={withKey(tr('跳至頁碼'), 'read.page')}>
                   <div className="reader-page-select">
                     <Select
                       ref={select}

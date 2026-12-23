@@ -15,7 +15,8 @@
       "docs": [
         "specs/SHELL_AND_PROJECTS.md#外框與專案區",
         "specs/SHELL_AND_PROJECTS.md#建立與既有專案",
-        "specs/SHELL_AND_PROJECTS.md#工作區介面細節"
+        "specs/SHELL_AND_PROJECTS.md#工作區介面細節",
+        "specs/SHELL_AND_PROJECTS.md#快捷鍵"
       ],
       "code": [
         "src/ui/shell/DesktopShell*",
@@ -23,15 +24,19 @@
         "src/ui/shell/WindowControls*",
         "src/ui/useCreateProject*",
         "src-tauri/core/src/settings/*",
-        "src/shared/workspace.ts"
+        "src/shared/workspace.ts",
+        "src/ui/shell/ShortcutsWindow*",
+        "src/ui/common/shortcuts*"
       ],
       "ui": [
         "workspace-ui",
         "shell-checks-ui",
-        "audio-playback-ui"
+        "audio-playback-ui",
+        "shortcuts-ui"
       ],
       "tests": [
-        "workspace.test.ts"
+        "workspace.test.ts",
+        "shortcuts.test.ts"
       ]
     },
     {
@@ -68,7 +73,8 @@
         "src/ui/common/keepUnchanged*",
         "src/shared/sameData*",
         "src/shared/browse*",
-        "src/shared/kind*"
+        "src/shared/kind*",
+        "src/ui/browse/arrowSelect*"
       ],
       "ui": [
         "folder-navigation-ui",
@@ -78,14 +84,16 @@
         "settings-dock-ui",
         "game-folder-page-ui",
         "cells-and-images-ui",
-        "panel-early-open-ui"
+        "panel-early-open-ui",
+        "shortcuts-ui"
       ],
       "tests": [
         "browse.test.ts",
         "revision.test.ts",
         "folder-kind.test.ts",
         "browse-works.test.ts",
-        "keep-unchanged.test.ts"
+        "keep-unchanged.test.ts",
+        "shortcuts.test.ts"
       ]
     },
     {
@@ -184,14 +192,16 @@
         "src-tauri/core/src/audio*",
         "src-tauri/core/src/stream*",
         "src-tauri/core/src/media_server/*",
-        "src-tauri/core/src/thumb_cache*"
+        "src-tauri/core/src/thumb_cache*",
+        "src/ui/media/usePlayerKeys*"
       ],
       "ui": [
         "media-scope-ui",
         "media-workspace-ui",
         "audio-playback-ui",
         "media-feedback-ui",
-        "podcast-resume-ui"
+        "podcast-resume-ui",
+        "shortcuts-ui"
       ],
       "tests": [
         "media-workspace.test.ts",

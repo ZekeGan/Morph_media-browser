@@ -7,11 +7,12 @@ import type { FolderRow } from '../../shared/model'
 
 import { keyboardNavigation } from '../common/inputModality'
 import { requestMemoryTrim, useActiveMedia } from '../common/memoryTrim'
+import { useChangedKeys } from '../common/shortcuts'
 import { t as tr, useLocale } from '../i18n'
 import { podcastFolder } from '../media/podcast'
+import { usePlayerKeys } from '../media/usePlayerKeys'
 import { useVideoAudio } from '../media/useVideoAudio'
 import { clockText, resumeAt, saveVideoPlace, videoPlace } from '../media/videoPlace'
-import { useVideoKeys } from './useVideoKeys'
 import { useVideoSubtitles } from './useVideoSubtitles'
 import { VideoControls } from './VideoControls'
 import { VideoPictureSubtitle } from './VideoPictureSubtitle'
@@ -37,6 +38,8 @@ export function VideoViewer({
   initialFileId,
   hideStrip = false,
   onSelected,
+  previous,
+  next,
 }: {
   background?: boolean
   row: FolderRow
@@ -45,6 +48,9 @@ export function VideoViewer({
   autoplay: boolean
   hideStrip?: boolean
   onSelected?: (id: string) => void
+  // The files before and after in the play queue; without them, those of this folder.
+  previous?: () => void
+  next?: () => void
   initialFileId?: string
 
   busy: boolean
@@ -655,17 +661,41 @@ export function VideoViewer({
     return () => element.removeEventListener('wheel', wheel)
   }, [entries])
 
-  const { keyboard } = useVideoKeys({
-    menuOpen,
-    video,
-    showControls,
-    togglePlay,
-    changeAudio,
-    audio,
-    toggleFullscreen,
-    toggleCaptions,
-    seek,
-  })
+  const neighbour = (delta: number) => {
+    if (background) return undefined
+    const entry = videos[videos.findIndex((item) => item.id === file?.id) + delta]
+    return entry && (() => selectVideo(entry))
+  }
+  const skip = (seconds: number) => () => video.current && seek(video.current.currentTime + seconds)
+  const louder = (by: number) => () =>
+    changeAudio(Math.max(0, Math.min(1, audio.volume + by)), false)
+  const shown = (action: (() => unknown) | undefined) =>
+    action &&
+    (() => {
+      showControls()
+      action()
+    })
+  usePlayerKeys(
+    viewer,
+    {
+      'play.toggle': shown(togglePlay),
+      'play.previous': shown(previous ?? neighbour(-1)),
+      'play.next': shown(next ?? neighbour(1)),
+      'play.back5': shown(skip(-5)),
+      'play.forward5': shown(skip(5)),
+      'play.back10': shown(skip(-10)),
+      'play.forward10': shown(skip(10)),
+      'play.louder': shown(louder(0.05)),
+      'play.quieter': shown(louder(-0.05)),
+      'play.mute': shown(() =>
+        changeAudio(audio.volume || 0.5, audio.volume === 0 ? false : !audio.muted)
+      ),
+      'play.captions': shown(toggleCaptions),
+      'play.fullscreen': shown(toggleFullscreen),
+    },
+    menuOpen
+  )
+  useChangedKeys()
 
   const controlsVisible = active || paused || audioDragging || menuOpen || !!error || !!upNext
 
@@ -695,7 +725,6 @@ export function VideoViewer({
         ref={stage}
         tabIndex={0}
         aria-label={tr('影片播放器')}
-        onKeyDown={keyboard}
         onFocusCapture={showControls}
         onPointerMove={showControls}
         onPointerDown={showControls}

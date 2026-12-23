@@ -76,6 +76,12 @@ const paths = {
       <path d="m13 13 4.5 4.5" />
     </>
   ),
+  keyboard: (
+    <>
+      <rect x="2" y="5" width="16" height="10" rx="2" />
+      <path d="M5 8h.1M8 8h.1M11 8h.1M14.5 8h.1M5 12h.1M8 12h4M14.5 12h.1" />
+    </>
+  ),
   undo: (
     <>
       <path d="M3 7h9a5 5 0 0 1 0 10H8M3 7l4-4M3 7l4 4" />

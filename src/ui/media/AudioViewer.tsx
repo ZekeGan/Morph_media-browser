@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Menu, Slider } from '@mantine/core'
+import { Button, Menu, Slider } from '@mantine/core'
 import { Audio, AudioPlayer } from '@videojs/react/audio'
 import { useEffect, useRef, useState } from 'react'
 
@@ -6,9 +6,11 @@ import type { MediaEntry } from '../../shared/explorer'
 import { audioCoverUrl } from '../../shared/mediaUrl'
 
 import { Icon } from '../common/icons'
+import { useChangedKeys, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { PlayOrderButton, usePlayOrder } from './playOrder'
+import { usePlayerKeys } from './usePlayerKeys'
 import { useVideoAudio } from './useVideoAudio'
 
 const clock = (seconds: number) =>
@@ -41,6 +43,7 @@ export function AudioViewer({
   startAt?: number
 }) {
   const order = usePlayOrder()
+  const root = useRef<HTMLDivElement>(null)
   const node = useRef<HTMLAudioElement | null>(null)
   const allowed = useRef(false)
   const intent = useRef(true)
@@ -199,26 +202,35 @@ export function AudioViewer({
       current.pause()
     }
   }
+  const skip = (seconds: number) => () => {
+    const current = node.current
+    if (current) {
+      current.currentTime = Math.max(0, Math.min(duration, current.currentTime + seconds))
+    }
+  }
+  const louder = (by: number) => () =>
+    audio.change({ volume: Math.max(0, Math.min(1, audio.volume + by)), muted: false })
+  const toggleMute = () =>
+    audio.change(
+      audio.volume === 0
+        ? { volume: 0.5, muted: false }
+        : { volume: audio.volume, muted: !audio.muted }
+    )
+  usePlayerKeys(root, {
+    'play.toggle': toggle,
+    'play.previous': previous,
+    'play.next': next,
+    'play.back5': skip(-5),
+    'play.forward5': skip(5),
+    'play.back10': skip(-10),
+    'play.forward10': skip(10),
+    'play.louder': louder(0.05),
+    'play.quieter': louder(-0.05),
+    'play.mute': toggleMute,
+  })
+  useChangedKeys()
   return (
-    <div
-      className="audio-viewer"
-      tabIndex={0}
-      aria-label={tr('音樂播放器')}
-      onKeyDown={(event) => {
-        if ((event.target as HTMLElement).closest('input,button,[role="slider"]')) return
-        if (event.key === ' ' || event.key.toLowerCase() === 'k') {
-          event.preventDefault()
-          toggle()
-        }
-        if (['ArrowLeft', 'ArrowRight'].includes(event.key) && node.current) {
-          event.preventDefault()
-          node.current.currentTime = Math.max(
-            0,
-            Math.min(duration, node.current.currentTime + (event.key === 'ArrowRight' ? 5 : -5))
-          )
-        }
-      }}
-    >
+    <div className="audio-viewer" ref={root} tabIndex={0} aria-label={tr('音樂播放器')}>
       <AudioPlayer>
         <Audio
           ref={bindRef.current}
@@ -341,33 +353,46 @@ export function AudioViewer({
         {clock(time)} / {clock(duration)}
       </small>
       <div className="audio-buttons">
-        <ActionIcon
+        <TipIconButton
+          label={withKey(tr('上一首'), 'play.previous')}
+          tooltipProps={{ zIndex: 450 }}
           aria-label={tr('上一首')}
           variant="subtle"
           disabled={!previous}
           onClick={previous}
         >
           <Icon name="chevron-left" />
-        </ActionIcon>
-        <ActionIcon
+        </TipIconButton>
+        <TipIconButton
+          label={withKey(paused ? tr('播放') : tr('暫停'), 'play.toggle')}
+          tooltipProps={{ zIndex: 450 }}
           size="xl"
           variant="light"
           aria-label={paused ? tr('播放') : tr('暫停')}
           onClick={toggle}
         >
           <Icon name={paused ? 'play' : 'pause'} />
-        </ActionIcon>
-        <ActionIcon aria-label={tr('下一首')} variant="subtle" disabled={!next} onClick={next}>
+        </TipIconButton>
+        <TipIconButton
+          label={withKey(tr('下一首'), 'play.next')}
+          tooltipProps={{ zIndex: 450 }}
+          aria-label={tr('下一首')}
+          variant="subtle"
+          disabled={!next}
+          onClick={next}
+        >
           <Icon name="chevron-right" />
-        </ActionIcon>
+        </TipIconButton>
         <PlayOrderButton />
       </div>
       <div className="audio-volume">
         <TipIconButton
-          label={tr('靜音')}
+          label={withKey(tr('靜音'), 'play.mute')}
+          tooltipProps={{ zIndex: 450 }}
+          aria-label={tr('靜音')}
           variant="subtle"
           aria-pressed={audio.muted}
-          onClick={() => audio.change({ volume: audio.volume, muted: !audio.muted })}
+          onClick={toggleMute}
         >
           <Icon name={audio.muted ? 'muted' : 'volume'} />
         </TipIconButton>

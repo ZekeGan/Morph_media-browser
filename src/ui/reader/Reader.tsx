@@ -25,6 +25,7 @@ import {
 import { Icon } from '../common/icons'
 import { releaseImageNode, requestMemoryTrim, useActiveMedia } from '../common/memoryTrim'
 import { consume, focusNextFrame, useCapturedKeys, useWheel } from '../common/readerInput'
+import { keyName, type ShortcutId, shortcutIn, useChangedKeys } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import type { CachedImage, Frame } from './ReaderImages'
@@ -80,6 +81,7 @@ export function Reader({
   resume?: boolean
 }) {
   useLocale()
+  useChangedKeys()
   useActiveMedia()
 
   // R-253, R-517: "繼續閱讀" continues where the manga was left (the page the folder record keeps).
@@ -820,11 +822,6 @@ export function Reader({
   }, [offerAt])
   useCapturedKeys((event) => {
     if (event.isComposing) return
-    if (event.key === 'F11') {
-      consume(event)
-      if (!event.repeat) void toggleImmersive()
-      return
-    }
     if (
       (event.target as HTMLElement)?.closest(
         'input:not([type="checkbox"]):not([type="radio"]),textarea,select,[role="combobox"],[role="listbox"],[contenteditable="true"]'
@@ -845,6 +842,40 @@ export function Reader({
       (event.target === document.body || (event.target as HTMLElement)?.matches('.reader-stage'))
     ) {
       consume(event)
+      return
+    }
+    const zoomBy = (more: boolean) =>
+      webtoon
+        ? setWebtoonWidth(webtoonWidth + (more ? 5 : -5))
+        : changeZoom(more ? zoom * 1.25 : zoom / 1.25)
+    const shortcut = shortcutIn(event, 'reader')
+    const chosen = (
+      {
+        'read.fitWidth': manga ? undefined : () => setFitMode('width'),
+        'read.fitHeight': manga ? undefined : () => setFitMode('height'),
+        'read.spread': () => {
+          if (!manga) return
+          if (webtoon) setWebtoon(false)
+          else setSpread((value) => !value)
+        },
+        'read.webtoon': () => manga && setWebtoon((value) => !value),
+        'read.motion': () => manga && !webtoon && toggleTurnMotion(),
+        'read.zoomReset': () => setFitMode(fit),
+        'read.page': () => {
+          setToolbar(true)
+          setPageDropdown(true)
+          setTimeout(() => select.current?.focus(), 0)
+        },
+        'read.immersive': () => {
+          if (!event.repeat) void toggleImmersive()
+        },
+        'read.zoomIn': () => zoomBy(true),
+        'read.zoomOut': () => zoomBy(false),
+      } as Partial<Record<ShortcutId, () => unknown>>
+    )[shortcut!]
+    if (chosen) {
+      consume(event)
+      chosen()
       return
     }
     if (event.ctrlKey || event.altKey || event.metaKey) return
@@ -886,39 +917,14 @@ export function Reader({
       return
     }
     const direction = webtoon ? 0 : readerArrowStep(event.key, rtl)
-    const actions: Record<string, () => void> = {
-      ...(!manga ? { w: () => setFitMode('width'), h: () => setFitMode('height') } : {}),
-      d: () => {
-        if (!manga) return
-        if (webtoon) setWebtoon(false)
-        else setSpread((value) => !value)
-      },
-      v: () => manga && setWebtoon((value) => !value),
-      a: () => manga && !webtoon && toggleTurnMotion(),
-      r: () => setFitMode(fit),
-      g: () => {
-        setToolbar(true)
-        setPageDropdown(true)
-        setTimeout(() => select.current?.focus(), 0)
-      },
-      t: () => {
-        if (!event.repeat) void toggleImmersive()
-      },
-      Escape: () => {
-        if (ending) setEnding(false)
-        else if (immersive || ownsFullscreen.current) void leaveImmersive()
-        else exit()
-      },
-      '+': () => (webtoon ? setWebtoonWidth(webtoonWidth + 5) : changeZoom(zoom * 1.25)),
-      '=': () => (webtoon ? setWebtoonWidth(webtoonWidth + 5) : changeZoom(zoom * 1.25)),
-      '-': () => (webtoon ? setWebtoonWidth(webtoonWidth - 5) : changeZoom(zoom / 1.25)),
-    }
-    const action = direction
-      ? () => step(direction)
-      : (actions[event.key] ?? actions[event.key.toLowerCase()])
-    if (action) {
+    if (direction) {
       consume(event)
-      action()
+      step(direction)
+    } else if (event.key === 'Escape') {
+      consume(event)
+      if (ending) setEnding(false)
+      else if (immersive || ownsFullscreen.current) void leaveImmersive()
+      else exit()
     }
   })
   const frameReady = async (image: HTMLImageElement, frame: Frame, index: number) => {
@@ -1045,7 +1051,7 @@ export function Reader({
     ? [
         {
           label: tr('單頁'),
-          key: 'D',
+          key: keyName('read.spread'),
           icon: 'page-single',
           pressed: !spread && !webtoon,
           action: () => {
@@ -1055,7 +1061,7 @@ export function Reader({
         },
         {
           label: tr('雙頁'),
-          key: 'D',
+          key: keyName('read.spread'),
           icon: 'page-spread',
           pressed: spread && !webtoon,
           action: () => {
@@ -1065,7 +1071,7 @@ export function Reader({
         },
         {
           label: tr('條漫'),
-          key: 'V',
+          key: keyName('read.webtoon'),
           icon: 'page-webtoon',
           pressed: webtoon,
           action: () => setWebtoon(true),
@@ -1074,14 +1080,14 @@ export function Reader({
     : [
         {
           label: tr('寬度適應'),
-          key: 'W',
+          key: keyName('read.fitWidth'),
           icon: 'fit-width',
           pressed: fit === 'width',
           action: () => setFitMode('width'),
         },
         {
           label: tr('高度適應'),
-          key: 'H',
+          key: keyName('read.fitHeight'),
           icon: 'fit-height',
           pressed: fit === 'height',
           action: () => setFitMode('height'),
@@ -1106,7 +1112,7 @@ export function Reader({
           },
           {
             label: tr('翻頁過渡'),
-            key: 'A',
+            key: keyName('read.motion'),
             icon: 'page-slide',
             pressed: turnMotion,
             action: toggleTurnMotion,
@@ -1116,27 +1122,27 @@ export function Reader({
   const modeTools: ReaderTool[] = [...primaryModeTools, ...secondaryModeTools]
   const zoomOut: ReaderTool = {
     label: tr('縮小'),
-    key: '−',
+    key: keyName('read.zoomOut'),
     icon: 'minus',
     action: () => changeZoom(zoom / 1.25),
     disabled: zoom <= (manga ? 1 : 0.1),
   }
   const zoomIn: ReaderTool = {
     label: tr('放大'),
-    key: '+',
+    key: keyName('read.zoomIn'),
     icon: 'plus',
     action: () => changeZoom(zoom * 1.25),
     disabled: zoom >= 10,
   }
   const zoomReset: ReaderTool = {
     label: tr('重設縮放'),
-    key: 'R',
+    key: keyName('read.zoomReset'),
     icon: 'refresh',
     action: () => setFitMode(fit),
   }
   const immersiveTool: ReaderTool = {
     label: immersive ? tr('退出沉浸閱讀') : tr('沉浸閱讀'),
-    key: 'F11 / T',
+    key: keyName('read.immersive'),
     icon: immersive ? 'focus-exit' : 'focus',
     action: () => void toggleImmersive(),
   }

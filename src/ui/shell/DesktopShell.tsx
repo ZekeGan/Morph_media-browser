@@ -34,6 +34,7 @@ import { matchCenterGap } from '../browse/useWidthDrag'
 import { BrandMark } from '../common/BrandMark'
 import { Icon } from '../common/icons'
 import { useSteadyLoading } from '../common/loadingFeedback'
+import { keyName, openHelp, useChangedKeys, usePageShortcuts, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { usePlayback } from '../media/Playback'
@@ -136,22 +137,6 @@ export function DesktopShell(props: Props) {
     onDirty(!!form && name !== form.original)
     return () => onDirty(false)
   }, [form, name, onDirty])
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (
-        !document.querySelector('.reader,.mantine-Drawer-content,.mantine-Modal-content') &&
-        !form &&
-        !e.isComposing &&
-        e.ctrlKey &&
-        e.key.toLowerCase() === 'k'
-      ) {
-        e.preventDefault()
-        setSearchOpen(true)
-      }
-    }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [form])
   const mutate = useCallback(async (command: WorkspaceCommand) => {
     setSaving(true)
     try {
@@ -254,6 +239,20 @@ export function DesktopShell(props: Props) {
   const favorites = members('favorites')
   const sections = sectionIds(prefs)
   const locked = props.busy || saving || !ready || !!workspace.error
+  const toggleSidebar = () => {
+    if (props.editorOpen && !prefs.sidebarHidden) setEditorSidebarOverride((open) => !open)
+    else void mutate({ action: 'layout', sidebarHidden: !prefs.sidebarHidden })
+  }
+  usePageShortcuts(
+    props.editorOpen ? 'editor' : 'main',
+    {
+      'app.search': form ? undefined : () => setSearchOpen(true),
+      'app.sidebar': locked ? undefined : toggleSidebar,
+      'app.refresh': selected && !props.busy ? props.onRefresh : undefined,
+    },
+    ['app.search', 'app.sidebar', 'app.refresh']
+  )
+  useChangedKeys()
   useLayoutEffect(() => {
     const elements = [
       ...(sidebarSlot.current?.querySelectorAll<HTMLElement>('[data-group-id]') ?? []),
@@ -480,6 +479,7 @@ export function DesktopShell(props: Props) {
             setOpenMenu('')
           }}
           onDragEnd={endDrag}
+          data-alt-arrows
           onKeyDown={(e) => {
             if (!locked && e.altKey && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
               e.preventDefault()
@@ -589,7 +589,7 @@ export function DesktopShell(props: Props) {
           <BrandMark height={17} />
         </button>
         <TipIconButton
-          label={sidebarHidden ? tr('顯示專案欄') : tr('隱藏專案欄')}
+          label={withKey(sidebarHidden ? tr('顯示專案欄') : tr('隱藏專案欄'), 'app.sidebar')}
           ref={sidebarToggle}
           color="gray"
           variant="subtle"
@@ -597,13 +597,7 @@ export function DesktopShell(props: Props) {
           disabled={locked}
           onMouseEnter={openPeek}
           onMouseLeave={() => peeking && closePeekSoon()}
-          onClick={() => {
-            if (props.editorOpen && !prefs.sidebarHidden) {
-              setEditorSidebarOverride((open) => !open)
-            } else {
-              void mutate({ action: 'layout', sidebarHidden: !prefs.sidebarHidden })
-            }
-          }}
+          onClick={toggleSidebar}
         >
           <Icon name="panel-left" />
         </TipIconButton>
@@ -614,7 +608,7 @@ export function DesktopShell(props: Props) {
             onClick={() => setSearchOpen(true)}
           >
             <Icon name="search" /> {tr('搜尋資料夾')}
-            <kbd>Ctrl K</kbd>
+            <kbd>{keyName('app.search').replaceAll('+', ' ')}</kbd>
           </button>
         </div>
         {selected && <div className="project-toolbar-slot" ref={props.toolbarRef} />}
@@ -641,7 +635,8 @@ export function DesktopShell(props: Props) {
         )}
         {selected && (
           <TipIconButton
-            label={tr('重新整理')}
+            label={withKey(tr('重新整理'), 'app.refresh')}
+            aria-label={tr('重新整理')}
             className="global-refresh"
             variant="subtle"
             color="gray"
@@ -651,6 +646,16 @@ export function DesktopShell(props: Props) {
             <Icon name="refresh" />
           </TipIconButton>
         )}
+        <TipIconButton
+          label={withKey(tr('快捷鍵'), 'app.help')}
+          aria-label={tr('快捷鍵')}
+          className="global-shortcuts"
+          variant="subtle"
+          color="gray"
+          onClick={() => openHelp(props.editorOpen ? 'edit' : 'browse')}
+        >
+          <Icon name="keyboard" />
+        </TipIconButton>
         <TipIconButton
           label={tr('應用程式設定')}
           className="global-settings"

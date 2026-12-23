@@ -15,6 +15,7 @@ import {
   renamePreset,
   samplePreviewRow,
   selectPreset,
+  syncPresetDraft,
 } from '../../shared/layouts'
 import { isGameFolder } from '../../shared/media'
 import {
@@ -30,6 +31,7 @@ import {
 
 import { cellHasContent, cellHints, cellLabels } from '../cells/cellRegistry'
 import { usePendingAction } from '../common/loadingFeedback'
+import { usePageShortcuts } from '../common/shortcuts'
 import { t as tr, useLocale } from '../i18n'
 import { commonFieldNames } from './commonFields'
 import { EditorCanvas } from './EditorCanvas'
@@ -546,34 +548,35 @@ export function Editor({
         setSelected('')
         return
       }
-      const copy =
-        (event.ctrlKey || event.metaKey) &&
-        !event.altKey &&
-        !event.shiftKey &&
-        event.key.toLowerCase() === 'd'
-      if (
-        (event.key !== 'Delete' && !copy) ||
-        event.isComposing ||
-        event.defaultPrevented ||
-        !selected ||
-        busy
-      ) {
-        return
-      }
-      if (
-        (event.target as HTMLElement)?.closest(
-          'input,textarea,select,[role="combobox"],[contenteditable="true"],.mantine-Modal-content'
-        )
-      ) {
-        return
-      }
-      event.preventDefault()
-      if (copy) duplicateSelected()
-      else removeSelected()
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [draft, selected, past, busy])
+  }, [selected])
+  const undo = past.length
+    ? () => {
+        setFuture([draft, ...future])
+        setDraft(past.at(-1)!)
+        setPast(past.slice(0, -1))
+      }
+    : undefined
+  const redo = future.length
+    ? () => {
+        setPast([...past, draft])
+        setDraft(future[0])
+        setFuture(future.slice(1))
+      }
+    : undefined
+  const saveAndClose = () =>
+    void runPending('save', async () => {
+      if (await save(presetUi ? syncPresetDraft(draft) : draft)) close()
+    })
+  usePageShortcuts('editor', {
+    'edit.save': busy ? undefined : saveAndClose,
+    'edit.undo': busy ? undefined : undo,
+    'edit.redo': busy ? undefined : redo,
+    'edit.copy': selected && !busy ? duplicateSelected : undefined,
+    'edit.remove': selected && !busy ? removeSelected : undefined,
+  })
   const switchTo = (id: string) => {
     const current = draft.layoutPresets?.find((preset) => preset.id === draft.activeLayoutId)
     if (current && JSON.stringify(current.cells) !== JSON.stringify(draft.cells)) {
@@ -625,17 +628,12 @@ export function Editor({
         step={step}
         previewId={previewId}
         setPreviewId={setPreviewId}
-        past={past}
-        setFuture={setFuture}
-        future={future}
-        setDraft={setDraft}
-        setPast={setPast}
+        undo={undo}
+        redo={redo}
         spinning={spinning}
         busy={busy}
         pending={pending}
-        runPending={runPending}
-        save={save}
-        close={close}
+        save={saveAndClose}
       />
       <EditorDialogs
         fieldDeletion={fieldDeletion}

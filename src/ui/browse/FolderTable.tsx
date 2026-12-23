@@ -182,6 +182,7 @@ export function FolderTable({
                     setDragColumn(c.id)
                   }}
                   onDragEnd={endColumnDrag}
+                  data-alt-arrows
                   onKeyDown={(e) => {
                     if (e.altKey && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
                       e.preventDefault()

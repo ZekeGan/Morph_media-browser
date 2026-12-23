@@ -21,6 +21,7 @@ import { type FolderRow, type Project } from '../../shared/model'
 
 import { iconLabel } from '../common/IconLabel'
 import { Icon, type IconName } from '../common/icons'
+import { type ShortcutId, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { layoutName } from '../editor/layoutName'
 import { t as tr } from '../i18n'
@@ -67,9 +68,9 @@ type Props = {
 }
 
 // R-578: on a narrow pane the content switch shows only its icons (the name stays as tooltip and hidden label).
-function contentLabel(icon: IconName, text: string) {
+function contentLabel(icon: IconName, text: string, tip: string) {
   return (
-    <Tooltip label={text} openDelay={350} withArrow>
+    <Tooltip label={tip} openDelay={350} withArrow>
       <span className="content-switch-label">
         <Icon name={icon} size={14} />
         <span className="content-switch-text">{text}</span>
@@ -133,10 +134,10 @@ export function BrowseToolbar(props: Props) {
     { value: 'works', icon: 'layers', label: tr('所有作品') },
     { value: 'files', icon: 'file', label: tr('檔案總覽') },
   ]
-  const modes: { value: BrowseMode; icon: IconName; label: string }[] = [
-    { value: 'CARD', icon: 'grid', label: tr('卡片') },
-    { value: 'TABLE', icon: 'list', label: tr('表格') },
-    { value: 'TREE', icon: 'tree', label: tr('樹狀圖') },
+  const modes: { value: BrowseMode; icon: IconName; label: string; key: ShortcutId }[] = [
+    { value: 'CARD', icon: 'grid', label: tr('卡片'), key: 'browse.cards' },
+    { value: 'TABLE', icon: 'list', label: tr('表格'), key: 'browse.table' },
+    { value: 'TREE', icon: 'tree', label: tr('樹狀圖'), key: 'browse.tree' },
   ]
   const shownView = folderMode
     ? modes.find((m) => m.value === browse.mode)
@@ -153,7 +154,14 @@ export function BrowseToolbar(props: Props) {
           size="xs"
           value={viewAxis}
           disabled={busy || !ready}
-          data={axes.map((a) => ({ value: a.value, label: contentLabel(a.icon, a.label) }))}
+          data={axes.map((a) => ({
+            value: a.value,
+            label: contentLabel(
+              a.icon,
+              a.label,
+              a.value === 'files' ? withKey(a.label, 'browse.files') : a.label
+            ),
+          }))}
           onChange={(value) => switchView(value as ViewAxis)}
         />
         {folderMode && (
@@ -162,7 +170,10 @@ export function BrowseToolbar(props: Props) {
             aria-label={tr('瀏覽模式')}
             size="xs"
             value={browse.mode}
-            data={modes.map((m) => ({ value: m.value, label: iconLabel(m.icon, m.label) }))}
+            data={modes.map((m) => ({
+              value: m.value,
+              label: iconLabel(m.icon, m.label, 16, withKey(m.label, m.key)),
+            }))}
             disabled={busy || !ready}
             onChange={(mode) => void switchMode(mode as BrowseMode)}
           />

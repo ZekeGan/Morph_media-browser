@@ -2,15 +2,11 @@ import { Button, Group, Menu, Select } from '@mantine/core'
 import type { Dispatch, SetStateAction } from 'react'
 
 import type { FolderKind } from '../../shared/kind'
-import {
-  removePreset,
-  starterCardCells,
-  type StarterCardTemplate,
-  syncPresetDraft,
-} from '../../shared/layouts'
+import { removePreset, starterCardCells, type StarterCardTemplate } from '../../shared/layouts'
 import type { FolderRow, Project } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { keyName, useChangedKeys, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { EXTREME } from './editorOps'
@@ -34,17 +30,12 @@ export function EditorToolbar({
   step,
   previewId,
   setPreviewId,
-  past,
-  setFuture,
-  future,
-  setDraft,
-  setPast,
+  undo,
+  redo,
   spinning,
   busy,
   pending,
-  runPending,
   save,
-  close,
 }: {
   leave: () => void
   dirty: boolean
@@ -62,18 +53,15 @@ export function EditorToolbar({
   step: (delta: number) => void
   previewId: string | undefined
   setPreviewId: Dispatch<SetStateAction<string | undefined>>
-  past: Project[]
-  setFuture: Dispatch<SetStateAction<Project[]>>
-  future: Project[]
-  setDraft: Dispatch<SetStateAction<Project>>
-  setPast: Dispatch<SetStateAction<Project[]>>
+  // Missing when there is nothing to undo or redo.
+  undo?: () => void
+  redo?: () => void
   spinning: string | null
   busy: boolean
   pending: string | null
-  runPending: (key: string, action: () => Promise<unknown>) => Promise<void>
-  save: (p: Project, preset?: { name: string; asNew: boolean }) => Promise<Project | undefined>
-  close: () => void
+  save: () => void
 }) {
+  useChangedKeys()
   return (
     <header className="editor-toolbar">
       {/* R-550: 4-group focused top bar — 1. back + title, 2. layout dropdown (+ starter templates), 3. preview, 4. undo/redo + save. */}
@@ -241,28 +229,22 @@ export function EditorToolbar({
       </Group>
       <Group className="editor-save" gap={6} wrap="nowrap">
         <TipIconButton
-          label={tr('復原')}
+          label={withKey(tr('復原'), 'edit.undo')}
+          aria-label={tr('復原')}
           size="sm"
           variant="subtle"
-          disabled={!past.length}
-          onClick={() => {
-            setFuture([draft, ...future])
-            setDraft(past.at(-1)!)
-            setPast(past.slice(0, -1))
-          }}
+          disabled={!undo}
+          onClick={undo}
         >
           <Icon name="undo" />
         </TipIconButton>
         <TipIconButton
-          label={tr('重做')}
+          label={withKey(tr('重做'), 'edit.redo')}
+          aria-label={tr('重做')}
           size="sm"
           variant="subtle"
-          disabled={!future.length}
-          onClick={() => {
-            setPast([...past, draft])
-            setDraft(future[0])
-            setFuture(future.slice(1))
-          }}
+          disabled={!redo}
+          onClick={redo}
         >
           <Icon name="redo" />
         </TipIconButton>
@@ -270,11 +252,8 @@ export function EditorToolbar({
           size="xs"
           loading={spinning === 'save'}
           disabled={busy && pending !== 'save'}
-          onClick={() =>
-            void runPending('save', async () => {
-              if (await save(presetUi ? syncPresetDraft(draft) : draft)) close()
-            })
-          }
+          title={keyName('edit.save')}
+          onClick={save}
         >
           {tr('儲存')}
         </Button>

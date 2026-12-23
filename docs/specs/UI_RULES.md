@@ -1,6 +1,6 @@
 # 共用 UI 規則
 
-> 最後確認：2026-12-23（R-703）。本頁持有跨畫面的 **UI 設計規範（尺寸密度、容器原語、按鈕字長、語意色）**、互動焦點、介面文案用詞與三主題對比度；產品哲學、心智模型與任務流見 [UX_PRINCIPLES](UX_PRINCIPLES.md)，版型與手勢見 [外框與專案](SHELL_AND_PROJECTS.md)、[瀏覽](BROWSE.md)、[詳情面板](DETAIL_PANEL.md)，各頁面入口見 [畫面索引](UI_SCREEN_CATALOG.md)。實際像素與色碼以 `src/ui/themes/themes.css` 與 `src/ui/styles/style.css` 為準。
+> 最後確認：2026-12-24（R-712）。本頁持有跨畫面的 **UI 設計規範（尺寸密度、容器原語、按鈕字長、語意色）**、互動焦點、介面文案用詞與三主題對比度；產品哲學、心智模型與任務流見 [UX_PRINCIPLES](UX_PRINCIPLES.md)，版型與手勢見 [外框與專案](SHELL_AND_PROJECTS.md)、[瀏覽](BROWSE.md)、[詳情面板](DETAIL_PANEL.md)，各頁面入口見 [畫面索引](UI_SCREEN_CATALOG.md)。實際像素與色碼以 `src/ui/themes/themes.css` 與 `src/ui/styles/style.css` 為準。
 
 ## 設計規範
 
@@ -139,7 +139,7 @@
 此為發行必要關卡，執行與證據範圍見 [發行前文案驗證](../architecture/IMPLEMENTATION.md#發行前文案與語系關卡)；完整性與實際顯示有已知缺口時不得宣稱發行驗收通過。
 色碼、字型、圓角實際數值以 `src/ui/themes/themes.css` 與 `src/ui/styles/style.css` 為準，避免另維護數值表；元件尺寸密度、容器原語與按鈕語意規則見 [設計規範](#設計規範)。早期的候選尺寸與未採用的方案在 [原稿](../history/agent-docs-before-cleanup.md#ui-rules)，不是規格。
 
-修改幾何或焦點時才檢查受影響的窄視窗、長中文／日文名稱與顯示縮放；一般文案不例行重跑所有尺寸。快捷鍵實際支援依各元件／媒體規格，不把建議鍵位宣稱全部已交付。
+修改幾何或焦點時才檢查受影響的窄視窗、長中文／日文名稱與顯示縮放；一般文案不例行重跑所有尺寸。快捷鍵一律寫進共用的按鍵表，見 [外框與專案](SHELL_AND_PROJECTS.md#快捷鍵)。
 
 ## 共用閱讀器操作
 

@@ -40,10 +40,12 @@ import type { FolderNavigation } from '../../shared/workspace'
 
 import { Card } from '../cells/Card'
 import { Icon } from '../common/icons'
+import { useChangedKeys, usePageShortcuts, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { FileOverview } from '../files/FileOverview'
 import { playValue, usePlaytimes } from '../game/playtime'
 import { currentLocale, t as tr, useLocale } from '../i18n'
+import { type Direction, nextBox, useArrowKeys } from './arrowSelect'
 import { backInViewer } from './backInViewer'
 import { BrowseNav } from './BrowseNav'
 import { BrowsePanel } from './BrowsePanel'
@@ -571,9 +573,20 @@ function BrowseWorkspaceBody({
     })
     return true
   }
+  const latestPreview = useRef(previewDetail)
+  latestPreview.current = previewDetail
   // The panel always shows what is selected; when it is hidden nothing loads until it is opened.
+  // Moving through the list with a held arrow key only shows the folder it stops at.
+  const arrowed = useRef(false)
   useEffect(() => {
-    if (highlight && browse.panelVisible !== false) previewDetail(highlight)
+    if (!highlight || browse.panelVisible === false) return
+    if (!arrowed.current) {
+      previewDetail(highlight)
+      return
+    }
+    arrowed.current = false
+    const timer = window.setTimeout(() => latestPreview.current(highlight), 150)
+    return () => window.clearTimeout(timer)
   }, [highlight, browse.panelVisible])
   // R-533: a click on a folder shows it in the panel, sliding the panel out unless the user closed it themselves.
   const selectFolder = (id: string) => {
@@ -768,25 +781,6 @@ function BrowseWorkspaceBody({
     if (!configId || !detail || detail.rowId === configId || configDirty) return
     setConfigId(detail.rowId)
   }, [detail?.rowId])
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if (
-        event.altKey &&
-        event.key === 'Enter' &&
-        !event.isComposing &&
-        !event.repeat &&
-        currentFolder &&
-        !busy &&
-        !document.querySelector('.reader,.mantine-Drawer-content,.mantine-Modal-content') &&
-        !(event.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]')
-      ) {
-        event.preventDefault()
-        openConfig(currentFolder.rowId)
-      }
-    }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [currentFolder?.rowId, busy, configDirty])
   const child = (name: string) => {
     if (!detail) return
     const next = all.find((r) => pathKey(r.path) === pathKey(detail.path + '/' + name))
@@ -919,7 +913,8 @@ function BrowseWorkspaceBody({
   }
   const switchMode = async (mode: BrowseMode) => {
     if (busy || !ready) return
-    if (highlight && highlight !== state.current.detailId) {
+    // With the panel open its details may only be on their way (an arrow key was just pressed): stay here.
+    if (highlight && highlight !== state.current.detailId && state.current.panelVisible === false) {
       const row = all.find((r) => r.rowId === highlight)
       const result = await run({ action: 'visit', rowId: highlight })
       if (!row || !result?.snapshot || !onSelect(highlight)) return
@@ -1013,6 +1008,83 @@ function BrowseWorkspaceBody({
     }
     persist({ ...state.current, panelVisible: opening, panelAuto: opening ? undefined : false })
   }
+  // R-714: plain arrows move the selection; the tree moves along its branches itself.
+  const treeMove = useRef<((direction: Direction) => void) | undefined>(undefined)
+  const waiting = useRef<Direction | undefined>(undefined)
+  const selectByArrow = (id: string) => {
+    arrowed.current = id !== highlight
+    if (marked.length) setMarked([])
+    selectFolder(id)
+  }
+  const moveSelection = (direction: Direction) => {
+    if (browse.mode === 'TREE') {
+      treeMove.current?.(direction)
+      return
+    }
+    const list = scroll.current
+    if (!list) return
+    const shown = new Map(
+      Array.from(list.querySelectorAll<HTMLElement>('[data-row-id]'), (node) => [
+        node.dataset.rowId!,
+        node,
+      ])
+    )
+    const boxes = current.flatMap((row) => {
+      const box = shown.get(row.rowId)?.getBoundingClientRect()
+      return box
+        ? [{ id: row.rowId, left: box.left, top: box.top, right: box.right, bottom: box.bottom }]
+        : []
+    })
+    const from = boxes.find((box) => box.id === highlight)
+    if (browse.mode === 'TABLE' && (direction === 'left' || direction === 'right')) return
+    const next = from
+      ? nextBox(boxes, from.id, direction, !browse.cardMasonry || browse.mode === 'TABLE')
+      : (boxes.find((box) => box.top >= list.getBoundingClientRect().top) ?? boxes[0])
+    if (!next) {
+      if (direction === 'down' && filtered.length > visibleCount) {
+        waiting.current = direction
+        setVisibleCount((count) => Math.min(filtered.length, count + BROWSE_BATCH))
+      }
+      return
+    }
+    selectByArrow(next.id)
+    const node = shown.get(next.id)!
+    node.focus({ preventScroll: true })
+    // After the panel, which the first selection may open, has changed the columns.
+    requestAnimationFrame(() => node.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
+  }
+  // More of the list was asked for: go on once it is there.
+  useEffect(() => {
+    const direction = waiting.current
+    waiting.current = undefined
+    if (direction) moveSelection(direction)
+  }, [visibleCount])
+  useArrowKeys(centerPane, folderMode && ready && !expanded ? moveSelection : undefined)
+  // R-711: the page's shortcuts. A folder is shown full width without having been entered, so "up" first leaves that.
+  const showAs = async (mode: BrowseMode) => {
+    if (!folderMode) await switchContent('folders')
+    if (state.current.mode !== mode) await switchMode(mode)
+  }
+  const parent = crumbs.at(-2)
+  const inHand = highlight ?? currentFolder?.rowId
+  usePageShortcuts(
+    'main',
+    ready && !busy
+      ? {
+          'browse.back': back,
+          'browse.forward': () => navHistory(1),
+          'browse.up': () => (expanded ? back() : parent && void open(parent.rowId)),
+          'browse.cards': () => showAs('CARD'),
+          'browse.table': () => showAs('TABLE'),
+          'browse.tree': () => showAs('TREE'),
+          'browse.files': () => folderMode && switchView('files'),
+          'browse.panel': togglePanel,
+          'browse.explorer': () => inHand && act({ action: 'open', rowId: inHand }),
+          'browse.settings': () => currentFolder && openConfig(currentFolder.rowId),
+        }
+      : {}
+  )
+  useChangedKeys()
   // The dimmed list beside the overlay panel in a narrow window: a click there only puts the panel away.
   const closePanel = () => {
     if (panelSlot.current?.contains(document.activeElement)) panelToggle.current?.focus()
@@ -1036,7 +1108,7 @@ function BrowseWorkspaceBody({
       {toolbarTarget &&
         createPortal(
           <TipIconButton
-            label={panelOpen ? tr('隱藏詳情內容') : tr('顯示詳情內容')}
+            label={withKey(panelOpen ? tr('隱藏詳情內容') : tr('顯示詳情內容'), 'browse.panel')}
             ref={panelToggle}
             variant="subtle"
             color="gray"
@@ -1179,6 +1251,8 @@ function BrowseWorkspaceBody({
                 selected={highlight}
                 focusId={location ? currentFolder?.rowId : undefined}
                 onSelect={selectFolder}
+                move={treeMove}
+                onArrow={selectByArrow}
                 onOpen={activate}
                 onMenu={(rowId, x, y) => setMenu({ rowId, x, y })}
                 collapsed={browse.treeCollapsed}

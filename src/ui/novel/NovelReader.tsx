@@ -15,6 +15,7 @@ import { bookPercent } from '../../shared/novel'
 
 import { Icon, type IconName } from '../common/icons'
 import { consume, focusNextFrame, useCapturedKeys, useWheel } from '../common/readerInput'
+import { type ShortcutId, shortcutIn, useChangedKeys, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { bookCacheKey, markdownHeadings, prefetchedBooks, useNovelBook } from './novelBooks'
@@ -58,6 +59,7 @@ export function NovelReader({
   embedded?: boolean
 }) {
   useLocale()
+  useChangedKeys()
   const currentKey = bookCacheKey(row.rowId, file)
   const [book, setBook] = useState<NovelBook | undefined>(
     () => prefetchedBooks.get(currentKey)?.book
@@ -524,7 +526,8 @@ export function NovelReader({
     return () => document.removeEventListener('fullscreenchange', changed)
   }, [])
   useCapturedKeys((event) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f' && !event.altKey) {
+    const shortcut = event.isComposing ? undefined : shortcutIn(event, 'novel')
+    if (shortcut === 'read.search') {
       consume(event)
       setPanel('search')
       return
@@ -539,7 +542,7 @@ export function NovelReader({
       consume(event)
       return
     }
-    if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return
+    if (event.isComposing) return
     if ((event.target as HTMLElement)?.closest('input,textarea,select,[role="combobox"]')) {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -550,6 +553,14 @@ export function NovelReader({
       }
       return
     }
+    if (shortcut === 'read.immersive' || shortcut === 'read.bookmark') {
+      consume(event)
+      if (event.repeat) return
+      if (shortcut === 'read.immersive') void toggleImmersive()
+      else addBookmark()
+      return
+    }
+    if (event.ctrlKey || event.altKey || event.metaKey) return
     const forward = ['PageDown', 'ArrowDown', vertical ? 'ArrowLeft' : 'ArrowRight']
     const back = ['PageUp', 'ArrowUp', vertical ? 'ArrowRight' : 'ArrowLeft']
     let handled = true
@@ -558,7 +569,6 @@ export function NovelReader({
     else if (back.includes(event.key)) turn(-1)
     else if (event.key === 'Home') goChapter(0)
     else if (event.key === 'End') book && goChapter(book.chapters.length - 1, 'end')
-    else if (event.key === 'F11' || event.key.toLowerCase() === 't') void toggleImmersive()
     else if (event.key === 'Escape') {
       if (settingsOpen) setSettingsOpen(false)
       else if (ending) setEnding(false)
@@ -758,9 +768,15 @@ export function NovelReader({
     setPanel('marks')
   }
   const nextName = next?.name.replace(/\.(txt|epub|md)$/i, '')
-  const tool = (label: string, icon: IconName, action: () => void, pressed?: boolean, key = '') => (
+  const tool = (
+    label: string,
+    icon: IconName,
+    action: () => void,
+    pressed?: boolean,
+    key?: ShortcutId
+  ) => (
     <TipIconButton
-      label={label + (key ? ' · ' + key : '')}
+      label={key ? withKey(label, key) : label}
       tooltipProps={{ zIndex: 510 }}
       aria-label={label}
       aria-pressed={pressed}
@@ -825,9 +841,9 @@ export function NovelReader({
                 'search',
                 () => setPanel(panel === 'search' ? undefined : 'search'),
                 panel === 'search',
-                'Ctrl+F'
+                'read.search'
               )}
-              {tool(tr('加入書籤'), 'bookmark', addBookmark)}
+              {tool(tr('加入書籤'), 'bookmark', addBookmark, undefined, 'read.bookmark')}
             </>
           )}
           <NovelSettings
@@ -841,7 +857,7 @@ export function NovelReader({
           />
           {book?.markdown &&
             tool(tr('Markdown 排版'), 'eye', () => setPlainText((value) => !value), !plainText)}
-          {tool(tr('沉浸閱讀'), 'focus', () => void toggleImmersive(), immersive, 'F11 / T')}
+          {tool(tr('沉浸閱讀'), 'focus', () => void toggleImmersive(), immersive, 'read.immersive')}
           {tool(tr('退出 · ESC'), 'close', exit)}
         </div>
         <div className="novel-body">

@@ -1,13 +1,17 @@
 import { type DependencyList, type RefObject, useEffect } from 'react'
 
+import { isHelpOpen } from './shortcuts'
+
 // R-371: what the manga reader and the novel reader do the same way when taking keys and the wheel. What each key
 // or wheel turn means stays in the reader that owns it.
 
 // A reader takes its keys before anything under it: on the window, in the capture phase, with this render's handler.
+// The shortcuts window over the reader keeps its keys.
 export function useCapturedKeys(handler: (event: KeyboardEvent) => void) {
   useEffect(() => {
-    window.addEventListener('keydown', handler, true)
-    return () => window.removeEventListener('keydown', handler, true)
+    const press = (event: KeyboardEvent) => !isHelpOpen() && handler(event)
+    window.addEventListener('keydown', press, true)
+    return () => window.removeEventListener('keydown', press, true)
   })
 }
 

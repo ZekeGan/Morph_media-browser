@@ -53,6 +53,7 @@ import { useIsWork, useParentKind } from '../browse/folderKind'
 import { HelpLabel } from '../common/HelpTip'
 import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
+import { isShortcut } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { commonFieldNames } from '../editor/commonFields'
 import { fieldSource, fieldSourceGroups, rowFieldAttributes } from '../editor/fieldSources'
@@ -730,7 +731,7 @@ export function FolderPanel({
       gap="md"
       className="folder-settings"
       onKeyDown={(event) => {
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && fieldDirty) {
+        if (isShortcut(event, 'edit.save') && fieldDirty) {
           event.preventDefault()
           if (!disabled) void save()
         }

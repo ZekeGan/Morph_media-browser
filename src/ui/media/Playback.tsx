@@ -22,6 +22,7 @@ import { ViewToggle } from '../browse/ViewToggle'
 import { folderCoverAsset } from '../cells/folderCover'
 import { Icon } from '../common/icons'
 import { requestMemoryTrim } from '../common/memoryTrim'
+import { useChangedKeys, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { FileMenu } from './FileMenu'
@@ -81,6 +82,7 @@ const rowFallbackCover = (row?: FolderRow, full = false) =>
 export function PlaybackProvider({ children }: { children: ReactNode }) {
   useLocale()
   const order = usePlayOrder()
+  useChangedKeys()
   const [items, setItems] = useState<Item[]>([])
   const [current, setCurrent] = useState<Item>()
   const [folder, setFolder] = useState<Source>()
@@ -523,9 +525,12 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                 </header>
               )}
               <div className="playback-layout">
+                {/* Opening the big player puts the focus here, not on its first button. */}
                 <div
                   ref={body}
                   className="playback-media"
+                  tabIndex={-1}
+                  data-autofocus
                   onTimeUpdateCapture={sync}
                   onDurationChangeCapture={sync}
                   onPlayCapture={sync}
@@ -580,6 +585,8 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                         autoNext={false}
                         changeAutoNext={async () => false}
                         changeAutoplay={async () => false}
+                        previous={index > 0 ? previous : undefined}
+                        next={index >= 0 && index < items.length - 1 ? () => step(1) : undefined}
                         initialFileId={current.file.id}
                         hideStrip
                       />
@@ -924,13 +931,15 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     >
                       <Icon name="chevron-left" />
                     </ActionIcon>
-                    <ActionIcon
+                    <TipIconButton
+                      label={withKey(tr(state.paused ? '播放' : '暫停'), 'play.toggle')}
+                      tooltipProps={{ zIndex: 450 }}
                       variant="subtle"
                       aria-label={tr(state.paused ? '播放' : '暫停')}
                       onClick={togglePlay}
                     >
                       <Icon name={state.paused ? 'play' : 'pause'} />
-                    </ActionIcon>
+                    </TipIconButton>
                     <ActionIcon
                       variant="subtle"
                       disabled={index < 0 || index >= items.length - 1 || pending}
@@ -981,14 +990,16 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     >
                       <Icon name="chevron-left" size={16} />
                     </ActionIcon>
-                    <ActionIcon
+                    <TipIconButton
+                      label={withKey(tr(state.paused ? '播放' : '暫停'), 'play.toggle')}
+                      tooltipProps={{ zIndex: 450 }}
                       variant="light"
                       size="md"
                       aria-label={tr(state.paused ? '播放' : '暫停')}
                       onClick={togglePlay}
                     >
                       <Icon name={state.paused ? 'play' : 'pause'} size={16} />
-                    </ActionIcon>
+                    </TipIconButton>
                     <ActionIcon
                       variant="subtle"
                       size="sm"

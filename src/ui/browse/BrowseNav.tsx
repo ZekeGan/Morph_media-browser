@@ -4,6 +4,7 @@ import { type ReactElement, useLayoutEffect, useRef, useState } from 'react'
 import type { FolderRow } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { useChangedKeys, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 
@@ -36,6 +37,7 @@ export function BrowseNav({
   // "N 筆 · …", shown only in the folders view.
   summary?: string
 }) {
+  useChangedKeys()
   // The order folders fold in: those between the root and the parent first (nearest the root first), then the
   // parent, then the root. The current folder never folds.
   const last = crumbs.length - 1
@@ -145,7 +147,7 @@ export function BrowseNav({
   return (
     <div className="toolbar-nav">
       <TipIconButton
-        label={tr('返回上一個瀏覽位置')}
+        label={withKey(tr('返回上一個瀏覽位置'), 'browse.back')}
         aria-label={tr('返回')}
         disabled={!ready || !history.index || busy}
         variant="subtle"
@@ -155,7 +157,7 @@ export function BrowseNav({
         <Icon name="arrow-left" />
       </TipIconButton>
       <TipIconButton
-        label={tr('前進至下一個瀏覽位置')}
+        label={withKey(tr('前進至下一個瀏覽位置'), 'browse.forward')}
         className="toolbar-forward"
         aria-label={tr('前進')}
         disabled={!ready || history.index >= history.items.length - 1 || busy}

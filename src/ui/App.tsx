@@ -29,6 +29,8 @@ import type { CardLayoutTarget } from './browse/BrowseToolbar'
 import { RefreshContext } from './browse/refresh'
 import { isGlobalTask, useSteadyLoading } from './common/loadingFeedback'
 import { useIdleTrim } from './common/memoryTrim'
+import { consume } from './common/readerInput'
+import { isHelpOpen, isShortcut, overlayShown, type ShortcutChapter } from './common/shortcuts'
 import { usePlayback } from './media/Playback'
 import { describeError } from './notices/errors'
 import { Toasts } from './notices/Toasts'
@@ -49,6 +51,9 @@ const ApplicationSettings = lazy(() =>
   import('./settings/ApplicationSettings').then((module) => ({
     default: module.ApplicationSettings,
   }))
+)
+const ShortcutsWindow = lazy(() =>
+  import('./shell/ShortcutsWindow').then((module) => ({ default: module.ShortcutsWindow }))
 )
 const ProjectSettings = lazy(() =>
   import('./settings/ProjectSettings').then((module) => ({ default: module.ProjectSettings }))
@@ -101,6 +106,9 @@ export function App() {
 
   const [isAppSettingsOpen, setIsAppSettingsOpen] = useState(false)
   const [appSettingsStart, setAppSettingsStart] = useState<AppSettingsStart>()
+  // R-712: the shortcuts window and the chapter it opens on; kept after closing for its closing animation.
+  const [shortcutsStart, setShortcutsStart] = useState<ShortcutChapter>()
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [projectSettingsDraft, setProjectSettingsDraft] = useState<Project>()
   const [editorSession, setEditorSession] = useState<EditorSession | null>(null)
   // R-459: the project whose browser should resume where it was after closing the layout editor.
@@ -263,6 +271,37 @@ export function App() {
     }
     window.addEventListener('morph:open-settings', openAppSettings)
     return () => window.removeEventListener('morph:open-settings', openAppSettings)
+  }, [])
+
+  useEffect(() => {
+    const show = (chapter?: ShortcutChapter) => {
+      setShortcutsStart(
+        chapter ??
+          (overlayShown('.reader,.document-viewer')
+            ? 'read'
+            : overlayShown('.media-viewer-shell')
+              ? 'play'
+              : document.querySelector('.editor-page')
+                ? 'edit'
+                : 'browse')
+      )
+      setShortcutsOpen(true)
+      // A video that fills the screen would cover the window.
+      const filling = document.fullscreenElement
+      if (filling && filling !== document.documentElement) void document.exitFullscreen()
+    }
+    const opened = (event: Event) => show((event as CustomEvent<ShortcutChapter>).detail)
+    const press = (event: KeyboardEvent) => {
+      if (event.isComposing || isHelpOpen() || !isShortcut(event, 'app.help')) return
+      consume(event)
+      if (!event.repeat) show()
+    }
+    window.addEventListener('morph:open-shortcuts', opened)
+    window.addEventListener('keydown', press, true)
+    return () => {
+      window.removeEventListener('morph:open-shortcuts', opened)
+      window.removeEventListener('keydown', press, true)
+    }
   }, [])
 
   const playback = usePlayback()
@@ -825,6 +864,15 @@ export function App() {
             act={requestLibrary}
             busy={isBusy}
             start={appSettingsStart}
+          />
+        </Suspense>
+      )}
+      {shortcutsStart && (
+        <Suspense fallback={null}>
+          <ShortcutsWindow
+            opened={shortcutsOpen}
+            close={() => setShortcutsOpen(false)}
+            start={shortcutsStart}
           />
         </Suspense>
       )}

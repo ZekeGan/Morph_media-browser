@@ -5,6 +5,7 @@ import type { NovelBook } from '../../shared/explorer'
 import { bookPercent } from '../../shared/novel'
 
 import type { IconName } from '../common/icons'
+import type { ShortcutId } from '../common/shortcuts'
 import { t as tr } from '../i18n'
 
 // The place in the book, and the slider that changes it.
@@ -35,7 +36,7 @@ export function NovelProgressBar({
     icon: IconName,
     action: () => void,
     pressed?: boolean,
-    key?: string
+    key?: ShortcutId
   ) => ReactNode
   goChapter: (index: number, at?: number | 'end') => void
   chapter: number

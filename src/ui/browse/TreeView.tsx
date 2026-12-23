@@ -9,7 +9,15 @@ import {
   ReactFlow,
   type ReactFlowInstance,
 } from '@xyflow/react'
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import { defaultTreeCollapsed, pathKey, treeStructure, visibleTreeRows } from '../../shared/browse'
 import { cardChoice } from '../../shared/layouts'
@@ -18,6 +26,7 @@ import type { FolderRow, Project } from '../../shared/model'
 import { Icon } from '../common/icons'
 import { BoundaryFlag } from '../game/BoundaryFlag'
 import { t as tr, useLocale } from '../i18n'
+import { type Direction, neighbour } from './arrowSelect'
 import { KindIcon } from './folderKind'
 import { TREE_CARD_WIDTH, treeCardHeight, TreeCardNode } from './TreeCardNode'
 import {
@@ -52,6 +61,9 @@ interface Props {
   collapsed?: string[]
   onCollapsed: (ids: string[]) => void
   onSelect: (id: string) => void
+  // R-714: filled by the tree with what an arrow key does; `onArrow` selects the folder it leads to.
+  move?: RefObject<((direction: Direction) => void) | undefined>
+  onArrow?: (id: string) => void
   onOpen: (id: string) => void
   // R-535: the folder's short menu, at a point of the window.
   onMenu: (id: string, x: number, y: number) => void
@@ -74,6 +86,8 @@ export default function Tree({
   collapsed,
   onCollapsed,
   onSelect,
+  move,
+  onArrow,
   onOpen,
   onMenu,
   viewport,
@@ -225,6 +239,85 @@ export default function Tree({
     }
     return { nodes: [...groupNodes, ...rowNodes], edges: laid.edges }
   }, [visible, structure, closed, locale, cards, layoutMode])
+
+  // R-714: right opens a folder and goes into it, left goes back to the folder around it; both also cross a block of
+  // folders packed side by side. Up and down go to the nearest folder above or below.
+  const boxes = useMemo(
+    () =>
+      nodes
+        .filter((node) => node.type !== 'leafGroup')
+        .map((node) => ({
+          id: node.id,
+          left: node.position.x,
+          top: node.position.y,
+          right: node.position.x + (node.initialWidth ?? 240),
+          bottom: node.position.y + (node.initialHeight ?? 76),
+        })),
+    [nodes]
+  )
+  const parents = useMemo(
+    () =>
+      new Map(
+        [...structure.children].flatMap(([id, inner]) =>
+          inner.map((row) => [row.rowId, id] as const)
+        )
+      ),
+    [structure]
+  )
+  const goTo = (id: string) => {
+    onArrow?.(id)
+    const box = boxes.find((item) => item.id === id)
+    const view = flow?.getViewport()
+    if (flow && box && view && canvas.current) {
+      const inside =
+        box.left * view.zoom + view.x >= 0 &&
+        box.top * view.zoom + view.y >= 48 &&
+        box.right * view.zoom + view.x <= canvas.current.clientWidth &&
+        box.bottom * view.zoom + view.y <= canvas.current.clientHeight
+      if (!inside) {
+        void flow.setCenter((box.left + box.right) / 2, (box.top + box.bottom) / 2, {
+          zoom: view.zoom,
+          duration: 0,
+        })
+      }
+    }
+    // Enter then opens it.
+    requestAnimationFrame(() =>
+      canvas.current
+        ?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] [tabindex="0"]`)
+        ?.focus({ preventScroll: true })
+    )
+  }
+  if (move) {
+    move.current = (direction) => {
+      const from = boxes.find((box) => box.id === selected)
+      if (!from) {
+        const first = boxes.find((box) => box.id === focusId) ?? boxes[0]
+        if (first) goTo(first.id)
+        return
+      }
+      if (direction === 'up' || direction === 'down') {
+        const next = neighbour(boxes, from, direction)
+        if (next) goTo(next.id)
+        return
+      }
+      const parent = parents.get(from.id)
+      const beside = neighbour(
+        boxes.filter((box) => parent && parents.get(box.id) === parent),
+        from,
+        direction
+      )
+      if (beside) goTo(beside.id)
+      else if (direction === 'left') {
+        if (parent) goTo(parent)
+      } else if (closed.includes(from.id)) {
+        onCollapsed(closed.filter((id) => id !== from.id))
+      } else {
+        const inner = boxes.find((box) => parents.get(box.id) === from.id)
+        if (inner) goTo(inner.id)
+      }
+    }
+  }
 
   // Reframe the canvas smoothly when toggling between Tree and Radial modes.
   useEffect(() => {

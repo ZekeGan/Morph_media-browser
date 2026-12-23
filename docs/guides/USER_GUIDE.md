@@ -28,6 +28,7 @@ Download a build from [GitHub Releases](https://github.com/ZekeGan/Morph_media-b
 - **Three views + File Overview**: Switch between **Card** (including masonry), **Table** (draggable/toggleable columns), **Tree**, or a flat **File Overview** from the toolbar.
 - **Single-click vs. double-click**: **Single-click** a folder to preview its details and contents in the right panel (click a card's top-right type badge to reopen the panel when closed); **double-click** to enter a subfolder or open full-width details.
 - **Batch tagging**: Multi-select folders to assign their folder type in one step from the top batch bar.
+- **Keyboard shortcuts (`F1`)**: A window shows every shortcut with its keys drawn; press **Change** to choose your own.
 - **Quick Search (`Ctrl+K`)**: Space = AND, `~` = OR, `-` = exclude, quotes for multi-word terms (e.g. `folder_name:"My Folder"`), plus numeric/date comparisons and saved searches.
 
 <p align="center">

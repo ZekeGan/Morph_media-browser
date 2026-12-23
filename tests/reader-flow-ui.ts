@@ -151,7 +151,7 @@ try {
   await page.locator('.folder-panel-header strong').getByText('Book 1', { exact: true }).waitFor()
   await page.locator('.manga-gallery .media-thumbnail').first().click()
   await reader().waitFor()
-  await page.keyboard.press('F11')
+  await page.keyboard.press('t')
   await fullscreen(true)
   for (let i = 0; i < 12 && !(await reader().locator('.reader-end').count()); i++) {
     await page.keyboard.press('ArrowLeft')
@@ -218,7 +218,7 @@ try {
   await page.waitForFunction(() =>
     /\/ 2 頁/.test(document.querySelector('.reader-info strong')?.textContent ?? '')
   )
-  await page.keyboard.press('F11')
+  await page.keyboard.press('t')
   await fullscreen(true)
   for (let i = 0; i < 6 && !(await reader().locator('.reader-end').count()); i++) {
     await page.keyboard.press('ArrowLeft')

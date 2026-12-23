@@ -2,6 +2,7 @@ import { Popover } from '@mantine/core'
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 
 import { Icon, type IconName } from '../common/icons'
+import { type ShortcutId, withKey } from '../common/shortcuts'
 import { t as tr, useLocale } from '../i18n'
 
 export const videoTime = (value: number) => {
@@ -76,14 +77,14 @@ export function VideoControls(p: Props) {
     icon: IconName,
     action: () => void,
     disabled = false,
-    shortcut?: string,
+    shortcut?: ShortcutId,
     pressed?: boolean,
     extra = ''
   ) => (
     <button
       type="button"
       className={'player-button ' + extra}
-      title={label + (shortcut ? ' · ' + shortcut : '')}
+      title={shortcut ? withKey(label, shortcut) : label}
       aria-label={label}
       aria-pressed={pressed}
       disabled={disabled}
@@ -163,12 +164,12 @@ export function VideoControls(p: Props) {
             p.paused ? 'play' : 'pause',
             p.play,
             false,
-            'K / Space'
+            'play.toggle'
           )}
           {(p.canPrevious || p.canNext) && (
             <span className="player-playlist">
-              {tool(tr('上一部'), 'previous', p.previous, !p.canPrevious)}
-              {tool(tr('下一部'), 'next', p.next, !p.canNext)}
+              {tool(tr('上一部'), 'previous', p.previous, !p.canPrevious, 'play.previous')}
+              {tool(tr('下一部'), 'next', p.next, !p.canNext, 'play.next')}
             </span>
           )}
           <span className="player-audio" data-dragging={dragging}>
@@ -177,7 +178,7 @@ export function VideoControls(p: Props) {
               p.muted || p.volume === 0 ? 'muted' : 'volume',
               () => p.audio(p.volume || 0.5, p.volume === 0 ? false : !p.muted),
               !p.audioReady,
-              'M'
+              'play.mute'
             )}
             <span className="player-volume-reveal">
               <input
@@ -283,7 +284,7 @@ export function VideoControls(p: Props) {
             p.fullscreen ? 'restore' : 'focus',
             p.full,
             false,
-            'F'
+            'play.fullscreen'
           )}
         </div>
       </div>

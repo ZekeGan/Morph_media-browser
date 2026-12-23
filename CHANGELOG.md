@@ -29,6 +29,10 @@ The application version is independent of portable record `schemaVersion`.
 - The tree view and its star map follow the project's sort like the cards and the table, by name with numbers in order (2 before 10) when none is set, and their toolbar has the sort button. (R-705)
 - The media keys of headphones and keyboards (play / pause, previous, next) work the playback queue, also while the window is in the background or minimized. (R-706)
 - Windows' media panel shows the title, artist, album and cover of what the playback queue plays, with the app as its source instead of WebView2. (R-707)
+- A window lists every keyboard shortcut with its keys drawn (F1, or the keyboard button at the top), and the keys can be changed there. (R-712)
+- New shortcuts: back, forward, parent folder, refresh, views, project sidebar, details, file explorer, and undo / redo / save in the layout editor; arrow keys move the selection in cards, table and tree; mute, volume, next and previous in the players; bookmark in novels. (R-711, R-713, R-714)
+- Space plays and pauses music and video in the queue from every player size and from the page. (R-709)
+- F11 no longer starts immersive reading; T does. (R-710)
 - "Previous" goes back to the start of a song that has played for more than three seconds, and to the song before it when pressed again; the first song goes back to its start too. Podcasts and videos still go straight to the one before. (R-708)
 
 ## 0.45.0-beta.1 — 2026-12-23

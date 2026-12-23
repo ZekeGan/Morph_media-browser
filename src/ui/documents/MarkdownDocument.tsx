@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import type { MediaEntry } from '../../shared/explorer'
 
 import { Icon, type IconName } from '../common/icons'
+import { isHelpOpen, shortcutIn } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { describeError } from '../notices/errors'
@@ -94,7 +95,8 @@ export function MarkdownDocument({
   // Ctrl+F goes to the find box; Esc closes (once the find box is empty).
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+      if (isHelpOpen()) return
+      if (shortcutIn(event, 'novel') === 'read.search') {
         event.preventDefault()
         find.current?.focus()
         find.current?.select()
