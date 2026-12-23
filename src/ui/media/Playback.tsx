@@ -25,7 +25,7 @@ import { requestMemoryTrim } from '../common/memoryTrim'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { FileMenu } from './FileMenu'
-import { useMediaKeys } from './mediaKeys'
+import { ownCover, useMediaPanel } from './mediaPanel'
 import { MediaThumb } from './MediaThumb'
 import { PlayOrderButton, usePlayOrder } from './playOrder'
 import { episodePlace, isPodcast, podcastFolder, saveEpisodePlace } from './podcast'
@@ -278,8 +278,11 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     else if (node?.paused) void node.play()
     else node?.pause()
   }
-  useMediaKeys(
-    current && {
+  useMediaPanel(
+    current,
+    current ? [coverUrl, ownCover(current.file), fallbackCoverUrl] : [],
+    state.paused,
+    {
       play: () => media()?.paused && togglePlay(),
       // The keys are the queue's while it has an item; when it is silent, Pause still stops a video of a folder page.
       pause: () => {

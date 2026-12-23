@@ -4,6 +4,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
+import type { MediaKey } from '../src/shared/workspace'
+
 import { closeApp, launchApp, minimizeApp, resizeApp, restoreApp, windowBox } from './support/app'
 import { projectFile } from './support/files'
 import { Library } from './support/library'
@@ -129,21 +131,33 @@ await store.update({ action: 'appearance', theme: 'glass', locale: 'zh-TW' }, pr
 const errors: string[] = []
 const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 page.setDefaultTimeout(15000)
-// R-706: a page cannot press a media key itself, so what the app does on one is kept here to be called.
-const keepMediaKeys = () => {
-  const session = navigator.mediaSession
-  const set = session.setActionHandler.bind(session)
-  const kept: Record<string, (() => void) | null> = {}
-  ;(window as any).mediaKeys = kept
-  session.setActionHandler = (action, handler) => {
-    kept[action] = handler as (() => void) | null
-    set(action, handler)
+// R-707: a test window stays out of Windows' media panel, so what the app tells the host about it is kept here. The
+// host still checks each one: a refused one is kept as refused.
+await page.evaluate(() => {
+  const desktop = window.desktop!
+  const tell = desktop.nowPlaying!
+  const panel = { track: undefined as any, state: undefined as any, refused: 0 }
+  ;(window as any).mediaPanel = panel
+  desktop.nowPlaying = async (playing) => {
+    panel.state = playing
+    panel.track = playing ? (playing.track ?? panel.track) : undefined
+    await tell(playing).catch((error) => {
+      panel.refused++
+      throw error
+    })
   }
-}
-await page.addInitScript(keepMediaKeys)
-await page.evaluate(keepMediaKeys)
-const mediaKey = (action: string) =>
-  page.evaluate((action) => (window as any).mediaKeys[action](), action)
+})
+// R-706: a page cannot press a media key itself; this is what the host sends when one is pressed.
+const mediaKey = (key: MediaKey) =>
+  page.evaluate((key) => (window as any).__TAURI__.event.emit('media:key', key), key)
+const panelShows = (title: string, kind: string, paused: boolean) =>
+  page.waitForFunction(
+    ([title, kind, paused]) => {
+      const { track, state } = (window as any).mediaPanel
+      return track?.title === title && track.kind === kind && state.paused === paused
+    },
+    [title, kind, paused] as const
+  )
 const sounding = (kind: 'audio' | 'video', playing: boolean) =>
   page.waitForFunction(
     ([kind, playing]) => {
@@ -481,9 +495,22 @@ try {
       await page.waitForFunction(
         () => document.querySelector('audio') !== (window as any).backgroundAudio
       )
-      // R-706: the media keys work the queue.
+      // R-706, R-707: the media keys work the queue, and the media panel is told what plays, with a small cover.
+      await panelShows('embedded', 'audio', false)
+      const cover = await page.waitForFunction(async () => {
+        const base64 = (window as any).mediaPanel.track?.cover
+        if (!base64) return
+        const image = new Image()
+        image.src = 'data:image/jpeg;base64,' + base64
+        await image.decode()
+        return [image.naturalWidth, image.naturalHeight]
+      })
+      if (!sample) assert.deepEqual(await cover.jsonValue(), [64, 64])
       await mediaKey('pause')
       await sounding('audio', false)
+      await panelShows('embedded', 'audio', true)
+      // Pausing and playing do not send the cover again.
+      assert.equal(await page.evaluate(() => (window as any).mediaPanel.state.track), undefined)
       await mediaKey('play')
       await sounding('audio', true)
       // Paused with the button in the player: the key must be able to start it again.
@@ -491,10 +518,12 @@ try {
       await sounding('audio', false)
       await mediaKey('play')
       await sounding('audio', true)
-      await mediaKey('previoustrack')
+      await mediaKey('previous')
       await sounding('video', true)
-      await mediaKey('nexttrack')
+      await panelShows('fixture', 'video', false)
+      await mediaKey('next')
       await sounding('audio', true)
+      await panelShows('embedded', 'audio', false)
       await page.waitForFunction(() => {
         const a = document.querySelector('audio')
         return !!a && !a.paused && a.currentTime > 0.1
@@ -628,6 +657,8 @@ try {
       }),
       true
     )
+    await page.waitForFunction(() => (window as any).mediaPanel.state === null)
+    assert.equal(await page.evaluate(() => (window as any).mediaPanel.refused), 0)
     if (name === 'Audio media') {
       const statuses = await page.evaluate(async () => {
         const snapshot = await window.media.request({ action: 'snapshot' })

@@ -1,10 +1,12 @@
 // Everything the page can ask of the app (adapter.js calls these). Each one first checks who is asking.
 use std::sync::{Arc, Mutex};
 
+use morph_core::requests::{self, NowPlaying};
 use morph_core::{error_log, library};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::media_panel;
 use crate::native;
 #[cfg(windows)]
 use crate::sleep;
@@ -235,6 +237,18 @@ pub fn memory_level(
     #[cfg(windows)]
     sleep::set_memory_level(&window, low);
     Ok(())
+}
+
+/// R-707: what the playback queue plays, for Windows' media panel; null when nothing does.
+#[tauri::command(async)]
+pub fn now_playing(window: tauri::WebviewWindow, playing: Value) -> Result<(), String> {
+    verify_main_window(&window)?;
+    let playing = if playing.is_null() {
+        None
+    } else {
+        Some(requests::read::<NowPlaying>(&playing).map_err(|failure| failure.message)?)
+    };
+    media_panel::show(&window, playing).map_err(|message| noted("media panel", message))
 }
 
 /// R-690: a failure of the page itself, for the error log.

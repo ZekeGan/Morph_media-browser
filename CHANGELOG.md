@@ -28,6 +28,7 @@ The application version is independent of portable record `schemaVersion`.
 - The "queue replaced" notice has its text in the middle again, and its 8-second countdown line is visible. (R-704)
 - The tree view and its star map follow the project's sort like the cards and the table, by name with numbers in order (2 before 10) when none is set, and their toolbar has the sort button. (R-705)
 - The media keys of headphones and keyboards (play / pause, previous, next) work the playback queue, also while the window is in the background or minimized. (R-706)
+- Windows' media panel shows the title, artist, album and cover of what the playback queue plays, with the app as its source instead of WebView2. (R-707)
 
 ## 0.45.0-beta.1 — 2026-12-23
 

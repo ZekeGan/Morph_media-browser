@@ -1,7 +1,7 @@
 import type { BrowseState } from './explorer'
 import type { FolderKind } from './kind'
 import type { LocaleId } from './locales'
-import type { WorkspaceCommand } from './requests'
+import type { NowPlaying, WorkspaceCommand } from './requests'
 import type { SearchSourceId } from './sources'
 import type { ThemeId } from './themes'
 
@@ -92,6 +92,8 @@ export interface FolderNavigation {
   y: number
 }
 
+export type MediaKey = 'play' | 'pause' | 'previous' | 'next'
+
 export interface DesktopApi {
   workspace(): Promise<WorkspaceState>
   updateWorkspace(command: WorkspaceCommand): Promise<WorkspaceState>
@@ -102,6 +104,10 @@ export interface DesktopApi {
   onFolderNavigation(callback: (navigation: FolderNavigation) => void): () => void
   // R-634: nudges WebView2 memory target level around heavy media viewers (Windows only; no-op in unit tests).
   memoryLevel?(mode: 'normal' | 'low'): void
+  // R-707: what the playback queue plays, for Windows' media panel (null: nothing), and the media keys pressed there,
+  // on a keyboard or on headphones.
+  nowPlaying?(playing: NowPlaying | null): Promise<void>
+  onMediaKey?(callback: (key: MediaKey) => void): () => void
   // R-690: a failure of the page for the error log; and that log in Explorer (false: nothing written yet).
   noteError?(message: string): void
   showErrorLog?(): Promise<boolean>

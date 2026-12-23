@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 use crate::host::Failure;
 use crate::sources::values::length;
 use crate::sources::SEARCH_SOURCES;
+use crate::thumb_cache::decode_base64_jpeg;
 
 type Object = Map<String, Value>;
 
@@ -42,6 +43,18 @@ pub struct Uuid(String);
 #[serde(try_from = "String")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(type = "SearchSourceId"))]
 pub struct SearchSource(String);
+
+/// One line in Windows' media panel. A longer one is cut, as a file name or a tag can be of any length.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "String")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(type = "string"))]
+pub struct PanelLine(String);
+
+/// The small cover in Windows' media panel: a JPEG as base64.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "String")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(type = "string"))]
+pub struct PanelCover(Vec<u8>);
 
 impl TryFrom<String> for Ref {
     type Error = &'static str;
@@ -83,6 +96,30 @@ impl TryFrom<String> for SearchSource {
     }
 }
 
+impl From<String> for PanelLine {
+    fn from(text: String) -> Self {
+        Self(text.chars().filter(|c| !c.is_control()).take(300).collect())
+    }
+}
+
+impl TryFrom<String> for PanelCover {
+    type Error = &'static str;
+    fn try_from(base64: String) -> Result<Self, Self::Error> {
+        // The window makes it about 300 pixels wide, which is some 30 kB.
+        const MOST: usize = 1024 * 1024;
+        if base64.len() > MOST {
+            return Err("too large a cover");
+        }
+        decode_base64_jpeg(&base64).map(Self).map_err(|_| "not a JPEG")
+    }
+}
+
+impl PanelCover {
+    pub fn jpeg(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 macro_rules! as_text {
     ($($name:ident)*) => {$(
         impl std::ops::Deref for $name {
@@ -93,7 +130,7 @@ macro_rules! as_text {
         }
     )*};
 }
-as_text!(Ref Text Uuid SearchSource);
+as_text!(Ref Text Uuid SearchSource PanelLine);
 
 impl Int {
     pub fn get(self) -> i64 {
@@ -201,6 +238,7 @@ choices! {
     PackageMode { Merge = "merge", Replace = "replace" }
     PlayOrderChoice { Stop = "stop", Next = "next", All = "all", One = "one" }
     SidebarSection { Favorites = "favorites", Unclassified = "unclassified" }
+    PanelKind { Audio = "audio", Video = "video" }
     SearchFolderKind { Game = "game", Book = "book", Music = "music", Video = "video", General = "general" }
 }
 
@@ -236,6 +274,29 @@ pub struct ProjectInput {
     pub depth: ProjectDepth,
     #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
     pub scan_all: Option<bool>,
+}
+
+/// R-707: what Windows' media panel says about the item that plays. For a video, `album` is its folder.
+#[derive(Clone, Debug, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields))]
+pub struct PanelTrack {
+    pub kind: PanelKind,
+    pub title: PanelLine,
+    pub artist: PanelLine,
+    pub album: PanelLine,
+    #[serde(default, deserialize_with = "present")]
+    pub cover: Option<PanelCover>,
+}
+
+/// R-707: the state of the playback queue for Windows' media panel. Without `track` the panel keeps the one it shows.
+#[derive(Clone, Debug, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields))]
+pub struct NowPlaying {
+    pub paused: bool,
+    pub previous: bool,
+    pub next: bool,
+    #[serde(default, deserialize_with = "present_object")]
+    pub track: Option<PanelTrack>,
 }
 
 /// `library:request`
@@ -930,10 +991,10 @@ mod tests {
             )*};
         }
         out.push('\n');
-        add!("" Ref Text Int Uuid SearchSource);
+        add!("" Ref Text Int Uuid SearchSource PanelLine PanelCover);
         add!("\nexport " OverviewScope MediaSortField BatchMode BoundaryState GameExtraKind ImportMode CleanupScope);
-        add!("\nexport " DepthMode PackageMode PlayOrderChoice SidebarSection SearchFolderKind);
-        add!("\nexport " MediaOrder LocaleChoice RevisionRow ProjectDepth ProjectInput);
+        add!("\nexport " DepthMode PackageMode PlayOrderChoice SidebarSection PanelKind SearchFolderKind);
+        add!("\nexport " MediaOrder LocaleChoice RevisionRow ProjectDepth ProjectInput PanelTrack NowPlaying);
         add!("\nexport " LibraryRequest ExplorerRequest WorkspaceCommand);
         out
     }
@@ -1001,5 +1062,46 @@ mod tests {
         ] {
             assert!(read::<ExplorerRequest>(&bad).is_err(), "{bad}");
         }
+    }
+
+    // R-707: what the window tells Windows' media panel.
+    #[test]
+    fn the_media_panel_takes_a_small_jpeg_and_short_lines() {
+        use base64::engine::general_purpose::STANDARD as B64;
+        use base64::Engine;
+
+        let playing = |title: &str, cover: Value| {
+            read::<NowPlaying>(&json!({
+                "paused": false, "previous": true, "next": false,
+                "track": { "kind": "audio", "title": title, "artist": "", "album": "", "cover": cover }
+            }))
+        };
+        let jpeg = |size: usize| {
+            let mut bytes = vec![0; size];
+            bytes[..2].copy_from_slice(&[255, 216]);
+            bytes[size - 2..].copy_from_slice(&[255, 217]);
+            bytes
+        };
+
+        let track = playing("one\0\ntwo", json!(B64.encode(jpeg(9)))).unwrap().track.unwrap();
+        assert_eq!(&*track.title, "onetwo");
+        assert_eq!(track.cover.unwrap().jpeg(), jpeg(9));
+        let long = playing(&"é".repeat(5000), json!(B64.encode(jpeg(9)))).unwrap().track.unwrap();
+        assert_eq!(long.title.chars().count(), 300);
+        assert!(read::<NowPlaying>(&json!({ "paused": true, "previous": false, "next": false }))
+            .unwrap()
+            .track
+            .is_none());
+
+        for bad in [
+            json!(B64.encode(b"\x89PNG\r\n\x1a\n not a JPEG")),
+            json!(B64.encode(jpeg(1024 * 1024))),
+            json!("C:\\pictures\\cover.jpg"),
+            json!("http://127.0.0.1/cover.jpg"),
+            json!(null),
+        ] {
+            assert!(playing("a", bad.clone()).is_err(), "{}", bad.to_string().chars().take(60).collect::<String>());
+        }
+        assert!(read::<NowPlaying>(&json!({ "paused": true })).is_err());
     }
 }

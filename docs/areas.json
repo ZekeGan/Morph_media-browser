@@ -169,7 +169,7 @@
         "src/ui/media/videoPlace*",
         "src/ui/media/VideoHeader*",
         "src/ui/media/playOrder*",
-        "src/ui/media/mediaKeys*",
+        "src/ui/media/mediaPanel*",
         "src/ui/media/media-workspace.css",
         "src/shared/media*",
         "src/shared/album*",

@@ -108,7 +108,7 @@
 
   function listenTauri() {
     const registrations = []
-    for (const name of ['library:progress', 'explorer:subtitleProgress', 'window:closeWhenIdle']) {
+    for (const name of ['library:progress', 'explorer:subtitleProgress', 'window:closeWhenIdle', 'media:key']) {
       registrations.push(tauri().event.listen(name, (event) => fire(name, event.payload)))
     }
     registrations.push(
@@ -271,6 +271,8 @@
       if (mode !== 'normal' && mode !== 'low') return
       void invoke('memory_level', { low: mode === 'low' }).catch(() => {})
     },
+    nowPlaying: (playing) => invokeCommand('now_playing', { playing }),
+    onMediaKey: (callback) => on('media:key', callback),
     noteError(message) {
       void invoke('note_error', { message: String(message).slice(0, 2000) }).catch(() => {})
     },

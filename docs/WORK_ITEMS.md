@@ -24,12 +24,12 @@
 
 ## 進行中
 
+- **R-707** Windows 媒體控制面板顯示曲名、專輯與封面 ｜中｜一般｜無｜領域：media｜依賴：R-706
+  WebView2 159 不把 navigator.mediaSession 的曲目資訊交給 Windows（實測四種寫法都是空的），面板來源也顯示為 msedgewebview2.exe。要由 Rust 直接接 System Media Transport Controls，並關掉 WebView2 自己的媒體鍵處理，避免兩個工作階段搶鍵；涉及新的 IPC，提交前要做安全審查
+
 ## 已核定（未做）
 
 ## 已登記（未核定）
-
-- **R-707** Windows 媒體控制面板顯示曲名、專輯與封面 ｜中｜一般｜無｜領域：media｜依賴：R-706
-  WebView2 159 不把 navigator.mediaSession 的曲目資訊交給 Windows（實測四種寫法都是空的），面板來源也顯示為 msedgewebview2.exe。要由 Rust 直接接 System Media Transport Controls，並關掉 WebView2 自己的媒體鍵處理，避免兩個工作階段搶鍵；涉及新的 IPC，提交前要做安全審查
 
 - **R-696** 檢查有沒有新版本 ｜中｜安全邊界｜無｜領域：core｜依賴：無
   目前使用者不會知道有新版。建議只在設定按下「檢查更新」時連 GitHub，不自動下載、不自動安裝

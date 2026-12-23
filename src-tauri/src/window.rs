@@ -66,12 +66,13 @@ pub(crate) fn open(
     if quiet {
         window = window.visible(false).focused(false).focusable(false).skip_taskbar(true);
     }
+    // wry's own defaults, which these arguments replace, and one more (R-707): WebView2 would take the media keys for
+    // itself, and media_panel.rs answers them.
+    let mut args = String::from(
+        "--autoplay-policy=no-user-gesture-required \
+         --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,HardwareMediaKeyHandling",
+    );
     if test_data.is_some() {
-        // wry's own defaults.
-        let mut args = String::from(
-            "--autoplay-policy=no-user-gesture-required \
-             --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection",
-        );
         if quiet {
             // No pausing of a window nobody can see.
             args += ",CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows \
@@ -81,9 +82,8 @@ pub(crate) fn open(
         if let Some(port) = std::env::var("MEDIA_VIEWER_TEST_DEBUG_PORT").ok().and_then(|p| p.parse::<u16>().ok()) {
             args += &format!(" --remote-debugging-port={port}");
         }
-        window = window.additional_browser_args(&args);
     }
-    let window = window.build()?;
+    let window = window.additional_browser_args(&args).build()?;
     #[cfg(windows)]
     if quiet {
         show_quietly(&window)?;

@@ -37,9 +37,22 @@ pub fn window_resized(window: &tauri::Window) {
         *known = minimized;
     }
     let Some(webview) = window.app_handle().get_webview_window(window.label()) else { return };
-    if !minimized {
-        return wake(&webview);
+    if minimized {
+        sleep_when_quiet(webview);
+    } else {
+        wake(&webview);
     }
+}
+
+/// R-707: a media key is for the page, which may be asleep in a minimized window. It sleeps again once it is quiet.
+pub fn wake_for_key(webview: &WebviewWindow) {
+    if *MINIMIZED.lock().unwrap_or_else(|e| e.into_inner()) {
+        wake(webview);
+        sleep_when_quiet(webview.clone());
+    }
+}
+
+fn sleep_when_quiet(webview: WebviewWindow) {
     let turn = TURN.fetch_add(1, Ordering::SeqCst) + 1;
     std::thread::spawn(move || {
         let quiet = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));

@@ -2,6 +2,7 @@
 // server, thumbnail queue, and idle warming) runs directly in Rust (`morph_core`). The page talks to Rust over Tauri
 // commands (commands.rs) and loopback HTTP; native.rs has the dialogs, shell operations and video thumbnails.
 mod commands;
+mod media_panel;
 mod native;
 #[cfg(windows)]
 mod sleep;
@@ -66,6 +67,7 @@ pub fn run() {
             commands::explorer_subtitle_drop,
             commands::page_decode_reply,
             commands::memory_level,
+            commands::now_playing,
             commands::note_error,
             commands::show_error_log,
             commands::test_host

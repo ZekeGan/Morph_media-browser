@@ -12,6 +12,8 @@ type Text = string;
 type Int = number;
 type Uuid = string;
 type SearchSource = SearchSourceId;
+type PanelLine = string;
+type PanelCover = string;
 
 export type OverviewScope = "current" | "descendants";
 
@@ -35,6 +37,8 @@ export type PlayOrderChoice = "stop" | "next" | "all" | "one";
 
 export type SidebarSection = "favorites" | "unclassified";
 
+export type PanelKind = "audio" | "video";
+
 export type SearchFolderKind = "game" | "book" | "music" | "video" | "general";
 
 export type MediaOrder = { field: MediaSortField, asc: boolean, };
@@ -46,6 +50,10 @@ export type RevisionRow = { rowId: Ref, revision: Int, };
 export type ProjectDepth = { mode: DepthMode, level: Int, };
 
 export type ProjectInput = { name: Text, depth: ProjectDepth, scanAll?: boolean, };
+
+export type PanelTrack = { kind: PanelKind, title: PanelLine, artist: PanelLine, album: PanelLine, cover?: PanelCover, };
+
+export type NowPlaying = { paused: boolean, previous: boolean, next: boolean, track?: PanelTrack, };
 
 export type LibraryRequest =
   | { "action": "snapshot" }
