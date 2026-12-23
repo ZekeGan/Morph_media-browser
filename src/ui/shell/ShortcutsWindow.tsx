@@ -90,7 +90,10 @@ export function ShortcutsWindow({
     }
     return () => setHelpOpen(false)
   }, [opened, start])
-  useEffect(() => list.current?.scrollTo(0, 0), [chapter, query])
+  useEffect(() => {
+    // In braces: newer WebView2 answers scrollTo with a promise, which React would take for a clean-up function.
+    list.current?.scrollTo(0, 0)
+  }, [chapter, query])
 
   const finish = (id: ShortcutId, key: ShortcutKey) => {
     saveChanged(giveKey(changed, id, key))

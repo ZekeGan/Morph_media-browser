@@ -225,6 +225,26 @@ try {
   await page.keyboard.press('F1')
   await opened('.shortcuts-window .shortcuts-row')
   assert.deepEqual(await caps('搜尋資料夾'), ['Ctrl', 'K'])
+  // Every chapter in turn, twice, and a search between: the list changes each time.
+  const chapter = (name: string) =>
+    page.locator('.shortcuts-chapters').getByRole('button', { name, exact: true })
+  for (const [name, first] of [
+    ['播放', '播放／暫停'],
+    ['閱讀', '翻頁'],
+    ['版面編輯', '儲存'],
+    ['瀏覽', '搜尋資料夾'],
+    ['閱讀', '翻頁'],
+    ['瀏覽', '搜尋資料夾'],
+  ]) {
+    await chapter(name).click()
+    await line(first).waitFor()
+  }
+  const find = page.locator('.shortcuts-tools input')
+  await find.fill('Ctrl+B')
+  await line('專案欄').waitFor()
+  await find.fill('')
+  await line('搜尋資料夾').waitFor()
+  await find.focus()
   await page.waitForFunction(() => document.activeElement?.matches('.shortcuts-tools input'))
   await button('更換 重新整理').click()
   await line('重新整理').getByText('請按下新的按鍵…').waitFor()
