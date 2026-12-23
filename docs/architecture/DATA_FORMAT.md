@@ -1,6 +1,6 @@
 # 資料格式參考
 
-> 最後確認：2026-12-22（R-659）。可攜記錄與應用程式資料的格式；型別以 `src/shared/model.ts`、`src/shared/workspace.ts` 為準，升級在 `src-tauri/core/src/records/upgrade.rs`（規則見[下面](#格式升級與相容規則)），各格式的版本在 `src-tauri/core/src/format.rs`。
+> 最後確認：2026-12-24（R-659）。可攜記錄與應用程式資料的格式；型別以 `src/shared/model.ts`、`src/shared/workspace.ts` 為準，升級在 `src-tauri/core/src/records/upgrade.rs`（規則見[下面](#格式升級與相容規則)），各格式的版本在 `src-tauri/core/src/format.rs`。
 
 M:orph 的資料以**可攜的 JSON 記錄**為準，SQLite 搜尋索引只是可重建的副本。此頁列出各檔案的位置與欄位，讓其他工具或貢獻者能讀懂；設計理由見 [資料模型](FOLDER_PROJECT_MODEL.md) 與 [儲存安全](STORAGE_OPTIONS.md)，型別定義的原始碼是 [src/shared/model.ts](../../src/shared/model.ts)、[src/shared/explorer.ts](../../src/shared/explorer.ts)、[src/shared/workspace.ts](../../src/shared/workspace.ts)，驗證在 [records/check.rs](../../src-tauri/core/src/records/check.rs) 與 [requests.rs](../../src-tauri/core/src/requests.rs)。
 

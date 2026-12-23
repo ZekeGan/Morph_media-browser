@@ -1,6 +1,6 @@
 # 外部資料預覽與匯入
 
-> 最後確認：2026-12-23（R-671、R-672、R-673、R-676、R-677、R-679）。從網站補充資料夾資訊的現行規則。程式：`src/shared/sources.ts`、`src-tauri/core/src/sources/`（連線、各網站與網頁讀取）、`src/ui/metadata/FolderSourceImport.tsx`、`src-tauri/core/src/explorer_dispatch/mod.rs`（預覽給畫面）、`src-tauri/core/src/library/imports.rs`（預覽保留與寫入記錄，R-646）；測試：`tests/metadata.test.ts`、`tests/date-fields.test.ts`、`tests/source-busy.test.ts`、`tests/musicbrainz-versions.test.ts`、`tests/keys.test.ts`、`tests/source-chaos.test.ts`。
+> 最後確認：2026-12-24（R-671、R-672、R-673、R-676、R-677、R-679）。從網站補充資料夾資訊的現行規則。程式：`src/shared/sources.ts`、`src-tauri/core/src/sources/`（連線、各網站與網頁讀取）、`src/ui/metadata/FolderSourceImport.tsx`、`src-tauri/core/src/explorer_dispatch/mod.rs`（預覽給畫面）、`src-tauri/core/src/library/imports.rs`（預覽保留與寫入記錄，R-646）；測試：`tests/metadata.test.ts`、`tests/date-fields.test.ts`、`tests/source-busy.test.ts`、`tests/musicbrainz-versions.test.ts`、`tests/keys.test.ts`、`tests/source-chaos.test.ts`。
 
 已接入的來源以 `src/shared/sources.ts` 為準（目前：E-Hentai、ExHentai、Hitomi.la、nhentai、Bangumi、AniList、DLsite、Steam、VNDB、itch.io、MusicBrainz、Open Library、Pixiv、Wikimedia Commons、Wikidata、MangaDex、Kitsu、MangaUpdates、小説家になろう、Apple Music、Deezer、Danbooru、Google Books、BOOTH、カクヨム；需要使用者金鑰的 TMDB、SteamGridDB；以及任何 HTTPS 網頁（Web））。此頁持有來源流程與人工值保護；程式入口：[sources](../../src-tauri/core/src/sources/mod.rs)、[explorer_dispatch](../../src-tauri/core/src/explorer_dispatch/mod.rs) 的 metadataPreview／applyMetadata。
 

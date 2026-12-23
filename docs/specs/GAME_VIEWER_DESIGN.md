@@ -1,6 +1,6 @@
 # 遊戲內容頁、動作與掃描邊界
 
-> 最後確認：2026-12-22（R-641）。遊戲內容頁與啟動按鈕的現行規則；辨識規則見 [GAME_ENGINE_DETECTION](GAME_ENGINE_DETECTION.md)，有效記錄與導覽邊界見 [瀏覽](BROWSE.md)。程式：`src/ui/game/GameActions.tsx`、`src/ui/panel/FolderContent.tsx`、`src/shared/launchArgs.ts`、`src-tauri/core/src/library/targets.rs`（按鈕目標、要開什麼或啟動什麼與遊戲頁按鈕，R-646）；契約在 `src/shared/explorer.ts`；取捨見 [決策索引](../DECISIONS.md)（C-78～C-80、C-85、C-92）。
+> 最後確認：2026-12-24（R-641）。遊戲內容頁與啟動按鈕的現行規則；辨識規則見 [GAME_ENGINE_DETECTION](GAME_ENGINE_DETECTION.md)，有效記錄與導覽邊界見 [瀏覽](BROWSE.md)。程式：`src/ui/game/GameActions.tsx`、`src/ui/panel/FolderContent.tsx`、`src/shared/launchArgs.ts`、`src-tauri/core/src/library/targets.rs`（按鈕目標、要開什麼或啟動什麼與遊戲頁按鈕，R-646）；契約在 `src/shared/explorer.ts`；取捨見 [決策索引](../DECISIONS.md)（C-78～C-80、C-85、C-92）。
 
 ## 遊戲內容頁
 
@@ -38,7 +38,7 @@ Games/                  ← 專案根，仍須找出各遊戲
 ### 與既有設計的關係
 
 - 邊界必須在進入子資料夾及寫入子記錄前判定；不能先遞迴寫入，再回頭提示。
-- 停止深入後，TREE 可將其視為葉節點並標示「遊戲根／內部未掃描」。未掃描不等於真的沒有子資料夾。
+- 停止深入後，TREE 將其視為葉節點，並以盾牌圖示標示「受保護的遊戲」（R-543）。未掃描不等於真的沒有子資料夾。
 - 遊戲邊界優先於繼續深入。C-80 已確認維持精確深度：例如專案根為第 1 層、遊戲 ROOT 在第 2 層，設定只顯示第 4 層時，不把它冒充第 4 層列出，也不深入遊戲；掃描結果提示停止路徑及原因，可引導調整顯示深度。
 - C-80 已接受 ROOT 本身保留一份 `.morph`（舊版 `.media-viewer` 雙相容）可攜資料目錄（沿用記錄、圖片與備份策略），不在其內部子目錄建立記錄；不能將「一份」誤作只能有一個實體檔案。遊戲原有檔案及內部目錄不移動、不改寫、不刪除。
 - 先前掃描已在遊戲內部建立的記錄，不隨新邊界自動刪除；若要清除，需走既有歸屬檢查與清理預覽，原始遊戲檔案不變。
