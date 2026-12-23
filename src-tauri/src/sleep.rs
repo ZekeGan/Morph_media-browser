@@ -46,10 +46,14 @@ pub fn window_resized(window: &tauri::Window) {
 
 /// R-707: a media key is for the page, which may be asleep in a minimized window. It sleeps again once it is quiet.
 pub fn wake_for_key(webview: &WebviewWindow) {
-    if *MINIMIZED.lock().unwrap_or_else(|e| e.into_inner()) {
+    if is_minimized() {
         wake(webview);
         sleep_when_quiet(webview.clone());
     }
+}
+
+fn is_minimized() -> bool {
+    *MINIMIZED.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn sleep_when_quiet(webview: WebviewWindow) {
@@ -58,7 +62,7 @@ fn sleep_when_quiet(webview: WebviewWindow) {
         let quiet = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
         while quiet.load(Ordering::SeqCst) < QUIET_CHECKS {
             std::thread::sleep(CHECK);
-            if TURN.load(Ordering::SeqCst) != turn {
+            if TURN.load(Ordering::SeqCst) != turn || !is_minimized() {
                 return;
             }
             let quiet = quiet.clone();
@@ -67,7 +71,9 @@ fn sleep_when_quiet(webview: WebviewWindow) {
                 let Ok(core) = controller.CoreWebView2() else { return };
                 let page = core.clone();
                 let answer = ExecuteScriptCompletedHandler::create(Box::new(move |result, playing| {
-                    if result.is_err() || playing != "false" || TURN.load(Ordering::SeqCst) != turn {
+                    // A key pressed just as the window comes back can begin a check that nothing ends any more. Restoring
+                    // and this both run on the main thread, so a window in use is never put to sleep.
+                    if result.is_err() || playing != "false" || TURN.load(Ordering::SeqCst) != turn || !is_minimized() {
                         quiet.store(0, Ordering::SeqCst);
                     } else if quiet.fetch_add(1, Ordering::SeqCst) + 1 == QUIET_CHECKS {
                         suspend(&controller, &page);
@@ -101,7 +107,7 @@ unsafe fn suspend(controller: &ICoreWebView2Controller, core: &ICoreWebView2) {
 /// PartitionAlloc reclamation without suspending or hiding the page. When already `low`, toggling through `normal`
 /// ensures WebView2 runs a fresh purge rather than ignoring a duplicate level.
 pub fn set_memory_level(window: &WebviewWindow, low: bool) {
-    if *MINIMIZED.lock().unwrap_or_else(|e| e.into_inner()) {
+    if is_minimized() {
         return;
     }
     let _ = window.with_webview(move |webview| unsafe {

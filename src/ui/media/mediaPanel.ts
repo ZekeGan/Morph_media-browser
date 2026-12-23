@@ -11,12 +11,14 @@ type Item = { id: string; row: FolderRow; file: MediaEntry }
 type Keys = Partial<Record<MediaKey, () => unknown>>
 
 const COVER_EDGE = 300
+// The same limit as for thumbnails (adapter.js decodeImage).
+const MOST_PIXELS = 100_000_000
 
 // One after the other: the host may answer two calls at the same time, and the last one said must win.
 let telling = Promise.resolve()
 
-function tellWindows(playing: NowPlaying | null) {
-  telling = telling.then(() => window.desktop?.nowPlaying?.(playing)).catch(() => {})
+function tellWindows(playing: NowPlaying | null, onRefused: () => void) {
+  telling = telling.then(() => window.desktop?.nowPlaying?.(playing)).catch(onRefused)
 }
 
 // R-706, R-707: Windows' media panel shows the item of the playback queue, and the media keys of headphones and
@@ -55,17 +57,18 @@ export function useMediaPanel(
   // null: nothing. Undefined at first, so that a reloaded page takes away what it showed before.
   const told = useRef<PanelTrack | null>(undefined)
   useEffect(() => {
-    if (track) {
-      tellWindows({
-        paused,
-        previous,
-        next,
-        track: track === told.current ? undefined : track,
-      })
-    } else if (told.current !== null) {
-      tellWindows(null)
+    const now = track ?? null
+    // What Windows did not take is said again with the next change.
+    const forget = () => {
+      if (told.current === now) told.current = undefined
     }
-    told.current = track ?? null
+    if (track) {
+      const known = track === told.current
+      tellWindows({ paused, previous, next, track: known ? undefined : track }, forget)
+    } else if (told.current !== null) {
+      tellWindows(null, forget)
+    }
+    told.current = now
   }, [track, paused, previous, next])
 }
 
@@ -97,20 +100,37 @@ async function smallCover(urls: (string | undefined)[], signal: AbortSignal) {
       const response = await fetch(url, { signal })
       // 204: a song without a cover.
       if (response.status !== 200) continue
-      const picture = await createImageBitmap(await response.blob())
-      const scale = Math.min(1, COVER_EDGE / Math.max(picture.width, picture.height))
-      const canvas = new OffscreenCanvas(
-        Math.max(1, Math.round(picture.width * scale)),
-        Math.max(1, Math.round(picture.height * scale))
-      )
-      const context = canvas.getContext('2d')!
-      context.imageSmoothingQuality = 'high'
-      context.drawImage(picture, 0, 0, canvas.width, canvas.height)
+      const picture = await smallPicture(await response.blob())
+      const canvas = new OffscreenCanvas(picture.width, picture.height)
+      canvas.getContext('2d')!.drawImage(picture, 0, 0)
       picture.close()
       return await base64(await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 }))
     } catch {
       if (signal.aborted) return
     }
+  }
+}
+
+// Its size is known before the whole picture is decoded, so a huge one is left out.
+async function smallPicture(blob: Blob) {
+  const link = URL.createObjectURL(blob)
+  try {
+    const image = new Image()
+    await new Promise((done, fail) => {
+      image.onload = done
+      image.onerror = fail
+      image.src = link
+    })
+    const { naturalWidth: width, naturalHeight: height } = image
+    if (!width || !height || width * height > MOST_PIXELS) throw new Error('No usable size')
+    const scale = Math.min(1, COVER_EDGE / Math.max(width, height))
+    return await createImageBitmap(image, {
+      resizeWidth: Math.max(1, Math.round(width * scale)),
+      resizeHeight: Math.max(1, Math.round(height * scale)),
+      resizeQuality: 'high',
+    })
+  } finally {
+    URL.revokeObjectURL(link)
   }
 }
 

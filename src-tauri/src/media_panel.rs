@@ -4,6 +4,7 @@
 use std::error::Error;
 use std::sync::Mutex;
 
+use morph_core::error_log;
 use morph_core::requests::{NowPlaying, PanelKind, PanelTrack};
 use tauri::{Emitter, WebviewWindow};
 use windows::core::{factory, Ref, HSTRING};
@@ -111,7 +112,10 @@ fn show_track(controls: &SystemMediaTransportControls, track: &PanelTrack) -> wi
         }
     }
     if let Some(cover) = &track.cover {
-        display.SetThumbnail(&picture(cover.jpeg())?)?;
+        // The title is worth showing without its picture.
+        if let Err(error) = picture(cover.jpeg()).and_then(|picture| display.SetThumbnail(&picture)) {
+            error_log::note("media panel cover", &error.to_string());
+        }
     }
     display.Update()
 }
