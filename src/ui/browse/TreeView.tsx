@@ -232,7 +232,6 @@ export default function Tree({
         node.type = 'card'
         node.data = {
           card: cards.card(visible[i], () => actions.current.onOpen(visible[i].rowId)),
-          compact: node.data.label,
           toggle: node.data.toggle,
         }
       })
