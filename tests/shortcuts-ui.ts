@@ -116,6 +116,16 @@ try {
   await pathShows('A1')
   await page.keyboard.press('Alt+ArrowUp')
   await pathShows('Keys')
+  // Enter while the details have yet to follow the arrow key (150 ms): the folder is entered all the same.
+  for (const wait of [0, 60, 120, 160]) {
+    await row('A2').click()
+    await page.keyboard.press('ArrowUp')
+    await page.waitForTimeout(wait)
+    await page.keyboard.press('Enter')
+    await pathShows('A1')
+    await page.keyboard.press('Alt+ArrowUp')
+    await pathShows('Keys')
+  }
 
   // Arrows among cards: right and on to the next line.
   await page.keyboard.press('Control+1')

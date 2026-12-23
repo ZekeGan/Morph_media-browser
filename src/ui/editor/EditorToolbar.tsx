@@ -6,7 +6,7 @@ import { removePreset, starterCardCells, type StarterCardTemplate } from '../../
 import type { FolderRow, Project } from '../../shared/model'
 
 import { Icon } from '../common/icons'
-import { keyName, useChangedKeys, withKey } from '../common/shortcuts'
+import { useChangedKeys, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { EXTREME } from './editorOps'
@@ -252,7 +252,7 @@ export function EditorToolbar({
           size="xs"
           loading={spinning === 'save'}
           disabled={busy && pending !== 'save'}
-          title={keyName('edit.save')}
+          title={tr('儲存後離開')}
           onClick={save}
         >
           {tr('儲存')}

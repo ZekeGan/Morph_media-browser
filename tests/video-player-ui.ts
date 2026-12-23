@@ -190,11 +190,7 @@ async function runGroup(group: Group, fixture: string) {
       const timeline = controls.getByRole('slider', { name: '播放進度', exact: true })
       await timeline.press('Home')
       await timeline.press('ArrowRight')
-      assert.ok(
-        await page
-          .locator('video')
-          .evaluate((element) => Math.abs((element as HTMLVideoElement).currentTime - 5) < 0.2)
-      )
+      await reached(5)
 
       const volume = controls.getByRole('slider', { name: '音量', exact: true })
       await controls.locator('.player-audio').hover()

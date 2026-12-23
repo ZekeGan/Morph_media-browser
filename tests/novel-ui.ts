@@ -381,7 +381,7 @@ try {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   }
   await reader().locator('.novel-page').focus()
-  await page.keyboard.press('t')
+  await page.keyboard.press('f')
   await page.locator('.novel-reader.novel-immersive').waitFor()
   await waitBars('0')
   assert.equal(await reader().locator('.novel-edge').count(), 0, 'no left-edge strip')

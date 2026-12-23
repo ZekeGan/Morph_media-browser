@@ -182,6 +182,29 @@ try {
       .count()) > 0,
     true
   )
+  // R-716: a layout made for a kind stays that kind's however often Ctrl+S is pressed, and is written only once.
+  const onDisk = async () =>
+    JSON.parse(await fs.readFile(projectFile(media, project.projectId), 'utf8'))
+  const before = await onDisk()
+  await page.getByRole('button', { name: '版面', exact: true }).filter({ visible: true }).click()
+  await page.getByRole('button', { name: '音樂的版面', exact: true }).click()
+  await page.getByRole('menuitem', { name: '新增版面…', exact: true }).click()
+  await palette.waitFor()
+  for (let save = 1; save <= 3; save++) {
+    const { revision } = await onDisk()
+    await page.keyboard.press('Control+s')
+    for (let wait = 0; (await onDisk()).revision === revision; wait++) {
+      assert.ok(wait < 50, 'Ctrl+S number ' + save + ' writes the layout')
+      await page.waitForTimeout(100)
+    }
+    await page.waitForFunction(() => !document.querySelector('.editor-page [data-loading="true"]'))
+    const now = await onDisk()
+    assert.equal(now.layoutPresets.length, before.layoutPresets.length + 1)
+    assert.equal(now.layoutRules.card.types.music, now.layoutPresets.at(-1).id)
+    assert.equal(now.activeLayoutId, before.activeLayoutId, 'the default layout stays')
+  }
+  await page.getByRole('button', { name: '關閉', exact: true }).click()
+  await palette.waitFor({ state: 'hidden' })
   assert.deepEqual(errors, [])
   passed = true
   console.log(

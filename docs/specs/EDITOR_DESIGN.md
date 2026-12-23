@@ -1,6 +1,6 @@
 # CELL 編輯器
 
-> 最後確認：2026-12-24（R-711）。積木（卡片版面）編輯器的現行規則。程式：`src/ui/editor/Editor.tsx`、`src/ui/editor/EditorPalette.tsx`、`src/ui/editor/EditorInspector.tsx`、`src/ui/cells/CellStyleEditor.tsx`、`src/ui/editor/FieldManager.tsx`、`src/ui/editor/FieldGroupPalette.tsx`、`src/ui/editor/DisplaySource.tsx`、`src/ui/editor/OptionTagsInput.tsx`、`src/ui/editor/fieldTypes.ts`、`src/shared/fieldGroups.ts`、`src/shared/layouts.ts`；測試：`tests/field-types.test.ts`、`tests/date-fields.test.ts`、`tests/field-groups.test.ts`、`tests/cell-editor-ui.ts`、`tests/field-edit-ui.ts`、`tests/editor-fields-ui.ts`、`tests/cell-style-ui.ts`、`tests/decided-ui.ts`。
+> 最後確認：2026-12-24（R-716）。積木（卡片版面）編輯器的現行規則。程式：`src/ui/editor/Editor.tsx`、`src/ui/editor/EditorPalette.tsx`、`src/ui/editor/EditorInspector.tsx`、`src/ui/cells/CellStyleEditor.tsx`、`src/ui/editor/FieldManager.tsx`、`src/ui/editor/FieldGroupPalette.tsx`、`src/ui/editor/DisplaySource.tsx`、`src/ui/editor/OptionTagsInput.tsx`、`src/ui/editor/fieldTypes.ts`、`src/shared/fieldGroups.ts`、`src/shared/layouts.ts`；測試：`tests/field-types.test.ts`、`tests/date-fields.test.ts`、`tests/field-groups.test.ts`、`tests/cell-editor-ui.ts`、`tests/field-edit-ui.ts`、`tests/editor-fields-ui.ts`、`tests/cell-style-ui.ts`、`tests/decided-ui.ts`。
 
 本頁持有模板編輯與編輯器內的方案管理行為；CELL 種類只列在 [CELL_CATALOG](CELL_CATALOG.md)，瀏覽時的 CARD 工具列與方案切換由 [瀏覽](BROWSE.md) 持有。實作入口：[Editor](../../src/ui/editor/Editor.tsx)、[Card](../../src/ui/cells/Card.tsx)、[src/shared/layouts](../../src/shared/layouts.ts)。
 
@@ -37,7 +37,7 @@ CARD 專案方案與單一資料夾指定既有方案共用穩定方案身分；
 - 保留 react-grid-layout 作格線拖放／調整尺寸引擎。固定邏輯格線，窄視窗減少每列筆數或換行；不能裁掉內容。
 - 預設碰撞推開；沒有合法空間就拒絕並提示，不越界。不預設允許重疊／圖層，任意 CSS／腳本未納入。
 - 畫布會把組件往上補到空出來的列；存下來的位置與畫布看到的一致（R-361：移除組件後，卡片不留空列）。要刻意留空時用「空白間距」，它固定不動。
-- 新增分隔線組件；選取組件時畫布上浮出複製／移除小工具列（在組件右上角上方，沒有空間時在角內）。Delete 移除、Ctrl+D 複製目前選取的組件，Ctrl+Z／Ctrl+Y 復原與重做，Ctrl+S 等同「儲存」（R-711），Esc 或點畫布空白處取消選取；輸入框／選單輸入與中文組字不攔截，支援復原／重做。
+- 新增分隔線組件；選取組件時畫布上浮出複製／移除小工具列（在組件右上角上方，沒有空間時在角內）。Delete 移除、Ctrl+D 複製目前選取的組件，Ctrl+Z／Ctrl+Y 復原與重做，Ctrl+S 儲存並留在編輯器，復原從存檔後重新算起（R-716），「儲存」按鈕則儲存後離開，Esc 或點畫布空白處取消選取；輸入框／選單輸入與中文組字不攔截，支援復原／重做。
 - 右側設定分「內容／樣式」兩分頁，記住上次的分頁（本機設定）；沒有內容設定的組件（名稱、路徑、空白間距、分隔線、開啟資料夾）不顯示分頁列，直接是樣式。位置與大小的數值輸入在樣式底部的「進階：位置與大小」。
 - 內容分頁（R-232）：欄位或群組名稱＋［更換］→「顯示方式」切換鈕（文字與多個值：文字／標籤，標籤時另有標籤顏色與分類前綴（只在這個欄位的資料有「分類:標籤」格式、或已設定過時出現，R-238）；單選與是／否：文字／徽章；數字：數字／星等／進度條，星等與進度條另有滿分）→ 組件專屬設定 →「沒有值時隱藏」（隱藏時整列沒有其他可見組件就收起，R-398；沒有值的欄位組件在卡片與預覽一律顯示淡色的「沒有值」，勾選則留白，R-237；群組或備用來源組件看實際顯示的值）→「顯示複製按鈕」（只限文字、網址、多個值）→「顯示時機」：一律顯示、有值才顯示或自訂條件（最多 5 個，兩個以上時可選全部符合／任一符合；日期欄位另有距今 N 天內／超過 N 天，R-239）；版面文字另有「依條件顯示文字」規則清單，下方的文字框變成「其他情況顯示的文字」。「內容溢出」一次選一種：單行、換行、自動加高（另填「最多加高幾列」）或可捲動（文字、標籤、版面文字、名稱、路徑，R-398）。單選的選項只在管理欄位編輯（右側是［編輯選項］）；顯示方式為徽章時才有選項顏色，並註明所有組件共用。沒選組件時顯示「整張卡片」：組件數、被截掉的組件清單（點選即選取）與操作提示。
 - 圖片是選用組件，可新增多個獨立圖片位置；保存版面後在資料夾設定的「圖片」頁分別選圖／匯入，沒有設定可留空。不為所有資料夾建立必填圖片欄位。

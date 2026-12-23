@@ -51,6 +51,8 @@
         "src/ui/browse/panelMotion*",
         "src/ui/browse/backInViewer*",
         "src/ui/browse/BrowseToolbar*",
+        "src/ui/browse/BrowseEntry*",
+        "src/ui/browse/BrowseSkeleton*",
         "src/ui/browse/BrowsePanel*",
         "src/ui/browse/BrowseNav*",
         "src/ui/browse/FolderCards*",
@@ -774,6 +776,7 @@
       "ui": [
         "@smoke",
         "window-start-ui",
+        "project-open-ui",
         "snapshot-news-ui"
       ],
       "tests": [

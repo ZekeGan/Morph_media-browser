@@ -213,7 +213,11 @@ export function EditorDialogs({
                 const synced = syncPresetDraft(draft)
                 const saved = await save(synced)
                 if (saved) {
-                  const updated: Project = { ...synced, revision: saved.revision }
+                  const updated: Project = {
+                    ...synced,
+                    revision: saved.revision,
+                    savedSearches: saved.savedSearches,
+                  }
                   setInitial(updated)
                   setDraft(selectPreset(updated, pendingPreset!))
                   setPast([])

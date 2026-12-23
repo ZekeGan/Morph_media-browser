@@ -32,7 +32,10 @@ The application version is independent of portable record `schemaVersion`.
 - A window lists every keyboard shortcut with its keys drawn (F1, or the keyboard button at the top), and the keys can be changed there. (R-712)
 - New shortcuts: back, forward, parent folder, refresh, views, project sidebar, details, file explorer, and undo / redo / save in the layout editor; arrow keys move the selection in cards, table and tree; mute, volume, next and previous in the players; bookmark in novels. (R-711, R-713, R-714)
 - Space plays and pauses music and video in the queue from every player size and from the page. (R-709)
-- F11 no longer starts immersive reading; T does. (R-710)
+- F11 no longer starts immersive reading; F does, as in the video player, and T still works. (R-710, R-716)
+- Ctrl+S in the layout editor saves and stays there; Ctrl+0 also resets the zoom of a picture. (R-716)
+- A layout made for one folder kind with "New layout…" stays that kind's layout when it is saved more than once before leaving the editor. (R-716)
+- Opening a project no longer flashes a line of text for a third of a second; when it does take a while, the grey shape of its folders stands in. (R-718)
 - "Previous" goes back to the start of a song that has played for more than three seconds, and to the song before it when pressed again; the first song goes back to its start too. Podcasts and videos still go straight to the one before. (R-708)
 
 ## 0.45.0-beta.1 — 2026-12-23

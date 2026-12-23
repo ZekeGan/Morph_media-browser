@@ -315,7 +315,7 @@ const list = [
     layers: ['reader', 'novel'],
     name: '沉浸閱讀',
     about: '占滿整個螢幕，再按一次離開',
-    keys: ['T'],
+    keys: ['F', 'T'],
   },
   {
     id: 'read.page',
@@ -371,7 +371,7 @@ const list = [
     layers: ['reader'],
     name: '重設縮放',
     about: '回到原本的大小',
-    keys: ['R'],
+    keys: ['R', 'Ctrl+0'],
   },
   {
     id: 'read.fitWidth',
@@ -410,7 +410,7 @@ const list = [
     chapter: 'edit',
     layers: ['main', 'editor'],
     name: '儲存',
-    about: '和按「儲存」相同',
+    about: '存下修改，留在原本的畫面',
     keys: ['Ctrl+S'],
   },
   {

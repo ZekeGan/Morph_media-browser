@@ -310,6 +310,33 @@ try {
   await mode().getByText('進度條', { exact: true }).click()
   await page.getByRole('textbox', { name: '滿分／總量', exact: true }).fill('10')
   assert.equal(await page.getByLabel('顯示複製按鈕', { exact: true }).count(), 0)
+  // R-716: Ctrl+S saves and stays, time after time, and undo starts again from there; the button saves and leaves.
+  const onDisk = async () => (await readJson(projectFile(media, project.projectId))) as Project
+  const savesAndStays = async (cells: number) => {
+    const before = (await onDisk()).revision
+    await page.keyboard.press('Control+s')
+    for (let wait = 0; (await onDisk()).revision === before; wait++) {
+      assert.ok(wait < 50, 'Ctrl+S writes the layout')
+      await page.waitForTimeout(100)
+    }
+    await page.waitForFunction(() => !document.querySelector('.editor-page [data-loading="true"]'))
+    assert.equal((await onDisk()).cells.length, cells)
+    assert.equal(await page.locator('.editor-cell').count(), cells, 'the editor stays open')
+  }
+  const kept = await page.locator('.editor-cell').count()
+  await savesAndStays(kept)
+  await page.locator('.editor-cell').first().click()
+  await page.keyboard.press('Control+d')
+  await page.waitForFunction(
+    (n) => document.querySelectorAll('.editor-cell').length === n,
+    kept + 1
+  )
+  await savesAndStays(kept + 1)
+  assert.ok(await button('復原').isDisabled(), 'undo does not go back past a save')
+  await page.locator('.editor-cell').last().click()
+  await page.keyboard.press('Delete')
+  await page.waitForFunction((n) => document.querySelectorAll('.editor-cell').length === n, kept)
+  await savesAndStays(kept)
   await button('儲存').click()
   await page.locator('.editor-page').waitFor({ state: 'hidden' })
   const saved = (await readJson(projectFile(media, project.projectId))) as Project

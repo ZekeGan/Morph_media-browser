@@ -25,6 +25,7 @@ import {
 import type { CleanupPreview, Project, Request, Response } from '../shared/model'
 import type { Notice } from '../shared/notifications'
 
+import { BrowseEntry, loadBrowseWorkspace } from './browse/BrowseEntry'
 import type { CardLayoutTarget } from './browse/BrowseToolbar'
 import { RefreshContext } from './browse/refresh'
 import { isGlobalTask, useSteadyLoading } from './common/loadingFeedback'
@@ -42,10 +43,6 @@ import { useDrafts } from './useDrafts'
 import { useSnapshot } from './useSnapshot'
 
 // R-503 / R-665: load heavy editors, workspace browser, settings, and dialogs on first open, not at startup.
-const loadBrowseWorkspace = () => import('./browse/BrowseWorkspace')
-const BrowseWorkspace = lazy(() =>
-  loadBrowseWorkspace().then((module) => ({ default: module.BrowseWorkspace }))
-)
 const Editor = lazy(() => import('./editor/Editor').then((module) => ({ default: module.Editor })))
 const ApplicationSettings = lazy(() =>
   import('./settings/ApplicationSettings').then((module) => ({
@@ -518,7 +515,8 @@ export function App() {
   // when creating a new layout for a specific kind or default from the toolbar popover, assign it automatically on save.
   const applyCardLayoutSave = (draft: Project): Project => {
     const synced = syncPresetDraft(draft)
-    const createdId = editorSession?.createId
+    // Kept for every save of this session: the editor's own draft does not know what its new layout was made for.
+    const createdId = editorSession?.createId ?? editorSession?.preset
     const createdExists =
       !!createdId && !!synced.layoutPresets?.some((preset) => preset.id === createdId)
     if (editorSession?.createFor && createdExists) {
@@ -566,13 +564,12 @@ export function App() {
       const saved = result?.snapshot.projects.find(
         (ref) => ref.projectId === nextProject.projectId
       )?.project
-      if (saved && editorSession?.createFor) {
+      if (saved && editorSession?.createId) {
         setEditorSession((current) =>
           current
             ? {
                 ...current,
                 preset: current.createId,
-                createFor: undefined,
                 createId: undefined,
                 createName: undefined,
               }
@@ -716,46 +713,44 @@ export function App() {
               />
             </Suspense>
           ) : selectedProject && !selectedLink?.error ? (
-            <Suspense fallback={<p className="muted">{tr('載入內容…')}</p>}>
-              <BrowseWorkspace
-                toolbarTarget={toolbarTarget}
-                key={selectedProject.projectId}
-                project={selectedProject}
-                root={selectedLink!.root}
-                rows={projectRows}
-                sharedFolders={sharedFolders}
-                structure={projectStructure}
-                selected={selectedRowId}
-                onSelect={selectDetailRow}
-                onClose={closeDetailRow}
-                busy={isBusy}
-                act={requestLibrary}
-                run={requestExplorer}
-                onDirty={setDetailDirty}
-                onOverlay={setHasBrowseOverlay}
-                notify={notifyError}
-                edit={(category, preset, rowId, createFor) => {
-                  if (
-                    !detailDirty ||
-                    window.confirm(tr('還有沒保存的修改，要放棄並去編輯版面嗎？'))
-                  ) {
-                    setEditorSession(
-                      createFor
-                        ? {
-                            category,
-                            previewRowId: rowId,
-                            createFor,
-                            createId: crypto.randomUUID(),
-                            createName: createPresetName(selectedProject, createFor),
-                          }
-                        : { category, preset, previewRowId: rowId }
-                    )
-                  }
-                }}
-                resume={resumeProjectId === selectedProject.projectId}
-                onResumed={() => setResumeProjectId(undefined)}
-              />
-            </Suspense>
+            <BrowseEntry
+              toolbarTarget={toolbarTarget}
+              key={selectedProject.projectId}
+              project={selectedProject}
+              root={selectedLink!.root}
+              rows={projectRows}
+              sharedFolders={sharedFolders}
+              structure={projectStructure}
+              selected={selectedRowId}
+              onSelect={selectDetailRow}
+              onClose={closeDetailRow}
+              busy={isBusy}
+              act={requestLibrary}
+              run={requestExplorer}
+              onDirty={setDetailDirty}
+              onOverlay={setHasBrowseOverlay}
+              notify={notifyError}
+              edit={(category, preset, rowId, createFor) => {
+                if (
+                  !detailDirty ||
+                  window.confirm(tr('還有沒保存的修改，要放棄並去編輯版面嗎？'))
+                ) {
+                  setEditorSession(
+                    createFor
+                      ? {
+                          category,
+                          previewRowId: rowId,
+                          createFor,
+                          createId: crypto.randomUUID(),
+                          createName: createPresetName(selectedProject, createFor),
+                        }
+                      : { category, preset, previewRowId: rowId }
+                  )
+                }
+              }}
+              resume={resumeProjectId === selectedProject.projectId}
+              onResumed={() => setResumeProjectId(undefined)}
+            />
           ) : (
             <div className="empty">
               <h1>{tr('專案暫不可用')}</h1>

@@ -14129,12 +14129,6 @@
     "ja": "小説：今の位置を記録",
     "es": "Novelas: guarda este lugar"
   },
-  "和按「儲存」相同": {
-    "zh-CN": "和按「保存」相同",
-    "en": "Same as pressing Save",
-    "ja": "「保存」を押すのと同じ",
-    "es": "Igual que pulsar Guardar"
-  },
   "取消版面的上一個修改": {
     "zh-CN": "取消版面的上一个修改",
     "en": "Undoes the last layout change",
@@ -14326,5 +14320,17 @@
     "ja": "このウィンドウを開く／閉じる",
     "zh-CN": "打开或关闭这个窗口",
     "es": "Abre o cierra esta ventana"
+  },
+  "存下修改，留在原本的畫面": {
+    "en": "Saves the changes and stays where you are",
+    "ja": "変更を保存し、今の画面に留まる",
+    "zh-CN": "保存修改，留在原来的画面",
+    "es": "Guarda los cambios sin salir de la pantalla"
+  },
+  "儲存後離開": {
+    "en": "Save and leave",
+    "ja": "保存して閉じる",
+    "zh-CN": "保存后离开",
+    "es": "Guardar y salir"
   }
 }

@@ -182,6 +182,22 @@ try {
     .first()
     .filter({ hasText: 'Genre' })
     .waitFor()
+  // R-716: Ctrl+S while a name is being typed saves that name too, and the box keeps the focus.
+  const nameBox = page.getByRole('textbox', { name: '群組名稱', exact: true })
+  const savedNames = async () =>
+    ((await readJson(projectFile(media, project.projectId))) as Project).fieldGroups?.map(
+      (g) => g.name
+    )
+  for (const name of ['TYPED 群組', groupName]) {
+    await nameBox.fill(name)
+    await page.keyboard.press('Control+s')
+    for (let wait = 0; !(await savedNames())?.includes(name); wait++) {
+      assert.ok(wait < 50, 'the typed name is saved: ' + name)
+      await page.waitForTimeout(100)
+    }
+    await page.waitForFunction(() => !document.querySelector('.editor-page [data-loading="true"]'))
+    assert.ok(await nameBox.evaluate((box) => box === document.activeElement))
+  }
   await button('返回欄位清單').click()
 
   await button('儲存').click()

@@ -49,6 +49,7 @@ import { type Direction, nextBox, useArrowKeys } from './arrowSelect'
 import { backInViewer } from './backInViewer'
 import { BrowseNav } from './BrowseNav'
 import { BrowsePanel } from './BrowsePanel'
+import { CardsSkeleton } from './BrowseSkeleton'
 import { BrowseToolbar, type CardLayoutTarget, type ViewAxis } from './BrowseToolbar'
 import { FolderCards } from './FolderCards'
 import { isLayoutWork, KindRowsContext, LayoutWorksContext } from './folderKind'
@@ -109,6 +110,8 @@ interface Props {
   // without going into it.
   resume?: boolean
   onResumed?: () => void
+  // When this project was asked for (performance.now()): its skeleton waits from there.
+  openedAt: number
 }
 
 // R-404: lets a folder's icon, badge and panel find the folder above it by path.
@@ -148,6 +151,7 @@ function BrowseWorkspaceBody({
   onOverlay,
   resume,
   onResumed,
+  openedAt,
 }: Props) {
   const locale = useLocale()
   const works = useContext(LayoutWorksContext)
@@ -469,8 +473,10 @@ function BrowseWorkspaceBody({
   }
   // Entering a folder: the center moves there and the panel follows. Whether the panel is open stays the user's call.
   const open = async (id: string, fromHistory?: number, via?: string) => {
-    // Entering wins over a pending "clear the selection" from a click on the selected folder.
+    // Entering wins over a pending "clear the selection" from a click on the selected folder, and over the details
+    // still to follow an arrow key: starting later, they would take the place of the entering.
     cancelClear()
+    clearTimeout(arrowPreview.current)
     // A single click already started showing this folder in the panel; let that finish instead of dropping the double click.
     const pending = previewing.current
     if (pending) await pending
@@ -578,6 +584,7 @@ function BrowseWorkspaceBody({
   // The panel always shows what is selected; when it is hidden nothing loads until it is opened.
   // Moving through the list with a held arrow key only shows the folder it stops at.
   const arrowed = useRef(false)
+  const arrowPreview = useRef<number | undefined>(undefined)
   useEffect(() => {
     if (!highlight || browse.panelVisible === false) return
     if (!arrowed.current) {
@@ -585,8 +592,8 @@ function BrowseWorkspaceBody({
       return
     }
     arrowed.current = false
-    const timer = window.setTimeout(() => latestPreview.current(highlight), 150)
-    return () => window.clearTimeout(timer)
+    arrowPreview.current = window.setTimeout(() => latestPreview.current(highlight), 150)
+    return () => clearTimeout(arrowPreview.current)
   }, [highlight, browse.panelVisible])
   // R-533: a click on a folder shows it in the panel, sliding the panel out unless the user closed it themselves.
   const selectFolder = (id: string) => {
@@ -1227,7 +1234,9 @@ function BrowseWorkspaceBody({
               clear={() => setMarked([])}
             />
           )}
-          {!viewReady ? null : !folderMode && overviewRoot ? (
+          {!viewReady ? (
+            <CardsSkeleton since={openedAt} />
+          ) : !folderMode && overviewRoot ? (
             <FileOverview
               toolbarTarget={overviewTools}
               scopeTarget={overviewScope}

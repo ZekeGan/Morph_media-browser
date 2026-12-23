@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { type Layout, useContainerWidth } from 'react-grid-layout'
 import { transformStrategy } from 'react-grid-layout/core'
 
@@ -570,13 +571,43 @@ export function Editor({
     void runPending('save', async () => {
       if (await save(presetUi ? syncPresetDraft(draft) : draft)) close()
     })
-  usePageShortcuts('editor', {
-    'edit.save': busy ? undefined : saveAndClose,
+  // Ctrl+S saves and goes on editing, with the number of the record just written: the next save is refused with an
+  // older one. Undo starts again from here: a save also settles things the draft does not hold (the default layout,
+  // the rules of the panel), which an undone step would not bring back.
+  const saveAndStay = () =>
+    void runPending('save', async () => {
+      const kept = presetUi ? syncPresetDraft(draft) : draft
+      const saved = await save(kept)
+      if (!saved) return
+      const now = (project: Project): Project => ({
+        ...project,
+        revision: saved.revision,
+        savedSearches: saved.savedSearches,
+      })
+      setInitial(now(kept))
+      setDraft((current) => now(current === draft ? kept : current))
+      setPast([])
+      setFuture([])
+    })
+  const latestSave = useRef(saveAndStay)
+  latestSave.current = saveAndStay
+  // Pressed while typing: some names are only taken over when their box is left, so it is left and entered again.
+  const saveTyped = () => {
+    const box = document.activeElement
+    if (box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement) {
+      flushSync(() => box.blur())
+      box.focus({ preventScroll: true })
+    }
+    latestSave.current()
+  }
+  const editorKeys: Parameters<typeof usePageShortcuts>[1] = {
+    'edit.save': busy ? undefined : saveTyped,
     'edit.undo': busy ? undefined : undo,
     'edit.redo': busy ? undefined : redo,
     'edit.copy': selected && !busy ? duplicateSelected : undefined,
     'edit.remove': selected && !busy ? removeSelected : undefined,
-  })
+  }
+  usePageShortcuts('editor', editorKeys, ['edit.save'])
   const switchTo = (id: string) => {
     const current = draft.layoutPresets?.find((preset) => preset.id === draft.activeLayoutId)
     if (current && JSON.stringify(current.cells) !== JSON.stringify(draft.cells)) {

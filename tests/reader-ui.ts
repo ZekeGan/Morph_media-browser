@@ -271,9 +271,14 @@ try {
     .getByRole('button', { name: '縮小', exact: true })
     .click({ position: { x: 30, y: 30 } })
   await fit()
-  await page.keyboard.press('+')
-  await page.keyboard.press('r')
-  await fit()
+  for (const reset of ['r', 'Control+0']) {
+    await page.keyboard.press('+')
+    await page.waitForFunction(
+      () => document.querySelector('.reader-zoom-value')?.textContent !== '100%'
+    )
+    await page.keyboard.press(reset)
+    await fit()
+  }
   const clickStage = async (left: boolean) => {
     const box = (await reader().locator('.reader-stage').boundingBox())!
     await page.mouse.click(box.x + box.width * (left ? 0.2 : 0.8), box.y + box.height / 2)
@@ -415,7 +420,7 @@ try {
   await page.waitForTimeout(300)
   assert.equal(await reader().locator('.reader-toolbar,.reader-info,.reader-close').count(), 0)
   await fit()
-  await page.keyboard.press('t')
+  await page.keyboard.press('f')
   await fullscreen(false)
   await reader().getByRole('button', { name: '退出閱讀器', exact: true }).click()
   await reader().waitFor({ state: 'hidden' })
