@@ -25,6 +25,7 @@ import { requestMemoryTrim } from '../common/memoryTrim'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { FileMenu } from './FileMenu'
+import { useMediaKeys } from './mediaKeys'
 import { MediaThumb } from './MediaThumb'
 import { PlayOrderButton, usePlayOrder } from './playOrder'
 import { episodePlace, isPodcast, podcastFolder, saveEpisodePlace } from './podcast'
@@ -266,6 +267,33 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     const item = index < 0 ? undefined : items[index + delta]
     if (item) void select(item)
   }
+  // Goes through the player's own button: the player keeps whether playing is wanted, and would stop a sound that
+  // starts without it.
+  const togglePlay = () => {
+    const node = media()
+    const control = body.current?.querySelector<HTMLButtonElement>(
+      `button[aria-label="${tr(node?.paused ? '播放' : '暫停')}"]`
+    )
+    if (control) control.click()
+    else if (node?.paused) void node.play()
+    else node?.pause()
+  }
+  useMediaKeys(
+    current && {
+      play: () => media()?.paused && togglePlay(),
+      // The keys are the queue's while it has an item; when it is silent, Pause still stops a video of a folder page.
+      pause: () => {
+        if (media()?.paused === false) togglePlay()
+        else {
+          for (const node of document.querySelectorAll('audio,video')) {
+            ;(node as HTMLMediaElement).pause()
+          }
+        }
+      },
+      previous: index > 0 ? () => !pending && step(-1) : undefined,
+      next: index >= 0 && index < items.length - 1 ? () => !pending && step(1) : undefined,
+    }
+  )
   // R-390: a podcast episode's place is kept on this computer every few seconds and whenever it pauses or ends.
   const savedAt = useRef(-1)
   // R-451: the item whose playback has started. Before that the element still sits at 0:00 (its length arriving
@@ -883,13 +911,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     <ActionIcon
                       variant="subtle"
                       aria-label={tr(state.paused ? '播放' : '暫停')}
-                      onClick={() => {
-                        const node = media()
-                        const control = body.current?.querySelector<HTMLButtonElement>(
-                          `button[aria-label="${tr(node?.paused ? '播放' : '暫停')}"]`
-                        )
-                        control?.click()
-                      }}
+                      onClick={togglePlay}
                     >
                       <Icon name={state.paused ? 'play' : 'pause'} />
                     </ActionIcon>
@@ -947,17 +969,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                       variant="light"
                       size="md"
                       aria-label={tr(state.paused ? '播放' : '暫停')}
-                      onClick={() => {
-                        const node = media()
-                        const control = body.current?.querySelector<HTMLButtonElement>(
-                          `button[aria-label="${tr(node?.paused ? '播放' : '暫停')}"]`
-                        )
-                        if (control) control.click()
-                        else if (node) {
-                          if (node.paused) void node.play()
-                          else node.pause()
-                        }
-                      }}
+                      onClick={togglePlay}
                     >
                       <Icon name={state.paused ? 'play' : 'pause'} size={16} />
                     </ActionIcon>

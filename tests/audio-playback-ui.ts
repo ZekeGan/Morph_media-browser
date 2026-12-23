@@ -129,6 +129,29 @@ await store.update({ action: 'appearance', theme: 'glass', locale: 'zh-TW' }, pr
 const errors: string[] = []
 const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
 page.setDefaultTimeout(15000)
+// R-706: a page cannot press a media key itself, so what the app does on one is kept here to be called.
+const keepMediaKeys = () => {
+  const session = navigator.mediaSession
+  const set = session.setActionHandler.bind(session)
+  const kept: Record<string, (() => void) | null> = {}
+  ;(window as any).mediaKeys = kept
+  session.setActionHandler = (action, handler) => {
+    kept[action] = handler as (() => void) | null
+    set(action, handler)
+  }
+}
+await page.addInitScript(keepMediaKeys)
+await page.evaluate(keepMediaKeys)
+const mediaKey = (action: string) =>
+  page.evaluate((action) => (window as any).mediaKeys[action](), action)
+const sounding = (kind: 'audio' | 'video', playing: boolean) =>
+  page.waitForFunction(
+    ([kind, playing]) => {
+      const node = document.querySelector<HTMLMediaElement>('.global-playback ' + kind)
+      return !!node && node.paused !== playing && (!playing || node.currentTime > 0.1)
+    },
+    [kind, playing] as const
+  )
 const consoleErrors: string[] = []
 page.on('console', (message) => {
   if (message.type() === 'error') consoleErrors.push(message.text())
@@ -458,6 +481,20 @@ try {
       await page.waitForFunction(
         () => document.querySelector('audio') !== (window as any).backgroundAudio
       )
+      // R-706: the media keys work the queue.
+      await mediaKey('pause')
+      await sounding('audio', false)
+      await mediaKey('play')
+      await sounding('audio', true)
+      // Paused with the button in the player: the key must be able to start it again.
+      await page.locator('.playback-mini footer').getByRole('button', { name: '暫停' }).click()
+      await sounding('audio', false)
+      await mediaKey('play')
+      await sounding('audio', true)
+      await mediaKey('previoustrack')
+      await sounding('video', true)
+      await mediaKey('nexttrack')
+      await sounding('audio', true)
       await page.waitForFunction(() => {
         const a = document.querySelector('audio')
         return !!a && !a.paused && a.currentTime > 0.1
