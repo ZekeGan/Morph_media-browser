@@ -93,6 +93,10 @@ try {
   await page.waitForTimeout(1500)
   const now = (await audio())!
   assert.ok(now.time >= 115, 'resumes near 2:00, not from the start: ' + now.time.toFixed(1))
+  // R-708: "previous" goes back to the start of a song, not of an episode, whose place would be lost.
+  await page.evaluate(() => (window as any).__TAURI__.event.emit('media:key', 'previous'))
+  await page.waitForTimeout(500)
+  assert.ok((await audio())!.time >= 115, 'the media key keeps the place in an episode')
   // The place is still Episode 1's, partly heard, after it started again.
   await episode('Episode 1').filter({ hasText: '聽到一半' }).waitFor()
   await page.screenshot({ path: path.join(base, 'shot', 'r451-podcast-resume.png') })

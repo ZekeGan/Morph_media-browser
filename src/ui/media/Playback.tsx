@@ -32,6 +32,9 @@ import { episodePlace, isPodcast, podcastFolder, saveEpisodePlace } from './podc
 
 import './media-workspace.css'
 
+// Seconds into a song after which "previous" means its start.
+const RESTART_AFTER = 3
+
 const VideoViewer = lazy(() =>
   import('../video/VideoViewer').then((module) => ({ default: module.VideoViewer }))
 )
@@ -267,6 +270,16 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     const item = index < 0 ? undefined : items[index + delta]
     if (item) void select(item)
   }
+  // R-708: "previous" first goes back to the start of a song, and to the song before it only when pressed again. Not
+  // for podcasts and videos, where it would lose the place in something long.
+  const restarts =
+    !!current && current.file.kind === 'audio' && !isPodcast(podcastFolder(current.row))
+  const goPrevious = () => {
+    const node = media()
+    if (restarts && node && (index <= 0 || node.currentTime > RESTART_AFTER)) node.currentTime = 0
+    else step(-1)
+  }
+  const previous = index > 0 || restarts ? goPrevious : undefined
   // Goes through the player's own button: the player keeps whether playing is wanted, and would stop a sound that
   // starts without it.
   const togglePlay = () => {
@@ -293,7 +306,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
           }
         }
       },
-      previous: index > 0 ? () => !pending && step(-1) : undefined,
+      previous: previous && (() => !pending && previous()),
       next: index >= 0 && index < items.length - 1 ? () => !pending && step(1) : undefined,
     }
   )
@@ -547,7 +560,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                         cover={coverUrl}
                         fallbackCover={fallbackCoverUrl}
                         covers={current.entries.filter((file) => file.kind === 'image')}
-                        previous={index > 0 ? () => step(-1) : undefined}
+                        previous={previous}
                         next={index >= 0 && index < items.length - 1 ? () => step(1) : undefined}
                         first={index > 0 ? () => void select(items[0]) : undefined}
                         startAt={resumeAt}
@@ -905,9 +918,9 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                   <div>
                     <ActionIcon
                       variant="subtle"
-                      disabled={index <= 0 || pending}
+                      disabled={!previous || pending}
                       aria-label={tr('上一個媒體')}
-                      onClick={() => step(-1)}
+                      onClick={previous}
                     >
                       <Icon name="chevron-left" />
                     </ActionIcon>
@@ -962,9 +975,9 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     <ActionIcon
                       variant="subtle"
                       size="sm"
-                      disabled={index <= 0 || pending}
+                      disabled={!previous || pending}
                       aria-label={tr('上一個媒體')}
-                      onClick={() => step(-1)}
+                      onClick={previous}
                     >
                       <Icon name="chevron-left" size={16} />
                     </ActionIcon>

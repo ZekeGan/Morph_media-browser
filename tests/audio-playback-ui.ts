@@ -518,9 +518,41 @@ try {
       await sounding('audio', false)
       await mediaKey('play')
       await sounding('audio', true)
+      // R-708: more than three seconds into a song, "previous" goes back to its start; the next press leaves it. Paused,
+      // so that the time stands still between the presses.
+      const songAt = (seconds: number) =>
+        page.locator('audio').evaluate((node: HTMLAudioElement, seconds) => {
+          ;(window as any).song = node
+          node.currentTime = seconds
+        }, seconds)
+      const backAtStart = () =>
+        page.waitForFunction(() => {
+          const song = (window as any).song as HTMLAudioElement
+          return document.querySelector('audio') === song && song.paused && song.currentTime === 0
+        })
+      await mediaKey('pause')
+      await sounding('audio', false)
+      await songAt(5)
+      await mediaKey('previous')
+      await backAtStart()
       await mediaKey('previous')
       await sounding('video', true)
       await panelShows('fixture', 'video', false)
+      // A video always goes to the one before it. The first song has none, and still goes back to its start.
+      await page.locator('video').evaluate((node: HTMLVideoElement) => (node.currentTime = 4))
+      await mediaKey('previous')
+      await sounding('audio', true)
+      await mediaKey('pause')
+      await sounding('audio', false)
+      await songAt(5)
+      const back = page.locator('.playback-mini footer').getByRole('button', { name: '上一個媒體' })
+      await back.click()
+      await backAtStart()
+      await songAt(2)
+      await back.click()
+      await backAtStart()
+      await mediaKey('next')
+      await sounding('video', true)
       await mediaKey('next')
       await sounding('audio', true)
       await panelShows('embedded', 'audio', false)

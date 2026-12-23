@@ -29,6 +29,7 @@ The application version is independent of portable record `schemaVersion`.
 - The tree view and its star map follow the project's sort like the cards and the table, by name with numbers in order (2 before 10) when none is set, and their toolbar has the sort button. (R-705)
 - The media keys of headphones and keyboards (play / pause, previous, next) work the playback queue, also while the window is in the background or minimized. (R-706)
 - Windows' media panel shows the title, artist, album and cover of what the playback queue plays, with the app as its source instead of WebView2. (R-707)
+- "Previous" goes back to the start of a song that has played for more than three seconds, and to the song before it when pressed again; the first song goes back to its start too. Podcasts and videos still go straight to the one before. (R-708)
 
 ## 0.45.0-beta.1 — 2026-12-23
 
