@@ -325,29 +325,27 @@ try {
   // 3. Add enum choice option from folder settings + folder type detection/switching.
   await page.getByRole('button', { name: '開啟專案 Choices', exact: true }).first().click()
   await button('目前資料夾設定').click()
-  await page.getByRole('button', { name: /^填入其他/ }).click()
-  await page.getByRole('menuitem', { name: '狀態', exact: true }).click()
-  const optInput = page.getByRole('textbox', { name: '新增選項 狀態', exact: true })
-  await optInput.fill('暫停')
-  await button('新增選項').click()
-  await page.getByRole('textbox', { name: '狀態', exact: true }).waitFor()
-  await page.waitForFunction(
-    () =>
-      (document.querySelector('input[aria-label="新增選項 狀態"]') as HTMLInputElement)?.value ===
-      ''
-  )
-  assert.equal(await page.getByRole('textbox', { name: '狀態', exact: true }).inputValue(), '暫停')
-  await page.getByRole('textbox', { name: '狀態', exact: true }).click()
+  const status = button('編輯 狀態')
+  const statusInput = page.getByRole('textbox', { name: '狀態', exact: true })
+  await status.getByText('未填', { exact: true }).waitFor()
+  await status.click()
+  await statusInput.fill('暫停')
+  await page.getByRole('option', { name: '新增「暫停」，所有資料夾共用', exact: true }).click()
+  await status.getByText('暫停', { exact: true }).waitFor()
+  // Opened with a value the list has every option; Escape leaves the value as it was.
+  await status.click()
   const options = await page.getByRole('option').allInnerTexts()
   assert.deepEqual(options, ['進行中', '已完成', '暫停'])
-  await page.keyboard.press('Escape')
+  await statusInput.press('Escape')
+  await status.getByText('暫停', { exact: true }).waitFor()
   const savebar = page.getByRole('region', { name: '未保存的變更', exact: true })
   await savebar.waitFor()
   await savebar.getByText('有 1 項未保存').waitFor()
-  assert.equal(await page.getByRole('img', { name: '未保存', exact: true }).count(), 1)
+  // One mark on the tab, one on the row.
+  assert.equal(await page.getByRole('img', { name: '未保存', exact: true }).count(), 2)
   await savebar.getByRole('button', { name: '放棄', exact: true }).click()
   await savebar.waitFor({ state: 'hidden' })
-  assert.equal(await page.getByRole('textbox', { name: '狀態', exact: true }).inputValue(), '')
+  await status.getByText('未填', { exact: true }).waitFor()
   assert.equal(await page.locator('label').filter({ hasText: '僅此專案' }).count(), 0)
   await page.getByRole('tab', { name: '類型與版面', exact: true }).click()
   const kind = page.getByRole('textbox', { name: '資料夾類型', exact: true })
@@ -372,16 +370,45 @@ try {
     .getByText('掃描範圍', { exact: true })
     .waitFor()
 
-  // 4. R-339 / R-538 / R-561: own fields, fill-in menu, click-to-edit site values, restore, remove site.
+  // 4. R-339 / R-538 / R-726: own fields and site values in the same rows, edited in place, restore, remove site.
   await page.getByRole('button', { name: '開啟專案 Sources', exact: true }).first().click()
   await button('目前資料夾設定').click()
-  await page.getByRole('textbox', { name: '備註', exact: true }).waitFor()
-  await page.getByRole('button', { name: '填入其他 (1)', exact: true }).click()
-  await page.getByRole('menuitem', { name: '評分', exact: true }).waitFor()
-  await page.keyboard.press('Escape')
+  const remark = button('編輯 備註')
+  await remark.getByText('我的備註', { exact: true }).waitFor()
+  await button('編輯 評分').getByText('未填', { exact: true }).waitFor()
+  // Escape gives up what was typed in the row, Enter keeps it; the row does not grow, and gets the focus back.
+  const remarkInput = page.getByRole('textbox', { name: '備註', exact: true })
+  const height = (await remark.boundingBox())!.height
+  await remark.click()
+  await remarkInput.fill('不要的字')
+  await remarkInput.press('Escape')
+  await remark.getByText('我的備註', { exact: true }).waitFor()
+  assert.equal(await page.locator('.settings-savebar').count(), 0)
+  assert.ok(await remark.evaluate((row) => row === document.activeElement))
+  await remark.press('Enter')
+  await remarkInput.fill('改過的備註')
+  const editingHeight = (await page.locator('.field-row[data-editing]').boundingBox())!.height
+  assert.ok(Math.abs(editingHeight - height) < 0.5, `${height} → ${editingHeight}`)
+  await remarkInput.press('Enter')
+  await remark.getByText('改過的備註', { exact: true }).waitFor()
+  // Pressing another row closes the one that was open.
+  await button('編輯 評分').click()
+  await remark.click()
+  assert.equal(await page.locator('.field-row[data-editing]').count(), 1)
+  await remarkInput.waitFor()
+  await page.getByRole('button', { name: '放棄', exact: true }).click()
+  await remark.getByText('我的備註', { exact: true }).waitFor()
   assert.equal(await page.getByRole('checkbox', { name: /顯示未填欄位/ }).count(), 0) // ui-names: ignore
   const site = page.locator('.site-fields')
-  await site.locator('summary').click()
+  await site.getByRole('button', { name: /^VNDB/, expanded: false }).click()
+  // The card has the site's name, so the row does not repeat it.
+  assert.equal(
+    await site
+      .getByRole('button', { name: '編輯 標題（VNDB）', exact: true })
+      .locator('.field-row-label')
+      .innerText(),
+    '標題'
+  )
   await site.getByRole('button', { name: '編輯 標題（VNDB）', exact: true }).click()
   const titleInput = site.getByRole('textbox', { name: '標題（VNDB）', exact: true })
   await titleInput.waitFor()
@@ -417,6 +444,7 @@ try {
   assert.equal(restored?.value, 'Saya no Uta')
   assert.notEqual(restored?.source, 'manual')
   assert.equal(restored?.sourceRecord?.originalValue, undefined)
+  await site.getByRole('button', { name: '編輯 標題（VNDB）', exact: true }).click()
   await titleInput.fill('沙耶の唄')
   await button('保存欄位資料').click()
   await page.waitForFunction(() => !document.querySelector('.settings-savebar'))
@@ -427,11 +455,12 @@ try {
     if (now?.value === '沙耶の唄' && now.source === 'manual') break
     await page.waitForTimeout(100)
   }
-  await page.waitForTimeout(300)
-  await page.evaluate(() => {
-    window.confirm = () => true
-  })
+  // Removing asks in the card first.
   await site.getByRole('button', { name: '移除這個來源的資料', exact: true }).click()
+  await site.getByRole('button', { name: '取消', exact: true }).click()
+  assert.equal(await site.locator('.ui-confirm-bar').count(), 0)
+  await site.getByRole('button', { name: '移除這個來源的資料', exact: true }).click()
+  await site.getByRole('button', { name: '移除', exact: true }).click()
   let savedSrc = await readFolder(sourcesMedia)
   for (
     let i = 0;
@@ -479,9 +508,7 @@ try {
     .first()
     .waitFor()
   await button('目前資料夾設定').click()
-  const owned = page.getByRole('textbox', { name: 'Owned', exact: true })
-  await owned.waitFor()
-  assert.equal(await owned.inputValue(), '已收藏')
+  await button('編輯 Owned').getByText('已收藏', { exact: true }).waitFor()
 
   // 6. R-443: name search sources selector button, groups, keyless sources, empty choice, defaults.
   await page.getByRole('button', { name: '開啟專案 Search', exact: true }).first().click()

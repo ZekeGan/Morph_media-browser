@@ -187,10 +187,9 @@ try {
   await button('目前資料夾設定').click()
   const drawer = page.getByRole('region', { name: '資料夾設定 · Library', exact: true })
   await drawer.waitFor()
-  // R-561: an empty own field waits inside the "+ 填入其他" menu on the Own Fields header.
-  await drawer.getByRole('button', { name: /^填入其他/ }).click()
-  await page.getByRole('menuitem', { name: 'Verified flag', exact: true }).click()
-  await choose('Verified flag', '否')
+  // R-726: an own field without a value has its row too; pressing it opens the list of its options.
+  await drawer.getByRole('button', { name: '編輯 Verified flag', exact: true }).click()
+  await page.getByRole('option', { name: '否', exact: true }).click()
   await drawer.getByRole('button', { name: '保存欄位資料', exact: true }).click()
   await page.waitForFunction(async () => {
     const snapshot = (await window.media.request({ action: 'snapshot' })).snapshot

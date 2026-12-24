@@ -115,7 +115,7 @@
         "src/ui/panel/FolderContent*",
         "src/ui/panel/FilePage*",
         "src/ui/panel/FolderAdvanced*",
-        "src/ui/panel/FolderFieldInput*",
+        "src/ui/panel/FolderField*",
         "src/ui/editor/fieldSources*",
         "src/ui/panel/FolderImages*",
         "src/ui/metadata/FolderSourceImport*",

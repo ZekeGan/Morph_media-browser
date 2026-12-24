@@ -2,7 +2,6 @@ import {
   Badge,
   Button,
   Group,
-  Menu,
   SegmentedControl,
   Select,
   Stack,
@@ -10,7 +9,7 @@ import {
   Text,
   Tooltip,
 } from '@mantine/core'
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 
 import { groupValue, isFilled } from '../../shared/cells'
 import {
@@ -64,11 +63,14 @@ import { GameExtraSettings } from '../game/GameExtras'
 import { t as tr, useLocale } from '../i18n'
 import { FolderSourceImport, useSourceImport } from '../metadata/FolderSourceImport'
 import { FolderAdvanced, FolderBoundary } from './FolderAdvanced'
-import { FolderFieldInput } from './FolderFieldInput'
+import { FieldValueText, FolderFieldRow } from './FolderFieldRow'
 import { FolderImages } from './FolderImages'
 
 type Act = (request: Request) => Promise<Response | undefined>
 type Run = (request: ExplorerRequest) => Promise<ExplorerResponse | undefined>
+
+// The user's own fields without a value shown at once; the rest are folded.
+const EMPTY_SHOWN = 5
 
 // The tab you were on stays when you move to another folder.
 let lastTab: string | null = null
@@ -104,9 +106,18 @@ export function FolderPanel({
   const { pending, spinning, runPending } = usePendingAction()
   const [privateValues, setPrivate] = useState(false)
   const [values, setValues] = useState<Record<string, unknown>>({})
-  const [newOptions, setNewOptions] = useState<Record<string, string>>({})
-  const [editedFields, setEditedFields] = useState<string[]>([])
-  useEffect(() => setEditedFields([]), [row.rowId, privateValues])
+  // R-726: the field whose row is an input now, and what had been typed for it before, for Escape.
+  const [editing, setEditing] = useState<{ id: string; typed: boolean; value: unknown }>()
+  const [allEmpty, setAllEmpty] = useState(false)
+  // Questions asked in place: removing a website's data, and changing the scope with unsaved values.
+  const [removing, setRemoving] = useState<string>()
+  const [scopeAsked, setScopeAsked] = useState(false)
+  useEffect(() => {
+    setEditing(undefined)
+    setRemoving(undefined)
+    setScopeAsked(false)
+  }, [row.rowId, privateValues])
+  useEffect(() => setAllEmpty(false), [row.rowId])
   const [tab, setTab] = useState<string | null>(
     initialTab === 'source'
       ? 'fields'
@@ -257,15 +268,38 @@ export function FolderPanel({
   useEffect(() => {
     if (!fieldDirty) setValues({})
   }, [row.record?.revision])
+  useEffect(() => {
+    // Each question is only for one of the two: with unsaved values, or without.
+    if (fieldDirty) setRemoving(undefined)
+    else setScopeAsked(false)
+  }, [fieldDirty])
   const disabled = busy || row.readonly || row.stopped || !!row.error || !row.record
-  const edit = (id: string, value: unknown) => {
-    setEditedFields((ids) => (ids.includes(id) ? ids : [...ids, id]))
-    setValues((v) => ({ ...v, [id]: value }))
+  const edit = (id: string, value: unknown) => setValues((v) => ({ ...v, [id]: value }))
+  const forget = (id: string) =>
+    setValues((all) => {
+      if (!Object.hasOwn(all, id)) return all
+      const next = { ...all }
+      delete next[id]
+      return next
+    })
+  const openRow = (id: string) =>
+    setEditing({ id, typed: Object.hasOwn(values, id), value: values[id] })
+  const closeRow = (id: string) => setEditing((now) => (now?.id === id ? undefined : now))
+  const cancelRow = (id: string) => {
+    if (editing?.id !== id) return
+    if (editing.typed) edit(id, editing.value)
+    else forget(id)
+    closeRow(id)
   }
   const effective = (id: string) => (Object.hasOwn(values, id) ? values[id] : original[id])
   const attributes = rowFieldAttributes([row])
+  const changedField = (id: string) =>
+    Object.hasOwn(values, id) && JSON.stringify(values[id]) !== JSON.stringify(original[id])
+  // A field being cleared stays until it is saved.
   const visibleField = (f: { attributeId: string }) =>
-    isFilled(effective(f.attributeId)) || editedFields.includes(f.attributeId)
+    isFilled(original[f.attributeId]) ||
+    Object.hasOwn(values, f.attributeId) ||
+    editing?.id === f.attributeId
   const save = async () => {
     const changed: Attribute[] = fields
       .filter(
@@ -284,6 +318,7 @@ export function FolderPanel({
       })
     ) {
       setValues({})
+      setEditing(undefined)
     }
   }
   // A new option joins the project's choice field (shared by every folder), then fills this folder's value.
@@ -306,7 +341,6 @@ export function FolderPanel({
       if (!saved) return
     }
     edit(attributeId, option)
-    setNewOptions((v) => ({ ...v, [attributeId]: '' }))
   }
   const importedLabels = importedFieldLabels()
   const fieldLabel = (attributeId: string) => {
@@ -333,96 +367,108 @@ export function FolderPanel({
       })
       if (!response) return
     }
-    setValues((prev) => {
-      if (!Object.hasOwn(prev, attributeId)) return prev
-      const next = { ...prev }
-      delete next[attributeId]
-      return next
-    })
-    setEditedFields((ids) => ids.filter((id) => id !== attributeId))
+    forget(attributeId)
+    closeRow(attributeId)
   }
-  // Where an imported value came from, shown under its label until the value is edited.
-  const fieldNote = (attributeId: string, hideOriginNote = false) => {
-    const origin = fieldSource(attributeId, attributes)
+  // One row, "name | value". `site`: the website whose card it is in, so its name is not repeated.
+  const renderField = (f: (typeof fields)[number], site?: string) => {
+    const id = f.attributeId
+    const sharedAttr = row.record?.attributes.find((a) => a.attributeId === id)
     const attribute =
       (privateValues
-        ? row.record?.projectOverrides[row.projectId]?.find((a) => a.attributeId === attributeId)
-        : undefined) ?? row.record?.attributes.find((a) => a.attributeId === attributeId)
-    const draftChanged =
-      Object.hasOwn(values, attributeId) &&
-      JSON.stringify(values[attributeId]) !== JSON.stringify(original[attributeId])
-    if (draftChanged || attribute?.source === 'manual') {
-      if (origin === tr('自建')) return undefined
-      return hideOriginNote ? tr('已手動修改') : `${origin} · ${tr('已手動修改')}`
-    }
-    if (hideOriginNote) return undefined
-    if (!attribute) return origin === tr('自建') ? undefined : origin
-    const provider = attribute.sourceRecord?.provider
-    const name = metadataSources.find((item) => item.id === provider)?.name
-    return name ? tr('來自 {0}', name) : tr('來自網站匯入')
-  }
-  const renderField = (f: (typeof fields)[number], options?: { hideOriginNote?: boolean }) => {
-    const sharedAttr = row.record?.attributes.find((a) => a.attributeId === f.attributeId)
+        ? row.record?.projectOverrides[row.projectId]?.find((a) => a.attributeId === id)
+        : undefined) ?? sharedAttr
     const hasSavedOriginal =
       !privateValues &&
       sharedAttr?.source === 'manual' &&
       !!sharedAttr.sourceRecord &&
       Object.hasOwn(sharedAttr.sourceRecord, 'originalValue')
+    const changed = changedField(id)
     const hasDraftImportedChange =
-      !privateValues &&
-      Object.hasOwn(values, f.attributeId) &&
-      sharedAttr?.source !== 'manual' &&
-      !!sharedAttr?.sourceRecord &&
-      JSON.stringify(values[f.attributeId]) !== JSON.stringify(original[f.attributeId])
-    const label = fieldLabel(f.attributeId)
+      !privateValues && changed && sharedAttr?.source !== 'manual' && !!sharedAttr?.sourceRecord
+    const byHand = attribute?.source === 'manual' && fieldSource(id, attributes) !== tr('自建')
+    const label = fieldLabel(id)
+    const suffix = '（' + site + '）'
+    const value = effective(id)
+    const binding = project.fieldBindings.find((one) => one.attributeId === id)
+    const link = f.type === 'url' && typeof value === 'string' && /^https?:\/\//i.test(value)
+    const restorable = hasSavedOriginal || hasDraftImportedChange
     return (
-      <div key={f.attributeId} className="field-with-action">
-        <FolderFieldInput
-          field={{ ...f, key: label }}
-          value={effective(f.attributeId)}
-          binding={project.fieldBindings.find((binding) => binding.attributeId === f.attributeId)}
-          note={fieldNote(f.attributeId, options?.hideOriginNote)}
-          disabled={disabled}
-          busy={busy}
-          draftOption={newOptions[f.attributeId] ?? ''}
-          onDraftOption={(text) => setNewOptions((v) => ({ ...v, [f.attributeId]: text }))}
-          onChange={(value) => edit(f.attributeId, value)}
-          onAddOption={(option) => void addOption(f.attributeId, option)}
-        />
-        {(hasSavedOriginal || hasDraftImportedChange) && (
-          <div className="field-restore-row">
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              disabled={disabled || (hasSavedOriginal && fieldDirty)}
-              aria-label={tr('恢復來源值 {0}', label)}
-              onClick={() => void restoreField(f.attributeId)}
-            >
-              {tr('恢復來源值')}
-            </Button>
-          </div>
-        )}
-      </div>
+      <FolderFieldRow
+        key={id}
+        field={f}
+        label={label}
+        shortLabel={site && label.endsWith(suffix) ? label.slice(0, -suffix.length) : label}
+        value={value}
+        binding={binding}
+        // R-223 stage 1: switching a text field's "multiple values" / "fixed options" does not rewrite saved values,
+        // so a folder may still hold the old type; it is edited in that type and the note says why.
+        note={
+          binding && binding.type !== f.type && ['string', 'tags', 'enum'].includes(binding.type)
+            ? tr('這個值是舊格式，保存時照舊格式存')
+            : undefined
+        }
+        changed={changed}
+        editing={editing?.id === id}
+        disabled={disabled}
+        onEdit={() => openRow(id)}
+        onDone={() => closeRow(id)}
+        onCancel={() => cancelRow(id)}
+        onChange={(next) => edit(id, next)}
+        onAddOption={(option) => void addOption(id, option)}
+        tools={
+          (byHand || restorable || link) && (
+            <>
+              {byHand && !changed && (
+                <Badge size="xs" variant="light" color="blue">
+                  {tr('已改')}
+                </Badge>
+              )}
+              {restorable && (
+                <TipIconButton
+                  label={tr('恢復來源值')}
+                  ariaLabel={tr('恢復來源值 {0}', label)}
+                  size="sm"
+                  variant="subtle"
+                  color="gray"
+                  disabled={disabled || (hasSavedOriginal && fieldDirty)}
+                  onClick={() => void restoreField(id)}
+                >
+                  <Icon name="undo" size={13} />
+                </TipIconButton>
+              )}
+              {link && (
+                <TipIconButton
+                  label={tr('在瀏覽器開啟')}
+                  ariaLabel={tr('在瀏覽器開啟 {0}', label)}
+                  size="sm"
+                  variant="subtle"
+                  color="gray"
+                  onClick={() =>
+                    void window.explorer
+                      .request({ action: 'openExternal', url: value })
+                      .catch((reason) => setError(String(reason)))
+                  }
+                >
+                  <Icon name="external" size={13} />
+                </TipIconButton>
+              )}
+            </>
+          )
+        }
+      />
     )
   }
-  // Field sections (sources and groups) start folded so the Data tab stays short; the titles show how many hold data.
-  // A list with a single section shows it open. What the user opens stays open until another folder is shown (R-231).
+  // Websites' cards and field groups start folded so the Data tab stays short; what the user opens stays open until
+  // another folder is shown (R-231).
   const [openSections, setOpenSections] = useState<string[]>([])
   useEffect(() => setOpenSections([]), [row.rowId])
-  const section = (key: string, alone: boolean) => ({
-    open: alone || openSections.includes(key),
-    onClick: (event: React.MouseEvent) => {
-      if (alone) return
-      event.preventDefault()
-      setOpenSections((now) =>
-        now.includes(key) ? now.filter((item) => item !== key) : [...now, key]
-      )
-    },
-  })
-  const mainSections =
-    (project.fieldGroups?.length ?? 0) +
-    fieldSourceGroups(mainFields.filter(visibleField), attributes).length
-  // A field group: every member's value side by side, and which member this folder shows (saved in the project).
+  const toggleSection = (key: string) =>
+    setOpenSections((now) =>
+      now.includes(key) ? now.filter((item) => item !== key) : [...now, key]
+    )
+  // A field group is one row with the value shown; opened, it has every member's value and which one this folder shows
+  // (saved in the project).
   const folderId = row.record?.folderId
   const renderFieldGroups = () =>
     (project.fieldGroups ?? []).map((group) => {
@@ -433,56 +479,85 @@ export function FolderPanel({
       const members = group.memberIds.flatMap(
         (id) => fields.find((f) => f.attributeId === id) ?? []
       )
-      const fold = section('group:' + group.groupId, mainSections <= 1)
+      const from = members.find((f) => f.attributeId === shown.attributeId)
+      const open = openSections.includes('group:' + group.groupId)
       return (
-        <details
-          key={group.groupId}
-          className="field-source-group field-group-block"
-          open={fold.open}
-        >
-          <summary onClick={fold.onClick}>
-            {group.name}{' '}
-            <Text component="span" size="xs" c="dimmed">
-              {shown.attributeId ? tr('顯示「{0}」', alias(shown.attributeId)) : tr('都沒有值')}
-            </Text>
-          </summary>
-          <Stack gap="xs">
-            <Select
-              size="xs"
-              label={tr('這個資料夾顯示')}
-              disabled={busy || !folderId}
-              allowDeselect={false}
-              value={chosen ?? ''}
-              data={[
-                { value: '', label: tr('自動（依群組順序）') },
-                ...group.memberIds.map((id) => ({
-                  value: id,
-                  label: alias(id),
-                  disabled: id !== chosen && !isFilled(fieldValue(row, id)),
-                })),
-              ]}
-              onChange={(value) =>
-                folderId &&
-                void act({
-                  action: 'saveProject',
-                  project: setGroupSource(project, folderId, group.groupId, value || undefined),
-                })
-              }
+        <div key={group.groupId} className="field-group-block" role="group" aria-label={group.name}>
+          <button
+            type="button"
+            className="field-row field-row-main"
+            aria-expanded={open}
+            onClick={() => toggleSection('group:' + group.groupId)}
+          >
+            <span className="field-row-label" title={group.name}>
+              {group.name}
+            </span>
+            <FieldValueText
+              type={from?.type ?? 'string'}
+              value={shown.value}
+              binding={project.fieldBindings.find((one) => one.attributeId === from?.attributeId)}
             />
-            {shown.chosenEmpty && chosen && (
-              <Text size="xs" c="orange" role="status">
-                {shown.attributeId
-                  ? tr(
-                      '指定的「{0}」目前沒有值，暫時依順序顯示「{1}」。',
-                      alias(chosen),
-                      alias(shown.attributeId)
-                    )
-                  : tr('指定的「{0}」目前沒有值。', alias(chosen))}
-              </Text>
-            )}
-            <Stack>{members.map((f) => renderField(f))}</Stack>
-          </Stack>
-        </details>
+            <span className="field-row-tools">
+              {shown.attributeId && <small>{tr('顯示「{0}」', alias(shown.attributeId))}</small>}
+              {members.some((f) => changedField(f.attributeId)) && (
+                <span className="tab-dirty-dot" role="img" aria-label={tr('未保存')} />
+              )}
+              <Icon name={open ? 'chevron-down' : 'chevron-right'} size={13} />
+            </span>
+          </button>
+          {open && (
+            <div className="field-rows field-group-body">
+              <div className="field-row">
+                <div className="field-row-main">
+                  <span className="field-row-label" title={tr('這個資料夾顯示')}>
+                    {tr('這個資料夾顯示')}
+                  </span>
+                  <div className="field-row-input">
+                    <Select
+                      size="xs"
+                      aria-label={tr('這個資料夾顯示')}
+                      disabled={busy || !folderId}
+                      allowDeselect={false}
+                      value={chosen ?? ''}
+                      data={[
+                        { value: '', label: tr('自動（依群組順序）') },
+                        ...group.memberIds.map((id) => ({
+                          value: id,
+                          label: alias(id),
+                          disabled: id !== chosen && !isFilled(fieldValue(row, id)),
+                        })),
+                      ]}
+                      onChange={(value) =>
+                        folderId &&
+                        void act({
+                          action: 'saveProject',
+                          project: setGroupSource(
+                            project,
+                            folderId,
+                            group.groupId,
+                            value || undefined
+                          ),
+                        })
+                      }
+                    />
+                    {shown.chosenEmpty && chosen && (
+                      <small role="status">
+                        {shown.attributeId
+                          ? tr(
+                              '指定的「{0}」目前沒有值，暫時依順序顯示「{1}」。',
+                              alias(chosen),
+                              alias(shown.attributeId)
+                            )
+                          : tr('指定的「{0}」目前沒有值。', alias(chosen))}
+                      </small>
+                    )}
+                  </div>
+                </div>
+              </div>
+              {members.map((f) => renderField(f))}
+            </div>
+          )}
+        </div>
       )
     })
   // Which website a field came from (its id prefix, or the import record), and the folder's address there.
@@ -492,20 +567,6 @@ export function FolderPanel({
   const own = tr('自建')
   const ownFields = fields.filter((f) => fieldSource(f.attributeId, attributes) === own)
   const siteFields = fields.filter((f) => fieldSource(f.attributeId, attributes) !== own)
-  const [activeSiteFields, setActiveSiteFields] = useState<string[]>([])
-  useEffect(() => {
-    setActiveSiteFields([])
-  }, [row.rowId, privateValues])
-  const displaySiteValue = (value: unknown) =>
-    Array.isArray(value)
-      ? value.join('、')
-      : typeof value === 'boolean'
-        ? value
-          ? tr('是')
-          : tr('否')
-        : value == null || value === ''
-          ? '—'
-          : String(value)
   const refetch = (provider: string | undefined) => {
     const address =
       (provider &&
@@ -519,126 +580,135 @@ export function FolderPanel({
       input?.focus()
     })
   }
-  const removeSite = (provider: string | undefined, name: string) => {
-    if (!provider || !row.record) return
-    if (!window.confirm(tr('移除「{0}」匯入的資料？你手動修改過的欄位會保留。', name))) return
+  const removeSite = (provider: string) => {
+    if (!row.record) return
+    setRemoving(undefined)
     void run({ action: 'removeSource', rowId: row.rowId, revision: row.record.revision, provider })
   }
+  // A question in the place it is about, with the button that goes on (R-726).
+  const confirmBar = (question: string, action: string, cancel: () => void, go: () => void) => (
+    <div className="ui-confirm-bar" role="alert">
+      <Text size="xs">{question}</Text>
+      <Group gap="xs" wrap="nowrap">
+        <Button size="compact-xs" variant="default" disabled={busy} onClick={cancel}>
+          {tr('取消')}
+        </Button>
+        <Button size="compact-xs" color="red" disabled={busy} onClick={go}>
+          {action}
+        </Button>
+      </Group>
+    </div>
+  )
+  const fieldCard = (name: string, header: ReactNode, body: ReactNode, className: string) => (
+    <section key={name} className={'ui-card field-card ' + className} aria-label={name}>
+      <div className="ui-card-header">{header}</div>
+      {body}
+    </section>
+  )
   const renderSites = () =>
     fieldSourceGroups(
       siteFields.filter((f) => visibleField(f)),
       attributes
     ).map(({ source, fields: items }) => {
       const provider = providerOf(items[0].attributeId)
-      const fold = section('site:' + source, false)
-      return (
-        <details key={source} className="site-source-card site-fields" open={fold.open}>
-          <summary className="site-card-header" onClick={fold.onClick}>
-            <span className="site-card-title">
-              <Icon name={fold.open ? 'chevron-down' : 'chevron-right'} size={13} />
-              <strong>{source}</strong>
-              <span className="site-card-count">{tr('{0} 項', items.length)}</span>
-            </span>
-            <span className="site-card-actions">
+      const open = openSections.includes('site:' + source)
+      return fieldCard(
+        source,
+        <>
+          <button
+            type="button"
+            className="field-card-title"
+            aria-expanded={open}
+            onClick={() => toggleSection('site:' + source)}
+          >
+            <Icon name={open ? 'chevron-down' : 'chevron-right'} size={13} />
+            <strong>{source}</strong>
+            <small>{tr('{0} 項', items.length)}</small>
+            {items.some((f) => changedField(f.attributeId)) && !open && (
+              <span className="tab-dirty-dot" role="img" aria-label={tr('未保存')} />
+            )}
+          </button>
+          <Group gap={2} wrap="nowrap">
+            <TipIconButton
+              label={tr('重新取得')}
+              ariaLabel={tr('重新取得 {0}', source)}
+              size="sm"
+              variant="subtle"
+              color="gray"
+              disabled={disabled}
+              onClick={() => refetch(provider)}
+            >
+              <Icon name="refresh" size={13} />
+            </TipIconButton>
+            {provider && (
               <TipIconButton
-                label={tr('重新取得')}
+                label={tr('移除這個來源的資料')}
                 size="sm"
                 variant="subtle"
-                color="gray"
-                aria-label={tr('重新取得 {0}', source)}
-                disabled={disabled}
-                onClick={(event) => {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  refetch(provider)
-                }}
+                color="red"
+                disabled={disabled || fieldDirty}
+                onClick={() => setRemoving(source)}
               >
-                <Icon name="refresh" size={14} />
+                <Icon name="trash" size={13} />
               </TipIconButton>
-              {provider && (
-                <TipIconButton
-                  label={tr('移除這個來源的資料')}
-                  size="sm"
-                  variant="subtle"
-                  color="red"
-                  disabled={disabled || fieldDirty}
-                  onClick={(event) => {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    removeSite(provider, source)
-                  }}
-                >
-                  <Icon name="close" size={14} />
-                </TipIconButton>
-              )}
-            </span>
-          </summary>
-          <div className="site-kv-list">
-            {items.map((field) => {
-              const id = field.attributeId
-              const isOpen = activeSiteFields.includes(id) || Object.hasOwn(values, id)
-              if (isOpen) return renderField(field, { hideOriginNote: true })
-              const label = fieldLabel(id)
-              const sharedAttr = row.record?.attributes.find((a) => a.attributeId === id)
-              const isManual =
-                (privateValues
-                  ? row.record?.projectOverrides[row.projectId]?.find((a) => a.attributeId === id)
-                  : sharedAttr
-                )?.source === 'manual'
-              const hasSavedOriginal =
-                !privateValues &&
-                sharedAttr?.source === 'manual' &&
-                !!sharedAttr.sourceRecord &&
-                Object.hasOwn(sharedAttr.sourceRecord, 'originalValue')
-              return (
-                <div key={id} className="site-kv-row">
-                  <button
-                    type="button"
-                    className="site-kv-trigger"
-                    disabled={disabled}
-                    aria-label={tr('編輯 {0}', label)}
-                    onClick={() =>
-                      setActiveSiteFields((ids) => (ids.includes(id) ? ids : [...ids, id]))
-                    }
-                  >
-                    <span className="site-kv-label">{label}</span>
-                    <span className="site-kv-value">{displaySiteValue(effective(id))}</span>
-                  </button>
-                  {isManual && (
-                    <span className="site-kv-meta">
-                      <Badge size="xs" variant="light" color="blue">
-                        {tr('已改')}
-                      </Badge>
-                      {hasSavedOriginal && (
-                        <TipIconButton
-                          label={tr('恢復來源值')}
-                          size="xs"
-                          variant="subtle"
-                          color="gray"
-                          disabled={disabled || fieldDirty}
-                          aria-label={tr('恢復來源值 {0}', label)}
-                          onClick={() => void restoreField(id)}
-                        >
-                          <Icon name="undo" size={12} />
-                        </TipIconButton>
-                      )}
-                    </span>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </details>
+            )}
+          </Group>
+        </>,
+        <>
+          {removing === source &&
+            provider &&
+            confirmBar(
+              tr('移除「{0}」匯入的資料？你手動修改過的欄位會保留。', source),
+              tr('移除'),
+              () => setRemoving(undefined),
+              () => removeSite(provider)
+            )}
+          {open && <div className="field-rows">{items.map((f) => renderField(f, source))}</div>}
+        </>,
+        'site-fields'
       )
     })
-  // R-561: unfilled own fields live in the compact "+ 填入其他" menu on the Own Fields header (never mixed with site fields).
-  const emptyOwnFields = ownFields.filter(
-    (f) =>
-      configured.has(f.attributeId) &&
-      !groupOfField(project, f.attributeId) &&
-      !isFilled(effective(f.attributeId)) &&
-      !editedFields.includes(f.attributeId)
-  )
+  // The user's own fields: all with a value, and the first few without one.
+  const renderOwnFields = () => {
+    const single = ownFields.filter((f) => !groupOfField(project, f.attributeId))
+    const empty = single.filter((f) => configured.has(f.attributeId) && !visibleField(f))
+    const folded = allEmpty ? [] : empty.slice(EMPTY_SHOWN)
+    const shown = single.filter(
+      (f) => visibleField(f) || (empty.includes(f) && !folded.includes(f))
+    )
+    const groups = project.fieldGroups?.length ?? 0
+    return fieldCard(
+      tr('你的欄位'),
+      <>
+        <Text size="sm" fw={600}>
+          {tr('自建欄位')}
+        </Text>
+        {onEditLayout && (
+          <TipIconButton
+            label={tr('新增欄位')}
+            size="sm"
+            variant="subtle"
+            color="gray"
+            onClick={onEditLayout}
+          >
+            <Icon name="plus" size={13} />
+          </TipIconButton>
+        )}
+      </>,
+      <div className="field-rows">
+        {groups > 0 && renderFieldGroups()}
+        {shown.map((f) => renderField(f))}
+        {folded.length > 0 && (
+          <button type="button" className="field-rows-more" onClick={() => setAllEmpty(true)}>
+            {tr('顯示其餘 {0} 項', folded.length)}
+          </button>
+        )}
+        {!groups && !single.length && <p className="field-rows-none">{tr('還沒有自建欄位。')}</p>}
+      </div>,
+      'own-fields'
+    )
+  }
+  const noFields = !mainFields.length && !project.fieldGroups?.length && !siteFields.length
   const boundary = (state: 'root' | 'not-game' | 'candidate', tool = false) => {
     if (!row.record || (fieldDirty && !window.confirm(tr('還有沒保存的修改，要放棄嗎？')))) return
     void run({
@@ -880,84 +950,33 @@ export function FolderPanel({
                         { value: 'private', label: tr('僅此專案') },
                       ]}
                       onChange={(value) => {
-                        if (
-                          !fieldDirty ||
-                          window.confirm(tr('切換後，還沒保存的修改會不見，確定嗎？'))
-                        ) {
-                          setValues({})
-                          setPrivate(value === 'private')
-                        }
+                        if (fieldDirty) {
+                          setScopeAsked(value !== (privateValues ? 'private' : 'shared'))
+                        } else setPrivate(value === 'private')
                       }}
                     />
                   </Tooltip>
                 )
               }
             />
+            {scopeAsked &&
+              confirmBar(
+                tr('切換後，還沒保存的修改會不見，確定嗎？'),
+                tr('切換'),
+                () => setScopeAsked(false),
+                () => {
+                  setValues({})
+                  setPrivate(!privateValues)
+                }
+              )}
             {fieldDirty && (
               <Text size="xs" c="dimmed">
                 {tr('先保存或放棄下方未保存的變更，才能套用網站資料。')}
               </Text>
             )}
-            {(() => {
-              const mine = ownFields.filter(
-                (f) =>
-                  !groupOfField(project, f.attributeId) &&
-                  (isFilled(effective(f.attributeId)) || editedFields.includes(f.attributeId))
-              )
-              const hasGroups = (project.fieldGroups?.length ?? 0) > 0
-              if (!mine.length && !emptyOwnFields.length && !hasGroups) return null
-              return (
-                <section className="own-fields" aria-label={tr('你的欄位')}>
-                  <div className="data-section-header">
-                    <Text size="xs" fw={600} c="dimmed" className="data-section-title">
-                      {tr('自建欄位')}
-                    </Text>
-                    {emptyOwnFields.length > 0 && (
-                      <Menu position="bottom-end" shadow="md">
-                        <Menu.Target>
-                          <Button
-                            size="compact-xs"
-                            variant="subtle"
-                            disabled={disabled}
-                            leftSection={<Icon name="plus" size={12} />}
-                          >
-                            {tr('填入其他 ({0})', emptyOwnFields.length)}
-                          </Button>
-                        </Menu.Target>
-                        <Menu.Dropdown>
-                          {emptyOwnFields.map((field) => (
-                            <Menu.Item
-                              key={field.attributeId}
-                              onClick={() =>
-                                setEditedFields((ids) =>
-                                  ids.includes(field.attributeId)
-                                    ? ids
-                                    : [...ids, field.attributeId]
-                                )
-                              }
-                            >
-                              {fieldLabel(field.attributeId)}
-                            </Menu.Item>
-                          ))}
-                        </Menu.Dropdown>
-                      </Menu>
-                    )}
-                  </div>
-                  {hasGroups && <Stack gap="xs">{renderFieldGroups()}</Stack>}
-                  {mine.length > 0 ? (
-                    <Stack gap="xs">{mine.map((f) => renderField(f))}</Stack>
-                  ) : (
-                    !hasGroups && (
-                      <Text size="xs" c="dimmed">
-                        {tr('尚未填寫自建欄位，可點右上角填入。')}
-                      </Text>
-                    )
-                  )}
-                </section>
-              )
-            })()}
+            {(!noFields || ownFields.length > 0) && renderOwnFields()}
             {renderSites()}
-            {!mainFields.length && !project.fieldGroups?.length && !siteFields.length && (
+            {noFields && (
               <Group justify="space-between" wrap="nowrap" gap="xs">
                 <Text c="dimmed" size="sm">
                   {tr('這個專案還沒有欄位。')}
@@ -991,18 +1010,27 @@ export function FolderPanel({
             )}
             {fieldDirty && (
               <div className="settings-savebar" role="region" aria-label={tr('未保存的變更')}>
-                <Text size="sm">{tr('有 {0} 項未保存', changedCount)}</Text>
+                <Text size="xs">{tr('有 {0} 項未保存', changedCount)}</Text>
                 <Group gap="xs" wrap="nowrap">
-                  <Button variant="default" disabled={busy} onClick={() => setValues({})}>
+                  <Button
+                    size="xs"
+                    variant="default"
+                    disabled={busy}
+                    onClick={() => {
+                      setValues({})
+                      setEditing(undefined)
+                    }}
+                  >
                     {tr('放棄')}
                   </Button>
                   <Button
+                    size="xs"
+                    aria-label={tr('保存') + (privateValues ? tr('此專案資料') : tr('欄位資料'))}
                     disabled={disabled && pending !== 'save'}
                     loading={spinning === 'save'}
                     onClick={() => void runPending('save', save)}
                   >
                     {tr('保存')}
-                    {privateValues ? tr('此專案資料') : tr('欄位資料')}
                   </Button>
                 </Group>
               </div>

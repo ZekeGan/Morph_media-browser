@@ -1,14 +1,5 @@
-import {
-  Button,
-  Group,
-  NumberInput,
-  Select,
-  Stack,
-  TagsInput,
-  Text,
-  Textarea,
-  TextInput,
-} from '@mantine/core'
+import { NumberInput, Select, TagsInput, Textarea, TextInput } from '@mantine/core'
+import { useState } from 'react'
 
 import { readDate } from '../../shared/fields'
 import type { Project } from '../../shared/model'
@@ -20,179 +11,161 @@ type FieldBinding = Project['fieldBindings'][number]
 
 export interface EditableField {
   attributeId: string
-  key: string
   type: string
 }
 
-// One folder field as an input that matches its type; a choice field can also gain a new option here.
+const editableTypes = ['boolean', 'enum', 'url', 'date', 'datetime', 'tags', 'number', 'string']
+export const isEditableType = (type: string) => editableTypes.includes(type)
+// In these Enter belongs to the control itself: it takes the option, or adds the tag.
+export const keepsEnter = (type: string) => ['boolean', 'enum', 'tags'].includes(type)
+
+// The entry of a choice list that adds what was typed; no option can have this value.
+const ADD = '\u0000add'
+const MOST_OPTIONS = 100
+const LONGEST_OPTION = 100
+
+// One folder field as an input that matches its type, put in the place of the value in its row (R-726).
 export function FolderFieldInput({
-  field: f,
+  field,
+  label,
   value,
   binding,
-  note,
   disabled,
-  busy,
-  draftOption,
-  onDraftOption,
   onChange,
+  onPicked,
   onAddOption,
 }: {
   field: EditableField
+  label: string
   value: unknown
   binding?: FieldBinding
-  // Where an imported value came from, shown under the label.
-  note?: string
   disabled: boolean
-  busy: boolean
-  draftOption: string
-  onDraftOption: (text: string) => void
   onChange: (value: unknown) => void
+  // An option was picked from a list, so the row is done.
+  onPicked: () => void
   onAddOption: (option: string) => void
 }) {
-  // R-223 stage 1: switching a text field's "multiple values" / "fixed options" does not rewrite saved values, so
-  // a folder may still hold the old type; it is edited in that type and the note says why.
-  if (binding && binding.type !== f.type && ['string', 'tags', 'enum'].includes(binding.type)) {
-    note = [note, tr('這個值是舊格式，保存時照舊格式存')].filter(Boolean).join(' · ')
-  }
-  if (f.type === 'boolean') {
+  const [search, setSearch] = useState('')
+  const common = { size: 'xs', 'aria-label': label, autoFocus: true, disabled } as const
+  if (field.type === 'boolean') {
     return (
       <Select
-        label={f.key}
-        description={note}
+        {...common}
         placeholder={tr('未填')}
         clearable
+        defaultDropdownOpened
         value={value === true ? 'true' : value === false ? 'false' : null}
         data={[
           { value: 'true', label: yesNo(true, binding) },
           { value: 'false', label: yesNo(false, binding) },
         ]}
-        disabled={disabled}
-        onChange={(value) => onChange(value === null ? null : value === 'true')}
+        onChange={(next) => {
+          onChange(next === null ? null : next === 'true')
+          onPicked()
+        }}
       />
     )
   }
-  if (f.type === 'enum') {
+  if (field.type === 'enum') {
     const options = binding?.options ?? []
-    const draft = draftOption.trim()
-    const known = options.includes(draft)
-    const full = options.length >= 100
+    const current = typeof value === 'string' ? value : null
+    const typed = search.trim()
+    const addable =
+      !!binding &&
+      !!typed &&
+      typed !== current &&
+      typed.length <= LONGEST_OPTION &&
+      options.length < MOST_OPTIONS &&
+      !options.includes(typed)
     return (
-      <Stack gap={6}>
-        <Select
-          label={f.key}
-          description={note}
-          placeholder={tr('未填')}
-          clearable
-          value={typeof value === 'string' ? value : null}
-          data={[
-            ...options.map((option) => ({ value: option, label: option })),
-            ...(typeof value === 'string' && !options.includes(value)
-              ? [{ value, label: value, disabled: true }]
-              : []),
-          ]}
-          disabled={disabled || !options.length}
-          onChange={(value) => onChange(value)}
-        />
-        {binding && (
-          <Group gap="xs" wrap="nowrap" align="flex-end">
-            <TextInput
-              flex={1}
-              size="xs"
-              aria-label={tr('新增選項') + ' ' + f.key}
-              placeholder={tr('輸入新選項，所有資料夾共用')}
-              maxLength={100}
-              value={draftOption}
-              disabled={disabled || busy}
-              onChange={(event) => onDraftOption(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                  onAddOption(draft)
-                }
-              }}
-            />
-            <Button
-              size="xs"
-              variant="default"
-              disabled={disabled || busy || !draft || (full && !known)}
-              onClick={() => onAddOption(draft)}
-            >
-              {known ? tr('選用') : tr('新增選項')}
-            </Button>
-          </Group>
-        )}
-      </Stack>
-    )
-  }
-  if (f.type === 'url' || f.type === 'date') {
-    return (
-      <TextInput
-        label={f.key}
-        description={note}
-        type={f.type === 'url' ? 'url' : 'date'}
-        // Text kept from before the field was a date shows as the date it reads as (R-240).
-        value={f.type === 'date' ? (readDate(value, 'date') ?? '') : String(value ?? '')}
-        disabled={disabled}
-        onChange={(event) => onChange(event.currentTarget.value || null)}
+      <Select
+        {...common}
+        placeholder={binding ? tr('選擇或輸入新選項') : tr('未填')}
+        clearable
+        searchable
+        defaultDropdownOpened
+        value={current}
+        data={[
+          ...options.map((option) => ({ value: option, label: option })),
+          ...(current !== null && !options.includes(current)
+            ? [{ value: current, label: current, disabled: true }]
+            : []),
+          ...(addable ? [{ value: ADD, label: tr('新增「{0}」，所有資料夾共用', typed) }] : []),
+        ]}
+        // Opened with a value, the list shows every option; typing narrows it.
+        filter={({ options: items, search: text }) =>
+          !text.trim() || text === current
+            ? items
+            : items.filter(
+                (item) =>
+                  'value' in item &&
+                  (item.value === ADD ||
+                    item.label.toLowerCase().includes(text.trim().toLowerCase()))
+              )
+        }
+        onSearchChange={setSearch}
+        onFocus={(event) => event.currentTarget.select()}
+        onChange={(next) => {
+          if (next === ADD) onAddOption(typed)
+          else onChange(next)
+          onPicked()
+        }}
       />
     )
   }
-  if (f.type === 'tags') {
+  if (field.type === 'tags') {
     return (
       <TagsInput
-        label={f.key}
-        description={note}
+        {...common}
         placeholder={tr('以逗號分隔多個標籤')}
         value={Array.isArray(value) ? (value as string[]) : []}
-        disabled={disabled}
-        onChange={(v) => onChange(v)}
+        onChange={onChange}
         splitChars={[',', '，']}
       />
     )
   }
-  if (f.type === 'number') {
+  if (field.type === 'number') {
     return (
       <NumberInput
-        label={f.key}
-        description={note}
+        {...common}
         value={typeof value === 'number' ? value : ''}
-        disabled={disabled}
-        onChange={(v) => onChange(v)}
+        onChange={(next) => onChange(next)}
       />
     )
   }
-  if (f.type === 'datetime') {
+  if (field.type === 'datetime') {
     return (
       <TextInput
-        label={f.key}
-        description={note}
+        {...common}
         type="datetime-local"
         value={readDate(value, 'datetime')?.replace(/^(\d{4}-\d{2}-\d{2})$/, '$1T00:00') ?? ''}
-        disabled={disabled}
-        onChange={(e) => onChange(e.currentTarget.value)}
+        onChange={(event) => onChange(event.currentTarget.value)}
       />
     )
   }
-  if (f.type === 'string') {
+  if (field.type === 'url' || field.type === 'date') {
     return (
-      <Textarea
-        label={f.key}
-        description={note}
-        placeholder={tr('尚未填寫')}
-        autosize
-        minRows={1}
-        value={String(value ?? '')}
-        disabled={disabled}
-        onChange={(e) => onChange(e.currentTarget.value)}
+      <TextInput
+        {...common}
+        type={field.type}
+        // Text kept from before the field was a date shows as the date it reads as (R-240).
+        value={field.type === 'date' ? (readDate(value, 'date') ?? '') : String(value ?? '')}
+        onChange={(event) => onChange(event.currentTarget.value || null)}
       />
     )
   }
   return (
-    <Text size="sm">
-      {f.key}
-      {tr('：目前不支援編輯')}
-      {f.type}
-      {tr('，原值保留。')}
-    </Text>
+    <Textarea
+      {...common}
+      placeholder={tr('尚未填寫')}
+      autosize
+      minRows={1}
+      value={String(value ?? '')}
+      onFocus={(event) => {
+        const end = event.currentTarget.value.length
+        event.currentTarget.setSelectionRange(end, end)
+      }}
+      onChange={(event) => onChange(event.currentTarget.value)}
+    />
   )
 }

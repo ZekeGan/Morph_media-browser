@@ -1289,18 +1289,6 @@
     "en": "Not filled in",
     "es": "Sin rellenar"
   },
-  "：目前不支援編輯": {
-    "ja": "：現在は編集非対応",
-    "zh-CN": "：目前不支援编辑",
-    "en": ": editing is not supported",
-    "es": ": la edición no está disponible"
-  },
-  "，原值保留。": {
-    "ja": "。元の値を保持します。",
-    "zh-CN": "，原值保留。",
-    "en": "; original values are preserved.",
-    "es": "; se conservan los valores originales."
-  },
   "還有沒保存的修改，要放棄嗎？": {
     "ja": "境界設定を適用する前に下書きを破棄しますか？",
     "zh-CN": "还有没保存的修改，要放弃吗？",
@@ -4361,23 +4349,11 @@
     "ja": "選択肢 {0} の色",
     "es": "Color de la opción {0}"
   },
-  "新增選項": {
-    "ja": "選択肢を追加",
-    "zh-CN": "新增选项",
-    "en": "Add option",
-    "es": "Añadir opción"
-  },
   "選用": {
     "ja": "選択",
     "zh-CN": "选用",
     "en": "Use",
     "es": "Usar"
-  },
-  "輸入新選項，所有資料夾共用": {
-    "ja": "新しい選択肢を入力（すべてのフォルダーで共通）",
-    "zh-CN": "输入新选项，所有文件夹共用",
-    "en": "Type a new option (shared by all folders)",
-    "es": "Escribe una opción nueva (compartida por todas las carpetas)"
   },
   "刪除圖片": {
     "zh-CN": "删除图片",
@@ -4516,18 +4492,6 @@
     "zh-CN": "测试启动 {0}",
     "en": "Test launch {0}",
     "es": "Probar inicio de {0}"
-  },
-  "來自 {0}": {
-    "ja": "{0} から取得",
-    "zh-CN": "来自 {0}",
-    "en": "From {0}",
-    "es": "De {0}"
-  },
-  "來自網站匯入": {
-    "ja": "サイトからインポート",
-    "zh-CN": "来自网站导入",
-    "en": "Imported from a website",
-    "es": "Importado de un sitio web"
   },
   "圖片庫": {
     "ja": "画像ライブラリ",
@@ -12893,18 +12857,6 @@
     "ja": "自分の項目",
     "es": "Campos propios"
   },
-  "填入其他 ({0})": {
-    "zh-CN": "填入其他 ({0})",
-    "en": "Fill other ({0})",
-    "ja": "他を入力 ({0})",
-    "es": "Rellenar otros ({0})"
-  },
-  "尚未填寫自建欄位，可點右上角填入。": {
-    "zh-CN": "尚未填写自建字段，可点右上角填入。",
-    "en": "No own fields filled yet. Use the menu on the right to add one.",
-    "ja": "自分の項目はまだ未入力です。右上のメニューから追加できます。",
-    "es": "Aún no hay campos propios rellenados. Usa el menú de la derecha para añadir uno."
-  },
   "僅此專案": {
     "zh-CN": "仅此项目",
     "en": "This project",
@@ -14332,5 +14284,47 @@
     "en": "A positive number shows them later. If they drift further apart, use subtitles made for this version of the video.",
     "ja": "正の秒数で遅く表示します。だんだんずれる場合は、動画と同じ版の字幕に替えてください。",
     "es": "Un número positivo los muestra más tarde. Si se desfasan cada vez más, usa subtítulos de esta versión del vídeo."
+  },
+  "選擇或輸入新選項": {
+    "zh-CN": "选择或输入新选项",
+    "en": "Pick or type a new option",
+    "ja": "選ぶか新しい選択肢を入力",
+    "es": "Elige o escribe una opción"
+  },
+  "新增「{0}」，所有資料夾共用": {
+    "zh-CN": "新增“{0}”，所有文件夹共用",
+    "en": "Add “{0}” for all folders",
+    "ja": "「{0}」を追加（全フォルダー共通）",
+    "es": "Añadir «{0}» para todas las carpetas"
+  },
+  "這種欄位目前無法編輯": {
+    "zh-CN": "这种字段目前无法编辑",
+    "en": "This kind of field cannot be edited yet",
+    "ja": "この種類のフィールドはまだ編集できません",
+    "es": "Este tipo de campo aún no se puede editar"
+  },
+  "在瀏覽器開啟": {
+    "zh-CN": "在浏览器打开",
+    "en": "Open in browser",
+    "ja": "ブラウザーで開く",
+    "es": "Abrir en el navegador"
+  },
+  "在瀏覽器開啟 {0}": {
+    "zh-CN": "在浏览器打开 {0}",
+    "en": "Open {0} in browser",
+    "ja": "{0} をブラウザーで開く",
+    "es": "Abrir {0} en el navegador"
+  },
+  "切換": {
+    "zh-CN": "切换",
+    "en": "Switch",
+    "ja": "切り替え",
+    "es": "Cambiar"
+  },
+  "還沒有自建欄位。": {
+    "zh-CN": "还没有自建字段。",
+    "en": "No fields of your own yet.",
+    "ja": "自分で作ったフィールドはまだありません。",
+    "es": "Aún no tienes campos propios."
   }
 }

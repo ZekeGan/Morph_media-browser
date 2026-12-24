@@ -1,6 +1,6 @@
 # 外部資料預覽與匯入
 
-> 最後確認：2026-12-24（R-671、R-672、R-673、R-676、R-677、R-679）。從網站補充資料夾資訊的現行規則。程式：`src/shared/sources.ts`、`src-tauri/core/src/sources/`（連線、各網站與網頁讀取）、`src/ui/metadata/FolderSourceImport.tsx`、`src-tauri/core/src/explorer_dispatch/mod.rs`（預覽給畫面）、`src-tauri/core/src/library/imports.rs`（預覽保留與寫入記錄，R-646）；測試：`tests/metadata.test.ts`、`tests/date-fields.test.ts`、`tests/source-busy.test.ts`、`tests/musicbrainz-versions.test.ts`、`tests/keys.test.ts`、`tests/source-chaos.test.ts`。
+> 最後確認：2026-12-24（R-671,R-672,R-673,R-676,R-677,R-679,R-726）。從網站補充資料夾資訊的現行規則。程式：`src/shared/sources.ts`、`src-tauri/core/src/sources/`（連線、各網站與網頁讀取）、`src/ui/metadata/FolderSourceImport.tsx`、`src-tauri/core/src/explorer_dispatch/mod.rs`（預覽給畫面）、`src-tauri/core/src/library/imports.rs`（預覽保留與寫入記錄，R-646）；測試：`tests/metadata.test.ts`、`tests/date-fields.test.ts`、`tests/source-busy.test.ts`、`tests/musicbrainz-versions.test.ts`、`tests/keys.test.ts`、`tests/source-chaos.test.ts`。
 
 已接入的來源以 `src/shared/sources.ts` 為準（目前：E-Hentai、ExHentai、Hitomi.la、nhentai、Bangumi、AniList、DLsite、Steam、VNDB、itch.io、MusicBrainz、Open Library、Pixiv、Wikimedia Commons、Wikidata、MangaDex、Kitsu、MangaUpdates、小説家になろう、Apple Music、Deezer、Danbooru、Google Books、BOOTH、カクヨム；需要使用者金鑰的 TMDB、SteamGridDB；以及任何 HTTPS 網頁（Web））。此頁持有來源流程與人工值保護；程式入口：[sources](../../src-tauri/core/src/sources/mod.rs)、[explorer_dispatch](../../src-tauri/core/src/explorer_dispatch/mod.rs) 的 metadataPreview／applyMetadata。
 
@@ -85,7 +85,10 @@ VNDB、Steam 的截圖（`SCREENSHOTS`，各最多 12 張）可選匯入為資�
 
 - main 驗證精確主機及作品 ID，請求固定 API 端點，限制回應大小、逾時與重新導向；封面限白名單 HTTPS 主機及支援的影像簽名，取得失敗仍可預覽欄位。
 - 任意主機的請求（通用網頁、圖片網址）只解析一次 DNS，每個位址都要是公開位址，連線直接連到檢查過的位址，不再解析第二次，避免 DNS rebinding 把請求轉到本機或內網（R-334，`checked`，`src-tauri/core/src/sources/net.rs`）。只用 GET、不用代理伺服器、不跟隨重新導向（由呼叫端逐跳重新檢查）。
-- **資料分頁的欄位**（R-339、R-538、R-561）：頂部移除冗餘「資料夾資料」標題與分隔線，單列呈現「從網站匯入…」與跨專案共用時的精簡 `[共用｜僅此專案]` 切換；下方收斂為兩大區——上區「自建欄位」顯示已填自建欄位（含欄位群組），未填的自建欄位收進標題右側「＋ 填入其他 (N)」下拉選單（不混入網站空欄位）；下區每個網站為一張精簡折疊卡，標題列右側提供圖示按鈕「重新取得」與「移除這個來源的資料」，展開後以緊湊「欄位名｜值」兩欄清單呈現並支援**點即編輯**（點哪一列就原地展開輸入框，改動後自動標為手動並保留 `sourceRecord.originalValue` 供「恢復來源值」一鍵還原；移除來源時留存手動欄位並清除其 `sourceRecord`）。
+- **資料分頁的欄位**（R-339、R-538、R-726）：頂部單列呈現「從網站匯入…」與跨專案共用時的 `[共用｜僅此專案]` 切換（有未保存的修改時先在原地問一次）。下方每個來源一張卡片，自建欄位在最上面，網站各一張、預設收合；卡片裡每一列都是「名稱｜值」，長文字最多顯示三行、標籤畫成小標籤，網站卡片裡的名稱不重複網站名。
+  - **編輯**：按一列，值就地換成輸入框，列高不變（長文字與標籤除外）；Enter 或按別處收起，Esc 放棄這一列的修改。改過的列有色點，仍由底部的「放棄／保存」一次寫入，不自動保存。單選欄位直接在下拉清單輸入新選項並從最後一列加入。
+  - **自建欄位**：未填的也直接列出（淡色「未填」），超過 5 個時收成「顯示其餘 N 項」；標題右側「＋」到版面編輯新增欄位。欄位群組是一列，右側寫出目前顯示哪個成員，展開後可指定這個資料夾顯示誰並編輯各成員。
+  - **網站資料**：標題列有「重新取得」與「移除這個來源的資料」（在卡片裡確認）；手動改過的列標「已改」，保留 `sourceRecord.originalValue`，按列上的圖示恢復來源值。移除來源時留存手動欄位並清除其 `sourceRecord`。網址列可直接在瀏覽器開啟。
 - **從網站匯入介面**（R-549、R-562、R-676）：預設收合為「從網站匯入…」精簡列（旁附啟用來源摘要）；展開後以整列滿寬單一智慧輸入框（附清除按鈕）處理名稱搜尋與網址／Steam App ID 貼上，下方獨立操作列左側呈現不截斷的來源偵測徽章與來源選擇器 Popover、右側放「取得預覽」／「搜尋」按鈕；搜尋候選採兩行卡片式排版（標題獨佔第一行最多兩行截斷、副資訊與來源／成人徽章列於第二行），在窄側欄下亦不擠成直排。預覽卡採緊湊垂直核取清單（附全選切換、有既有不同值時顯示「原：…」、相同值標「相同」），封面維持於頂部精簡勾選、多張截圖預設收合為「更多圖片 (N)」縮圖點選格，「更新已從網站匯入的欄位」收進預覽底部操作列旁。
 - 預覽顯示候選值與已存在的來源值；預設只填空值，0／false 視為有值。明確勾選「更新已從網站匯入的欄位」才取代既有來源值，人工欄位分開保留。曾手動修改的來源欄位不會被來源再次覆寫：只填空值時跳過該欄位、其他欄位照填；勾選覆寫時整批拒絕並說明衝突。
 - 屬性仍以來源前綴分開保存，可選 `sourceRecord` 記錄 `provider`、原網址、`fetchedAt` 及（手動修改後）`originalValue` 供恢復來源值；移除來源時一併清除留存手動欄位的 `sourceRecord`。schemaVersion 維持 2，不自動遷移收藏，也不把同名欄位視為相同身分。

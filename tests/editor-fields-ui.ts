@@ -336,20 +336,19 @@ try {
   await button('目前資料夾設定').click()
   const drawer = page.getByRole('region', { name: '資料夾設定 · Library', exact: true })
   await drawer.waitFor()
-  // Group sections start folded when there are several (R-231); their titles stay visible.
-  const sectionOf = (title: string) =>
-    drawer.locator('details.field-source-group').filter({
-      has: page.locator('summary', { hasText: title }),
-    })
+  const value = (name: string) =>
+    drawer.getByRole('button', { name: '編輯 ' + name, exact: true }).locator('.field-row-value')
   // R-339: your own fields are always shown, above the websites' data.
   await drawer.getByRole('region', { name: '你的欄位', exact: true }).waitFor()
-  await sectionOf(groupName).locator('summary').click()
-  assert.equal(await drawer.getByLabel('Score', { exact: true }).inputValue(), '0')
-  assert.equal(await drawer.getByRole('textbox', { name: 'Flag', exact: true }).inputValue(), '否')
+  assert.equal(await value('Score').innerText(), '0')
+  assert.equal(await value('Flag').innerText(), '否')
   // A group lists its members together; this folder can choose the member it shows (saved in the project), and a
   // member without a value cannot be chosen.
-  const groupBlock = drawer.locator('.field-group-block').filter({ hasText: groupName })
+  const groupBlock = drawer.getByRole('group', { name: groupName, exact: true })
   await groupBlock.getByText('顯示「Genre」').waitFor()
+  // The group is one row until it is opened (R-726).
+  assert.equal(await groupBlock.getByRole('textbox').count(), 0)
+  await groupBlock.getByRole('button', { expanded: false }).click()
   await groupBlock.getByRole('textbox', { name: '這個資料夾顯示', exact: true }).click()
   assert.equal(
     await page
@@ -365,11 +364,14 @@ try {
   for (let i = 0; i < 50 && (await chosenSource()) !== 'genre'; i++) await page.waitForTimeout(100)
   assert.equal(await chosenSource(), 'genre')
   // Note is now a choice field but this folder saved it as text: it is edited as text, with a note why.
+  await drawer.getByRole('button', { name: '編輯 Note', exact: true }).click()
   await drawer.getByText('這個值是舊格式，保存時照舊格式存').waitFor()
-  const note = drawer.getByLabel('Note', { exact: true })
+  const note = drawer.getByRole('textbox', { name: 'Note', exact: true })
   await note.fill('')
   await page.waitForTimeout(200)
   assert.equal(await note.isVisible(), true, 'a field being cleared does not disappear')
+  await note.press('Enter')
+  assert.equal(await value('Note').innerText(), '未填')
 
   assert.deepEqual(errors, [])
   passed = true
