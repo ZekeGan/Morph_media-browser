@@ -1,6 +1,7 @@
 // Interface text check (R-277): finds Chinese text that will not be translated when the app runs in another
 // language. Two places:
-//   window (src/ui/)            text in components must go through tr(); a template made only of tr() parts is fine.
+//   window (src/ui/)            text in components must go through tr(), and a sentence in tr() needs its key in
+//                            messages.json; a template made only of tr() parts is fine.
 //   shared code (src/shared/)
 //                            messages shown in the window are translated by exact lookup, so a sentence needs a
 //                            key in src/ui/i18n/messages.json; a message with values in it cannot be found and stays
@@ -45,6 +46,7 @@ const templateText = (node) =>
   [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join('')
 
 const windowProblems = []
+const missingKeys = []
 const mainMessages = []
 for (const dir of ['src/ui', 'src/shared']) {
   for (const file of walk(path.join(root, dir))) {
@@ -69,8 +71,9 @@ for (const dir of ['src/ui', 'src/shared']) {
         const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1
         const where = `${name}:${line}`
         if (dir === 'src/ui') {
-          if (!translateCall(sf, node) && !keys.has(squash(text))) {
-            windowProblems.push(`${where}  ${squash(text).slice(0, 70)}`)
+          if (!keys.has(squash(text))) {
+            const problems = translateCall(sf, node) ? missingKeys : windowProblems
+            problems.push(`${where}  ${squash(text).slice(0, 70)}`)
           }
         } else if (template || !keys.has(squash(text))) {
           mainMessages.push({ file: name, text: squash(text) })
@@ -117,6 +120,11 @@ if (windowProblems.length) {
     'Window text that is not passed through tr() (wrap it, or mark the line with // i18n-ignore):'
   )
   for (const problem of windowProblems) console.error('  ' + problem)
+}
+if (missingKeys.length) {
+  failed = true
+  console.error('Sentences in tr() without a translation (add them with pnpm i18n add <file>):')
+  for (const problem of missingKeys) console.error('  ' + problem)
 }
 if (fresh.length) {
   failed = true
