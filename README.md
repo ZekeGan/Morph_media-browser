@@ -76,7 +76,7 @@ For full walkthroughs, data locations, backups, and recovery, see the [5-Minute 
 
 ## License
 
-[GNU GPL v3 or later](LICENSE), Copyright © 2024–2026 Zeke Gan.
+[GNU GPL v3 or later](LICENSE), Copyright © 2024–2026 Zeke Gan. Official builds are free and published only on [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases).
 
 - ✅ Free to use, modify, and share.
 - ✅ If you distribute modified versions, you must publish their source code under the same license.

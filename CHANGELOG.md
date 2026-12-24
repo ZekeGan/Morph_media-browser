@@ -46,6 +46,7 @@ The application version is independent of portable record `schemaVersion`.
 - The video controls are one bar in the order of the music player, and the playback settings follow the theme: one list of subtitles, the look of the subtitles on a second page, and Save only when there is something to save. (R-724)
 - The top bar of the video, music, document, novel, picture and manga viewers moves the window, and a double-click on it maximizes or restores. (R-725)
 - The fields in the folder settings are one kind of card, one for your own fields and one for each website: pressing a row edits it in place, own fields without a value are listed too, a new option is added from the list itself, and removing a website's data or changing the scope asks in the panel. (R-726)
+- The README says where the official builds are published; `CONTRIBUTING.md` is gone, as the project does not take outside code.
 
 ## 0.45.0-beta.1 — 2026-12-23
 

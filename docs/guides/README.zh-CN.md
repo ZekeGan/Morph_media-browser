@@ -76,7 +76,7 @@ M:orph 是给 Windows 用的本地文件夹浏览器。漫画、小说、相册�
 
 ## 许可协议
 
-[GNU GPL v3 或更新版本](../../LICENSE)，Copyright © 2024–2026 Zeke Gan。
+[GNU GPL v3 或更新版本](../../LICENSE)，Copyright © 2024–2026 Zeke Gan。官方版本免费，只在 [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) 发布。
 
 - ✅ 可以免费使用、修改与分享。
 - ✅ 修改后若对外分发，衍生版本须以相同协议公开源代码。

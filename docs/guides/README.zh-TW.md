@@ -76,7 +76,7 @@ M:orph 是 Windows 本機資料夾瀏覽器。漫畫、小說、相簿、影音�
 
 ## 授權
 
-[GNU GPL v3 或更新版本](../../LICENSE)，Copyright © 2024–2026 Zeke Gan。
+[GNU GPL v3 或更新版本](../../LICENSE)，Copyright © 2024–2026 Zeke Gan。官方版本免費，只在 [GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) 發布。
 
 - ✅ 可以免費使用、修改與分享。
 - ✅ 修改後若對外散布，衍生版本須以相同授權公開原始碼。

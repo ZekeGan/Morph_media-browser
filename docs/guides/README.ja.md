@@ -76,7 +76,7 @@ M:orph は Windows 向けのローカルフォルダーブラウザーです。�
 
 ## ライセンス
 
-[GNU GPL v3 以降](../../LICENSE)、Copyright © 2024–2026 Zeke Gan。
+[GNU GPL v3 以降](../../LICENSE)、Copyright © 2024–2026 Zeke Gan。公式版は無料で、[GitHub Releases](https://github.com/ZekeGan/Morph_media-browser/releases) だけで公開しています。
 
 - ✅ 自由に利用・改変・共有できます。
 - ✅ 改変版を再配布する場合は、同じライセンスでソースコードを公開する必要があります。
