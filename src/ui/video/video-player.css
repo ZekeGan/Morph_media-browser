@@ -162,8 +162,7 @@
 /* R-447: a focus given by the mouse draws no ring, even once a key (Space to pause) is pressed; Tab brings it back. */
 :root[data-input="pointer"] .custom-video-stage:focus-visible,
 :root[data-input="pointer"] .player-timeline input:focus-visible,
-:root[data-input="pointer"] .player-button:focus-visible,
-:root[data-input="pointer"] .player-settings button:focus-visible {
+:root[data-input="pointer"] .player-button:focus-visible {
   outline: none;
 }
 
@@ -190,6 +189,15 @@
   visibility: visible;
   transition: opacity .18s;
   container: playback / inline-size;
+}
+
+/* R-724: one bar with the theme's corners. It lies on the video, so it is dark in every theme. */
+.player-bar {
+  padding: 2px 8px 6px;
+  border: 1px solid #ffffff24;
+  border-radius: var(--radius);
+  background: rgb(18 20 24 / .78);
+  backdrop-filter: blur(12px);
 }
 
 .video-controls[data-visible='false'] {
@@ -247,76 +255,51 @@
   pointer-events: none;
 }
 
-.player-control-row, .player-transport, .player-actions, .player-audio, .player-playlist {
+.player-control-row, .player-transport, .player-actions, .player-audio {
   display: flex;
   align-items: center;
 }
 
+/* One row at every width: nothing moves away from the pointer while the volume slider opens. */
 .player-control-row {
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 2px 6px;
+  gap: 6px;
 }
 
 .player-transport, .player-actions {
-  gap: 5px;
-}
-
-.player-transport {
-  flex-wrap: wrap;
-  max-width: 100%;
-}
-
-.player-actions {
-  margin-left: auto;
   gap: 2px;
-  padding: 2px;
 }
 
-.player-audio, .player-playlist, .player-actions, .player-time, .player-transport > .player-button {
-  background: #11111199;
-  border-radius: 999px;
-  backdrop-filter: blur(8px);
-}
-
-.player-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.video-controls .player-button {
   flex-shrink: 0;
   width: 32px;
   height: 32px;
-  padding: 4px;
-  border: 0;
-  border-radius: 50%;
+  min-width: 0;
+  border-radius: var(--radius);
   background: transparent;
   color: #f7fafc;
-  cursor: pointer;
-  position: relative;
 }
 
-.player-button:hover {
+.video-controls .player-button:hover, .video-controls .player-button[aria-expanded='true'] {
   background: #ffffff20;
 }
 
-.player-button:focus-visible, .player-settings button:focus-visible {
+.video-controls .player-main {
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+.video-controls .player-main:hover {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.player-button:focus-visible {
   outline: 2px solid #fff;
   outline-offset: -2px;
 }
 
-.player-button:disabled {
+.video-controls .player-button:disabled {
   opacity: .35;
   cursor: default;
-}
-
-.player-button[aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  bottom: 1px;
-  width: 18px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--accent);
 }
 
 .player-time {
@@ -324,7 +307,7 @@
   font-size: 11px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  padding-inline: 10px;
+  padding-inline: 8px;
   height: 32px;
   display: inline-flex;
   align-items: center;
@@ -355,92 +338,146 @@
   cursor: pointer;
 }
 
-/* Playback settings menu */
+/* Playback settings: in the theme's own look, like the settings of the readers (R-724). */
 
-.player-settings {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  background: var(--surface);
-  color: var(--text);
+.custom-video-stage .video-controls .player-settings {
+  padding: 0;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
+  background: var(--overlay);
+  backdrop-filter: blur(18px);
+  color: var(--text);
   font-size: 12px;
-  padding: 12px;
 }
 
 .player-settings-heading {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 6px;
+  height: 40px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+  font-size: 13px;
 }
 
-.player-settings-close {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--hover);
-  color: inherit;
-  cursor: pointer;
+.player-settings-heading strong {
+  flex: 1;
+  font-weight: 600;
 }
 
-.player-settings .mantine-Switch-root {
-  margin-bottom: 12px;
+.player-settings-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-.player-settings .mantine-Accordion-label {
-  font-size: 12px;
-  padding-block: 10px;
-}
-
-.player-settings .mantine-Accordion-control {
-  padding-inline: 10px;
-}
-
-.player-settings .mantine-Accordion-content {
-  padding: 0 10px 12px;
-}
-
-.player-subtitle-source {
-  overflow-wrap: anywhere;
-}
-
-.player-subtitle-footer {
-  position: sticky;
-  bottom: -12px;
-  padding-block: 10px;
-  background: var(--surface);
+.player-settings .ui-list-row {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  min-height: 36px;
+  margin: 0;
+  padding: 4px 12px;
   border-top: 1px solid var(--line);
 }
 
-.player-speed-label {
-  display: flex;
+.player-settings-body>.ui-list-row:first-child {
+  border-top: 0;
+}
+
+.player-settings .player-section {
+  background: var(--soft);
+}
+
+.player-section strong {
+  font-weight: 600;
+}
+
+.player-row-label {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 10px;
-  margin-bottom: 6px;
-  padding-top: 4px;
-  border-bottom: 1px solid var(--line);
+  gap: 4px;
+}
+
+.player-sources {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.player-settings .player-source {
+  justify-content: flex-start;
+  width: 100%;
+  border-width: 1px 0 0;
+  border-style: solid;
+  border-color: var(--line);
+  background: transparent;
+  color: inherit;
   font-size: 12px;
+  text-align: left;
 }
 
-.player-settings select {
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 4px;
+.player-source>span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.player-settings button:focus-visible {
-  outline-color: var(--accent);
+.player-source>small {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.player-settings button.player-source {
+  cursor: pointer;
+}
+
+.player-settings button.player-source:hover {
+  background: var(--hover);
+}
+
+.player-settings .player-source[data-active] {
+  background: var(--selected);
+  color: var(--selected-text);
+}
+
+.player-source[data-active]>small {
+  color: inherit;
+}
+
+.player-settings .player-more {
+  color: var(--accent-ink);
+}
+
+.player-settings .player-note {
+  flex-wrap: wrap;
+  padding-block: 8px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.player-settings .player-note[role='alert'] {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.player-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.player-stepper input {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-settings .player-settings-footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
 }
 
 /* Countdown, buffering and errors */
@@ -521,16 +558,7 @@
 
 /* Responsive controls and motion preference */
 
-@container playback (max-width: 500px) {
-  /* Keep the transport row fixed while its volume slider expands. Otherwise
-     wrapping actions can move the hovered speaker away from the pointer. */
-  .player-transport {
-    flex: 0 0 100%;
-    flex-wrap: nowrap;
-  }
-}
-
-@container playback (max-width: 380px) {
+@container playback (max-width: 420px) {
   .player-audio:is(:hover, :has(:focus-visible), [data-dragging='true']) .player-volume-reveal {
     width: 48px;
   }
@@ -538,14 +566,19 @@
     width: 36px;
     min-width: 36px;
   }
-  .player-button {
+  .video-controls .player-button {
     width: 28px;
   }
   .player-time {
+    padding-inline: 4px;
     font-size: 10px;
   }
-  .player-actions {
-    justify-content: flex-end;
+}
+
+/* No room for the time beside the open volume slider. */
+@container playback (max-width: 360px) {
+  .player-audio:is(:hover, :has(:focus-visible), [data-dragging='true']) + .player-time {
+    display: none;
   }
 }
 
@@ -554,13 +587,6 @@
     transition: none;
   }
 }
-
-/* Playback settings keep readable contrast over both light and dark footage. */
-.player-settings{--text:#f6f7f9;--surface:#292f3a;--muted:#bdc5d1;--line:#626977;--hover:#ffffff12;--panel:#1c2029;--inset:#20242e;--warning-bg:#3a3021;--selected:#405164;--selected-text:#fff;--mantine-color-text:#f6f7f9;--mantine-color-body:#1c2029;--mantine-color-dimmed:#bdc5d1;--mantine-color-default:#2a303b;--mantine-color-default-color:#f6f7f9;--mantine-color-default-border:#626977;--mantine-color-placeholder:#b7bfcc;color:#f6f7f9!important;background:rgb(20 24 32 / .94)!important;border-color:#626977!important;backdrop-filter:blur(18px)}
-.player-settings .mantine-Switch-root{padding:8px 0;margin-bottom:0}.player-settings .mantine-Switch-body{justify-content:space-between;flex-direction:row-reverse;gap:12px}.player-settings .mantine-Switch-labelWrapper{padding:0;flex:1}.player-settings .mantine-Switch-label{color:#f6f7f9}
-.player-settings .mantine-Accordion-item{background:transparent;border-color:#626977}.player-settings .mantine-Accordion-control{color:#f6f7f9;padding:9px 10px}.player-settings .mantine-Accordion-control:hover{background:#ffffff12}.player-settings .mantine-Accordion-content{padding:8px}.player-settings .mantine-Input-input{background:#292f3a;color:#fff;border-color:#717987}.player-settings .muted{color:#c1c8d2}.player-settings .player-speed-label select{background:#292f3a;color:#fff;border-color:#717987}.player-settings .mantine-Accordion-control:disabled{opacity:.5}.player-subtitle-group{margin-top:8px}
-
-.player-settings .mantine-Accordion-label{padding-block:2px}
 
 /* R-421: a picture subtitle track, drawn in the track's own frame and stretched over the shown video. */
 .subtitle-picture {

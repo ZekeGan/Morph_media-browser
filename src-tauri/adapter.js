@@ -288,7 +288,8 @@
   // WebView2 makes a native window of every rectangle of such a region, some 30 for the title bar, and moving them about
   // kept the app's main thread busy until the whole window stopped answering.
   window.addEventListener('mousedown', (event) => {
-    if (event.button !== 0 || !(event.target instanceof Element)) return
+    // A window that fills the screen (immersive reading) stays where it is.
+    if (event.button !== 0 || !(event.target instanceof Element) || document.fullscreenElement) return
     if (getComputedStyle(event.target).getPropertyValue('--drags-window').trim() !== 'yes') return
     if (event.detail === 2) appWindow().toggleMaximize()
     else appWindow().startDragging()

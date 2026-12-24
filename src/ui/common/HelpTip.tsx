@@ -1,5 +1,5 @@
 import { Group } from '@mantine/core'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 
 import { t as tr } from '../i18n'
 import { Icon } from './icons'
@@ -7,7 +7,16 @@ import { TipIconButton } from './TipIconButton'
 
 // A small "?" that explains a control on hover or keyboard focus, so help text does not take up room in the layout.
 // Inside a form label the icon must not become part of the control's accessible name, so it is hover-only there.
-export function HelpTip({ text, inLabel = false }: { text: string; inLabel?: boolean }) {
+// A viewer that can fill the screen says with `tooltipProps` where the text is drawn.
+export function HelpTip({
+  text,
+  inLabel = false,
+  tooltipProps,
+}: {
+  text: string
+  inLabel?: boolean
+  tooltipProps?: ComponentProps<typeof TipIconButton>['tooltipProps']
+}) {
   return (
     <TipIconButton
       label={text}
@@ -17,6 +26,7 @@ export function HelpTip({ text, inLabel = false }: { text: string; inLabel?: boo
         maw: 260,
         openDelay: 150,
         events: { hover: true, focus: true, touch: true },
+        ...tooltipProps,
       }}
       variant="transparent"
       size="xs"

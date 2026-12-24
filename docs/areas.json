@@ -306,7 +306,7 @@
         "src/ui/video/video-player.css",
         "src/shared/subtitles*",
         "src/shared/vobsub*",
-        "src/shared/subtitleTrack*",
+        "src/shared/subtitleTrack*", "src/shared/subtitleMatch*",
         "src-tauri/core/src/subtitle_files.rs",
         "src-tauri/core/src/subtitles_text.rs",
         "src-tauri/core/src/embedded_subtitles.rs",
@@ -319,7 +319,7 @@
       ],
       "tests": [
         "embedded-subtitles.test.ts",
-        "subtitle-files.test.ts",
+        "subtitle-files.test.ts", "subtitle-match.test.ts",
         "video-external.test.ts"
       ]
     },

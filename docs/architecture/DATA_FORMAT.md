@@ -1,6 +1,6 @@
 # 資料格式參考
 
-> 最後確認：2026-12-24（R-659）。可攜記錄與應用程式資料的格式；型別以 `src/shared/model.ts`、`src/shared/workspace.ts` 為準，升級在 `src-tauri/core/src/records/upgrade.rs`（規則見[下面](#格式升級與相容規則)），各格式的版本在 `src-tauri/core/src/format.rs`。
+> 最後確認：2026-12-24（R-723）。可攜記錄與應用程式資料的格式；型別以 `src/shared/model.ts`、`src/shared/workspace.ts` 為準，升級在 `src-tauri/core/src/records/upgrade.rs`（規則見[下面](#格式升級與相容規則)），各格式的版本在 `src-tauri/core/src/format.rs`。
 
 M:orph 的資料以**可攜的 JSON 記錄**為準，SQLite 搜尋索引只是可重建的副本。此頁列出各檔案的位置與欄位，讓其他工具或貢獻者能讀懂；設計理由見 [資料模型](FOLDER_PROJECT_MODEL.md) 與 [儲存安全](STORAGE_OPTIONS.md)，型別定義的原始碼是 [src/shared/model.ts](../../src/shared/model.ts)、[src/shared/explorer.ts](../../src/shared/explorer.ts)、[src/shared/workspace.ts](../../src/shared/workspace.ts)，驗證在 [records/check.rs](../../src-tauri/core/src/records/check.rs) 與 [requests.rs](../../src-tauri/core/src/requests.rs)。
 
@@ -55,6 +55,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 - 刪除已保存圖片（`deleteImage`）：同一次原子寫入（含版本檢查）移除 `assets` 項目並清掉 `cellImages`／`bannerAssetId` 對它的引用；寫入成功後才刪除 `.morph/assets/` 內的受管檔案（需通過 `safePath`、必須是一般檔案、且無其他項目共用同一路徑）。寫入失敗則檔案與記錄都保留；使用者原始媒體檔不會被觸碰。刪除後不保留副本，但 `.bak` 仍含舊記錄，不會復活檔案。
 - `kind`：使用者手動指定的資料夾類型（`game`、`book`、`music`、`video`、`general`）；沒有時由程式偵測，不寫入記錄（規則見 [UI_RULES](../specs/UI_RULES.md) 的資料夾類型）。v1 的 `media`（影音合一）在升級到 v2 時移除。
 - `reading`、`playback`、`subtitles`：漫畫閱讀偏好、影片續播進度與字幕設定。`reading` 的 `webtoon`、`webtoonWidth`（10～100）、`webtoonAsked`（R-256）記條漫模式、寬度與是否已回答過條漫提示。舊記錄的 `reading.mode`（`image`／`manga`）不再寫入也不再讀（R-411），舊值留著不動。`subtitles` 每項是 `{ id, name, relativePath }`：`name` 是原檔名，`relativePath` 是 `subtitles/<id>.<副檔名>`，副檔名一律小寫，只能是 `srt`、`vtt`、`ass`、`ssa`（R-659 起；0.44.0-beta.1 以前只接受 `srt`、`vtt`，舊版讀到 ASS／SSA 字幕的記錄會視為不合法）。
+- `playback` 裡字幕設定的 `encoding` 是 `utf-8`、`big5` 或 `shift_jis`；`utf-8` 表示由程式從檔案內容判斷（R-723 起，不升 `schemaVersion`）。不可加入新的值：舊版讀到會把整份記錄視為不合法，所以 GBK 記成 `utf-8`。
 - `subtitleTrack`（R-432，**暫定**，選用，不升 `schemaVersion`）：資料夾裡最後一次手選的內嵌字幕軌 `{ name?, language? }`，`name` 最多 200 字、`language` 最多 35 字（軌的名稱與語言碼），至少有一項、不得為空字串、不得有其他欄位；同資料夾的其他影片打開時先選同名的軌、沒有再選同語言的軌。每個檔案自己保存的字幕選擇（`playback`）優先，不被它覆蓋。
 - `novels`（R-282）：文字書的閱讀位置，以檔名為鍵 `{ chapter, position, percent, updated, bookmarks? }`；`position`、`percent` 是 0～1 的比例，書籤最多 500 個。
 - `volumes`（R-407，**暫定**，選用，不升 `schemaVersion`）：資料夾內漫畫壓縮檔（CBZ、CBR、CB7）各自讀到的頁，以檔名為鍵 `{ page, total, updated }`；`page` 從 0 起算且小於 `total`，`total` 是當時的頁數，`updated` 是 ISO 時間。單雙頁、方向、條漫等閱讀設定整個資料夾共用，仍存在 `reading`，不另存每卷設定。

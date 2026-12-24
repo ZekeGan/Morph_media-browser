@@ -63,6 +63,56 @@ test('subtitles are decoded by their label, strictly, and a file changed after r
   assert.equal((await readFolder(work)).details!.subtitles!.length, 1)
 })
 
+// R-723: "auto" tells the encoding from the bytes, for files of a few lines too.
+test('the encoding of a subtitle file is told from its bytes', async (t) => {
+  const root = await testFolder(t, 'subtitle-encodings')
+  const media = path.join(root, 'media')
+  const work = path.join(media, 'Work')
+  await fs.mkdir(work, { recursive: true })
+  // Node only decodes these encodings: every two-byte code is decoded once to find the bytes of a character.
+  const encode = (label: string, text: string) => {
+    const decoder = new TextDecoder(label)
+    const codes = new Map<string, number[]>()
+    for (let lead = 0x81; lead < 0xff; lead++) {
+      for (let trail = 0x40; trail < 0xff; trail++) {
+        const char = decoder.decode(Buffer.from([lead, trail]))
+        if (!codes.has(char)) codes.set(char, [lead, trail])
+      }
+    }
+    return Buffer.from([...text].flatMap((c) => (c < '\x80' ? [c.charCodeAt(0)] : codes.get(c)!)))
+  }
+  const cues = (...lines: string[]) =>
+    lines
+      .map((line, i) => `${i + 1}\n00:00:0${i},000 --> 00:00:0${i + 1},000\n${line}\n`)
+      .join('\n')
+  const samples = {
+    gbk: cues('你在这里做什么？', '我们得走了，快点。', '他说的是真的吗？'),
+    big5: cues('你在這裡做什麼？', '我們得走了，快點。', '他說的是真的嗎？'),
+    shift_jis: cues('ここで何をしているの？', 'もう行かないと。', '本当のことですか？'),
+    'utf-8': cues('你在這裡做什麼？', 'ここで何をしているの？'),
+  }
+  for (const [label, text] of Object.entries(samples)) {
+    await fs.writeFile(
+      path.join(work, label + '.srt'),
+      label === 'utf-8' ? text : encode(label, text)
+    )
+  }
+  const lib = await openLibrary(root)
+  const explorer = openExplorer(root, lib)
+  await lib.create(media, { name: 'P', depth: { mode: 'through', level: 2 } })
+  const rowId = lib.snapshot().rows.find((r) => r.name === 'Work')!.rowId
+  for (const entry of (await explorer.content(rowId)).entries) {
+    const read = await explorer.request({
+      action: 'subtitle',
+      rowId,
+      fileId: entry.id,
+      encoding: 'auto',
+    })
+    const label = entry.name.replace('.srt', '') as keyof typeof samples
+    assert.equal(read.subtitle!.text, samples[label], label)
+  }
+})
+
 // R-659: every subtitle kind the picker offers can be copied in, whatever the case of its extension.
 test('subtitles of every kind and extension case can be imported', async (t) => {
   const root = await testFolder(t, 'subtitle-import-kinds')

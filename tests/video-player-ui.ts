@@ -81,6 +81,20 @@ async function runGroup(group: Group, fixture: string) {
 
   await fs.writeFile(path.join(media, 'bad.srt'), 'not a subtitle')
 
+  // R-723: the second video has subtitles of its name; the one in Simplified Chinese is written in GBK.
+  await fs.writeFile(
+    path.join(media, '02-second.chs.srt'),
+    Buffer.concat([
+      Buffer.from('1\n00:00:00,000 --> 00:00:30,000\n'),
+      Buffer.from('d5e2cac7bcf2cce5d6d0cec4d7d6c4bb', 'hex'),
+      Buffer.from('\n'),
+    ])
+  )
+  await fs.writeFile(
+    path.join(media, '02-second.en.srt'),
+    '1\n00:00:00,000 --> 00:00:30,000\nSecond in English\n'
+  )
+
   const originals = new Map<string, Buffer>()
   for (const name of ['01-first.mp4', '02-second.mp4', '03-last.mp4', 'first.srt', 'bad.srt']) {
     originals.set(name, await fs.readFile(path.join(media, name)))
@@ -94,7 +108,7 @@ async function runGroup(group: Group, fixture: string) {
     depth: { mode: 'through', level: 1 },
   })
 
-  const record = await fs.readFile(folderFile(media))
+  let record = await fs.readFile(folderFile(media))
 
   const errors: string[] = []
   const { app, page } = await launchApp(local, errors, { width: 1280, height: 850 })
@@ -129,13 +143,8 @@ async function runGroup(group: Group, fixture: string) {
       () => getComputedStyle(document.querySelector('.player-settings')!).opacity === '1'
     )
   }
-  const section = async (name: string) => {
-    await openSettings()
-    const group = settingsPanel.getByRole('button', { name: '字幕設定', exact: true })
-    if ((await group.getAttribute('aria-expanded')) !== 'true') await group.click()
-    const button = settingsPanel.getByRole('button', { name, exact: true })
-    if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
-  }
+  const look = settingsPanel.getByRole('button', { name: '字幕外觀', exact: true })
+  const back = settingsPanel.getByRole('button', { name: '返回播放設定', exact: true })
   const focus = async () => {
     await stage.focus()
     await stage.hover({ position: { x: 15, y: 15 } })
@@ -145,12 +154,9 @@ async function runGroup(group: Group, fixture: string) {
     controls: async () => {
       assert.equal(await page.getByRole('button', { name: '影片設定', exact: true }).count(), 0)
       await openSettings()
-      assert.equal(
-        await settingsPanel
-          .getByRole('button', { name: '字幕設定', exact: true })
-          .getAttribute('aria-expanded'),
-        'false'
-      )
+      // With no subtitle there is nothing to time, to decode or to style.
+      assert.equal(await look.count(), 0)
+      assert.equal(await settingsPanel.getByRole('button', { name: '保存字幕設定' }).count(), 0)
       await settingsPanel.getByRole('button', { name: '關閉播放設定', exact: true }).click()
       await settingsPanel.waitFor({ state: 'hidden' })
       assert.equal(await tool('快進 10 秒').count(), 0)
@@ -230,8 +236,12 @@ async function runGroup(group: Group, fixture: string) {
       })
 
       await openSettings()
-      await page.getByRole('combobox', { name: '播放速度', exact: true }).selectOption('1.5')
-      await page.getByRole('combobox', { name: '播放速度', exact: true }).press('Escape')
+      const speed = settingsPanel.getByRole('textbox', { name: '播放速度', exact: true })
+      await speed.click()
+      await page.getByRole('option', { name: '1.5×', exact: true }).click() // ui-names: ignore
+      await settingsPanel.waitFor()
+      await speed.press('Escape')
+      await settingsPanel.waitFor({ state: 'hidden' })
 
       assert.equal(
         await page
@@ -261,7 +271,7 @@ async function runGroup(group: Group, fixture: string) {
         await controls.locator('[aria-label="載入字幕"],[aria-label="顯示／隱藏字幕"]').count(),
         0
       )
-      await section('字幕來源')
+      await openSettings()
       const subtitles = settingsPanel
       await subtitles.getByRole('button', { name: 'first.srt', exact: true }).click()
       await page.keyboard.press('Escape')
@@ -272,8 +282,8 @@ async function runGroup(group: Group, fixture: string) {
         .getByText('Controlled subtitle', { exact: true })
         .waitFor()
 
-      await section('字幕來源')
-      await subtitles.getByRole('switch', { name: '顯示／隱藏字幕', exact: true }).click()
+      await openSettings()
+      await subtitles.locator('.player-section .mantine-Switch-track').click()
       await subtitles.getByRole('button', { name: '關閉播放設定', exact: true }).click()
       assert.equal(await page.locator('.subtitle-overlay').count(), 0)
 
@@ -281,7 +291,7 @@ async function runGroup(group: Group, fixture: string) {
       await stage.press('c')
       await page.locator('.subtitle-overlay').waitFor()
 
-      await section('字幕來源')
+      await openSettings()
       await page.screenshot({
         path: path.join(screens, 'more-settings.png'),
         animations: 'disabled',
@@ -291,7 +301,7 @@ async function runGroup(group: Group, fixture: string) {
       await subtitles.getByRole('button', { name: 'first.srt', exact: true }).click()
       await subtitles.getByRole('alert').waitFor({ state: 'hidden' })
 
-      await section('字幕外觀')
+      await look.click()
       await subtitles.getByLabel('字幕大小', { exact: true }).fill('30')
       assert.equal(
         await page
@@ -299,23 +309,28 @@ async function runGroup(group: Group, fixture: string) {
           .evaluate((element) => getComputedStyle(element).fontSize),
         '30px'
       )
-      await section('同步與編碼')
+      await page.screenshot({ path: path.join(screens, 'subtitle-look.png') })
+      await back.click()
       const encoding = subtitles.getByRole('textbox', { name: '文字編碼', exact: true })
+      const shows = async (label: string) =>
+        page.waitForFunction(([input, wanted]) => (input as HTMLInputElement).value === wanted, [
+          await encoding.elementHandle(),
+          label,
+        ] as const)
       await encoding.click()
-      await page.getByRole('option', { name: 'big5', exact: true }).click()
-      await page.waitForFunction(() =>
-        [...document.querySelectorAll<HTMLInputElement>('[role="dialog"] input')].some(
-          (input) => input.value === 'big5'
-        )
+      await page.getByRole('option', { name: 'Big5', exact: true }).click()
+      await shows('Big5')
+      await subtitles.getByRole('button', { name: '延後 0.1 秒', exact: true }).click()
+      assert.equal(
+        await subtitles
+          .getByRole('textbox', { name: '延後秒數（正值＝晚出現）', exact: true })
+          .inputValue(),
+        '0.1'
       )
-      assert.equal(await encoding.inputValue(), 'big5')
+      await subtitles.getByRole('button', { name: '保存字幕設定', exact: true }).waitFor()
       await page.screenshot({ path: path.join(screens, 'subtitle-settings.png') })
       await subtitles.getByRole('button', { name: '重設', exact: true }).click()
-      await page.waitForFunction(
-        (input) => (input as HTMLInputElement).value === 'utf-8',
-        await encoding.elementHandle()
-      )
-      assert.equal(await encoding.inputValue(), 'utf-8')
+      await shows('自動')
 
       await page.keyboard.press('Escape')
       await subtitles.waitFor({ state: 'hidden' })
@@ -332,29 +347,22 @@ async function runGroup(group: Group, fixture: string) {
 
       await page.screenshot({ path: path.join(screens, 'fullscreen.png'), animations: 'disabled' })
 
-      await section('字幕來源')
-      await subtitles.waitFor()
-
+      await openSettings()
       assert.equal(
         await subtitles.evaluate((element) => !!document.fullscreenElement?.contains(element)),
         true
       )
 
-      await section('同步與編碼')
       await encoding.click()
-      const option = page.getByRole('option', { name: 'big5', exact: true })
+      const option = page.getByRole('option', { name: 'Big5', exact: true })
       await option.waitFor()
       assert.equal(
         await option.evaluate((element) => !!document.fullscreenElement?.contains(element)),
         true
       )
       await option.click()
-      await page.waitForFunction(() =>
-        [...document.querySelectorAll<HTMLInputElement>('[role="dialog"] input')].some(
-          (input) => input.value === 'big5'
-        )
-      )
-      await section('字幕外觀')
+      await shows('Big5')
+      await look.click()
       await subtitles.getByRole('textbox', { name: '字幕顏色', exact: true }).click()
       const colorPicker = page.locator('.mantine-ColorInput-dropdown')
       await colorPicker.waitFor()
@@ -363,7 +371,7 @@ async function runGroup(group: Group, fixture: string) {
         true
       )
       await page.screenshot({ path: path.join(screens, 'fullscreen-settings.png') })
-      await subtitles.getByRole('button', { name: '字幕設定', exact: true }).click()
+      await back.click()
       await colorPicker.waitFor({ state: 'hidden' })
 
       await page.keyboard.press('Escape')
@@ -375,6 +383,55 @@ async function runGroup(group: Group, fixture: string) {
       }
 
       await page.waitForFunction(() => !document.fullscreenElement)
+
+      // R-723: the next video opens with the subtitle of its own name, Chinese before English, read as GBK. The one of
+      // the first video is gone; a subtitle picked by hand stays.
+      const show = async (name: string) => {
+        await page.getByRole('button', { name: '關閉媒體檢視器', exact: true }).click()
+        await stage.waitFor({ state: 'hidden' })
+        await page.locator('.media-thumbnail').filter({ hasText: name }).click()
+        await stage.waitFor()
+      }
+      await show('02-second.mp4')
+      const caption = page.locator('.subtitle-overlay')
+      await caption.getByText('这是简体中文字幕', { exact: true }).waitFor() // i18n-ignore: sample text
+      await openSettings()
+      const chinese = subtitles.getByRole('button', { name: '02-second.chs.srt', exact: true })
+      assert.equal(await chinese.getAttribute('aria-pressed'), 'true')
+      assert.equal(await subtitles.getByRole('button', { name: '保存字幕設定' }).count(), 0)
+      await subtitles.getByRole('button', { name: '02-second.en.srt', exact: true }).click()
+      await caption.getByText('Second in English', { exact: true }).waitFor()
+      await page.keyboard.press('Escape')
+      await subtitles.waitFor({ state: 'hidden' })
+      // The language picked last is preferred from now on; a video without subtitles of its name has none.
+      await show('01-first.mp4')
+      await openSettings()
+      assert.equal(await subtitles.locator('.player-source[aria-pressed="true"]').count(), 0)
+      await page.keyboard.press('Escape')
+      await subtitles.waitFor({ state: 'hidden' })
+      await show('02-second.mp4')
+      await caption.getByText('Second in English', { exact: true }).waitFor()
+
+      // Loading by itself wrote nothing. A subtitle saved for a video of another name comes back when it is opened
+      // again, and GBK is kept as "automatic", which older versions can read.
+      assert.deepEqual(await fs.readFile(folderFile(media)), record)
+      await show('03-last.mp4')
+      await openSettings()
+      await chinese.click()
+      await encoding.click()
+      await page.getByRole('option', { name: 'GBK', exact: true }).click()
+      await shows('GBK')
+      const saveButton = subtitles.getByRole('button', { name: '保存字幕設定', exact: true })
+      await saveButton.click()
+      await subtitles.locator('.player-settings-footer button:disabled').waitFor()
+      await page.keyboard.press('Escape')
+      await subtitles.waitFor({ state: 'hidden' })
+      await show('01-first.mp4')
+      await show('03-last.mp4')
+      await caption.getByText('这是简体中文字幕', { exact: true }).waitFor() // i18n-ignore: sample text
+      record = await fs.readFile(folderFile(media))
+      assert.match(record.toString(), /"encoding": ?"utf-8"/)
+      assert.doesNotMatch(record.toString(), /gbk/)
     },
 
     appearance: async () => {
@@ -414,7 +471,7 @@ async function runGroup(group: Group, fixture: string) {
             '.player-button',
             '.player-volume',
             '.player-time',
-            '.player-actions',
+            '.player-bar',
             '.player-volume-reveal',
           ]
           return Object.fromEntries(
@@ -518,6 +575,18 @@ async function runGroup(group: Group, fixture: string) {
     await open()
 
     await page.locator('video').evaluate((element) => (element as HTMLVideoElement).pause())
+
+    // R-725: the viewer's top bar moves the window, its buttons do not.
+    assert.deepEqual(
+      await page
+        .locator('.media-viewer-shell>header')
+        .evaluate((bar) =>
+          [bar, bar.querySelector('strong')!, bar.querySelector('button')!].map((element) =>
+            getComputedStyle(element).getPropertyValue('--drags-window').trim()
+          )
+        ),
+      ['yes', 'yes', 'no']
+    )
 
     await openSettings()
     // Autoplay and play-next are not player settings any more (play-next belongs to the play queue).

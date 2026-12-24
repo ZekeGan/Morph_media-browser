@@ -113,7 +113,9 @@ export interface SubtitlePrefs {
   bottom: number
   color: string
   background: string
-  encoding: 'utf-8' | 'big5' | 'shift_jis'
+  // R-723: 'utf-8' is told from the file ("automatic"). 'gbk' is only for now: records kept by older versions do not
+  // know it, so it is saved as 'utf-8', which finds it again.
+  encoding: 'utf-8' | 'big5' | 'gbk' | 'shift_jis'
 }
 
 // R-432: a track is known by its own name and language, since its number differs from video to video.

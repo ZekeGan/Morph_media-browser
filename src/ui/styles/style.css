@@ -123,6 +123,9 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 .desktop-shell button:focus-visible, .sidebar-resizer:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .titlebar { height: 46px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding-left: 12px; border-bottom: 1px solid var(--line); background: var(--titlebar); --drags-window: yes; user-select: none; }
 .titlebar button, .titlebar input, .titlebar [role='combobox'], .titlebar .mantine-Select-root { --drags-window: no; }
+/* R-725: a viewer covers the title bar, so its own top bar moves the window; what is used on the bar does not. */
+.media-viewer-shell>header, .reader-toolbar, .document-viewer-bar { --drags-window: yes; user-select: none; }
+:is(.media-viewer-shell>header, .reader-toolbar, .document-viewer-bar) :is(button, input, label, [role='slider'], .mantine-Select-root, .mantine-Slider-root, .mantine-SegmentedControl-root, .mantine-Popover-dropdown, .mantine-Menu-dropdown) { --drags-window: no; }
 .app-brand { display: flex; align-items: center; gap: 9px; border: 0; background: none; color: inherit; font-size: 13px; white-space: nowrap; padding: 7px 0; }
 .app-brand > span { color: var(--accent-ink); font-size: 23px; }
 .app-brand .brand-mark { color: var(--text); display: block; }

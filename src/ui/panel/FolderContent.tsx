@@ -497,6 +497,7 @@ export function FolderContent({
         key={row.rowId}
         row={row}
         entries={visibleEntries}
+        listing={!!content.nextCursor && !error}
         run={run}
         busy={busy}
         autoplay

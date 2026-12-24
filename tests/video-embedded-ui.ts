@@ -122,22 +122,20 @@ try {
   const panel = page.getByRole('dialog', { name: '更多播放設定', exact: true })
   await controls.getByRole('button', { name: '更多播放設定', exact: true }).click()
   await panel.waitFor()
-  await panel.getByRole('button', { name: '字幕設定', exact: true }).click()
-  await panel.getByRole('button', { name: '字幕來源', exact: true }).click()
-  const embedded = panel.getByRole('group', { name: '內嵌字幕', exact: true })
+  const embedded = panel.getByRole('group', { name: '字幕來源', exact: true })
   await embedded.waitFor()
-  const english = embedded.getByRole('button', { name: /^內嵌：.+／English$/ })
+  const english = embedded.getByRole('button', { name: /／English\s*影片內嵌$/ })
   await english.waitFor()
   assert.equal(
     await embedded.getByRole('button').count(),
     3,
     'the two text tracks and the VobSub track are buttons'
   )
-  await embedded.getByText(/Pictures.*有圖形字幕，目前無法顯示/).waitFor()
-  await embedded.getByRole('button', { name: /^內嵌：.+／Signs$/ }).waitFor()
+  await panel.getByText(/Pictures.*有圖形字幕，目前無法顯示/).waitFor()
+  await embedded.getByRole('button', { name: /／Signs\s*影片內嵌$/ }).waitFor()
   await page.screenshot({ path: path.join(base, 'shot', 'r412-embedded-list.png') })
   // R-421: the VobSub track is drawn on a canvas in the track's own frame, stretched over the video.
-  const shapes = embedded.getByRole('button', { name: /^內嵌：.+／Shapes$/ })
+  const shapes = embedded.getByRole('button', { name: /／Shapes\s*影片內嵌$/ })
   await shapes.click()
   await page.locator('canvas.subtitle-picture[data-cue]').waitFor({ state: 'attached' })
   assert.equal(await shapes.getAttribute('aria-pressed'), 'true')
@@ -168,15 +166,13 @@ try {
   // Size and colour do not apply to a picture: the appearance section says so instead of offering them.
   await panel.getByRole('button', { name: '字幕外觀', exact: true }).click()
   await panel.getByText('圖形字幕是影片附的圖片，無法調整大小、位置與顏色。').waitFor()
-  assert.equal(await panel.getByLabel('字幕大小').isVisible(), false)
-  await panel.getByRole('button', { name: '字幕來源', exact: true }).click()
-  await english.waitFor()
+  assert.equal(await panel.getByLabel('字幕大小').count(), 0)
+  await panel.getByRole('button', { name: '返回播放設定', exact: true }).click()
   await english.click()
   await panel
-    .locator('.player-subtitle-source')
-    .getByText(/English.*影片內嵌/)
+    .locator('.player-source[aria-pressed="true"]')
+    .getByText(/English/)
     .waitFor()
-  assert.equal(await english.getAttribute('aria-pressed'), 'true')
   await panel.getByRole('button', { name: '關閉播放設定', exact: true }).click()
   await page.locator('.subtitle-overlay').getByText('Embedded words', { exact: true }).waitFor()
   assert.equal(await page.locator('canvas.subtitle-picture').count(), 0, 'a text track replaces it')

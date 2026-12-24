@@ -2111,18 +2111,6 @@
     "en": "Play",
     "es": "Reproducir"
   },
-  "載入字幕／拖到播放器": {
-    "ja": "字幕を読み込む／プレーヤーにドロップ",
-    "zh-CN": "载入字幕／拖到播放器",
-    "en": "Load subtitles / drop onto player",
-    "es": "Cargar subtítulos / soltar en el reproductor"
-  },
-  "關閉字幕": {
-    "ja": "字幕をオフ",
-    "zh-CN": "关闭字幕",
-    "en": "Disable subtitles",
-    "es": "Desactivar subtítulos"
-  },
   "保存字幕設定": {
     "ja": "字幕設定を保存",
     "zh-CN": "保存字幕设定",
@@ -2140,18 +2128,6 @@
     "zh-CN": "选择拖入的字幕",
     "en": "Choose dropped subtitles",
     "es": "Elegir subtítulos soltados"
-  },
-  "資料夾內來源": {
-    "ja": "フォルダー内のソース",
-    "zh-CN": "文件夹内来源",
-    "en": "Folder source",
-    "es": "Origen de la carpeta"
-  },
-  "本次臨時來源": {
-    "ja": "一時的なソース",
-    "zh-CN": "本次临时来源",
-    "en": "Temporary source",
-    "es": "Origen temporal"
   },
   "延後秒數（正值＝晚出現）": {
     "ja": "遅延秒数（正数＝遅らせる）",
@@ -2206,12 +2182,6 @@
     "zh-CN": "重设",
     "en": "Reset",
     "es": "Restablecer"
-  },
-  "固定延遲無法修復逐漸累積的時間差；請改用對應版本字幕。設定按影片與字幕來源保存。": {
-    "ja": "固定遅延では徐々に広がるずれは直せません。対応する字幕を使用してください。設定は動画と字幕ソースごとに保存されます。",
-    "zh-CN": "固定延迟无法修复逐渐累积的时间差；请改用对应版本字幕。设定按影片与字幕来源保存。",
-    "en": "A fixed delay cannot correct increasing drift. Use matching subtitles. Settings are saved per video and subtitle source.",
-    "es": "Un retraso fijo no corrige un desfase creciente. Usa subtítulos de la versión correcta. Los ajustes se guardan por vídeo y origen de subtítulos."
   },
   "深色經典": {
     "ja": "クラシックダーク",
@@ -2428,12 +2398,6 @@
     "zh-CN": "字幕外观",
     "en": "Subtitle appearance",
     "es": "Aspecto de subtítulos"
-  },
-  "同步與編碼": {
-    "ja": "同期と文字コード",
-    "zh-CN": "同步与编码",
-    "en": "Timing and encoding",
-    "es": "Sincronización y codificación"
   },
   "表格": {
     "ja": "表",
@@ -11063,12 +11027,6 @@
     "ja": "内蔵字幕",
     "es": "Subtítulos incrustados"
   },
-  "內嵌：{0}": {
-    "zh-CN": "内嵌：{0}",
-    "en": "Embedded: {0}",
-    "ja": "内蔵：{0}",
-    "es": "Incrustado: {0}"
-  },
   "正在讀取內嵌字幕… {0}%": {
     "zh-CN": "正在读取内嵌字幕… {0}%",
     "en": "Reading embedded subtitles… {0}%",
@@ -11080,12 +11038,6 @@
     "en": "Progress of reading embedded subtitles",
     "ja": "内蔵字幕の読み込み進捗",
     "es": "Progreso de lectura de los subtítulos incrustados"
-  },
-  "這部影片沒有內嵌字幕": {
-    "zh-CN": "这部视频没有内嵌字幕",
-    "en": "This video has no embedded subtitles",
-    "ja": "この動画には内蔵字幕がありません",
-    "es": "Este vídeo no tiene subtítulos incrustados"
   },
   "有圖形字幕，目前無法顯示": {
     "zh-CN": "有图形字幕，目前无法显示",
@@ -14344,5 +14296,41 @@
     "ja": "ダウンロードページを開く",
     "zh-CN": "打开下载页",
     "es": "Abrir la página de descarga"
+  },
+  "匯入字幕": {
+    "zh-CN": "导入字幕",
+    "en": "Import",
+    "ja": "字幕を取り込む",
+    "es": "Importar"
+  },
+  "載入字幕檔": {
+    "zh-CN": "载入字幕文件",
+    "en": "Load a subtitle file",
+    "ja": "字幕ファイルを読み込む",
+    "es": "Cargar subtítulos"
+  },
+  "字幕時間": {
+    "zh-CN": "字幕时间",
+    "en": "Timing",
+    "ja": "字幕のタイミング",
+    "es": "Sincronía"
+  },
+  "返回播放設定": {
+    "zh-CN": "返回播放设置",
+    "en": "Back to playback settings",
+    "ja": "再生設定に戻る",
+    "es": "Volver a los ajustes de reproducción"
+  },
+  "顯示全部 {0} 個字幕": {
+    "zh-CN": "显示全部 {0} 个字幕",
+    "en": "Show all {0} subtitles",
+    "ja": "字幕 {0} 件をすべて表示",
+    "es": "Mostrar los {0} subtítulos"
+  },
+  "正的秒數會晚一點出現。越播越不同步時，請換和影片同版本的字幕。": {
+    "zh-CN": "正的秒数会晚一点出现。越播越不同步时，请换和影片同版本的字幕。",
+    "en": "A positive number shows them later. If they drift further apart, use subtitles made for this version of the video.",
+    "ja": "正の秒数で遅く表示します。だんだんずれる場合は、動画と同じ版の字幕に替えてください。",
+    "es": "Un número positivo los muestra más tarde. Si se desfasan cada vez más, usa subtítulos de esta versión del vídeo."
   }
 }

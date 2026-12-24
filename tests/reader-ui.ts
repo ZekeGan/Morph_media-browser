@@ -261,6 +261,17 @@ try {
     ),
     ''
   )
+  // R-725: the bar moves the window, what is used on it does not.
+  assert.deepEqual(
+    await reader()
+      .locator('.reader-toolbar')
+      .evaluate((bar) =>
+        [bar, bar.querySelector('button')!, bar.querySelector('button svg')!].map((element) =>
+          getComputedStyle(element).getPropertyValue('--drags-window').trim()
+        )
+      ),
+    ['yes', 'no', 'no']
+  )
   await reader()
     .getByRole('button', { name: '放大', exact: true })
     .click({ position: { x: 3, y: 3 } })

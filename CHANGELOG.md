@@ -42,6 +42,9 @@ The application version is independent of portable record `schemaVersion`.
 - Turning on and straight back in the image viewer no longer jumps forward again now and then. (R-721)
 - The folder settings asked for right after leaving the layout editor no longer stay closed now and then. (R-717)
 - "Previous" goes back to the start of a song that has played for more than three seconds, and to the song before it when pressed again; the first song goes back to its start too. Podcasts and videos still go straight to the one before. (R-708)
+- A video opens with its subtitles: the one saved for it, else the file of the same name beside it (also with a language ending such as `.zh-TW` or `.chs`), else a track inside the video. The text encoding is told from the file, and GBK can be chosen. A subtitle choice that was saved is used again, which it was not before. (R-723)
+- The video controls are one bar in the order of the music player, and the playback settings follow the theme: one list of subtitles, the look of the subtitles on a second page, and Save only when there is something to save. (R-724)
+- The top bar of the video, music, document, novel, picture and manga viewers moves the window, and a double-click on it maximizes or restores. (R-725)
 
 ## 0.45.0-beta.1 — 2026-12-23
 

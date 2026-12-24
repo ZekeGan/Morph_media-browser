@@ -210,6 +210,7 @@ export function MediaViewer({
               <VideoViewer
                 row={row}
                 entries={[...queue, ...entries.filter((entry) => entry.kind === 'subtitle')]}
+                listing={loading}
                 run={run}
                 busy={busy}
                 autoplay={true}

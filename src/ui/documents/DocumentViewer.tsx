@@ -181,7 +181,7 @@ export function DocumentViewer({
         aria-label={file.name}
       >
         {!embedded && (
-          <Group justify="space-between">
+          <Group justify="space-between" className="document-viewer-bar">
             <strong>{file.name}</strong>
             <Button data-autofocus variant="default" onClick={close}>
               {tr('關閉')}

@@ -1,4 +1,4 @@
-import { Accordion, Button } from '@mantine/core'
+import { Button } from '@mantine/core'
 import { Video, VideoPlayer } from '@videojs/react/video'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -14,7 +14,7 @@ import { usePlayerKeys } from '../media/usePlayerKeys'
 import { useVideoAudio } from '../media/useVideoAudio'
 import { clockText, resumeAt, saveVideoPlace, videoPlace } from '../media/videoPlace'
 import { useVideoSubtitles } from './useVideoSubtitles'
-import { VideoControls } from './VideoControls'
+import { type SettingsPage, VideoControls } from './VideoControls'
 import { VideoPictureSubtitle } from './VideoPictureSubtitle'
 import { VideoStrip } from './VideoStrip'
 import { VideoSubtitleSettings } from './VideoSubtitleSettings'
@@ -29,6 +29,7 @@ export function VideoViewer({
   background = false,
   row,
   entries,
+  listing = false,
   run,
   busy,
   autoplay,
@@ -44,6 +45,8 @@ export function VideoViewer({
   background?: boolean
   row: FolderRow
   entries: MediaEntry[]
+  // More entries are still to come.
+  listing?: boolean
   run: (req: ExplorerRequest) => Promise<ExplorerResponse | undefined>
   autoplay: boolean
   hideStrip?: boolean
@@ -70,10 +73,9 @@ export function VideoViewer({
   const [files, setFiles] = useState<File[]>([])
   const [captions, setCaptions] = useState(true)
 
-  const [subtitleSection, setSubtitleSection] = useState<string | null>(null)
+  const [settingsPage, setSettingsPage] = useState<SettingsPage>('main')
   const [audioDragging, setAudioDragging] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [subtitleExpanded, setSubtitleExpanded] = useState(false)
   // R-405: the second this video resumed from, shown briefly with a way back to the start.
   const [resumed, setResumed] = useState<number>()
 
@@ -370,8 +372,7 @@ export function VideoViewer({
 
   const openSubtitles = () => {
     countdown()
-    setSubtitleSection('source')
-    setSubtitleExpanded(true)
+    setSettingsPage('main')
     setMenuOpen(true)
     showControls()
   }
@@ -453,6 +454,7 @@ export function VideoViewer({
     mounted,
     video,
     subtitles,
+    listing,
     time,
     run,
     setError,
@@ -477,7 +479,6 @@ export function VideoViewer({
     setDuration(0)
     setBuffered(0)
     setFiles([])
-    setSubtitleSection(null)
     setPaused(true)
     setWaiting(false)
     countdown()
@@ -666,6 +667,8 @@ export function VideoViewer({
     const entry = videos[videos.findIndex((item) => item.id === file?.id) + delta]
     return entry && (() => selectVideo(entry))
   }
+  const goPrevious = previous ?? neighbour(-1)
+  const goNext = next ?? neighbour(1)
   const skip = (seconds: number) => () => video.current && seek(video.current.currentTime + seconds)
   const louder = (by: number) => () =>
     changeAudio(Math.max(0, Math.min(1, audio.volume + by)), false)
@@ -679,8 +682,8 @@ export function VideoViewer({
     viewer,
     {
       'play.toggle': shown(togglePlay),
-      'play.previous': shown(previous ?? neighbour(-1)),
-      'play.next': shown(next ?? neighbour(1)),
+      'play.previous': shown(goPrevious),
+      'play.next': shown(goNext),
       'play.back5': shown(skip(-5)),
       'play.forward5': shown(skip(5)),
       'play.back10': shown(skip(-10)),
@@ -990,8 +993,8 @@ export function VideoViewer({
         <VideoControls
           controls={controls}
           stage={stage}
-          panelHeight={Math.max(80, Math.min(440, stageSize.height - controlHeight - 20))}
-          panelWidth={Math.max(200, Math.min(360, stageSize.width - 24))}
+          panelHeight={Math.max(80, Math.min(480, stageSize.height - controlHeight - 20))}
+          panelWidth={Math.max(200, Math.min(320, stageSize.width - 24))}
           interacting={setAudioDragging}
           visible={controlsVisible}
           paused={paused}
@@ -1003,65 +1006,48 @@ export function VideoViewer({
           rate={rate}
           audioReady={audio.ready}
           fullscreen={fullscreen}
-          canPrevious={index > 0}
-          canNext={index >= 0 && index < videos.length - 1}
+          canPrevious={!!goPrevious}
+          canNext={!!goNext}
           menuOpen={menuOpen}
           menu={(opened) => {
-            if (opened) {
-              setSubtitleSection(null)
-              setSubtitleExpanded(false)
-            }
+            if (opened) setSettingsPage('main')
             setMenuOpen(opened)
           }}
+          page={settingsPage}
+          changePage={setSettingsPage}
           play={togglePlay}
           seek={seek}
           audio={changeAudio}
           speed={changeRate}
-          previous={() => {
-            const previous = videos[index - 1]
-            if (previous) selectVideo(previous)
-          }}
-          next={() => {
-            const next = videos[index + 1]
-            if (next) selectVideo(next)
-          }}
-          subtitleSettings={
-            <Accordion
-              className="player-subtitle-group"
-              value={subtitleExpanded ? 'subtitles' : null}
-              onChange={(value) => setSubtitleExpanded(!!value)}
-              transitionDuration={0}
-            >
-              <Accordion.Item value="subtitles">
-                <Accordion.Control>{tr('字幕設定')}</Accordion.Control>
-                <Accordion.Panel>
-                  <VideoSubtitleSettings
-                    captions={captions}
-                    toggleCaptions={toggleCaptions}
-                    section={subtitleSection}
-                    changeSection={setSubtitleSection}
-                    error={error}
-                    subtitle={subtitle}
-                    picture={!!pictures}
-                    files={files}
-                    subtitles={subtitles}
-                    embedded={subs.embedded}
-                    loadEmbedded={subs.pickEmbedded}
-                    settings={settings}
-                    readonly={row.readonly}
-                    load={subs.load}
-                    clear={() => {
-                      subs.clear()
-                    }}
-                    save={subs.save}
-                    importSubtitle={subs.importSubtitle}
-                    changeEncoding={subs.changeSubtitleEncoding}
-                    setSettings={subs.setSettings}
-                  />
-                </Accordion.Panel>
-              </Accordion.Item>
-            </Accordion>
-          }
+          previous={() => goPrevious?.()}
+          next={() => goNext?.()}
+          subtitleSettings={(panel) => (
+            <VideoSubtitleSettings
+              panel={panel}
+              page={settingsPage}
+              openLook={() => setSettingsPage('look')}
+              video={file.name}
+              captions={captions}
+              toggleCaptions={toggleCaptions}
+              error={error}
+              subtitle={subtitle}
+              picture={!!pictures}
+              files={files}
+              subtitles={subtitles}
+              embedded={subs.embedded}
+              loadEmbedded={subs.pickEmbedded}
+              settings={settings}
+              changed={subs.changed}
+              customized={subs.customized}
+              readonly={row.readonly}
+              load={subs.load}
+              save={subs.save}
+              reset={subs.resetSettings}
+              importSubtitle={subs.importSubtitle}
+              changeEncoding={subs.changeSubtitleEncoding}
+              setSettings={subs.setSettings}
+            />
+          )}
           full={() => void toggleFullscreen()}
           external={file ? () => void openExternal(file) : undefined}
         />
