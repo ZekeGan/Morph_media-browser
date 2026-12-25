@@ -56,7 +56,7 @@
     "@mantine/hooks": "8.3.18",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@tauri-apps/cli": "^2.13.1",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@videojs/react": "10.10.0",
