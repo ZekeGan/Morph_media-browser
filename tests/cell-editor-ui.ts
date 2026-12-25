@@ -352,6 +352,20 @@ try {
   await page.locator('.editor-cell').first().click()
   assert.equal(await mode().locator('input:checked').getAttribute('value'), 'progress')
   await page.screenshot({ path: path.join(root, 'editor.png') })
+  // The corner handle is resized with the arrow keys too, and that is one step to undo.
+  const wide = async () => (await page.locator('.editor-cell').first().boundingBox())!.width
+  const full = await wide()
+  await page.locator('.editor-cell').first().locator('.react-resizable-handle').focus()
+  await page.keyboard.press('ArrowLeft')
+  await page.waitForFunction(
+    (width) => document.querySelector('.editor-cell')!.getBoundingClientRect().width < width - 20,
+    full
+  )
+  await button('復原').click()
+  await page.waitForFunction(
+    (width) => document.querySelector('.editor-cell')!.getBoundingClientRect().width > width - 2,
+    full
+  )
   // A selected component can be copied; the copy is a new component.
   const cellCount = await page.locator('.editor-cell').count()
   await button('複製組件').click()
