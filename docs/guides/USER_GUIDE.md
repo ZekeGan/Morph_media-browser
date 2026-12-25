@@ -4,8 +4,6 @@ English · [繁體中文](USER_GUIDE.zh-TW.md) · [日本語](USER_GUIDE.ja.md)
 
 New to M:orph? Start with the [Quick start](#quick-start), which takes about five minutes. You can come back to the other sections when you need them.
 
-Features marked \* will be available in the next release after 0.45.0-beta.1.
-
 ## Contents
 
 - [Quick start](#quick-start)
@@ -148,7 +146,7 @@ Select a folder and switch to **Settings** at the top of the details panel. You 
 
 A search covers only the websites that are selected. You can change the selection below the search box.
 
-By default, only empty fields are filled in. To replace data you imported earlier with the website's current data, select **Update fields imported from websites**. Fields you edited yourself are kept. In 0.45.0-beta.1, importing with this option on fails if such a field is selected, so clear that field's checkbox first.
+By default, only empty fields are filled in. To replace data you imported earlier with the website's current data, select **Update fields imported from websites**. Fields you edited yourself are kept.
 
 If you edited an imported field, you can click the **Restore source value** icon next to it at any time to bring back the website's version.
 
@@ -235,7 +233,7 @@ Click **Layout → Layout configuration…** to set the layouts for cards and de
 - CBZ, CBR, and CB7 files in a folder are shown as a list, and your place in each one is remembered. When you finish one, you can go straight to the next.
 - The reader has single-page, two-page, and webtoon modes. Pages run right to left by default, which you can change in **Reading settings**.
 - If the wrong pages are paired in two-page mode, turn on **First page standalone** in **Reading settings**.
-- Press `F`\* (`F11` in 0.45.0-beta.1) for immersive reading, which fills the screen and hides the toolbar. Click the middle of the page to show the toolbar, or press `Esc` to leave.
+- Press `F` for immersive reading, which fills the screen and hides the toolbar. Click the middle of the page to show the toolbar, or press `Esc` to leave.
 
 Ordinary images can be shown in a masonry layout, as thumbnails, or as a list. To include images from subfolders, turn on **Include subfolders** in **View options**.
 
@@ -243,7 +241,7 @@ Ordinary images can be shown in a masonry layout, as thumbnails, or as a list. T
 
 - M:orph reads TXT and EPUB novels and remembers your place in every book.
 - Click **Aa** to choose horizontal or vertical text, pages or scrolling, the font, text size, line spacing, and background color.
-- Open the contents panel in the top-left corner to change chapters, see your bookmarks, or search the full text. To bookmark your current place, click **Add bookmark** or press `B`\*.
+- Open the contents panel in the top-left corner to change chapters, see your bookmarks, or search the full text. To bookmark your current place, click **Add bookmark** or press `B`.
 - For TXT files, the text encoding is detected automatically, and the table of contents is built from the chapter headings.
 
 You can also open PDF and Markdown files. If a folder's Markdown files are numbered by chapter, such as `ch001.md` and `ch002.md`, M:orph treats them as one novel.
@@ -256,7 +254,7 @@ A music folder opens as an album page. Clicking **Play all**, **Shuffle**, or an
 
 To keep the current queue, right-click a file and choose **Add to play queue**. The queue can mix music and videos, and they can come from different projects.
 
-The player can be full size, a mini player, or a bar at the bottom of the window. Switching between them doesn't interrupt playback. The media keys on your keyboard or headphones also work\*. The queue isn't kept after you close M:orph.
+The player can be full size, a mini player, or a bar at the bottom of the window. Switching between them doesn't interrupt playback. The media keys on your keyboard or headphones also work. The queue isn't kept after you close M:orph.
 
 ### Podcast mode
 
@@ -274,11 +272,11 @@ SRT, VTT, ASS, and SSA subtitles are supported. You can:
 - Choose a subtitle file from the folder under **More playback settings**.
 - Choose subtitles embedded in an MKV or WebM video.
 
-If a subtitle file is in the same folder as the video and has the same name, it loads automatically\*. The name can end with a language, such as `video.en.srt`.
+If a subtitle file is in the same folder as the video and has the same name, it loads automatically. The name can end with a language, such as `video.en.srt`.
 
 ### Adjust subtitles
 
-Under **More playback settings**, you can change the subtitles' timing, text encoding, size, color, and position. If they appear before the speech, move them later. If they appear after it, move them earlier. Click **Save** to use the same settings the next time you play that video\*.
+Under **More playback settings**, you can change the subtitles' timing, text encoding, size, color, and position. If they appear before the speech, move them later. If they appear after it, move them earlier. Click **Save** to use the same settings the next time you play that video.
 
 ASS and SSA subtitles are shown as plain text, without their styling or effects.
 
@@ -375,19 +373,19 @@ To clear the data of a single folder, open the **Advanced** tab in its folder se
 
 ## Keyboard shortcuts
 
-Press `F1`\* to see every shortcut and change most of them. These are the ones you'll use most.
+Press `F1` to see every shortcut and change most of them. These are the ones you'll use most.
 
 ### Browsing
 
 | Keys | Action |
 | --- | --- |
 | `Ctrl+K` | Search |
-| `F5`\* | Refresh |
-| `Alt+←` / `Alt+→`\* | Back / forward |
-| `Alt+↑`\* | Go up one folder |
-| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` / `Ctrl+4`\* | Card / table / tree / file overview |
-| `Ctrl+B` / `Ctrl+I`\* | Show or hide the project sidebar / details panel |
-| `Ctrl+E`\* | Open in File Explorer |
+| `F5` | Refresh |
+| `Alt+←` / `Alt+→` | Back / forward |
+| `Alt+↑` | Go up one folder |
+| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` / `Ctrl+4` | Card / table / tree / file overview |
+| `Ctrl+B` / `Ctrl+I` | Show or hide the project sidebar / details panel |
+| `Ctrl+E` | Open in File Explorer |
 | `Alt+Enter` | Open folder settings |
 
 ### Playback
@@ -396,9 +394,9 @@ Press `F1`\* to see every shortcut and change most of them. These are the ones y
 | --- | --- |
 | `Space` or `K` | Play or pause |
 | `←` / `→` | Back / forward 5 seconds |
-| `J` / `L` | Back / forward 10 seconds, also for music\* |
-| `↑` / `↓` | Volume up / down, also for music\* |
-| `Shift+P` / `Shift+N`\* | Previous / next |
+| `J` / `L` | Back / forward 10 seconds, also for music |
+| `↑` / `↓` | Volume up / down, also for music |
+| `Shift+P` / `Shift+N` | Previous / next |
 | `M` / `C` / `F` | Mute / subtitles / full screen for videos |
 
 ### Reading
@@ -407,26 +405,26 @@ Press `F1`\* to see every shortcut and change most of them. These are the ones y
 | --- | --- |
 | `←` / `→` | Turn the page, following the reading direction |
 | `Space` | Scroll down, then go to the next page |
-| `F`\* | Immersive reading |
+| `F` | Immersive reading |
 | `D` / `V` | Switch between one and two pages / webtoon mode, for manga |
 | `G` | Go to a page in manga or images |
 | `Ctrl+wheel` | Zoom in or out |
 | `Ctrl+F` | Search the full text of a novel |
-| `B`\* | Bookmark your place in a novel |
+| `B` | Bookmark your place in a novel |
 
 ### Layout editor
 
 | Keys | Action |
 | --- | --- |
-| `Ctrl+S`\* | Save |
-| `Ctrl+Z` / `Ctrl+Y`\* | Undo / redo |
+| `Ctrl+S` | Save |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
 | `Ctrl+D` / `Delete` | Duplicate / remove a component |
 
 ## Troubleshooting and questions
 
 ### New files don't appear
 
-Click **Refresh** in the top-right corner or press `F5`\*. If the files still don't appear, check that they aren't hidden in Windows or inside a protected game folder.
+Click **Refresh** in the top-right corner or press `F5`. If the files still don't appear, check that they aren't hidden in Windows or inside a protected game folder.
 
 ### The bottom-right corner shows problems or pending items
 
@@ -451,7 +449,7 @@ If you have ever imported ASS or SSA subtitles, don't go back to 0.44 or earlier
 
 ### How do I check for a new version?
 
-Go to **Application settings → Appearance & language** and click **Check for a new version**\*. M:orph never checks on its own, and it doesn't download or install updates.
+Go to **Application settings → Appearance & language** and click **Check for a new version**. M:orph never checks on its own, and it doesn't download or install updates.
 
 ### How do I report a problem?
 

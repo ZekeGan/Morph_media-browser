@@ -1,0 +1,56 @@
+{
+  "kind": "media-viewer.project",
+  "schemaVersion": 4,
+  "projectId": "2ece267e-7a2e-4603-9735-1888588fd1b6",
+  "rootFolderId": "f3c2d057-7c29-47c6-9611-0e3f0600f8b6",
+  "revision": 1,
+  "name": "Compat",
+  "depth": {
+    "mode": "through",
+    "level": 1
+  },
+  "fieldBindings": [],
+  "cells": [
+    {
+      "cellId": "4e42d568-c312-4f0a-99c7-bd47e601f5e2",
+      "kind": "image",
+      "imageCover": true,
+      "imageFit": "cover",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "style": {
+        "textColor": "#e4e6e8",
+        "backgroundColor": "transparent"
+      }
+    },
+    {
+      "cellId": "845fc4b8-89e9-4a67-949e-d59cc9107176",
+      "kind": "name",
+      "grid": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 1
+      },
+      "style": {
+        "textColor": "#e4e6e8",
+        "backgroundColor": "transparent",
+        "weight": "bold"
+      }
+    }
+  ],
+  "list": {
+    "itemsPerRow": 3,
+    "pageSize": 100
+  },
+  "excludedRelativePaths": [],
+  "cardView": {
+    "mode": "single",
+    "level": 1
+  },
+  "scanAll": true
+}

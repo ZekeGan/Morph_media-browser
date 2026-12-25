@@ -143,7 +143,7 @@ Report problems and suggestions on [GitHub Issues](https://github.com/ZekeGan/Mo
 
 ## Project status
 
-The current version is **0.45.0-beta.1**. It is still in testing, so back up important data before you use it. The built-in backup covers only app settings and the data in `.morph`, not your media files.
+The current version is **0.46.0-beta.1**. It is still in testing, so back up important data before you use it. The built-in backup covers only app settings and the data in `.morph`, not your media files.
 
 The author plans the project and does the final review, and uses AI to help with development.
 

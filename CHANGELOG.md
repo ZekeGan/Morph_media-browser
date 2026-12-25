@@ -6,6 +6,7 @@ The application version is independent of portable record `schemaVersion`.
 
 | Versions | Theme |
 | --- | --- |
+| 0.46 (0.46.0-beta.1) | Much less waiting on large collections, a shortcuts window with changeable keys, media keys and the Windows media panel, reworked video controls and automatic subtitles, one kind of card for folder fields, rewritten READMEs and user guides |
 | 0.45 (0.45.0-beta.1) | Electron and Node replaced by Tauri and Rust (installer 121 → about 7 MB), home screen before the scan, 11 more search sources, new playback queue and background playback bar, faster image viewer, ASS / SSA subtitles, error log |
 | 0.44 (0.44.0-beta.1) | GPL-3.0-or-later again, own libarchive WebAssembly for CBR / CB7, releases built by GitHub Actions with a code signing policy, Markdown notes as documents and numbered Markdown chapters as books, two-level novel contents, closing during a scan |
 | 0.43 (0.43.0-beta.1) | `.morph` directory migration, left-aligned TreeView & Radial Star-Map, unified Layout popover & inspector redesign, GPU-composited panel slide & infinite scroll, two-layer loading feedback, `pnpm stress`, and browse/reader/theme polish |
@@ -22,6 +23,8 @@ The application version is independent of portable record `schemaVersion`.
 | 0.20 – 0.21 | Japanese visual-novel engine detection, video failure help, UI audit fixes |
 
 ## Unreleased
+
+## 0.46.0-beta.1 — 2026-12-25
 
 - Much less waiting on large collections: opening a folder, saving a value and coming back to the window no longer go through the whole collection. The window is sent only what changed, a change of one folder reads only that folder again, and coming back scans only when something changed on the disk (a change deep inside a game folder needs the Refresh button or a restart). Search is ready right after the start and no longer writes an index file. (R-698, R-699, R-700, R-701)
 - The tree view's minimap shows the folders outside the view in the dark and orange paper themes too. (R-703)
