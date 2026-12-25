@@ -237,9 +237,9 @@ impl Job<'_> {
             if let Some(old) = old {
                 let from = old["source"].as_str().and_then(provider_of);
                 if family(from) != family(Some(&provider)) {
-                    // Filling empty fields leaves a field the user edited by hand as it is (R-246); replacing would
-                    // overwrite that edit, so it is still refused.
-                    if old["source"] == "manual" && !replace {
+                    // A field the user edited by hand stays as it is, whether empty fields are filled (R-246) or
+                    // imported ones replaced (R-731); the other chosen fields are still imported.
+                    if old["source"] == "manual" {
                         continue;
                     }
                     return Err("既有欄位來源衝突".into());
@@ -260,9 +260,11 @@ impl Job<'_> {
             new["sourceRecord"] = json!({ "provider": provider, "url": preview["source"], "fetchedAt": now });
             Job::check_value(&new, &record)?;
             if let Some(list) = record["attributes"].as_array_mut() {
+                // An exh-… value edited by hand beside an eh-… one is the user's own, so it is not taken over.
                 list.retain(|known| {
                     known["attributeId"] != attribute.as_str()
-                        && legacy.as_ref().is_none_or(|legacy| known["attributeId"] != legacy.as_str())
+                        && (known["source"] == "manual"
+                            || legacy.as_ref().is_none_or(|legacy| known["attributeId"] != legacy.as_str()))
                 });
                 list.push(new);
             }

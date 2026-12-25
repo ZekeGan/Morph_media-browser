@@ -811,11 +811,15 @@ export function FolderSourceImport({
                     <div className="source-preview-list">
                       {importableValues.map((v) => {
                         const next = Array.isArray(v.value) ? v.value.join('、') : String(v.value)
-                        const existing = row.record?.attributes.find(
-                          (attribute) =>
-                            attribute.attributeId ===
-                            (preview.provider ?? 'eh') + '-' + v.key.toLowerCase()
-                        )
+                        const provider = preview.provider ?? 'eh'
+                        const saved = (prefix: string) =>
+                          row.record?.attributes.find(
+                            (attribute) =>
+                              attribute.attributeId === prefix + '-' + v.key.toLowerCase()
+                          )
+                        // Old ExHentai data is under exh-…; the import looks there too.
+                        const existing =
+                          saved(provider) ?? (provider === 'eh' ? saved('exh') : undefined)
                         const current = existing
                           ? Array.isArray(existing.value)
                             ? existing.value.join('、')
@@ -846,6 +850,12 @@ export function FolderSourceImport({
                                 {same && (
                                   <Badge size="xs" variant="light" color="gray">
                                     {tr('相同')}
+                                  </Badge>
+                                )}
+                                {/* R-731: such a field is never overwritten, so it is marked before importing. */}
+                                {!same && existing?.source === 'manual' && (
+                                  <Badge size="xs" variant="light" color="gray">
+                                    {tr('已手動修改')}
                                   </Badge>
                                 )}
                               </div>

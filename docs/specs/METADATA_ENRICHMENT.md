@@ -1,6 +1,6 @@
 # 外部資料預覽與匯入
 
-> 最後確認：2026-12-24（R-671,R-672,R-673,R-676,R-677,R-679,R-726）。從網站補充資料夾資訊的現行規則。程式：`src/shared/sources.ts`、`src-tauri/core/src/sources/`（連線、各網站與網頁讀取）、`src/ui/metadata/FolderSourceImport.tsx`、`src-tauri/core/src/explorer_dispatch/mod.rs`（預覽給畫面）、`src-tauri/core/src/library/imports.rs`（預覽保留與寫入記錄，R-646）；測試：`tests/metadata.test.ts`、`tests/date-fields.test.ts`、`tests/source-busy.test.ts`、`tests/musicbrainz-versions.test.ts`、`tests/keys.test.ts`、`tests/source-chaos.test.ts`。
+> 最後確認：2026-12-25（R-731）。從網站補充資料夾資訊的現行規則。程式：`src/shared/sources.ts`、`src-tauri/core/src/sources/`（連線、各網站與網頁讀取）、`src/ui/metadata/FolderSourceImport.tsx`、`src-tauri/core/src/explorer_dispatch/mod.rs`（預覽給畫面）、`src-tauri/core/src/library/imports.rs`（預覽保留與寫入記錄，R-646）；測試：`tests/metadata.test.ts`、`tests/date-fields.test.ts`、`tests/source-busy.test.ts`、`tests/musicbrainz-versions.test.ts`、`tests/keys.test.ts`、`tests/source-chaos.test.ts`。
 
 已接入的來源以 `src/shared/sources.ts` 為準（目前：E-Hentai、ExHentai、Hitomi.la、nhentai、Bangumi、AniList、DLsite、Steam、VNDB、itch.io、MusicBrainz、Open Library、Pixiv、Wikimedia Commons、Wikidata、MangaDex、Kitsu、MangaUpdates、小説家になろう、Apple Music、Deezer、Danbooru、Google Books、BOOTH、カクヨム；需要使用者金鑰的 TMDB、SteamGridDB；以及任何 HTTPS 網頁（Web））。此頁持有來源流程與人工值保護；程式入口：[sources](../../src-tauri/core/src/sources/mod.rs)、[explorer_dispatch](../../src-tauri/core/src/explorer_dispatch/mod.rs) 的 metadataPreview／applyMetadata。
 
@@ -12,7 +12,7 @@
 
 ### E-Hentai／ExHentai 標籤與姊妹站
 
-- 兩站視為同一來源：匯入一律寫入 `eh-` 欄位（來源網址仍記錄實際網站）；先前存在 `exh-` 的欄位在下次匯入時由 `eh-` 接手並移除舊欄位。
+- 兩站視為同一來源：匯入一律寫入 `eh-` 欄位（來源網址仍記錄實際網站）；先前存在 `exh-` 的欄位在下次匯入時由 `eh-` 接手並移除舊欄位（手動改過的舊欄位保留，R-731）。
 - 標籤是 `命名空間:名稱`。除完整的 `TAGS` 外，每個命名空間另成一個標籤欄位（`LANGUAGE`、`PARODY`、`CHARACTER`、`ARTIST`、`GROUP`、`COSPLAYER`、`FEMALE`、`MALE`、`MIXED`、`OTHER`、`RECLASS`），值不含命名空間前綴；沒有該命名空間的標籤就不產生欄位。未知命名空間只留在 `TAGS`。
 - 取得範圍與公開頁面相同（公開 API；未登入、不讀網頁），登入後才看得到的標籤不會取得。
 
@@ -90,7 +90,7 @@ VNDB、Steam 的截圖（`SCREENSHOTS`，各最多 12 張）可選匯入為資�
   - **自建欄位**：未填的也直接列出（淡色「未填」），超過 5 個時收成「顯示其餘 N 項」；標題右側「＋」到版面編輯新增欄位。欄位群組是一列，右側寫出目前顯示哪個成員，展開後可指定這個資料夾顯示誰並編輯各成員。
   - **網站資料**：標題列有「重新取得」與「移除這個來源的資料」（在卡片裡確認）；手動改過的列標「已改」，保留 `sourceRecord.originalValue`，按列上的圖示恢復來源值。移除來源時留存手動欄位並清除其 `sourceRecord`。網址列可直接在瀏覽器開啟。
 - **從網站匯入介面**（R-549、R-562、R-676）：預設收合為「從網站匯入…」精簡列（旁附啟用來源摘要）；展開後以整列滿寬單一智慧輸入框（附清除按鈕）處理名稱搜尋與網址／Steam App ID 貼上，下方獨立操作列左側呈現不截斷的來源偵測徽章與來源選擇器 Popover、右側放「取得預覽」／「搜尋」按鈕；搜尋候選採兩行卡片式排版（標題獨佔第一行最多兩行截斷、副資訊與來源／成人徽章列於第二行），在窄側欄下亦不擠成直排。預覽卡採緊湊垂直核取清單（附全選切換、有既有不同值時顯示「原：…」、相同值標「相同」），封面維持於頂部精簡勾選、多張截圖預設收合為「更多圖片 (N)」縮圖點選格，「更新已從網站匯入的欄位」收進預覽底部操作列旁。
-- 預覽顯示候選值與已存在的來源值；預設只填空值，0／false 視為有值。明確勾選「更新已從網站匯入的欄位」才取代既有來源值，人工欄位分開保留。曾手動修改的來源欄位不會被來源再次覆寫：只填空值時跳過該欄位、其他欄位照填；勾選覆寫時整批拒絕並說明衝突。
+- 預覽顯示候選值與已存在的來源值；預設只填空值，0／false 視為有值。明確勾選「更新已從網站匯入的欄位」才取代既有來源值，人工欄位分開保留。曾手動修改的來源欄位不會被來源再次覆寫：不論只填空值或勾選覆寫，都跳過該欄位、其他選取的欄位照常匯入；預覽中這種欄位標「已手動修改」（R-731）。
 - 屬性仍以來源前綴分開保存，可選 `sourceRecord` 記錄 `provider`、原網址、`fetchedAt` 及（手動修改後）`originalValue` 供恢復來源值；移除來源時一併清除留存手動欄位的 `sourceRecord`。schemaVersion 維持 2，不自動遷移收藏，也不把同名欄位視為相同身分。
 - 日期存成日期：E-Hentai 的圖庫公開時間存成「日期時間」（換算成本機時間），各來源的發售日（Steam 的 `12 Nov, 2020`、`2020/11/12`、`2020年11月12日`、英文月份等）存成來源寫的那一天 `YYYY-MM-DD`。只有年份、年月或「TBA」等讀不成完整日期的值照原樣存文字，不補日子。專案裡該欄位已是「文字」時，新匯入照文字存。日期仍是來源寫的語意，不改稱首次發行日。封面寫入沿用可攜資產及原子保存；保存失敗移除本次新增的封面，保留原值及原資產。預設重複補空不重複加入同來源封面。
 - 受控驗證入口：tests/metadata.test.ts、tests/decided-media.test.ts、tests/source-chaos.test.ts（R-679：全 19 個搜尋來源＋27 個預覽來源的畸形回應、對抗輸入、SSRF 轉址、異常限流標頭、超大回應、併發節流與金鑰／語系快取隔離契約測試）。登入資料與實際收藏未執行驗證，不能由固定回應測試宣稱全部實站可用；實站是否還能用，由 `pnpm check:sources`（`scripts/check-sources.ts`，支援 `--search`／`--matrix`／`--query` 一次測試預覽、搜尋與重複快取命中耗時）對每個來源請求一個已知作品，只在手動或發布前執行。

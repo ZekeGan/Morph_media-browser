@@ -596,14 +596,16 @@ test('source preview and fill/replace protect manual edits, preserve provenance,
       },
     ],
   })
-  await assert.rejects(apply(second.token, 'replace'), /來源衝突/)
-  // Filling empty fields skips the hand-edited field instead of failing the whole import (R-246).
-  await apply(second.token, 'fill')
-  assert.equal(
-    (await readFolder(media)).attributes.find((value) => value.attributeId === 'bangumi-title')!
-      .value,
-    'EDITED'
-  )
+  // Neither replacing imported fields (R-731) nor filling empty ones (R-246) touches the hand-edited field.
+  for (const mode of ['replace', 'fill'] as const) {
+    await apply(second.token, mode)
+    assert.equal(
+      (await readFolder(media)).attributes.find((value) => value.attributeId === 'bangumi-title')!
+        .value,
+      'EDITED',
+      mode
+    )
+  }
   // R-538: manual edits of an imported field preserve sourceRecord.originalValue so the user can restore it.
   assert.equal(
     (await readFolder(media)).attributes.find((value) => value.attributeId === 'bangumi-title')!

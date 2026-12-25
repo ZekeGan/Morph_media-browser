@@ -735,6 +735,24 @@ test('E-Hentai public API validates host/identity, namespaces and portable previ
     shared.attributes.some((a) => a.attributeId.startsWith('exh-')),
     false
   )
+  // Old ExHentai data the user edited by hand, beside E-Hentai's, is not taken over (R-731).
+  const old = await readFolder(media)
+  const tags = old.attributes.find((a) => a.attributeId === 'eh-tags')!
+  old.attributes.push({ ...tags, attributeId: 'exh-tags', value: ['mine'], source: 'manual' })
+  const { folderFile } = await import('./support/files')
+  await fs.writeFile(folderFile(media), JSON.stringify(old))
+  await explorer.request({
+    action: 'metadataApply',
+    rowId: next.rowId,
+    revision: old.revision,
+    token: exh.preview!.token,
+    keys: ['TAGS'],
+    image: false,
+    mode: 'replace',
+  })
+  const kept = (await readFolder(media)).attributes
+  assert.deepEqual(kept.find((a) => a.attributeId === 'exh-tags')?.value, ['mine'])
+  assert.equal(kept.filter((a) => a.attributeId === 'eh-tags').length, 1)
 })
 test('subtitle parser is time based and malformed sources fail without inventing cues', () => {
   assert.deepEqual(parseSubtitles('\uFEFFWEBVTT\n\n00:00.000 --> 00:01.200\n<b>safe</b>\n'), [
@@ -890,7 +908,7 @@ test('multiple optional image CELL slots remain independent and survive portable
   assert.equal((await readFolder(media)).assets.length, 2)
 })
 
-test('Steam import is namespaced, preserves manual values and rejects a source conflict without writes', async (t) => {
+test('Steam import is namespaced and keeps manual values while the other fields are filled or replaced', async (t) => {
   const { media, lib, explorer } = await fixture(t)
   await lib.create(media, {
     name: 'Steam',
@@ -959,15 +977,38 @@ test('Steam import is namespaced, preserves manual values and rejects a source c
   })
   row = lib.snapshot().rows[0]
   assert.equal(row.record!.attributes.find((a) => a.attributeId === 'steam-title')!.value, 'Manual')
-  // Replacing would overwrite it, so it is refused without writing anything.
+  // Replacing leaves it alone too, and still brings the other chosen fields up to date (R-731).
+  payload[620].data.release_date.date = '19 Apr, 2011'
+  const newer = (await explorer.request({ action: 'metadataPreview', source: '620' })).preview!
+  await explorer.request({
+    action: 'metadataApply',
+    rowId: row.rowId,
+    revision: row.record!.revision,
+    token: newer.token,
+    keys: ['TITLE', 'STORE_RELEASE_DATE'],
+    image: false,
+    mode: 'replace',
+  })
+  const { attributes } = lib.snapshot().rows[0].record!
+  const title = attributes.find((a) => a.attributeId === 'steam-title')!
+  assert.deepEqual([title.value, title.source], ['Manual', 'manual'])
+  assert.equal(
+    attributes.find((a) => a.attributeId === 'steam-store_release_date')!.value,
+    '2011-04-19'
+  )
+  // A value another website is recorded for is still refused, without writing anything.
   const { folderFile } = await import('./support/files')
+  const record = await readFolder(media)
+  record.attributes.find((a) => a.attributeId === 'steam-title')!.source =
+    'https://bgm.tv/subject/12'
+  await fs.writeFile(folderFile(media), JSON.stringify(record))
   const before = await fs.readFile(folderFile(media), 'utf8')
   await assert.rejects(
     explorer.request({
       action: 'metadataApply',
       rowId: row.rowId,
-      revision: row.record!.revision,
-      token: preview.token,
+      revision: record.revision,
+      token: newer.token,
       keys: ['TITLE'],
       image: false,
       mode: 'replace',
