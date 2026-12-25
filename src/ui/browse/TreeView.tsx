@@ -214,7 +214,7 @@ export default function Tree({
                   ) : r.readonly ? (
                     tr('唯讀')
                   ) : (
-                    tr('第 ') + r.depth + tr(' 層')
+                    tr('第 {0} 層', r.depth)
                   )}
                   {count ? ' · ' + count + tr(' 個子資料夾') : ''}
                 </small>

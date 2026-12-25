@@ -51,6 +51,7 @@ The application version is independent of portable record `schemaVersion`.
 - The Traditional Chinese user guide is rewritten to match the app: a short quick start, a section for each kind of content, search syntax, keyboard shortcuts, what a backup holds and how to move a collection. (R-728)
 - The English, Simplified Chinese and Japanese READMEs and the English and Japanese user guides now match the Traditional Chinese ones. The English README no longer says that nothing is created in a game folder: its main folder gets a `.morph`. (R-729)
 - Updating fields imported from a website leaves out the ones you edited by hand and imports the rest; before, one such field made the whole import fail. They are marked in the preview, and old ExHentai values edited by hand are kept too. (R-731)
+- A wordmark for the name in the style of the logo, a banner and cover for the itch.io page, and new screenshots and demo GIFs with sample works of each kind (books, pictures, games, music, video). The tree view says "Level 2" instead of "Level 2 levels" in English and Spanish. (R-730)
 
 ## 0.45.0-beta.1 — 2026-12-23
 

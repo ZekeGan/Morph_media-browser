@@ -1,6 +1,7 @@
-// English screenshots and demo GIFs for the documentation, from the generated sample library.
-// Needs a current build (`pnpm build`), plus `ffmpeg` on PATH for GIF demos.
-//   pnpm shot:docs [name…]    writes PNGs & GIFs under docs/images/ (all when no name is given)
+// English screenshots and demo GIFs for the documentation, from the generated sample library, and the store pictures.
+// Needs a current build (`pnpm tauri:build`) and `ffmpeg` on PATH.
+//   pnpm shot:docs [name…]    writes PNGs & GIFs under docs/images/ and docs/brand/store/ (all when no name is given;
+//                             the store pictures are named "store")
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -9,11 +10,14 @@ import type { Locator, Page } from 'playwright-core'
 import type { Cell } from '../../src/shared/model'
 import type { ThemeId } from '../../src/shared/themes'
 
-import { closeApp, launchApp, removeTestRoot } from './app'
+import { chooseNext, closeApp, launchApp, removeTestRoot } from './app'
 import { buildDemoLibrary, demoDetails } from './demo-data'
+import { kindLayouts, playedGame, recordUse } from './demo-layouts'
 import { readFolder, saveFolder } from './files'
 import { Library } from './library'
 import { WorkspaceStore } from './settings'
+import { drawStorePictures, takeCards, takeTree } from './store-pictures'
+import type { TauriApp } from './tauri'
 import { testBase } from './test-base'
 
 const out = path.resolve('docs/images')
@@ -24,7 +28,11 @@ type Shot = {
   width?: number
   height?: number
   theme?: ThemeId
-  run: (page: Page) => Promise<void>
+  // Changes the saved state before the app starts.
+  setup?: (copyDir: string) => Promise<void>
+  run: (page: Page, app: TauriApp) => Promise<void>
+  // Where the pointer rests in the picture (out of the way when left out).
+  hover?: (page: Page) => Locator
 }
 
 type GifDemo = {
@@ -66,6 +74,9 @@ const select = (name: string) => async (page: Page) => {
   }
   await card.click()
   await page.locator('.folder-panel-header').filter({ hasText: name }).waitFor()
+  // Selecting may have scrolled the list; the first row is shown whole.
+  await page.mouse.move(700, 500)
+  await page.mouse.wheel(0, -3000)
 }
 
 // Injects a subtle pointer indicator and click pulse so recorded GIFs clearly show each interaction.
@@ -96,10 +107,13 @@ const installCursor = async (page: Page) => {
   })
 }
 
+// Pictures further down load only when they are scrolled to.
 const waitImages = async (page: Page, selector: string) => {
   await page.waitForFunction(
     (sel) => {
-      const imgs = [...document.querySelectorAll<HTMLImageElement>(sel)]
+      const imgs = [...document.querySelectorAll<HTMLImageElement>(sel)].filter(
+        (img) => img.getBoundingClientRect().top < innerHeight
+      )
       return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0)
     },
     selector,
@@ -116,6 +130,71 @@ const glideClick = async (page: Page, target: Locator, pauseAfter = 450) => {
   await page.waitForTimeout(160)
   await target.click()
   await page.waitForTimeout(pauseAfter)
+}
+
+// The panel's settings, on one of its tabs.
+const openSettings = async (page: Page, name: string, tab: string) => {
+  await select(name)(page)
+  await page.locator('.folder-panel').getByRole('tab', { name: 'Settings', exact: true }).click()
+  const settings = page.locator('.folder-panel-dock-settings')
+  await settings.getByRole('tab', { name: tab, exact: true }).click()
+  return settings
+}
+
+// Answers a website search and preview with made-up data, so no website is asked.
+const fakeWebsite = async (page: Page, cover: string) => {
+  await page.evaluate(async (image) => {
+    await window.desktop.updateWorkspace({
+      action: 'searchSources',
+      kind: 'book',
+      value: ['mangadex', 'openlibrary'],
+    })
+    const ask = window.explorer.request
+    const site = 'https://mangadex.org/title/00000000-0000-4000-8000-00000000000'
+    window.explorer.request = async (request) => {
+      if (request.action === 'metadataSearch') {
+        return {
+          candidates: [
+            {
+              provider: 'mangadex',
+              title: 'Moonlit Garden',
+              detail: '2024 · Sample Author',
+              url: site + 1,
+            },
+            {
+              provider: 'mangadex',
+              title: 'Moonlit Garden: Side Stories',
+              detail: '2025 · Sample Author',
+              url: site + 2,
+            },
+          ],
+        }
+      }
+      if (request.action === 'metadataPreview') {
+        return {
+          preview: {
+            provider: 'mangadex',
+            token: 'sample',
+            title: 'Moonlit Garden',
+            source: site + 1,
+            image,
+            values: [
+              { key: 'TITLE', type: 'string', value: 'Moonlit Garden' },
+              { key: 'AUTHORS', type: 'tags', value: ['Sample Author'] },
+              { key: 'TAGS', type: 'tags', value: ['Fantasy', 'Short', 'Cats'] },
+              { key: 'LANGUAGE', type: 'string', value: 'English' },
+              {
+                key: 'DESCRIPTION',
+                type: 'string',
+                value: 'A cat keeps watch over a garden that only blooms at night.',
+              },
+            ],
+          },
+        }
+      }
+      return ask(request)
+    }
+  }, cover)
 }
 
 const shots: Shot[] = [
@@ -142,6 +221,80 @@ const shots: Shot[] = [
   },
   { name: '06-theme-glass', theme: 'glass', run: select('Moonlit Garden') },
   { name: '07-theme-paper', theme: 'paper', run: select('Moonlit Garden') },
+  {
+    name: 'web-import',
+    run: async (page) => {
+      const file = await fs.readFile(
+        path.join(root, 'Sample Collection', 'Moonlit Garden', '01.png')
+      )
+      await fakeWebsite(page, 'data:image/png;base64,' + file.toString('base64'))
+      const settings = await openSettings(page, 'Moonlit Garden', 'Data')
+      await settings.getByRole('button', { name: 'Import from website…', exact: true }).click()
+      await settings.getByRole('button', { name: 'Search', exact: true }).click()
+      await settings.locator('.source-candidates button').first().click()
+      await settings.locator('.source-preview-list').waitFor()
+      await settings.locator('.source-import-panel').evaluate((el) => el.scrollIntoView())
+    },
+  },
+  {
+    name: 'web-reader',
+    run: async (page) => {
+      await select('Moonlit Garden')(page)
+      await page.getByRole('button', { name: 'Start reading', exact: true }).first().click()
+      await page.getByRole('button', { name: 'Next page', exact: true }).click()
+      await page.getByRole('button', { name: 'Reading settings', exact: true }).click()
+      await page.locator('.reader-settings-popover').waitFor()
+    },
+  },
+  {
+    name: 'web-music',
+    run: async (page) => {
+      await select('Low Tide Radio')(page)
+      await page
+        .locator('.folder-panel')
+        .getByRole('button', { name: 'Play all', exact: true })
+        .click()
+      await page.getByRole('button', { name: 'Expand content panel', exact: true }).click()
+      await page.waitForTimeout(4000)
+    },
+  },
+  {
+    name: 'web-game-actions',
+    // One action is set up here, the other still needs its file.
+    setup: async (copyDir) => {
+      const lib = new Library(copyDir, undefined, false)
+      await lib.init()
+      await lib.saveProject({
+        ...lib.snapshot().projects[0].project!,
+        actionTemplates: [
+          { id: 'default-launch-game', label: '啟動遊戲', kind: 'exe', color: '#168c77' },
+          { id: 'manual', label: 'Open manual', kind: 'file', color: '#456b8f' },
+        ],
+      })
+    },
+    hover: (page) => page.getByRole('button', { name: /^Test launch/ }).first(),
+    run: async (page, app) => {
+      const settings = await openSettings(page, 'Stardust Train', 'Game actions')
+      await chooseNext(app, path.join(root, 'Sample Collection', 'Stardust Train', 'Game.exe'))
+      await settings.getByRole('button', { name: 'Choose file', exact: true }).first().click()
+      await settings.getByRole('button', { name: 'Confirm as a game', exact: true }).click()
+      await settings.getByText('Unbound project actions (1)', { exact: true }).click()
+      await settings.getByText('Open manual', { exact: true }).waitFor()
+      await settings.getByRole('button', { name: /^Test launch/ }).waitFor()
+    },
+  },
+  {
+    name: 'web-backup',
+    run: async (page) => {
+      await openProject(page)
+      await page.getByRole('button', { name: 'Application settings', exact: true }).click()
+      const settings = page.getByRole('dialog', { name: 'Application settings', exact: true })
+      await settings.getByRole('tab', { name: 'Backup & restore', exact: true }).click()
+      await settings.getByRole('button', { name: 'Create backup', exact: true }).click()
+      await settings.getByRole('listitem').filter({ hasText: 'Manual' }).waitFor()
+      await page.locator('.mantine-Notification-closeButton').first().click()
+    },
+  },
 ]
 
 const base = testBase
@@ -153,16 +306,7 @@ const local = path.join(base, 'docs-shots-local')
 await fs.rm(root, { recursive: true, force: true })
 await fs.rm(local, { recursive: true, force: true })
 await fs.mkdir(root, { recursive: true })
-const media = await buildDemoLibrary(root)
-const library = new Library(local, undefined, false)
-await library.init()
-const created = await library.create(media, {
-  name: 'Sample Collection',
-  scanAll: true,
-  depth: { mode: 'through', level: 2 },
-})
 // A card with a cover, name, tags, rating and status, so the screenshots show what a finished layout looks like.
-const project = created.projects[0].project!
 const style = { textColor: '#e4e6e8', backgroundColor: 'transparent' }
 const ids = { tags: 'demo-tags', score: 'demo-score', status: 'demo-status' }
 const at = (y: number, h: number, x = 0, w = 12) => ({ x, y, w, h })
@@ -173,11 +317,11 @@ const cells: Cell[] = [
     attributeId: 'demo-cover',
     imageIndex: 1,
     imageFit: 'cover',
-    grid: at(0, 4),
+    grid: at(0, 5),
     style,
   },
-  { cellId: 'name', kind: 'name', grid: at(4, 1), style: { ...style, weight: 'bold' } },
-  { cellId: 'tags', kind: 'field-tags', attributeId: ids.tags, grid: at(5, 2), style },
+  { cellId: 'name', kind: 'name', grid: at(5, 1), style: { ...style, weight: 'bold' } },
+  { cellId: 'tags', kind: 'field-tags', attributeId: ids.tags, grid: at(6, 1), style },
   {
     cellId: 'score',
     kind: 'field-number',
@@ -203,21 +347,84 @@ const fieldBindings = [
     alias: 'Status',
     attributeId: ids.status,
     type: 'enum' as const,
-    options: ['In Progress', 'Done', 'Plan to Read'],
+    options: ['Active', 'Done', 'Next'],
   },
 ]
-await library.saveProject({ ...project, cells, fieldBindings })
-for (const [name, info] of Object.entries(demoDetails)) {
-  const dir = path.join(media, name)
-  const record = await readFolder(dir)
-  record.attributes = [
-    { attributeId: ids.tags, key: 'Tags', type: 'tags', value: info.tags, source: 'manual' },
-    { attributeId: ids.score, key: 'Rating', type: 'number', value: info.score, source: 'manual' },
-    { attributeId: ids.status, key: 'Status', type: 'enum', value: info.status, source: 'manual' },
-  ]
-  await saveFolder(dir, record, record.revision)
+
+// Writes the sample works (`names`: only these) under `dir` and sets M:orph up with them in `data`.
+// `cards`: give each kind of work a card of its own, and draw the tree's nodes as cards.
+async function setUpLibrary(
+  data: string,
+  dir: string,
+  names?: string[],
+  cards?: 'large' | 'small'
+) {
+  const media = await buildDemoLibrary(dir, names)
+  const library = new Library(data, undefined, false)
+  await library.init()
+  const created = await library.create(media, {
+    name: 'Sample Collection',
+    scanAll: true,
+    depth: { mode: 'through', level: 2 },
+  })
+  const project = created.projects[0].project!
+  await library.saveProject({
+    ...project,
+    cells,
+    fieldBindings,
+    ...(cards ? kindLayouts(cells, cards) : {}),
+  })
+  let played = ''
+  for (const name of names ?? Object.keys(demoDetails)) {
+    const info = demoDetails[name]
+    const folder = path.join(media, name)
+    const record = await readFolder(folder)
+    record.attributes = [
+      { attributeId: ids.tags, key: 'Tags', type: 'tags', value: info.tags, source: 'manual' },
+      {
+        attributeId: ids.score,
+        key: 'Rating',
+        type: 'number',
+        value: info.score,
+        source: 'manual',
+      },
+      {
+        attributeId: ids.status,
+        key: 'Status',
+        type: 'enum',
+        value: info.status,
+        source: 'manual',
+      },
+    ]
+    if (cards) record.details = { ...record.details, schemaVersion: 1, ...recordUse(name) }
+    await saveFolder(folder, record, record.revision)
+    if (name === playedGame) played = record.folderId
+  }
+  await library.scan()
+  const workspace = new WorkspaceStore(data)
+  await workspace.init()
+  if (cards && played) await workspace.recordPlay(played, 0, 12.5 * 3600_000)
+  await workspace.update(
+    {
+      action: 'browse',
+      projectId: project.projectId,
+      value: {
+        mode: 'CARD',
+        treeCards: !!cards,
+        location: '',
+        widths: { name: 190, path: 320, [ids.tags]: 170, [ids.score]: 110, [ids.status]: 130 },
+        panelWidth: 420,
+        columnOrder: ['name', ids.tags, ids.score, ids.status],
+      },
+    },
+    [project.projectId]
+  )
+  return project
 }
-await library.scan()
+
+// The store pictures have a library of their own; alone they do not need all the works here.
+const storeOnly = want.length > 0 && want.every((name) => name === 'store')
+const project = await setUpLibrary(local, root, storeOnly ? ['Moonlit Garden'] : undefined)
 
 const setAppearance = async (dir: string, theme: ThemeId = 'dark') => {
   const workspace = new WorkspaceStore(dir)
@@ -295,7 +502,7 @@ const gifDemos: GifDemo[] = [
       ) {
         await rating.dragTo(grid, {
           sourcePosition: { x: 50, y: 14 },
-          targetPosition: { x: 90, y: 270 },
+          targetPosition: { x: 90, y: 335 },
           steps: 22,
         })
         await page.waitForTimeout(250)
@@ -365,21 +572,57 @@ try {
     await fs.rm(copy, { recursive: true, force: true })
     await fs.cp(local, copy, { recursive: true })
     if (shot.theme) await setAppearance(copy, shot.theme)
+    if (shot.setup) await shot.setup(copy)
     const { app, page } = await launchApp(copy, errors, {
       width: shot.width ?? 1500,
       height: shot.height ?? 900,
     })
     try {
-      await shot.run(page)
-      await page.mouse.move(5, 890)
+      await shot.run(page, app)
+      if (shot.hover) await shot.hover(page).hover()
+      else await page.mouse.move(5, 890)
       await page.waitForTimeout(1200)
       const file = path.join(out, shot.name + '.png')
-      await page.screenshot({ path: file })
+      // The same sharpness whatever the screen's scale is.
+      const session = await page.context().newCDPSession(page)
+      await session.send('Emulation.setDeviceMetricsOverride', {
+        ...page.viewportSize()!,
+        deviceScaleFactor: 1.25,
+        mobile: false,
+      })
+      await page.waitForTimeout(800)
+      const { data } = await session.send('Page.captureScreenshot', { format: 'png' })
+      await fs.writeFile(file, Buffer.from(data, 'base64'))
       console.log(file)
       if (errors.length) console.log('Renderer errors:', errors.join(' | '))
     } finally {
       await closeApp(app)
     }
+  }
+
+  if (matchWant('store')) {
+    // The same four works as cards and in the tree, so nothing has to be cut off.
+    const works = ['Harbor Lights', 'Low Tide Radio', 'Moonlit Garden', 'Stardust Train']
+    const open = async <T>(cards: 'large' | 'small', take: (page: Page) => Promise<T>) => {
+      const data = local + '-store'
+      await fs.rm(data, { recursive: true, force: true })
+      await setUpLibrary(data, path.join(root, cards), works, cards)
+      await setAppearance(data)
+      const errors: string[] = []
+      const { app, page } = await launchApp(data, errors, { width: 1060, height: 1000 })
+      try {
+        await openProject(page)
+        return await take(page)
+      } finally {
+        await closeApp(app)
+        if (errors.length) console.log('Renderer errors:', errors.join(' | '))
+      }
+    }
+    await drawStorePictures(
+      await open('large', takeCards),
+      await open('small', takeTree),
+      path.resolve('docs/brand/store')
+    )
   }
 
   for (const demo of gifDemos.filter((d) => matchWant(d.name))) {
@@ -462,6 +705,9 @@ try {
         'concat',
         '-safe',
         '0',
+        // Stills and recorded frames differ in size; without this ffmpeg starts the GIF over at each change.
+        '-reinit_filter',
+        '0',
         '-i',
         listFile,
         '-vf',
@@ -479,4 +725,5 @@ try {
   await removeTestRoot(local)
   await removeTestRoot(local + '-run')
   await removeTestRoot(local + '-gif-run')
+  await removeTestRoot(local + '-store')
 }

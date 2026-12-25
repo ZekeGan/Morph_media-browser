@@ -1,8 +1,11 @@
-// Sample library for the documentation screenshots: generated flat covers (no third-party artwork), fictional titles.
-//   buildDemoLibrary(dir) writes the folders and returns the root; `pnpm shot:docs` uses it.
+// Sample library for the documentation and store pictures: our own cover art (demo-covers.ts), fictional titles.
+//   buildDemoLibrary(dir) writes the folders and returns the root; `pnpm shot:docs` uses it. Needs `ffmpeg` on PATH.
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import zlib from 'node:zlib'
+
+import { type Art, bookPage, closeUp, covers, renderSvg, wideArt } from './demo-covers'
 
 type Colour = [number, number, number]
 
@@ -88,42 +91,93 @@ export function cover(seed: number, width = 360, height = 500) {
   })
 }
 
-const manga = ['Moonlit Garden', 'Paper Lanterns', 'Tin Robot Diary', 'Rainy Library']
-const albums = ['Spring Walk', 'Seaside Dusk', 'Old Town Album', 'Mountain Cabin']
-const games = ['Stardust Train', 'Misty Town', 'Amber Castle']
+type Kind = 'book' | 'pictures' | 'game' | 'music' | 'video'
 
-export async function buildDemoLibrary(dir: string) {
+const works: Record<string, Kind> = {
+  'Moonlit Garden': 'book',
+  'Paper Lanterns': 'book',
+  'Tin Robot Diary': 'book',
+  'Rainy Library': 'book',
+  'Spring Walk': 'pictures',
+  'Seaside Dusk': 'pictures',
+  'Old Town Album': 'pictures',
+  'Mountain Cabin': 'pictures',
+  'Stardust Train': 'game',
+  'Misty Town': 'game',
+  'Amber Castle': 'game',
+  'Low Tide Radio': 'music',
+  'Night Bus Tapes': 'music',
+  'Harbor Lights': 'video',
+}
+const tracks = ['Harbor Morning', 'Slow Ferry', 'Last Stop']
+
+const ffmpeg = (...args: string[]) =>
+  execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: 'pipe' })
+
+// `names`: only these works (all when left out).
+export async function buildDemoLibrary(dir: string, names = Object.keys(works)) {
   const media = path.join(dir, 'Sample Collection')
-  let seed = 0
-  const make = async (name: string, files: number, game = false) => {
+  const pictures: { art: Art; file: string }[] = []
+  for (const name of names) {
+    const kind = works[name]
+    const art = covers[name]
     const folder = path.join(media, name)
-    await fs.mkdir(game ? path.join(folder, 'Game_Data') : folder, { recursive: true })
-    for (let index = 1; index <= files; index++) {
-      await fs.writeFile(
-        path.join(folder, `${String(index).padStart(2, '0')}.png`),
-        cover(seed + index * 3)
+    const add = (file: string, picture: Art) =>
+      pictures.push({ art: picture, file: path.join(folder, file) })
+    await fs.mkdir(kind === 'game' ? path.join(folder, 'Game_Data') : folder, { recursive: true })
+    if (kind === 'music' || kind === 'video') add('cover.png', art)
+    else {
+      add(kind === 'pictures' ? 'photo a.png' : '01.png', art)
+      for (let index = 2; index <= (kind === 'game' ? 3 : 6); index++) {
+        if (kind === 'book') add(`0${index}.png`, bookPage(art, index))
+        // Not named as pages, or the folder would open as a book (R-479).
+        else if (kind === 'pictures') add(`photo ${'abcdef'[index - 1]}.png`, closeUp(art, index))
+        else add(`0${index}.png`, closeUp(art, index))
+      }
+    }
+    if (wideArt[name]) add('wide.png', wideArt[name])
+    if (kind === 'game') await fs.writeFile(path.join(folder, 'Game.exe'), 'x')
+  }
+  await renderSvg(pictures)
+  for (const name of names) {
+    const folder = path.join(media, name)
+    const picture = path.join(folder, 'cover.png')
+    if (works[name] === 'music') {
+      tracks.forEach((title, index) => {
+        // Next to silent: the screenshots play one of them.
+        const sound = `sine=frequency=${220 + index * 60}:duration=${96 + index * 37},volume=0.001`
+        const tags = { title, album: name, artist: 'The Sample Band', track: String(index + 1) }
+        ffmpeg(
+          ...['-f', 'lavfi', '-i', sound, '-b:a', '32k'],
+          ...Object.entries(tags).flatMap(([key, value]) => ['-metadata', `${key}=${value}`]),
+          path.join(folder, `0${index + 1} ${title}.mp3`)
+        )
+      })
+    }
+    if (works[name] === 'video') {
+      ffmpeg(
+        ...['-loop', '1', '-i', picture, '-t', '90', '-r', '2', '-vf', 'scale=1280:752'],
+        ...['-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(folder, name + '.mp4')]
       )
     }
-    if (game) await fs.writeFile(path.join(folder, 'Game.exe'), 'x')
-    seed++
   }
-  for (const name of manga) await make(name, 4)
-  for (const name of albums) await make(name, 6)
-  for (const name of games) await make(name, 3, true)
   return media
 }
 
 // Tags, rating and status shown on the cards.
 export const demoDetails: Record<string, { tags: string[]; score: number; status: string }> = {
   'Moonlit Garden': { tags: ['Fantasy', 'Short'], score: 5, status: 'Done' },
-  'Paper Lanterns': { tags: ['Slice of Life', 'Cozy'], score: 4, status: 'In Progress' },
-  'Tin Robot Diary': { tags: ['Sci-Fi', 'Comedy'], score: 4, status: 'Plan to Read' },
-  'Rainy Library': { tags: ['Slice of Life', 'Mystery'], score: 5, status: 'In Progress' },
+  'Paper Lanterns': { tags: ['Slice of Life', 'Cozy'], score: 4, status: 'Active' },
+  'Tin Robot Diary': { tags: ['Sci-Fi', 'Comedy'], score: 4, status: 'Next' },
+  'Rainy Library': { tags: ['Slice of Life', 'Mystery'], score: 5, status: 'Active' },
   'Spring Walk': { tags: ['Landscape', 'Spring'], score: 4, status: 'Done' },
   'Seaside Dusk': { tags: ['Landscape', 'Ocean'], score: 5, status: 'Done' },
-  'Old Town Album': { tags: ['Street', 'Retro'], score: 3, status: 'Plan to Read' },
-  'Mountain Cabin': { tags: ['Landscape', 'Travel'], score: 4, status: 'In Progress' },
-  'Stardust Train': { tags: ['Adventure', 'Story'], score: 5, status: 'In Progress' },
-  'Misty Town': { tags: ['Mystery', 'Horror'], score: 4, status: 'Plan to Read' },
+  'Old Town Album': { tags: ['Street', 'Retro'], score: 3, status: 'Next' },
+  'Mountain Cabin': { tags: ['Landscape', 'Travel'], score: 4, status: 'Active' },
+  'Stardust Train': { tags: ['Adventure', 'Story'], score: 5, status: 'Active' },
+  'Misty Town': { tags: ['Mystery', 'Horror'], score: 4, status: 'Next' },
   'Amber Castle': { tags: ['Fantasy', 'Puzzle'], score: 3, status: 'Done' },
+  'Low Tide Radio': { tags: ['Ambient', 'Ocean'], score: 4, status: 'Done' },
+  'Night Bus Tapes': { tags: ['Synth', 'Retro'], score: 4, status: 'Active' },
+  'Harbor Lights': { tags: ['Short Film', 'Ocean'], score: 4, status: 'Next' },
 }

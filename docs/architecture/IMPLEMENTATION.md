@@ -37,7 +37,7 @@
 | `pnpm compare:old <腳本.ts> [--ref <提交>]` | 換寫某一塊時用：在舊版（另開 worktree）與目前程式各跑一次同一支腳本，逐項比對它寫出的答案；腳本放暫存資料夾，不進專案，寫法見 `scripts/compare-old.mjs` 開頭（R-653） |
 | `node scripts/areas.mjs check／readme／which <檔案>` | 領域登錄表：檢查涵蓋、重產 [README](../README.md) 定位表、查某個檔案屬於哪個領域與該跑哪些 UI 測試 |
 | `node scripts/check-layers.mjs` | 分層引用檢查：`src/ui/` 不得引用 Node 內建模組，`src/shared/` 不得引用 `src/ui/`、Node、React 或 Mantine；`import type` 不受限。pre-commit 自動執行 |
-| `pnpm shot:docs [名稱…]` | `tests/support/docs-shots.ts`：用 `demo-data.ts` 產生的自製示範收藏（自製封面、虛構標題）重拍文件截圖，寫入 `docs/images/`；需先 `pnpm tauri:build`，示範資料建在磁碟根目錄的 `Morph-Demo` 並於結束時刪除 |
+| `pnpm shot:docs [名稱…]` | `tests/support/docs-shots.ts`：用 `demo-data.ts` 產生的自製示範收藏（封面畫在 `demo-covers.ts`、虛構標題）重拍文件截圖，寫入 `docs/images/`；名稱 `web` 只拍網站用的五張（`web-*.png`，匯入畫面的網站回應是假資料，不連網）；名稱 `store` 用真實畫面排出 itch.io 的 banner 與封面縮圖（`store-pictures.ts`，各類型的卡片版面在 `demo-layouts.ts`），寫入 `docs/brand/store/`；PATH 要有 `ffmpeg`；需先 `pnpm tauri:build`，示範資料建在磁碟根目錄的 `Morph-Demo` 並於結束時刪除 |
 
 不要臆造 lint／舊 UI script；需新命令先查 package.json。未改依賴且環境可用，不例行安裝或更新套件。
 
