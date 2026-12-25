@@ -49,6 +49,7 @@ The application version is independent of portable record `schemaVersion`.
 - The README says where the official builds are published; `CONTRIBUTING.md` is gone, as the project does not take outside code.
 - The Traditional Chinese README is rewritten: what each kind of folder offers, formats and limits, all supported websites, and which folders get a `.morph` folder, with the three views shown first. The other languages follow later. (R-727)
 - The Traditional Chinese user guide is rewritten to match the app: a short quick start, a section for each kind of content, search syntax, keyboard shortcuts, what a backup holds and how to move a collection. (R-728)
+- The English, Simplified Chinese and Japanese READMEs and the English and Japanese user guides now match the Traditional Chinese ones. The English README no longer says that nothing is created in a game folder: its main folder gets a `.morph`. (R-729)
 - Updating fields imported from a website leaves out the ones you edited by hand and imports the rest; before, one such field made the whole import fail. They are marked in the preview, and old ExHentai values edited by hand are kept too. (R-731)
 
 ## 0.45.0-beta.1 — 2026-12-23
