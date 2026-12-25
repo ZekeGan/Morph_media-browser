@@ -25,6 +25,7 @@ The application version is independent of portable record `schemaVersion`.
 ## Unreleased
 
 - The READMEs open with the banner instead of the small logo.
+- Components in the layout editor can be resized with the keyboard: Tab to the corner handle, then the arrow keys (Shift for bigger steps), from react-grid-layout 3.1.
 
 ## 0.46.0-beta.1 — 2026-12-25
 

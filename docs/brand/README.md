@@ -8,7 +8,7 @@ A blocky **M** with the **colon** set in its notch (the colon is the "key : valu
 
 | File | Use |
 | --- | --- |
-| `morph-mark-light.svg` | Dark ink on a light background (README, documents) |
+| `morph-mark-light.svg` | Dark ink on a light background (documents) |
 | `morph-mark-dark.svg` | Light ink on a dark background |
 | `morph-wordmark-light.svg` | The whole name, dark ink on a light background |
 | `morph-wordmark-dark.svg` | The whole name, light ink on a dark background |
