@@ -138,6 +138,30 @@ try {
   await page.keyboard.press('ArrowRight')
   assert.ok(await selected(), 'the last folder stays selected')
 
+  // R-733: a key pressed while the details are still following the selection is not lost.
+  await page.evaluate(() => {
+    const ask = window.explorer.request
+    window.explorer.request = async (request) => {
+      if (request.action !== 'visit') return ask(request)
+      document.body.dataset.visiting = 'yes'
+      await new Promise((done) => setTimeout(done, 1000))
+      delete document.body.dataset.visiting
+      window.explorer.request = ask
+      return ask(request)
+    }
+  })
+  await page.keyboard.press('ArrowLeft')
+  await page.locator('body[data-visiting]').waitFor()
+  await page.keyboard.press('ArrowLeft')
+  // Its details follow after 150 ms, while the visit of the folder before still runs.
+  await page.waitForTimeout(250)
+  await page.locator('body[data-visiting]').waitFor()
+  await page.keyboard.press('Control+2')
+  await opened('.folder-table')
+  await pathShows('Keys')
+  await page.keyboard.press('Control+1')
+  await opened('.cards')
+
   // The tree: right goes in, left comes back.
   await page.keyboard.press('Control+3')
   await opened('.react-flow__node')

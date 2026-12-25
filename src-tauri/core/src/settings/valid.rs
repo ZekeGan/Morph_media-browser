@@ -17,6 +17,8 @@ const PLAY_ORDERS: [&str; 4] = ["stop", "next", "all", "one"];
 const VIEWS: [&str; 3] = ["CARD", "TABLE", "TREE"];
 const SCOPES: [&str; 2] = ["current", "descendants"];
 const MAX_PROJECTS: usize = 50_000;
+// Table columns that are not fields: from the play record and the reading places (src/ui/game/playtime.ts).
+const LOCAL_COLUMNS: [&str; 4] = ["@playTime", "@lastPlayed", "@readProgress", "@lastRead"];
 
 type Object = Map<String, Value>;
 
@@ -76,6 +78,17 @@ fn scroll(value: &Value) -> bool {
     value.as_f64().is_some_and(|float| (0.0..1e9).contains(&float))
 }
 
+/// A table column: a field or built-in one, a field group, a card component with fallback fields, or a local value.
+fn column(id: &str) -> bool {
+    LOCAL_COLUMNS.contains(&id) || key(id.strip_prefix("group:").or_else(|| id.strip_prefix("cell:")).unwrap_or(id))
+}
+
+fn columns(value: &Value, most: usize) -> bool {
+    value.as_array().is_some_and(|list| {
+        list.len() <= most && different(list) && list.iter().all(|id| id.as_str().is_some_and(column))
+    })
+}
+
 fn keys(value: &Value, most: usize) -> bool {
     value.as_array().is_some_and(|list| list.len() <= most && different(list) && list.iter().all(is_key))
 }
@@ -119,7 +132,7 @@ fn browse_error(b: &Object) -> Option<&'static str> {
     let basics = has("mode", &|v| one_of(v, &VIEWS))
         && has("location", &|v| text_up_to(v, 10_000))
         && has("panelWidth", &|v| whole(v, 280.0, 1000.0))
-        && has("widths", &|v| entries(v, |id, width| key(id) && whole(width, 80.0, 1000.0)))
+        && has("widths", &|v| entries(v, |id, width| column(id) && whole(width, 80.0, 1000.0)))
         && may(b, "scroll", scroll)
         && may(b, "viewport", |v| {
             let number = |key: &str| v[key].as_f64();
@@ -152,10 +165,10 @@ fn browse_error(b: &Object) -> Option<&'static str> {
         return Some("樹狀收合設定不合法");
     }
     let name = |v: &Value| v.as_array().is_some_and(|list| list.iter().any(|column| column == "name"));
-    if !may(b, "hiddenColumns", |v| keys(v, 1002) && !name(v)) {
+    if !may(b, "hiddenColumns", |v| columns(v, 1002) && !name(v)) {
         return Some("表格欄位顯示不合法");
     }
-    (!may(b, "columnOrder", |v| keys(v, 1003))).then_some("表格欄位順序不合法")
+    (!may(b, "columnOrder", |v| columns(v, 1003))).then_some("表格欄位順序不合法")
 }
 
 /// Whole settings, as they are in workspace-ui.json.

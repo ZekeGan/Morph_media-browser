@@ -15,6 +15,7 @@ import {
   type WorkspaceCommand,
 } from '../src/shared/workspace'
 
+import { LAST_PLAYED, LAST_READ, PLAY_TIME, READ_PROGRESS } from '../src/ui/game/playtime'
 import { damage, randomOf } from './support/damage'
 import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
@@ -365,6 +366,41 @@ test('table visibility preserves names and saves independently of column order',
     )
     assert.equal(await fs.readFile(store.file, 'utf8'), before)
   }
+})
+
+test('R-732: every kind of table column can be hidden, moved and resized', async (t) => {
+  const { root, store } = await fixture(t)
+  const ids = ['p1']
+  await store.read(ids)
+  const special = [PLAY_TIME, LAST_PLAYED, READ_PROGRESS, LAST_READ, 'group:g-1', 'cell:c_1']
+  const value = {
+    mode: 'TABLE' as const,
+    location: '',
+    panelWidth: 420,
+    widths: Object.fromEntries(special.map((id) => [id, 160])),
+    hiddenColumns: special,
+    columnOrder: [...special, 'name'],
+  }
+  await store.update({ action: 'browse', projectId: 'p1', value }, ids)
+  const reopened = new WorkspaceStore(root)
+  await reopened.init()
+  const kept = (await reopened.read(ids)).prefs.browse?.p1
+  assert.deepEqual(kept?.widths, value.widths)
+  assert.deepEqual(kept?.hiddenColumns, special)
+  assert.deepEqual(kept?.columnOrder, value.columnOrder)
+  const before = await fs.readFile(store.file, 'utf8')
+  for (const id of ['@other', '@', 'group:', 'group:bad/key', 'cell:__proto__', 'other:g1']) {
+    for (const wrong of [
+      { hiddenColumns: [id] },
+      { columnOrder: [id] },
+      { widths: { [id]: 160 } },
+    ]) {
+      await assert.rejects(
+        reopened.update({ action: 'browse', projectId: 'p1', value: { ...value, ...wrong } }, ids)
+      )
+    }
+  }
+  assert.equal(await fs.readFile(store.file, 'utf8'), before)
 })
 
 test('R-381: the source language order is local, follows the interface when empty, and rejects bad lists', async (t) => {

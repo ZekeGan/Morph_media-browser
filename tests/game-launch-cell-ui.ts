@@ -130,6 +130,24 @@ try {
     false
   )
   // The editor offers it for game projects only.
+  // R-732: a column that is not a field can be hidden, and the choice is saved.
+  await page.locator('.center-mode').getByText('表格', { exact: true }).click()
+  const playTime = page.locator('.folder-table th').filter({ hasText: '遊玩時間' })
+  await playTime.waitFor()
+  await page.getByRole('button', { name: '檢視選項', exact: true }).click()
+  await page.getByRole('checkbox', { name: '遊玩時間', exact: true }).uncheck()
+  await playTime.waitFor({ state: 'detached' })
+  await page.keyboard.press('Escape')
+  assert.ok(
+    await page.evaluate(async () => {
+      const { prefs } = await window.desktop.workspace()
+      return Object.values(prefs.browse ?? {}).some((one) =>
+        one.hiddenColumns?.includes('@playTime')
+      )
+    }),
+    'the hidden column is saved'
+  )
+  await page.locator('.center-mode').getByText('卡片', { exact: true }).click()
   await openLayoutEditor(page)
   await page
     .locator('.basic-palette')

@@ -40,7 +40,13 @@ import { Card } from '../cells/Card'
 import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
-import { useChangedKeys, usePageShortcuts, withKey } from '../common/shortcuts'
+import {
+  isHelpOpen,
+  overlayShown,
+  useChangedKeys,
+  usePageShortcuts,
+  withKey,
+} from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { FileOverview } from '../files/FileOverview'
 import { playValue, usePlaytimes } from '../game/playtime'
@@ -580,9 +586,12 @@ function BrowseWorkspaceBody({
       setFilePreview(undefined)
       persist({ ...state.current, detailId: id })
     })()
-    previewing.current = task
-    void task.finally(() => {
-      if (previewing.current === task) previewing.current = undefined
+    // The visit of the folder before may still run; this one's is then skipped and must not hide it.
+    const earlier = previewing.current
+    const pending = earlier ? Promise.all([earlier, task]).then(() => {}) : task
+    previewing.current = pending
+    void pending.finally(() => {
+      if (previewing.current === pending) previewing.current = undefined
     })
     return true
   }
@@ -1082,23 +1091,36 @@ function BrowseWorkspaceBody({
   }
   const parent = crumbs.at(-2)
   const inHand = highlight ?? currentFolder?.rowId
-  usePageShortcuts(
-    'main',
-    ready && !busy
-      ? {
-          'browse.back': back,
-          'browse.forward': () => navHistory(1),
-          'browse.up': () => (expanded ? back() : parent && void open(parent.rowId)),
-          'browse.cards': () => showAs('CARD'),
-          'browse.table': () => showAs('TABLE'),
-          'browse.tree': () => showAs('TREE'),
-          'browse.files': () => folderMode && switchView('files'),
-          'browse.panel': togglePanel,
-          'browse.explorer': () => inHand && act({ action: 'open', rowId: inHand }),
-          'browse.settings': () => currentFolder && openConfig(currentFolder.rowId),
-        }
-      : {}
+  const shortcuts: Parameters<typeof usePageShortcuts>[1] = {
+    'browse.back': back,
+    'browse.forward': () => navHistory(1),
+    'browse.up': () => (expanded ? back() : parent && void open(parent.rowId)),
+    'browse.cards': () => showAs('CARD'),
+    'browse.table': () => showAs('TABLE'),
+    'browse.tree': () => showAs('TREE'),
+    'browse.files': () => folderMode && switchView('files'),
+    'browse.panel': togglePanel,
+    'browse.explorer': () => inHand && act({ action: 'open', rowId: inHand }),
+    'browse.settings': () => currentFolder && openConfig(currentFolder.rowId),
+  }
+  // R-733: a key pressed while the details are still following the selection waits for them; the last one counts.
+  const held = useRef<{ id: keyof typeof shortcuts; inHand?: string } | undefined>(undefined)
+  const holding = Object.fromEntries(
+    Object.keys(shortcuts).map((id) => [
+      id,
+      () => (held.current = { id: id as keyof typeof shortcuts, inHand }),
+    ])
   )
+  usePageShortcuts('main', !ready ? {} : !busy ? shortcuts : previewing.current ? holding : {})
+  useEffect(() => {
+    const key = held.current
+    if (busy || !key) return
+    held.current = undefined
+    if (!ready || isHelpOpen() || overlayShown()) return
+    // The folder that was selected when the key was pressed, not one selected since.
+    if (key.id === 'browse.explorer' && key.inHand) void act({ action: 'open', rowId: key.inHand })
+    else shortcuts[key.id]?.()
+  }, [busy])
   useChangedKeys()
   // The dimmed list beside the overlay panel in a narrow window: a click there only puts the panel away.
   const closePanel = () => {
