@@ -319,6 +319,12 @@ try {
       assert.ok(wait < 50, 'Ctrl+S writes the layout')
       await page.waitForTimeout(100)
     }
+    // The file is there before the window has its answer (R-734); with it, undo starts again.
+    await page
+      .waitForFunction(
+        () => document.querySelector<HTMLButtonElement>('button[aria-label="復原"]')?.disabled
+      )
+      .catch(() => assert.fail('undo does not go back past a save'))
     await page.waitForFunction(() => !document.querySelector('.editor-page [data-loading="true"]'))
     assert.equal((await onDisk()).cells.length, cells)
     assert.equal(await page.locator('.editor-cell').count(), cells, 'the editor stays open')
@@ -332,7 +338,6 @@ try {
     kept + 1
   )
   await savesAndStays(kept + 1)
-  assert.ok(await button('復原').isDisabled(), 'undo does not go back past a save')
   await page.locator('.editor-cell').last().click()
   await page.keyboard.press('Delete')
   await page.waitForFunction((n) => document.querySelectorAll('.editor-cell').length === n, kept)

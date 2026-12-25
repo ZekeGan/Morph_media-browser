@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/morph-mark-dark.svg">
-    <img src="docs/brand/morph-mark-light.svg" alt="M:orph" width="96">
-  </picture>
+  <img src="docs/brand/store/itch-banner.png" alt="M:orph: The same collection, shown a different way." width="100%">
 </p>
 
 <p align="center">

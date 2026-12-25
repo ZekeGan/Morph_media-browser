@@ -31,7 +31,7 @@ The whole name as one drawing: the mark is the M, followed by ":orph" in letters
 
 | File | Use |
 | --- | --- |
-| `store/itch-banner.png` | Banner of the itch.io page (1920 × 600, shown about 960 wide) |
+| `store/itch-banner.png` | Banner of the itch.io page and at the top of the READMEs (1920 × 600, shown about 960 wide) |
 | `store/itch-cover.png` | Cover in itch.io lists (1260 × 1000, twice the recommended 630 × 500) |
 
 They are made of real pieces of the program's window showing the generated sample works: a card layout for each kind of work (book, album, game, video), and the tree with its nodes drawn as cards, with and without a picture (`tests/support/demo-layouts.ts`). After `pnpm tauri:build`, draw them again with:
