@@ -233,7 +233,8 @@ Click **Layout → Layout configuration…** to set the layouts for cards and de
 - CBZ, CBR, and CB7 files in a folder are shown as a list, and your place in each one is remembered. When you finish one, you can go straight to the next.
 - The reader has single-page, two-page, and webtoon modes. Pages run right to left by default, which you can change in **Reading settings**.
 - If the wrong pages are paired in two-page mode, turn on **First page standalone** in **Reading settings**.
-- Press `F` for immersive reading, which fills the screen and hides the toolbar. Click the middle of the page to show the toolbar, or press `Esc` to leave.
+- Click the left or right side of the page to turn it. Use the mouse wheel to zoom in and out, and drag to move around an enlarged page. In webtoon mode, the wheel scrolls down the pages.
+- Press `F` for immersive reading, which fills the screen and hides the toolbar. Right-click the page to show the toolbar, or press `Esc` to leave.
 
 Ordinary images can be shown in a masonry layout, as thumbnails, or as a list. To include images from subfolders, turn on **Include subfolders** in **View options**.
 
@@ -404,12 +405,14 @@ Press `F1` to see every shortcut and change most of them. These are the ones you
 | Keys | Action |
 | --- | --- |
 | `←` / `→` | Turn the page, following the reading direction |
-| `Space` | Scroll down, then go to the next page |
+| `Space` | Move down a little at a time, then go to the next page |
+| `↑` / `↓` | Move an enlarged page up / down |
 | `F` | Immersive reading |
 | `D` / `V` | Switch between one and two pages / webtoon mode, for manga |
 | `G` | Go to a page in manga or images |
 | `Q` | Show or hide the queue in manga or images |
-| `Ctrl+wheel` | Zoom in or out |
+| `+` / `-` | Zoom in / out (or use the mouse wheel) |
+| `R` | Reset the zoom |
 | `Ctrl+F` | Search the full text of a novel |
 | `B` | Bookmark your place in a novel |
 

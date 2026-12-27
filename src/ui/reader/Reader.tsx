@@ -28,6 +28,7 @@ import { consume, focusNextFrame, useCapturedKeys, useWheel } from '../common/re
 import { keyName, type ShortcutId, shortcutIn, useChangedKeys } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
+import { useGlide } from './ReaderGlide'
 import type { CachedImage, Frame } from './ReaderImages'
 import { ReaderInfo } from './ReaderInfo'
 import { ReaderStage } from './ReaderStage'
@@ -141,6 +142,16 @@ export function Reader({
   const [pageDropdown, setPageDropdown] = useState(false)
   const [immersive, setImmersive] = useState(false)
   const [zoom, setZoom] = useState(1)
+  // R-742: immersive reading has no toolbar to read the size from, so a change of it is shown for a moment.
+  const [zoomShown, setZoomShown] = useState(false)
+  const zoomSeen = useRef(zoom)
+  useEffect(() => {
+    if (zoomSeen.current === zoom) return
+    zoomSeen.current = zoom
+    setZoomShown(true)
+    const timer = setTimeout(() => setZoomShown(false), 1000)
+    return () => clearTimeout(timer)
+  }, [zoom])
   const [box, setBox] = useState<ImageSize>({ width: 1, height: 1 })
   const [frames, setFrames] = useState<Frame[]>([])
   const [activeKey, setActiveKey] = useState('')
@@ -154,8 +165,7 @@ export function Reader({
   useEffect(() => {
     onImmersive?.(immersive)
   }, [immersive])
-  // R-392: a click in the middle shows or hides the toolbar; in immersive reading it holds the tool rail and
-  // progress bar open (they otherwise only appear at the edges), like the novel reader's bars.
+  // R-743: in immersive reading the right button shows or hides the tool rail, the progress bar and the queue.
   const [bars, setBars] = useState(false)
   useEffect(() => setBars(false), [immersive])
   // R-520: the page list holds every page, so it opens scrolled to the current one (G opens it without Mantine's
@@ -169,12 +179,22 @@ export function Reader({
     )
     return () => cancelAnimationFrame(frame)
   }, [pageDropdown])
-  // R-558: center click only toggles HUD bars in immersive mode; non-immersive toolbar stays stably visible.
+  // R-743: how to bring the panels out, said for a moment when immersive reading starts.
+  const [hint, setHint] = useState(false)
+  useEffect(() => {
+    if (!hint) return
+    const timer = setTimeout(() => setHint(false), 3000)
+    return () => clearTimeout(timer)
+  }, [hint])
+  // Outside immersive reading the toolbar is always there.
   const toggleChrome = () => {
-    if (immersive) setBars((value) => !value)
+    if (!immersive) return
+    setHint(false)
+    setBars((value) => !value)
   }
   const select = useRef<HTMLInputElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
+  const glide = useGlide(viewport)
   const drag = useRef<
     | {
         x: number
@@ -338,6 +358,7 @@ export function Reader({
       if (mounted.current) {
         setPageDropdown(false)
         setImmersive(true)
+        setHint(true)
         setToolbar(false)
         focusStage()
       }
@@ -395,6 +416,7 @@ export function Reader({
   // the page being left at its top for one frame.
   useLayoutEffect(() => {
     if (viewport.current && !active?.upgrade) {
+      glide.reset()
       viewport.current.scrollLeft = rtl ? Math.max(0, surface.width - box.width) : 0
       viewport.current.scrollTop = active?.fromEnd ? viewport.current.scrollHeight : 0
     }
@@ -682,6 +704,7 @@ export function Reader({
     if (!element || !state.active) return
     const next = Math.min(10, Math.max(manga ? 1 : 0.1, value))
     if (next === state.zoom) return
+    glide.reset()
     const pointX = x ?? element.clientWidth / 2
     const pointY = y ?? element.clientHeight / 2
     // Several wheel events can be batched before React commits the next geometry.
@@ -701,6 +724,7 @@ export function Reader({
   }
   const setFitMode = (value: typeof fit) => {
     anchor.current = undefined
+    glide.reset()
     setFit(value)
     setZoom(1)
     viewport.current?.scrollTo(0, 0)
@@ -788,66 +812,25 @@ export function Reader({
     goToGroup(groupIndex + delta, showEnd)
   }
   const canForward = manga || groupIndex < groups.length - 1
-  // R-372: Space and the Page keys read on: the rest of a page taller than the window first
-  // (about nine tenths of a window at a time), then the next page. Reading back enters the page before at its end.
-  const readOn = (direction: 1 | -1) => {
-    const element = viewport.current
-    if (element) {
-      const max = element.scrollHeight - element.clientHeight
-      const at = element.scrollTop
-      if (direction > 0 ? at < max - 1 : at > 1) {
-        element.scrollTop = at + direction * element.clientHeight * 0.9
-        return
-      }
-    }
+  // R-372, R-744: Space and the Page keys read on: they slide a page taller than the window a little at a time, and
+  // turn it with a press of their own once it has rested at its end. Reading back enters the page before at its end.
+  const readOn = (direction: 1 | -1, held: boolean) => {
+    if (glide.move(direction, held) || held || !glide.rested()) return
     step(direction, direction < 0)
   }
-  // R-373: the wheel moves a page larger than the window and turns the page once it has no further to go; with Ctrl
-  // it zooms around the pointer. A turn waits a quarter second after the last turn, and the wheel never opens the
-  // next book by itself.
-  const lastTurn = useRef(0)
-  // R-738: a spin that moved the page never turns it, however long it goes on. It has to rest for half a second first,
-  // so the end of a page is noticed before the next one appears. Returns whether the page moved in this spin.
-  const spin = useRef({ last: 0, moved: false })
-  const roll = (element: HTMLElement, dx: number, dy: number) => {
-    const state = spin.current
-    const now = performance.now()
-    if (now - state.last >= 500) state.moved = false
-    state.last = now
-    const left = element.scrollLeft
-    const top = element.scrollTop
-    element.scrollLeft = left + dx
-    element.scrollTop = top + dy
-    if (element.scrollLeft !== left || element.scrollTop !== top) state.moved = true
-    return state.moved
-  }
-  // R-739: the up and down arrows move an enlarged page like one notch of the wheel, also while held down.
-  const nudge = (direction: 1 | -1) => {
-    if (viewport.current && roll(viewport.current, 0, direction * 100)) return
-    step(direction, direction < 0)
-  }
+  // R-742: the wheel zooms around the pointer and does nothing else, with or without Ctrl (a pinch on a touchpad
+  // arrives as Ctrl + wheel). It stops at 100%, so rolling back always ends at the whole page.
   useWheel(viewport, (event, element) => {
     if (!latest.current.active) return
     event.preventDefault()
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1
-    const dx = event.deltaX * unit
-    const dy = event.deltaY * unit
-    if (event.ctrlKey) {
-      const bounds = element.getBoundingClientRect()
-      changeZoom(
-        latest.current.zoom * Math.exp(-dy * 0.0015),
-        event.clientX - bounds.left,
-        event.clientY - bounds.top
-      )
-      return
-    }
-    if (roll(element, dx, dy)) return
-    if (Math.abs(dy) < 4 || Math.abs(dy) <= Math.abs(dx)) return
-    const now = performance.now()
-    if (now - lastTurn.current < 250) return
-    lastTurn.current = now
-    if (manga && dy > 0 && groupIndex === groups.length - 1) setEnding(true)
-    else step(dy > 0 ? 1 : -1, dy < 0)
+    const bounds = element.getBoundingClientRect()
+    const from = latest.current.zoom
+    changeZoom(
+      Math.max(Math.min(1, from), from * Math.exp(-event.deltaY * unit * 0.0015)),
+      event.clientX - bounds.left,
+      event.clientY - bounds.top
+    )
   })
   useEffect(() => {
     if (offerAt === undefined) return
@@ -893,7 +876,6 @@ export function Reader({
           else setSpread((value) => !value)
         },
         'read.webtoon': () => manga && setWebtoon((value) => !value),
-        'read.motion': () => manga && !webtoon && toggleTurnMotion(),
         'read.zoomReset': () => setFitMode(fit),
         'read.page': () => {
           setToolbar(true)
@@ -947,8 +929,9 @@ export function Reader({
         )[event.key]
     if (onward) {
       consume(event)
-      if (event.key.startsWith('Arrow')) nudge(onward)
-      else readOn(onward)
+      // R-744: the arrows only move the page.
+      if (event.key.startsWith('Arrow')) glide.move(onward, event.repeat)
+      else readOn(onward, event.repeat)
       return
     }
     const direction = webtoon ? 0 : readerArrowStep(event.key, rtl)
@@ -1155,7 +1138,7 @@ export function Reader({
           },
           {
             label: tr('翻頁過渡'),
-            key: keyName('read.motion'),
+            key: '',
             icon: 'page-slide',
             pressed: turnMotion,
             action: toggleTurnMotion,
@@ -1323,6 +1306,12 @@ export function Reader({
         aria-modal="true"
         aria-label={manga ? tr('漫畫閱讀器') : tr('圖片檢視')}
         onPointerMove={wake}
+        onContextMenu={(event) => {
+          if (!immersive || !(event.target as HTMLElement).closest('.reader-stage')) return
+          event.preventDefault()
+          // A long press of a finger asks for a menu too; the panels answer to a tap in the middle there.
+          if ((event.nativeEvent as PointerEvent).pointerType !== 'touch') toggleChrome()
+        }}
       >
         {toolbar && (
           <TipIconButton
@@ -1389,6 +1378,7 @@ export function Reader({
             followDrag={followDrag}
             releaseDrag={releaseDrag}
             step={step}
+            stopGlide={glide.stop}
             rtl={rtl}
             toggleChrome={toggleChrome}
             surface={surface}
@@ -1415,6 +1405,14 @@ export function Reader({
           />
         )}
         {edges}
+        {immersive && zoomShown && (
+          <div className="reader-zoom-note">{Math.round(zoom * 100)}%</div>
+        )}
+        {immersive && hint && !suggest && offerAt === undefined && !ending && (
+          <div className="reader-notice reader-hint" role="status">
+            <span>{tr('按滑鼠右鍵可以顯示工具列')}</span>
+          </div>
+        )}
         {suggest && (
           <div className="reader-notice" role="status">
             <span>{tr('這本看起來是條漫')}</span>

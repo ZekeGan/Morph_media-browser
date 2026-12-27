@@ -148,3 +148,25 @@ export async function openPanel(page: Page) {
   await toggle.waitFor()
   if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
 }
+
+// One finger on a touch screen: the page gets real touch events, so what only a finger does can be checked.
+export async function finger(page: Page) {
+  const session = await page.context().newCDPSession(page)
+  let at = { x: 0, y: 0 }
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd') =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [at] })
+  return {
+    down: (x: number, y: number) => {
+      at = { x, y }
+      return send('touchStart')
+    },
+    move: async (x: number, y: number, steps = 6) => {
+      const from = at
+      for (let i = 1; i <= steps; i++) {
+        at = { x: from.x + ((x - from.x) * i) / steps, y: from.y + ((y - from.y) * i) / steps }
+        await send('touchMove')
+      }
+    },
+    up: () => send('touchEnd'),
+  }
+}

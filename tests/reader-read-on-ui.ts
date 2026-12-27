@@ -4,13 +4,13 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
-import { closeApp, launchApp, removeTestRoot, reportFailure } from './support/app'
+import { closeApp, finger, launchApp, removeTestRoot, reportFailure } from './support/app'
 import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
-// R-372, R-373, R-374: reading on in the manga reader. The wheel turns the page (Ctrl + wheel zooms), Space and the
-// Page keys finish a page larger than the window before turning it, and in two-page mode a page wider than tall
-// gets the screen to itself.
+// R-372, R-374, R-742 to R-744: reading on in the manga reader. The wheel only zooms, a click turns the page, the
+// arrows only move it, Space and the Page keys finish a page larger than the window before turning it, and in two-page
+// mode a page wider than tall gets the screen to itself.
 const base = testBase
 await fs.mkdir(path.join(base, 'shot'), { recursive: true })
 const root = await fs.mkdtemp(path.join(base, 'reader-read-on-ui-'))
@@ -102,20 +102,11 @@ try {
   await reader().waitFor()
   await waitPages('1')
   await reader().locator('.reader-stage').hover()
-  // The wheel turns the page; a second notch right after the first does not turn another.
-  await page.mouse.wheel(0, 100)
-  await page.waitForTimeout(40)
-  await page.mouse.wheel(0, 100)
-  await waitPages('2')
-  await page.waitForTimeout(400)
-  assert.equal(await shown(), '2', 'two quick notches turn one page')
-  await page.mouse.wheel(0, -100)
-  await waitPages('1')
-  await page.waitForTimeout(300)
-  // Ctrl + wheel zooms.
-  await page.keyboard.down('Control')
+  // R-742: the wheel zooms, stops at the whole page and never turns it.
+  await page.mouse.wheel(0, 300)
+  await page.waitForTimeout(150)
+  assert.equal(await page.locator('.reader-zoom-value').textContent(), '100%')
   await page.mouse.wheel(0, -400)
-  await page.keyboard.up('Control')
   await page.waitForFunction(
     () =>
       document.querySelector('.is-active .reader-spread')!.getBoundingClientRect().height >
@@ -146,83 +137,104 @@ try {
   await page.waitForTimeout(100)
   assert.ok((await offMiddle()) < 2, 'a sideways wheel leaves it in the middle')
   await page.mouse.move(area.x + area.width * 0.2, centre.y)
-  await page.keyboard.down('Control')
   await page.mouse.wheel(0, 200)
   await page.waitForTimeout(100)
   assert.ok((await offMiddle()) < 2, 'zooming out leaves it in the middle')
+  // Ctrl + wheel, which is also what a pinch on a touchpad sends, does the same.
+  await page.keyboard.down('Control')
   await page.mouse.wheel(0, -200)
   await page.keyboard.up('Control')
-  await page.waitForTimeout(600)
+  await page.waitForTimeout(100)
   await page.mouse.move(centre.x, centre.y)
-  // The wheel now moves the enlarged page, and reaching its end does not turn it in the same spin.
-  await page.mouse.wheel(0, 5000)
-  await page.waitForFunction(() => document.querySelector('.reader-stage')!.scrollTop > 0)
-  await page.mouse.wheel(0, 100)
-  await page.waitForTimeout(100)
-  assert.equal(await shown(), '1', 'the spin that reached the end does not turn the page')
-  // R-738: however long the wheel keeps going, the page stays; after a rest the next notch turns it. Turning back
-  // with the wheel shows the end of the page before.
-  for (let i = 0; i < 4; i++) {
-    await page.waitForTimeout(300)
-    await page.mouse.wheel(0, 100)
+  // Where the page is once it no longer slides.
+  const settled = async () => {
+    let last = -1
+    for (const until = Date.now() + 5000; Date.now() < until; await page.waitForTimeout(60)) {
+      const now = await scrollTop()
+      if (now === last) return Math.round(now)
+      last = now
+    }
+    throw new Error('the page keeps moving')
   }
+  const toTop = () =>
+    reader()
+      .locator('.reader-stage')
+      .evaluate((element) => (element.scrollTop = 0))
+  // Holds a key as a keyboard does, with repeated presses.
+  const hold = async (key: string, presses: number) => {
+    for (let i = 0; i < presses; i++) {
+      await page.keyboard.down(key)
+      await page.waitForTimeout(30)
+    }
+    await page.keyboard.up(key)
+  }
+  // R-744: the arrows slide the page a little and never turn it, not even after a rest at its end.
+  await toTop()
+  const trail = page.evaluate(
+    () =>
+      new Promise<number[]>((done) => {
+        const seen: number[] = []
+        const next = () => {
+          seen.push(document.querySelector('.reader-stage')!.scrollTop)
+          if (seen.length < 60) requestAnimationFrame(next)
+          else done(seen)
+        }
+        next()
+      })
+  )
+  await page.keyboard.press('ArrowDown')
+  assert.ok(new Set(await trail).size >= 4, 'the page slides: ' + [...new Set(await trail)])
+  assert.equal(await settled(), 100, 'one press moves a little')
+  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowDown')
+  await settled()
+  assert.ok(await atEnd())
+  await page.waitForTimeout(700)
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(200)
+  assert.equal(await shown(), '1', 'the arrows do not turn the page')
+  // Space moves the same way; held down it stops at the end of the page.
+  await toTop()
+  await page.keyboard.press(' ')
+  assert.equal(await settled(), 100, 'Space moves a little')
+  await hold(' ', 70)
+  await settled()
+  assert.ok(await atEnd())
+  assert.equal(await shown(), '1', 'a held Space does not turn the page')
+  // Pressed again right after reaching the end it still stays; after a rest it turns the page.
+  await toTop()
   await page.waitForTimeout(100)
-  assert.equal(await shown(), '1', 'a wheel that keeps going does not turn the page')
+  for (let i = 0; i < 20; i++) await page.keyboard.press(' ')
+  await page.waitForFunction(() => {
+    const stage = document.querySelector('.reader-stage')!
+    return stage.scrollTop >= stage.scrollHeight - stage.clientHeight - 1
+  })
+  await page.keyboard.press(' ')
+  await page.waitForTimeout(100)
+  assert.equal(await shown(), '1', 'the end of the page is not run past')
   await page.waitForTimeout(700)
   await watchPaints()
-  await page.mouse.wheel(0, 100)
+  await page.keyboard.press(' ')
   await waitPages('2')
   // R-740: no picture in between shows the page being left somewhere else than at its end.
   const strayed = (await paints()).filter((paint) => paint.pages === '1' && !paint.atEnd)
   assert.deepEqual(strayed, [], 'the page being left does not jump before the next one appears')
   assert.equal(await scrollTop(), 0, 'the next page starts at its top')
-  await page.waitForTimeout(700)
-  await page.mouse.wheel(0, -100)
-  await waitPages('1')
-  assert.ok(await atEnd(), 'the page before shows its end')
-  await reader()
-    .locator('.reader-stage')
-    .evaluate((element) => (element.scrollTop = 0))
-  // R-739: the arrows move the page a notch at a time; held down, they stop at its end.
-  await page.waitForTimeout(600)
-  await page.keyboard.press('ArrowDown')
-  assert.equal(Math.round(await scrollTop()), 100, 'one press moves a notch')
-  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowDown')
-  await page.waitForTimeout(100)
-  assert.ok(await atEnd())
-  assert.equal(await shown(), '1', 'presses that reached the end do not turn the page')
-  await page.waitForTimeout(600)
-  await page.keyboard.press('ArrowDown')
-  await waitPages('2')
-  await page.waitForTimeout(600)
-  await page.keyboard.press('ArrowUp')
-  await waitPages('1')
-  assert.ok(await atEnd())
-  await reader()
-    .locator('.reader-stage')
-    .evaluate((element) => (element.scrollTop = 0))
-  // Space reads the rest of the page first, then turns it; the new page starts at its top.
-  await page.keyboard.press(' ')
-  assert.ok((await scrollTop()) > 0, 'Space moves down the page')
-  assert.equal(await shown(), '1')
-  for (let i = 0; i < 12 && (await shown()) === '1'; i++) {
-    await page.keyboard.press('PageDown')
-    await page.waitForTimeout(60)
-  }
-  await waitPages('2')
-  assert.equal(await scrollTop(), 0)
   await page.keyboard.press('PageUp')
   await waitPages('1')
-  assert.ok(await atEnd(), 'reading back with the keys shows the end of the page before')
+  assert.ok(await atEnd(), 'reading back shows the end of the page before')
   await page.keyboard.press('PageDown')
   await waitPages('2')
   await page.keyboard.press('r')
   await page.keyboard.press('Shift+ ')
   await waitPages('1')
+  // The whole page is on screen: nothing to move.
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(200)
+  assert.equal(await shown(), '1')
   // Two-page mode: the wide page 4 stands alone, and so does page 3 before it.
   await page.keyboard.press('d')
   await waitPages('1–2')
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press(' ')
   await waitPages('3')
   await page.keyboard.press(' ')
   await waitPages('4')
@@ -233,26 +245,44 @@ try {
   await waitPages('5–6')
   await page.keyboard.press('PageUp')
   await waitPages('4')
-  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('PageUp')
   await waitPages('3')
-  // R-558: in non-immersive mode, clicking the middle keeps the toolbar visible and does not turn the page.
   const stage = (await reader().locator('.reader-stage').boundingBox())!
-  await page.mouse.click(stage.x + stage.width / 2, stage.y + stage.height / 2)
-  await page.locator('.reader-toolbar').waitFor()
-  assert.equal(await shown(), '3')
-  // R-737: only a small area in the very middle is not for turning (right to left: the left side is onward).
-  await page.mouse.click(stage.x + stage.width * 0.37, stage.y + stage.height / 2)
+  // R-742: each half turns the page, right up to the middle (right to left: the left side is onward).
+  await page.mouse.click(stage.x + stage.width * 0.47, stage.y + stage.height / 2)
   await waitPages('4')
   await page.waitForTimeout(300)
-  await page.mouse.click(stage.x + stage.width * 0.55, stage.y + stage.height * 0.2)
+  await page.mouse.click(stage.x + stage.width * 0.53, stage.y + stage.height / 2)
   await waitPages('3')
   await page.waitForTimeout(300)
-  // R-392: dragging part of the way shows the page beside it coming in; letting go short puts both back.
-  const middle = { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 }
-  await page.mouse.move(middle.x, middle.y)
+  // The click that brings the window to the front does not turn the page; the next one does.
+  await page.evaluate(() =>
+    window.addEventListener('pointerdown', () => window.dispatchEvent(new Event('focus')), {
+      capture: true,
+      once: true,
+    })
+  )
+  await page.mouse.click(stage.x + stage.width * 0.8, stage.y + stage.height / 2)
+  await page.waitForTimeout(300)
+  assert.equal(await shown(), '3', 'coming back to the window does not turn the page')
+  await page.mouse.click(stage.x + stage.width * 0.8, stage.y + stage.height / 2)
+  await waitPages('1–2')
+  await page.waitForTimeout(300)
+  await page.mouse.click(stage.x + stage.width * 0.2, stage.y + stage.height / 2)
+  await waitPages('3')
+  await page.waitForTimeout(300)
+  // Dragging with the mouse turns nothing.
+  await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2)
   await page.mouse.down()
-  await page.mouse.move(middle.x - 40, middle.y, { steps: 4 })
-  await page.mouse.move(middle.x - 80, middle.y, { steps: 4 })
+  await page.mouse.move(stage.x + stage.width / 2 - 250, stage.y + stage.height / 2, { steps: 6 })
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  assert.equal(await shown(), '3', 'a mouse drag does not turn the page')
+  const touch = await finger(page)
+  // R-392: a finger dragging part of the way shows the page beside it coming in; letting go short puts both back.
+  const middle = { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 }
+  await touch.down(middle.x, middle.y)
+  await touch.move(middle.x - 80, middle.y)
   await page.waitForTimeout(100)
   const peek = page.locator('.reader-peek-right')
   assert.equal(await peek.evaluate((node) => getComputedStyle(node).visibility), 'visible')
@@ -264,16 +294,16 @@ try {
     .evaluate((node) => node.getBoundingClientRect().left)
   assert.ok(Math.abs(slot - current - stage.width) < 2, `one window apart: ${current} → ${slot}`)
   assert.ok(current < stage.x - 40, 'the strip has moved with the pointer: ' + current)
-  await page.mouse.move(middle.x - 300, middle.y, { steps: 6 })
+  await touch.move(middle.x - 300, middle.y)
   await page.screenshot({ path: path.join(base, 'shot', 'r392-drag-peek.png') })
-  await page.mouse.move(middle.x - 80, middle.y, { steps: 6 })
+  await touch.move(middle.x - 80, middle.y)
   // Held for a moment, so the release is not a quick flick (which turns the page).
   await page.waitForTimeout(300)
-  await page.mouse.up()
+  await touch.up()
   await page.waitForTimeout(400)
   assert.equal(await peek.evaluate((node) => getComputedStyle(node).visibility), 'hidden')
   assert.equal(await shown(), '3', 'a short drag does not turn')
-  // R-378 / R-557: page-turn transition lives inside the Reading Settings popover (or toggled via 'a').
+  // R-378 / R-557: page-turn transition lives inside the Reading Settings popover.
   const settingsBtn = reader().getByRole('button', { name: '閱讀設定', exact: true })
   const transition = page.getByRole('button', { name: /^翻頁過渡/ })
   await settingsBtn.click()
@@ -283,14 +313,13 @@ try {
     page.evaluate(() =>
       /enter-/.test(document.querySelector('.reader-frame-layer.is-active')?.className ?? '')
     )
-  await page.keyboard.press('a')
   await settingsBtn.click()
+  await transition.click()
   assert.equal(await transition.getAttribute('aria-pressed'), 'false')
   await settingsBtn.click()
   // R-392: with the transition off a drag does not move the page or show the one beside.
-  await page.mouse.move(middle.x, middle.y)
-  await page.mouse.down()
-  await page.mouse.move(middle.x - 120, middle.y, { steps: 6 })
+  await touch.down(middle.x, middle.y)
+  await touch.move(middle.x - 120, middle.y)
   assert.equal(
     await page
       .locator('.reader-frame-layer.is-active')
@@ -301,20 +330,19 @@ try {
     await page.locator('.reader-peek-right').evaluate((node) => getComputedStyle(node).visibility),
     'hidden'
   )
-  await page.mouse.move(middle.x, middle.y, { steps: 3 })
+  await touch.move(middle.x, middle.y, 3)
   await page.waitForTimeout(300)
-  await page.mouse.up()
+  await touch.up()
   // Far enough, it still turns on release, both ways (right to left: a drag to the right is onward).
   // Not onto page 4, which is wider than the window and is panned instead.
   for (const [dx, pages] of [
     [-250, '1–2'],
     [250, '3'],
   ] as const) {
-    await page.mouse.move(middle.x, middle.y)
-    await page.mouse.down()
-    await page.mouse.move(middle.x + dx, middle.y, { steps: 6 })
+    await touch.down(middle.x, middle.y)
+    await touch.move(middle.x + dx, middle.y)
     await page.waitForTimeout(300)
-    await page.mouse.up()
+    await touch.up()
     await waitPages(pages)
   }
   await reader().locator('.reader-stage').focus()
@@ -330,8 +358,45 @@ try {
   await waitPages('3')
   assert.equal(await entering(), true, 'the slide is back')
   // R-376: in immersive reading Tab on the page does not walk into the hidden tool rail.
-  await page.keyboard.press('t')
+  await page.keyboard.press('f')
   await page.waitForFunction(() => !!document.fullscreenElement)
+  // R-743: a note says how to bring the panels out; the right button does, and hides them again.
+  await page.locator('.reader-hint', { hasText: '按滑鼠右鍵可以顯示工具列' }).waitFor()
+  const bars = (count: number) =>
+    page.waitForFunction(
+      (wanted) => document.querySelectorAll('.reader-bars').length === wanted,
+      count
+    )
+  const rightClick = () => page.mouse.click(middle.x, middle.y, { button: 'right' })
+  const before = await shown()
+  await rightClick()
+  await bars(1)
+  assert.equal(await page.locator('.reader-hint').count(), 0)
+  await rightClick()
+  await bars(0)
+  // For a finger it is a tap in the middle of the screen.
+  const screenSize = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }))
+  for (const count of [1, 0]) {
+    await touch.down(screenSize.x, screenSize.y)
+    await touch.up()
+    await bars(count)
+  }
+  assert.equal(await shown(), before, 'the panels come and go without turning the page')
+  // R-742: without the toolbar the size is shown for a moment while it changes.
+  await page.keyboard.press('+')
+  await page.locator('.reader-zoom-note', { hasText: '125%' }).waitFor()
+  await page.locator('.reader-zoom-note').waitFor({ state: 'detached' })
+  await page.keyboard.press('r')
+  // Webtoon mode has the same panels.
+  await page.keyboard.press('v')
+  await page.locator('.reader-webtoon').waitFor()
+  await rightClick()
+  await bars(1)
+  await rightClick()
+  await bars(0)
+  await page.keyboard.press('v')
+  await page.locator('.reader-webtoon').waitFor({ state: 'detached' })
+  await reader().locator('.reader-stage').focus()
   await page.waitForFunction(() => document.activeElement?.matches('.reader-stage'))
   await page.keyboard.press('Tab')
   await page.keyboard.press('Shift+Tab')
@@ -356,7 +421,12 @@ try {
   assert.equal(await page.locator('.reader-bars').count(), 0, 'the other panels stay hidden')
   await page.keyboard.press('q')
   await queueOut(false)
+  // R-744: T and A do nothing any more.
   await page.keyboard.press('t')
+  await page.keyboard.press('a')
+  await page.waitForTimeout(200)
+  assert.ok(await page.evaluate(() => !!document.fullscreenElement))
+  await page.keyboard.press('f')
   await page.waitForFunction(() => !document.fullscreenElement)
   await page.keyboard.press('q')
   await queueOut(true)
@@ -371,7 +441,10 @@ try {
   await page.waitForFunction(() => !document.activeElement?.matches('.reader-stage'))
   assert.deepEqual(errors, [])
   passed = true
-  console.log('PASS wheel turns and zooms, keys read on, wide pages stand alone. ' + root)
+  console.log(
+    'PASS wheel zooms, clicks turn, keys read on, right button shows the panels, wide pages stand alone. ' +
+      root
+  )
 } catch (error) {
   await reportFailure(page, root)
   throw error

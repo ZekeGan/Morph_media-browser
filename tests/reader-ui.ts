@@ -5,7 +5,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { type Locator } from 'playwright-core'
 
-import { closeApp, launchApp, maximizeApp, resizeApp, windowBox } from './support/app'
+import { closeApp, finger, launchApp, maximizeApp, resizeApp, windowBox } from './support/app'
 import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
@@ -299,12 +299,10 @@ try {
   await clickStage(true)
   await waitPages('11–12')
   await reader().locator('.reader-stage').hover()
-  // R-373: Ctrl + wheel zooms (the plain wheel turns the page).
-  await page.keyboard.down('Control')
+  // R-742: the wheel zooms.
   await page.mouse.wheel(0, 400)
   await fit()
   await page.mouse.wheel(0, -400)
-  await page.keyboard.up('Control')
   await page.waitForFunction(
     () =>
       document.querySelector('.is-active .reader-spread')!.getBoundingClientRect().height >
@@ -347,7 +345,7 @@ try {
   assert.equal(await reader().locator('.reader-toolbar,.reader-info,.reader-close').count(), 0)
   await fit()
   await page.screenshot({ path: path.join(root, 'reader-fullscreen.png') })
-  // R-558: immersive HUD opens on center click (never on left/bottom edge hover).
+  // R-558, R-743: the immersive panels open with the right button (never by moving to an edge).
   // The rail's opacity once its fade has ended, waiting at most three seconds.
   const railOpacity = async (wanted: string) => {
     const rail = reader().locator('.reader-rail')
@@ -368,7 +366,7 @@ try {
       .evaluate((rail) => getComputedStyle(rail).opacity),
     '0'
   )
-  await page.mouse.click(viewportSize.width / 2, viewportSize.height / 2)
+  await page.mouse.click(viewportSize.width / 2, viewportSize.height / 2, { button: 'right' })
   // The rail fades; on a busy computer the fade can still be running after a fixed wait.
   await railOpacity('1')
   await page.screenshot({ path: path.join(root, 'reader-rail.png') })
@@ -376,14 +374,14 @@ try {
     .getByRole('navigation', { name: '閱讀工具', exact: true })
     .getByRole('button', { name: '重設縮放', exact: true })
     .click()
-  await page.mouse.click(viewportSize.width / 2, viewportSize.height / 2)
+  await page.mouse.click(viewportSize.width / 2, viewportSize.height / 2, { button: 'right' })
   await railOpacity('0')
   // R-269: the pointer hides after two seconds at rest and comes back on any movement.
   await page.waitForTimeout(2300)
   assert.equal(await reader().evaluate((node) => node.classList.contains('cursor-idle')), true)
   await page.mouse.move(viewportSize.width / 2 + 20, viewportSize.height / 2)
   assert.equal(await reader().evaluate((node) => node.classList.contains('cursor-idle')), false)
-  // R-558: immersive HUD (rail + progress bar) opens only on center click, not edge hover.
+  // R-558: the tool rail and the progress bar do not open by moving to the edge.
   await page.mouse.move(viewportSize.width / 2, viewportSize.height - 4)
   await page.waitForTimeout(250)
   assert.equal(
@@ -392,7 +390,7 @@ try {
       .evaluate((rail) => getComputedStyle(rail).opacity),
     '0'
   )
-  await page.mouse.click(viewportSize.width / 2, viewportSize.height / 2)
+  await page.mouse.click(viewportSize.width / 2, viewportSize.height / 2, { button: 'right' })
   await page.waitForTimeout(250)
   const progress = reader().getByRole('group', { name: '閱讀進度', exact: true })
   await progress.locator('.reader-progress-track').hover({ position: { x: 40, y: 10 } })
@@ -425,7 +423,7 @@ try {
   await page.keyboard.press('F11')
   await page.waitForTimeout(300)
   await fullscreen(false)
-  await page.keyboard.press('t')
+  await page.keyboard.press('f')
   await fullscreen(true)
   await page.mouse.move(10, 2)
   await page.waitForTimeout(300)
@@ -553,14 +551,12 @@ try {
     'no native drag on a second drag'
   )
   await waitPages('1–2')
-  // R-264: a sideways drag on a page that fits turns it (left to right here: dragging left goes forward).
+  // R-264: a finger dragging a page that fits sideways turns it (left to right here: dragging left goes forward).
+  const touch = await finger(page)
   const swipe = async (dx: number) => {
-    await page.mouse.move(dragBox.x + dragBox.width / 2, dragBox.y + dragBox.height / 2)
-    await page.mouse.down()
-    await page.mouse.move(dragBox.x + dragBox.width / 2 + dx, dragBox.y + dragBox.height / 2 + 10, {
-      steps: 10,
-    })
-    await page.mouse.up()
+    await touch.down(dragBox.x + dragBox.width / 2, dragBox.y + dragBox.height / 2)
+    await touch.move(dragBox.x + dragBox.width / 2 + dx, dragBox.y + dragBox.height / 2 + 10, 10)
+    await touch.up()
   }
   await swipe(-dragBox.width * 0.3)
   await waitPages('3–4')
@@ -584,7 +580,7 @@ try {
   await page.keyboard.press('Escape')
   await reader().locator('.reader-end').waitFor({ state: 'detached' })
   await waitPages('23–24')
-  await page.keyboard.press('t')
+  await page.keyboard.press('f')
   await fullscreen(true)
   await page.keyboard.press('Escape')
   await fullscreen(false)

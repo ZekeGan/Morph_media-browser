@@ -417,7 +417,7 @@ try {
   await page.keyboard.press('Escape')
   await reader().locator('.novel-panel').waitFor({ state: 'detached' })
   await waitBars('0')
-  await page.keyboard.press('t')
+  await page.keyboard.press('f')
   await page.locator('.novel-reader.novel-immersive').waitFor({ state: 'detached' })
   await reader().getByRole('button', { name: '退出 · ESC', exact: true }).click()
   await reader().waitFor({ state: 'detached' })

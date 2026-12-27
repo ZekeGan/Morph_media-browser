@@ -126,7 +126,7 @@ export function ReaderInfo({
             {webtoon
               ? tr('Ctrl＋滾輪調整寬度 · {0} 切換條漫 · ESC 返回', keyName('read.webtoon'))
               : tr(
-                  '滾輪翻頁 · Ctrl＋滾輪縮放 · {0} 沉浸閱讀 · ESC 返回',
+                  '點左右兩邊翻頁 · 滾輪縮放 · {0} 沉浸閱讀 · ESC 返回',
                   keyName('read.immersive')
                 )}
           </span>

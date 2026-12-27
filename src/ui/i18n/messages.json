@@ -13889,12 +13889,6 @@
     "ja": "動画を画面いっぱいに表示",
     "es": "El vídeo ocupa toda la pantalla"
   },
-  "依閱讀方向，到上一頁或下一頁": {
-    "zh-CN": "按阅读方向，到上一页或下一页",
-    "en": "Previous or next page, by reading direction",
-    "ja": "読む向きに合わせて前後のページへ",
-    "es": "Página anterior o siguiente, según la lectura"
-  },
   "往下讀": {
     "zh-CN": "往下读",
     "en": "Read on",
@@ -13931,12 +13925,6 @@
     "ja": "縦読みと小説：最初か最後へ移動",
     "es": "Webtoons y novelas: al inicio o al final"
   },
-  "占滿整個螢幕，再按一次離開": {
-    "zh-CN": "占满整个屏幕，再按一次离开",
-    "en": "Fills the screen; press again to leave",
-    "ja": "画面いっぱいに表示。もう一度押すと終了",
-    "es": "Ocupa la pantalla; pulsa otra vez para salir"
-  },
   "跳到某一頁": {
     "zh-CN": "跳到某一页",
     "en": "Go to a page",
@@ -13966,18 +13954,6 @@
     "en": "Manga: all pages in one long strip",
     "ja": "漫画：全ページを縦につなげて表示",
     "es": "Manga: todas las páginas en una tira"
-  },
-  "漫畫：翻頁時要不要滑動": {
-    "zh-CN": "漫画：翻页时要不要滑动",
-    "en": "Manga: pages slide when turned, or not",
-    "ja": "漫画：めくるときに動かすかどうか",
-    "es": "Manga: deslizar o no al pasar página"
-  },
-  "也可以用 Ctrl＋滾輪": {
-    "zh-CN": "也可以用 Ctrl＋滚轮",
-    "en": "Ctrl + wheel works too",
-    "ja": "Ctrl＋ホイールでも可能",
-    "es": "También con Ctrl + rueda"
   },
   "回到原本的大小": {
     "zh-CN": "回到原本的大小",
@@ -14056,12 +14032,6 @@
     "en": "Go to page",
     "ja": "ページへ移動",
     "es": "Ir a la página"
-  },
-  "滾輪翻頁 · Ctrl＋滾輪縮放 · {0} 沉浸閱讀 · ESC 返回": {
-    "zh-CN": "滚轮翻页 · Ctrl＋滚轮缩放 · {0} 沉浸阅读 · ESC 返回",
-    "en": "Wheel to turn pages · Ctrl + wheel to zoom · {0} immersive · ESC back",
-    "ja": "ホイールでページ送り · Ctrl＋ホイールで拡大縮小 · {0} 没入表示 · ESC 戻る",
-    "es": "Rueda para pasar página · Ctrl + rueda para zoom · {0} inmersivo · ESC volver"
   },
   "瀏覽": {
     "zh-CN": "浏览",
@@ -14338,5 +14308,47 @@
     "en": "Images and manga: show or hide the queue",
     "ja": "画像と漫画：キューの表示・非表示",
     "es": "Imágenes y manga: mostrar u ocultar la cola"
+  },
+  "按滑鼠右鍵可以顯示工具列": {
+    "zh-CN": "按鼠标右键可以显示工具栏",
+    "en": "Right-click to show the toolbar",
+    "ja": "右クリックでツールバーを表示",
+    "es": "Haz clic derecho para ver la barra de herramientas"
+  },
+  "依閱讀方向翻頁，也可以點畫面左邊或右邊": {
+    "zh-CN": "按阅读方向翻页，也可以点画面左边或右边",
+    "en": "Follows the reading direction; clicking the left or right side works too",
+    "ja": "読む方向に合わせてめくる。画面の左右をクリックしても可能",
+    "es": "Según el sentido de lectura; también con un clic a la izquierda o a la derecha"
+  },
+  "上下移動": {
+    "zh-CN": "上下移动",
+    "en": "Move up or down",
+    "ja": "上下に移動",
+    "es": "Mover arriba o abajo"
+  },
+  "看圖片與漫畫時只移動，不翻頁": {
+    "zh-CN": "看图片与漫画时只移动，不翻页",
+    "en": "In images and manga this only moves, never turns the page",
+    "ja": "画像と漫画では移動だけで、ページはめくらない",
+    "es": "En imágenes y manga solo mueve, no pasa la página"
+  },
+  "占滿整個螢幕，看圖片與漫畫時按右鍵顯示工具列": {
+    "zh-CN": "占满整个屏幕，看图片与漫画时按右键显示工具栏",
+    "en": "Fills the screen; in images and manga, right-click shows the toolbar",
+    "ja": "画面いっぱいに表示。画像と漫画では右クリックでツールバーを表示",
+    "es": "Ocupa la pantalla; en imágenes y manga, el clic derecho muestra la barra"
+  },
+  "也可以用滾輪，條漫要按住 Ctrl": {
+    "zh-CN": "也可以用滚轮，条漫要按住 Ctrl",
+    "en": "The wheel works too; hold Ctrl in webtoon mode",
+    "ja": "ホイールでも可能。縦読みでは Ctrl を押しながら",
+    "es": "También con la rueda; en webtoon, mantén Ctrl"
+  },
+  "點左右兩邊翻頁 · 滾輪縮放 · {0} 沉浸閱讀 · ESC 返回": {
+    "zh-CN": "点左右两边翻页 · 滚轮缩放 · {0} 沉浸阅读 · ESC 返回",
+    "en": "Click left or right to turn pages · Wheel to zoom · {0} immersive · ESC back",
+    "ja": "左右をクリックでページ送り · ホイールで拡大縮小 · {0} 没入表示 · ESC 戻る",
+    "es": "Clic a los lados para pasar página · Rueda para zoom · {0} inmersivo · ESC volver"
   }
 }

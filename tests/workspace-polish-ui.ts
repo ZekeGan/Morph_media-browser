@@ -171,8 +171,8 @@ try {
         await button('重設縮放').click()
         await fit(axis)
       }
-      // Batched wheel events cross the old scrollbar threshold without changing the fit base (R-373: Ctrl + wheel
-      // zooms).
+      // Batched wheel events cross the old scrollbar threshold without changing the fit base (R-742: the
+      // wheel zooms, with Ctrl too).
       await page.locator('.reader-stage').evaluate((element) => {
         const box = element.getBoundingClientRect()
         for (let i = 0; i < 12; i++) {

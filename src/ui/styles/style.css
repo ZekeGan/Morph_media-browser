@@ -1013,6 +1013,9 @@ button.breadcrumb-current > svg { flex:none; }
 .reader-frame-layer.leave-left { animation:reader-leave-left 200ms ease-out forwards; }
 .reader-frame-layer.leave-right { animation:reader-leave-right 200ms ease-out forwards; }
 .reader-notice { position:absolute; z-index:11; left:50%; bottom:76px; display:flex; align-items:center; gap:10px; max-width:calc(100% - 40px); padding:8px 12px; border:1px solid var(--line); border-radius:var(--radius); background:var(--overlay); backdrop-filter:blur(12px); font-size:13px; transform:translateX(-50%); }
+/* R-742, R-743: said for a moment in immersive reading; clicks go through to the page. */
+.reader-hint, .reader-zoom-note { pointer-events:none; }
+.reader-zoom-note { position:absolute; z-index:11; left:50%; top:24px; padding:4px 12px; border:1px solid var(--line); border-radius:var(--radius); background:var(--overlay); backdrop-filter:blur(12px); color:var(--text); font-size:13px; font-variant-numeric:tabular-nums; transform:translateX(-50%); }
 .reader-notice>span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .reader.cursor-idle, .reader.cursor-idle * { cursor:none !important; }
 .file-overview-item.picked { outline:2px solid var(--accent); outline-offset:-2px; }

@@ -7,6 +7,11 @@ import { type ImageSize, readerArrowStep, spreadGeometry } from '../../shared/re
 import { t as tr } from '../i18n'
 import { type Frame, LoadingThumb, ReaderImg } from './ReaderImages'
 
+// R-742: when this window last came to the front. The click that brought it there does nothing else, so coming back
+// from another program does not turn the page.
+let frontSince = -Infinity
+window.addEventListener('focus', () => (frontSince = performance.now()))
+
 // The pages themselves: turning, dragging and zooming them.
 export function ReaderStage({
   viewport,
@@ -18,6 +23,7 @@ export function ReaderStage({
   followDrag,
   releaseDrag,
   step,
+  stopGlide,
   rtl,
   toggleChrome,
   surface,
@@ -63,6 +69,7 @@ export function ReaderStage({
   followDrag: (dx: number) => void
   releaseDrag: (turnedBy: number) => void
   step: (delta: number) => void
+  stopGlide: () => void
   rtl: boolean
   toggleChrome: () => void
   surface: { width: number; height: number }
@@ -102,6 +109,7 @@ export function ReaderStage({
       tabIndex={0}
       onPointerDown={(event) => {
         if (event.button !== 0) return
+        stopGlide()
         const element = event.currentTarget
         const bounds = element.getBoundingClientRect()
         const pan = geometry.width > box.width || geometry.height > box.height
@@ -134,8 +142,10 @@ export function ReaderStage({
         // R-392: a page that fits follows the pointer sideways while it is dragged. With the page-turn
         // transition off (or the system asking for less motion) it stays still: the swipe still turns the page
         // on release, and the new page simply appears, as it does for keys and clicks.
+        // R-742: only a finger does this; the mouse turns pages with a click.
         if (
           manga &&
+          event.pointerType !== 'mouse' &&
           !start.pan &&
           start.moved &&
           !start.edge &&
@@ -154,7 +164,8 @@ export function ReaderStage({
         drag.current = undefined
         // R-264: a sideways drag on a page that fits turns it, like a swipe. Short drags stay clicks, a zoomed
         // page keeps panning, and drags starting at the left, right or bottom edge belong to the edge panels.
-        if (manga && start && !start.pan && start.moved) {
+        const mouse = event.pointerType === 'mouse'
+        if (manga && !mouse && start && !start.pan && start.moved) {
           const bounds = event.currentTarget.getBoundingClientRect()
           const dx = event.clientX - start.x
           const dy = event.clientY - start.y
@@ -169,18 +180,21 @@ export function ReaderStage({
           } else releaseDrag(0)
           return
         }
-        // R-392 / R-558 / R-559 / R-737: a small area in the very middle (a fifth of the width, a third of the height)
-        // toggles the immersive HUD; the rest of the left and right halves turns pages, in both manga and image viewer.
+        // R-559, R-742: a click turns the page by the half it lands on, in both the manga reader and the image viewer.
+        // For a finger a small area in the very middle (a fifth of the width, a third of the height) shows or hides
+        // the immersive panels, which the mouse does with its right button.
         if (
           start &&
           !start.moved &&
+          frontSince < start.time - 150 &&
           Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 5
         ) {
           const bounds = event.currentTarget.getBoundingClientRect()
           const across = (event.clientX - bounds.left) / bounds.width
           const down = (event.clientY - bounds.top) / bounds.height
-          if (Math.abs(across - 0.5) <= 1 / 10 && Math.abs(down - 0.5) <= 1 / 6) toggleChrome()
-          else {
+          if (!mouse && Math.abs(across - 0.5) <= 1 / 10 && Math.abs(down - 0.5) <= 1 / 6) {
+            toggleChrome()
+          } else {
             step(readerArrowStep(across < 0.5 ? 'ArrowLeft' : 'ArrowRight', manga ? rtl : false))
           }
         }

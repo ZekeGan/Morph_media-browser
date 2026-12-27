@@ -27,9 +27,9 @@ The application version is independent of portable record `schemaVersion`.
 - The READMEs open with the banner instead of the small logo.
 - Components in the layout editor can be resized with the keyboard: Tab to the corner handle, then the arrow keys (Shift for bigger steps), from react-grid-layout 3.1.
 - Manga reader: an enlarged page with room left beside it stays in the middle; it could be dragged to one side and stayed there after zooming out. (R-736)
-- Manga reader and image viewer: the area in the middle that shows the immersive panels is smaller (a fifth of the width, a third of the height), so a click meant to turn the page does not open them. (R-737)
-- Manga reader and image viewer: the wheel stops at the end of an enlarged page and turns it only after resting for half a second; turning back with the wheel or the keys shows the end of the page before. (R-738)
-- Manga reader and image viewer: the up and down arrows move an enlarged page a small step at a time, like the wheel, instead of nearly a whole window; Space and Page Up / Down still move by the window. (R-739)
+- Manga reader and image viewer: each mouse action does one thing. The wheel zooms around the pointer (Ctrl is no longer needed) and stops at 100%, a click on the left or right half turns the page, and dragging only moves an enlarged page. The click that brings the window back to the front does not turn the page. Webtoon mode still scrolls with the wheel. (R-742)
+- Manga reader and image viewer: in immersive reading the right mouse button shows or hides the toolbar, progress and queue, instead of a click in the middle that was easy to hit by accident; a short note says so. On a touch screen it is still a tap in the middle. (R-743)
+- Manga reader and image viewer: the up and down arrows only move an enlarged page and never turn it. Space and Page Up / Down slide it a little at a time instead of jumping, stop at its end, and turn it with another press after half a second; going back shows the end of the page before. T (immersive reading, now only F) and A (page-turn transition, still in the reading settings) are gone. (R-744)
 - Manga reader and image viewer: turning an enlarged page no longer flashes the top of the page being left, or a blank screen while the next page's thumbnail loads; the next page's original is loaded ahead while zoomed in. (R-740)
 - Manga reader and image viewer: Q shows or hides the queue, also in immersive reading. (R-741)
 

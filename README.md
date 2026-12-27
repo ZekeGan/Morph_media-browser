@@ -36,7 +36,7 @@ M:orph detects each folder's type automatically. You can also set it yourself.
 
 - Single-page, two-page, and webtoon modes, with a choice of reading direction. Your place is remembered.
 - Opens CBZ, CBR, and CB7 files without unpacking them, and lets you go straight on to the next volume when you finish one.
-- Images can be shown in a masonry layout, as thumbnails, or as a list. Open one to zoom in.
+- Images can be shown in a masonry layout, as thumbnails, or as a list. Open one and use the mouse wheel to zoom in.
 
 ### Novels
 

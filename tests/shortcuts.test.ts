@@ -42,6 +42,11 @@ test('no two shortcuts of one place come with the same key', () => {
   assert.equal(shortcutIn(press(' '), 'main'), 'play.toggle')
   assert.equal(shortcutIn(press(' '), 'reader'), 'read.onward')
   assert.equal(shortcutIn(press('F11'), 'reader'), undefined)
+  // R-744: the arrows only move the page, and T and A are free.
+  assert.equal(shortcutIn(press('ArrowDown'), 'reader'), 'read.move')
+  assert.equal(shortcutIn(press('f'), 'reader'), 'read.immersive')
+  assert.equal(shortcutIn(press('t'), 'reader'), undefined)
+  assert.equal(shortcutIn(press('a'), 'reader'), undefined)
 })
 
 test('a changed key moves over from the shortcut that had it, and the defaults come back', () => {
