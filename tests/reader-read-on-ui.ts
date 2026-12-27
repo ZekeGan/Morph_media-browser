@@ -60,6 +60,40 @@ const scrollTop = () =>
   reader()
     .locator('.reader-stage')
     .evaluate((element) => element.scrollTop)
+const atEnd = () =>
+  reader()
+    .locator('.reader-stage')
+    .evaluate(
+      (element) =>
+        element.scrollTop > 0 &&
+        element.scrollTop >= element.scrollHeight - element.clientHeight - 1
+    )
+// What every painted frame shows. A resize observer runs after all animation frame callbacks and the layout, right
+// before painting, so a box that changes its size in every frame reports each of them.
+const watchPaints = () =>
+  page.evaluate(() => {
+    const paints: { pages: string | null | undefined; atEnd: boolean }[] = []
+    Object.assign(window, { paints })
+    const box = document.createElement('div')
+    box.style.cssText = 'position:fixed;left:0;top:0;height:1px;visibility:hidden'
+    document.body.append(box)
+    new ResizeObserver(() => {
+      const stage = document.querySelector('.reader-stage')!
+      paints.push({
+        pages: document.querySelector('.reader-frame-layer.is-active')?.getAttribute('data-pages'),
+        atEnd: stage.scrollTop >= stage.scrollHeight - stage.clientHeight - 1,
+      })
+    }).observe(box)
+    let width = 1
+    const next = () => {
+      if (paints.length > 600) return box.remove()
+      box.style.width = (width = width === 1 ? 2 : 1) + 'px'
+      requestAnimationFrame(next)
+    }
+    next()
+  })
+const paints = () =>
+  page.evaluate(() => (window as unknown as { paints: { pages: string; atEnd: boolean }[] }).paints)
 let passed = false
 try {
   await page.getByRole('button', { name: '開啟專案 Read on test', exact: true }).first().click()
@@ -88,12 +122,82 @@ try {
       document.querySelector('.reader-stage')!.getBoundingClientRect().height * 1.5
   )
   assert.equal(await shown(), '1')
+  // R-736: the enlarged page is still narrower than the window, so it stays in the middle: neither a drag nor a
+  // sideways wheel moves it left or right, and zooming out away from the middle leaves it there.
+  const offMiddle = () =>
+    page.evaluate(() => {
+      const middleOf = (selector: string) => {
+        const bounds = document.querySelector(selector)!.getBoundingClientRect()
+        return bounds.left + bounds.width / 2
+      }
+      return Math.abs(middleOf('.is-active .reader-spread') - middleOf('.reader-stage'))
+    })
+  const area = (await reader().locator('.reader-stage').boundingBox())!
+  const centre = { x: area.x + area.width / 2, y: area.y + area.height / 2 }
+  assert.ok((await offMiddle()) < 2, 'enlarged in the middle')
+  for (const dx of [-200, 200]) {
+    await page.mouse.move(centre.x, centre.y)
+    await page.mouse.down()
+    await page.mouse.move(centre.x + dx, centre.y, { steps: 5 })
+    await page.mouse.up()
+    assert.ok((await offMiddle()) < 2, 'a drag sideways leaves it in the middle: ' + dx)
+  }
+  await page.mouse.wheel(300, 0)
+  await page.waitForTimeout(100)
+  assert.ok((await offMiddle()) < 2, 'a sideways wheel leaves it in the middle')
+  await page.mouse.move(area.x + area.width * 0.2, centre.y)
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, 200)
+  await page.waitForTimeout(100)
+  assert.ok((await offMiddle()) < 2, 'zooming out leaves it in the middle')
+  await page.mouse.wheel(0, -200)
+  await page.keyboard.up('Control')
+  await page.waitForTimeout(600)
+  await page.mouse.move(centre.x, centre.y)
   // The wheel now moves the enlarged page, and reaching its end does not turn it in the same spin.
   await page.mouse.wheel(0, 5000)
   await page.waitForFunction(() => document.querySelector('.reader-stage')!.scrollTop > 0)
   await page.mouse.wheel(0, 100)
   await page.waitForTimeout(100)
   assert.equal(await shown(), '1', 'the spin that reached the end does not turn the page')
+  // R-738: however long the wheel keeps going, the page stays; after a rest the next notch turns it. Turning back
+  // with the wheel shows the end of the page before.
+  for (let i = 0; i < 4; i++) {
+    await page.waitForTimeout(300)
+    await page.mouse.wheel(0, 100)
+  }
+  await page.waitForTimeout(100)
+  assert.equal(await shown(), '1', 'a wheel that keeps going does not turn the page')
+  await page.waitForTimeout(700)
+  await watchPaints()
+  await page.mouse.wheel(0, 100)
+  await waitPages('2')
+  // R-740: no picture in between shows the page being left somewhere else than at its end.
+  const strayed = (await paints()).filter((paint) => paint.pages === '1' && !paint.atEnd)
+  assert.deepEqual(strayed, [], 'the page being left does not jump before the next one appears')
+  assert.equal(await scrollTop(), 0, 'the next page starts at its top')
+  await page.waitForTimeout(700)
+  await page.mouse.wheel(0, -100)
+  await waitPages('1')
+  assert.ok(await atEnd(), 'the page before shows its end')
+  await reader()
+    .locator('.reader-stage')
+    .evaluate((element) => (element.scrollTop = 0))
+  // R-739: the arrows move the page a notch at a time; held down, they stop at its end.
+  await page.waitForTimeout(600)
+  await page.keyboard.press('ArrowDown')
+  assert.equal(Math.round(await scrollTop()), 100, 'one press moves a notch')
+  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(100)
+  assert.ok(await atEnd())
+  assert.equal(await shown(), '1', 'presses that reached the end do not turn the page')
+  await page.waitForTimeout(600)
+  await page.keyboard.press('ArrowDown')
+  await waitPages('2')
+  await page.waitForTimeout(600)
+  await page.keyboard.press('ArrowUp')
+  await waitPages('1')
+  assert.ok(await atEnd())
   await reader()
     .locator('.reader-stage')
     .evaluate((element) => (element.scrollTop = 0))
@@ -107,6 +211,11 @@ try {
   }
   await waitPages('2')
   assert.equal(await scrollTop(), 0)
+  await page.keyboard.press('PageUp')
+  await waitPages('1')
+  assert.ok(await atEnd(), 'reading back with the keys shows the end of the page before')
+  await page.keyboard.press('PageDown')
+  await waitPages('2')
   await page.keyboard.press('r')
   await page.keyboard.press('Shift+ ')
   await waitPages('1')
@@ -126,11 +235,18 @@ try {
   await waitPages('4')
   await page.keyboard.press('ArrowUp')
   await waitPages('3')
-  // R-558: in non-immersive mode, clicking the middle third keeps the toolbar visible and does not turn the page.
+  // R-558: in non-immersive mode, clicking the middle keeps the toolbar visible and does not turn the page.
   const stage = (await reader().locator('.reader-stage').boundingBox())!
   await page.mouse.click(stage.x + stage.width / 2, stage.y + stage.height / 2)
   await page.locator('.reader-toolbar').waitFor()
   assert.equal(await shown(), '3')
+  // R-737: only a small area in the very middle is not for turning (right to left: the left side is onward).
+  await page.mouse.click(stage.x + stage.width * 0.37, stage.y + stage.height / 2)
+  await waitPages('4')
+  await page.waitForTimeout(300)
+  await page.mouse.click(stage.x + stage.width * 0.55, stage.y + stage.height * 0.2)
+  await waitPages('3')
+  await page.waitForTimeout(300)
   // R-392: dragging part of the way shows the page beside it coming in; letting go short puts both back.
   const middle = { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 }
   await page.mouse.move(middle.x, middle.y)
@@ -188,6 +304,19 @@ try {
   await page.mouse.move(middle.x, middle.y, { steps: 3 })
   await page.waitForTimeout(300)
   await page.mouse.up()
+  // Far enough, it still turns on release, both ways (right to left: a drag to the right is onward).
+  // Not onto page 4, which is wider than the window and is panned instead.
+  for (const [dx, pages] of [
+    [-250, '1–2'],
+    [250, '3'],
+  ] as const) {
+    await page.mouse.move(middle.x, middle.y)
+    await page.mouse.down()
+    await page.mouse.move(middle.x + dx, middle.y, { steps: 6 })
+    await page.waitForTimeout(300)
+    await page.mouse.up()
+    await waitPages(pages)
+  }
   await reader().locator('.reader-stage').focus()
   await page.keyboard.press(' ')
   await waitPages('4')
@@ -212,8 +341,28 @@ try {
     'Tab leaves the focus on the page'
   )
   assert.equal(await page.locator('.reader-rail:has(:focus-visible)').count(), 0)
+  // R-741: Q brings out the queue alone in immersive reading, and hides it again.
+  const queueOut = (out: boolean) =>
+    page.waitForFunction((wanted) => {
+      const queue = document.querySelector('.media-queue-slot>.media-queue')
+      const style = queue && getComputedStyle(queue)
+      const shown =
+        style?.opacity === '1' && getComputedStyle(queue!.parentElement!).opacity === '1'
+      return shown === wanted
+    }, out)
+  await queueOut(false)
+  await page.keyboard.press('q')
+  await queueOut(true)
+  assert.equal(await page.locator('.reader-bars').count(), 0, 'the other panels stay hidden')
+  await page.keyboard.press('q')
+  await queueOut(false)
   await page.keyboard.press('t')
   await page.waitForFunction(() => !document.fullscreenElement)
+  await page.keyboard.press('q')
+  await queueOut(true)
+  await page.keyboard.press('q')
+  await queueOut(false)
+  await reader().locator('.reader-stage').focus()
   // Outside immersive reading Tab moves through the toolbar as before.
   await page.waitForFunction(() => document.activeElement?.matches('.reader-stage'))
   // The toolbar comes back with the window leaving fullscreen; Tab goes into it once it is there.

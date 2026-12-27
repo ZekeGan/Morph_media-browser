@@ -350,6 +350,14 @@ const list = [
     keys: ['A'],
   },
   {
+    id: 'read.queue',
+    chapter: 'read',
+    layers: ['reader'],
+    name: '佇列',
+    about: '圖片與漫畫：顯示或隱藏佇列',
+    keys: ['Q'],
+  },
+  {
     id: 'read.zoomIn',
     chapter: 'read',
     layers: ['reader'],

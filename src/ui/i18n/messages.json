@@ -14326,5 +14326,17 @@
     "en": "No fields of your own yet.",
     "ja": "自分で作ったフィールドはまだありません。",
     "es": "Aún no tienes campos propios."
+  },
+  "佇列": {
+    "zh-CN": "队列",
+    "en": "Queue",
+    "ja": "キュー",
+    "es": "Cola"
+  },
+  "圖片與漫畫：顯示或隱藏佇列": {
+    "zh-CN": "图片与漫画：显示或隐藏队列",
+    "en": "Images and manga: show or hide the queue",
+    "ja": "画像と漫画：キューの表示・非表示",
+    "es": "Imágenes y manga: mostrar u ocultar la cola"
   }
 }

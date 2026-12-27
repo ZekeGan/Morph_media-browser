@@ -17,6 +17,8 @@ import { folderCoverAsset } from '../cells/folderCover'
 import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
+import { consume, useCapturedKeys } from '../common/readerInput'
+import { isShortcut, isTyping, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { MediaQueue } from './MediaQueue'
@@ -75,6 +77,9 @@ export function MediaViewer({
   const [selected, setSelected] = useState(() => mediaIdentity(file))
   const [showQueue, setShowQueue] = useState(false)
   const [immersive, setImmersive] = useState(false)
+  // R-741: the queue brought out by its key in immersive reading, where everything starts hidden.
+  const [immersiveQueue, setImmersiveQueue] = useState(false)
+  useEffect(() => setImmersiveQueue(false), [immersive])
   const [queueMounted, setQueueMounted] = useState(false)
   // R-411: the folder's type decides the mode (a book reads as manga); it is changed only in the folder settings.
   const manga = mangaHint ?? effectiveKind(row) === 'book'
@@ -116,9 +121,27 @@ export function MediaViewer({
     }
     slot.inert = !showQueue && !immersive
   }, [showQueue, supported, immersive])
+  const image = current?.kind === 'image' && !unavailable
+  const toggleQueue = () => {
+    setQueueMounted(true)
+    setShowQueue((value) => !value)
+  }
+  useCapturedKeys((event) => {
+    if (!supported || !image || isTyping(event) || !isShortcut(event, 'read.queue')) return
+    consume(event)
+    if (event.repeat) return
+    if (!immersive) return toggleQueue()
+    // With the panels out the queue is already on screen.
+    if (document.querySelector('.reader-bars')) return
+    if (immersiveQueue && queueSlot.current?.contains(document.activeElement)) {
+      document.querySelector<HTMLElement>('.reader-stage')?.focus({ preventScroll: true })
+    }
+    setImmersiveQueue(!immersiveQueue)
+  })
+  const queueLabel = showQueue ? tr('隱藏佇列') : tr('顯示佇列')
   const queueButton = (
     <TipIconButton
-      label={showQueue ? tr('隱藏佇列') : tr('顯示佇列')}
+      label={image ? withKey(queueLabel, 'read.queue') : queueLabel}
       tooltipProps={{ zIndex: 450 }}
       ref={queueToggle}
       size="lg"
@@ -127,10 +150,7 @@ export function MediaViewer({
       aria-label={tr('切換媒體佇列')}
       aria-controls="media-viewer-queue"
       aria-pressed={showQueue}
-      onClick={() => {
-        setQueueMounted(true)
-        setShowQueue((value) => !value)
-      }}
+      onClick={toggleQueue}
     >
       <Icon name="list" />
     </TipIconButton>
@@ -139,7 +159,6 @@ export function MediaViewer({
   const coverUrl = cover ? mediaUrl(`asset/${row.rowId}/${cover.assetId}`) : undefined
   const fallbackCoverUrl = mediaUrl(`cover/${row.rowId}?full=1`)
   const thumbFallbackUrl = mediaUrl(`cover/${row.rowId}`)
-  const image = current?.kind === 'image' && !unavailable
   if (!supported) return null
   return createPortal(
     <FocusTrap>
@@ -272,7 +291,8 @@ export function MediaViewer({
             className={
               'media-queue-slot' +
               (showQueue ? ' queue-open' : '') +
-              (immersive ? ' queue-edge' : '')
+              (immersive ? ' queue-edge' : '') +
+              (immersive && immersiveQueue ? ' queue-shown' : '')
             }
             aria-hidden={!showQueue && !immersive}
           >

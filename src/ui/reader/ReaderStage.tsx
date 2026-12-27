@@ -37,6 +37,7 @@ export function ReaderStage({
   setError,
   fitSrc,
   pendingThumb,
+  pendingFromEnd,
   group,
   page,
   sizes,
@@ -86,6 +87,7 @@ export function ReaderStage({
   setError: Dispatch<SetStateAction<string>>
   fitSrc: (entry: MediaEntry) => string
   pendingThumb: MediaEntry | undefined
+  pendingFromEnd: RefObject<boolean>
   group: number[]
   page: number
   sizes: RefObject<Map<string, ImageSize>>
@@ -167,17 +169,19 @@ export function ReaderStage({
           } else releaseDrag(0)
           return
         }
-        // R-392 / R-558 / R-559: middle third toggles immersive HUD; left/right thirds turn pages in both manga and image viewer.
+        // R-392 / R-558 / R-559 / R-737: a small area in the very middle (a fifth of the width, a third of the height)
+        // toggles the immersive HUD; the rest of the left and right halves turns pages, in both manga and image viewer.
         if (
           start &&
           !start.moved &&
           Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 5
         ) {
           const bounds = event.currentTarget.getBoundingClientRect()
-          const third = (event.clientX - bounds.left) / bounds.width
-          if (third >= 1 / 3 && third <= 2 / 3) toggleChrome()
+          const across = (event.clientX - bounds.left) / bounds.width
+          const down = (event.clientY - bounds.top) / bounds.height
+          if (Math.abs(across - 0.5) <= 1 / 10 && Math.abs(down - 0.5) <= 1 / 6) toggleChrome()
           else {
-            step(readerArrowStep(third < 0.5 ? 'ArrowLeft' : 'ArrowRight', manga ? rtl : false))
+            step(readerArrowStep(across < 0.5 ? 'ArrowLeft' : 'ArrowRight', manga ? rtl : false))
           }
         }
       }}
@@ -287,6 +291,8 @@ export function ReaderStage({
                     fit={fit}
                     box={box}
                     zoom={zoom}
+                    fromEnd={pendingFromEnd.current}
+                    rtl={rtl}
                   />
                 )
               }

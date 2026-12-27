@@ -17,6 +17,8 @@ export interface Frame {
   // R-669: true when this frame uses original full-res URLs (after zooming >100%); upgrade swaps silently in place.
   hd?: boolean
   upgrade?: boolean
+  // R-738: reached by reading back, so it is shown from its end.
+  fromEnd?: boolean
 }
 
 export interface CachedImage {
@@ -35,12 +37,16 @@ export function LoadingThumb({
   fit,
   box,
   zoom,
+  fromEnd,
+  rtl,
 }: {
   entry: MediaEntry
   knownSize?: ImageSize
   fit: 'height' | 'width'
   box: ImageSize
   zoom: number
+  fromEnd: boolean
+  rtl: boolean
 }) {
   const ref = useRef<HTMLImageElement | null>(null)
   const wanted = useRef(entry.thumb ?? '')
@@ -69,8 +75,11 @@ export function LoadingThumb({
   )
   const size = knownSize ?? measured
   const geo = size ? spreadGeometry([size], fit, box, zoom) : undefined
-  const left = geo ? Math.max(0, (box.width - geo.width) / 2) : 0
-  const top = geo ? Math.max(0, (box.height - geo.height) / 2) : 0
+  // Negative when the page is larger than the window: it is then shown from where the page itself will start.
+  const spareWidth = geo ? box.width - geo.width : 0
+  const spareHeight = geo ? box.height - geo.height : 0
+  const left = spareWidth < 0 && rtl ? spareWidth : Math.max(0, spareWidth / 2)
+  const top = spareHeight < 0 && fromEnd ? spareHeight : Math.max(0, spareHeight / 2)
   return (
     <img
       ref={bind}

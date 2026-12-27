@@ -586,7 +586,8 @@ button.breadcrumb-current > svg { flex:none; }
 .reader-viewport.reader-stage { position:relative; padding:0; overflow:hidden; overflow-anchor:none; overscroll-behavior:contain; touch-action:none; text-align:initial; }
 .reader-stage.can-pan { cursor:grab; }
 .reader-stage.can-pan:active { cursor:grabbing; }
-.reader-surface { position:relative; }
+/* R-736: the hidden pages beside must not widen what can be panned, so the surface clips them. */
+.reader-surface { position:relative; overflow:clip; }
 .reader-frame-layer { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
 .reader-frame-layer.is-pending { opacity:0; }
 .reader-frame-layer.is-active { opacity:1; background:var(--viewer-bg); }

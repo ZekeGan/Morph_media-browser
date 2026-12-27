@@ -547,12 +547,14 @@
 }
 
 .media-viewer-shell:has(.reader-bars) .media-viewer-layout>.media-queue-slot.queue-edge,
+.media-viewer-layout>.media-queue-slot.queue-edge.queue-shown,
 .media-viewer-layout>.media-queue-slot.queue-edge:has(:focus-visible) {
     transform: translateX(0);
     pointer-events: auto;
 }
 
 .media-viewer-shell:has(.reader-bars) .media-viewer-layout>.media-queue-slot.queue-edge>.media-queue,
+.media-viewer-layout>.media-queue-slot.queue-edge.queue-shown>.media-queue,
 .media-viewer-layout>.media-queue-slot.queue-edge:has(:focus-visible)>.media-queue {
     opacity: 1;
 }

@@ -408,6 +408,7 @@ Press `F1` to see every shortcut and change most of them. These are the ones you
 | `F` | Immersive reading |
 | `D` / `V` | Switch between one and two pages / webtoon mode, for manga |
 | `G` | Go to a page in manga or images |
+| `Q` | Show or hide the queue in manga or images |
 | `Ctrl+wheel` | Zoom in or out |
 | `Ctrl+F` | Search the full text of a novel |
 | `B` | Bookmark your place in a novel |

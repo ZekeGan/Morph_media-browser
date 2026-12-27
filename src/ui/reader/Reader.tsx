@@ -154,7 +154,7 @@ export function Reader({
   useEffect(() => {
     onImmersive?.(immersive)
   }, [immersive])
-  // R-392: a click in the middle third shows or hides the toolbar; in immersive reading it holds the tool rail and
+  // R-392: a click in the middle shows or hides the toolbar; in immersive reading it holds the tool rail and
   // progress bar open (they otherwise only appear at the edges), like the novel reader's bars.
   const [bars, setBars] = useState(false)
   useEffect(() => setBars(false), [immersive])
@@ -190,6 +190,8 @@ export function Reader({
     | undefined
   >(undefined)
   const heading = useRef<'left' | 'right' | undefined>(undefined)
+  // R-738: the page being turned to was reached by reading back, so it is shown from its end.
+  const fromEnd = useRef(false)
   // R-392: the page being looked at moves with the pointer (a transform on its frame layer, no re-render). On release
   // a turn continues the slide from where the page was left (--drag-x), anything shorter eases back.
   const activeLayer = () =>
@@ -389,10 +391,12 @@ export function Reader({
     width: Math.max(box.width, geometry.width),
     height: Math.max(box.height, geometry.height),
   }
+  // R-740: the only place that scrolls to a new page, in the same commit that shows it. Scrolling any earlier paints
+  // the page being left at its top for one frame.
   useLayoutEffect(() => {
     if (viewport.current && !active?.upgrade) {
       viewport.current.scrollLeft = rtl ? Math.max(0, surface.width - box.width) : 0
-      viewport.current.scrollTop = 0
+      viewport.current.scrollTop = active?.fromEnd ? viewport.current.scrollHeight : 0
     }
   }, [activeKey, rtl])
   const anchor = useRef<{ x: number; y: number; ratioX: number; ratioY: number } | undefined>(
@@ -495,18 +499,28 @@ export function Reader({
     const requestedSrcs = group.map((index) => frameSrc(images[index], hd))
     const allReady = requestedSrcs.every((src) => cache.current.get(src)?.settled)
     let pendingTimer: ReturnType<typeof setTimeout> | undefined
+    let arrived = false
     if (allReady) {
       setPendingThumb(undefined)
     } else if (group.length === 1 && images[group[0]]?.thumb) {
       // R-670: when rapid page-turning outruns the preload buffer, show the target thumbnail after 120 ms so the page
       // visibly advances right away instead of freezing on the previous page while the HD image decodes.
       const target = images[group[0]]
+      // R-740: only once the thumbnail can be drawn; until then the previous page stays instead of a blank screen.
       pendingTimer = setTimeout(() => {
-        if (!cancelled && token === sequence.current) setPendingThumb(target)
+        const thumb = new Image()
+        thumb.src = target.thumb!
+        void thumb
+          .decode()
+          .then(() => {
+            if (!cancelled && !arrived && token === sequence.current) setPendingThumb(target)
+          })
+          .catch(() => {})
       }, 120)
     }
     void Promise.all(group.map((index) => load(images[index], hd, 'high')))
       .then((sizes) => {
+        arrived = true
         if (pendingTimer) clearTimeout(pendingTimer)
         if (cancelled || token !== sequence.current) return
         const frame: Frame = {
@@ -517,6 +531,7 @@ export function Reader({
           loaded: new Set(),
           enter,
           hd,
+          fromEnd: fromEnd.current,
         }
         setFrames((previous) => [
           ...previous.filter((item) => item.key === activeRef.current),
@@ -524,6 +539,7 @@ export function Reader({
         ])
       })
       .catch((reason) => {
+        arrived = true
         if (pendingTimer) clearTimeout(pendingTimer)
         if (!cancelled && token === sequence.current) {
           setPendingThumb(undefined)
@@ -588,9 +604,12 @@ export function Reader({
     if (!active) return
     const index = groups.findIndex((group) => group.includes(active.indices[0]))
     const neighbors = [groups[index + 1], groups[index + 2], groups[index - 1]]
+    // R-740: while zoomed in the next page is shown from its original, so that is what gets loaded ahead.
+    const sharp = (next: number[] | undefined) =>
+      wantsHd && !!active.hd && next === groups[index + 1]
     const wantedNeighbors = new Set(
       neighbors.flatMap((next) =>
-        (next ?? []).flatMap((i) => (images[i] ? [fitSrc(images[i])] : []))
+        (next ?? []).flatMap((i) => (images[i] ? [frameSrc(images[i], sharp(next))] : []))
       )
     )
     // Abort stale in-flight low-priority preloads that are no longer adjacent after rapid page turns.
@@ -607,7 +626,9 @@ export function Reader({
     }
     for (const next of neighbors) {
       for (const i of next ?? []) {
-        if (images[i]?.mime !== 'image/gif') void load(images[i], false, 'low').catch(() => {})
+        if (images[i]?.mime !== 'image/gif') {
+          void load(images[i], sharp(next), 'low').catch(() => {})
+        }
       }
     }
     for (const [url, item] of cache.current) {
@@ -617,7 +638,7 @@ export function Reader({
       }
     }
     trim()
-  }, [activeKey, groups, images])
+  }, [activeKey, groups, images, wantsHd])
   useLayoutEffect(() => {
     const element = viewport.current
     if (!element) return
@@ -734,10 +755,11 @@ export function Reader({
     save(readingNow())
     close()
   }
-  const goToGroup = (index: number) => {
+  const goToGroup = (index: number, showEnd = false) => {
     const target = groups[index]
     if (target) {
       setEnding(false)
+      fromEnd.current = showEnd
       if (index !== groupIndex && turnMotion) {
         const forward = index > groupIndex
         heading.current = forward !== rtl ? 'right' : 'left'
@@ -760,14 +782,14 @@ export function Reader({
       setTimeout(() => (handover.current = false), 5000)
     } else setEnding(true)
   }
-  const step = (delta: number) => {
+  const step = (delta: number, showEnd = false) => {
     if (manga && delta > 0 && groupIndex === groups.length - 1) return pastEnd()
     setEnding(false)
-    goToGroup(groupIndex + delta)
+    goToGroup(groupIndex + delta, showEnd)
   }
   const canForward = manga || groupIndex < groups.length - 1
-  // R-372: Space, the Page keys and the up and down arrows read on: the rest of a page taller than the window first
-  // (about nine tenths of a window at a time), then the next page.
+  // R-372: Space and the Page keys read on: the rest of a page taller than the window first
+  // (about nine tenths of a window at a time), then the next page. Reading back enters the page before at its end.
   const readOn = (direction: 1 | -1) => {
     const element = viewport.current
     if (element) {
@@ -778,12 +800,32 @@ export function Reader({
         return
       }
     }
-    step(direction)
+    step(direction, direction < 0)
   }
   // R-373: the wheel moves a page larger than the window and turns the page once it has no further to go; with Ctrl
-  // it zooms around the pointer. A turn waits a quarter second after the last turn or movement, so a spin that
-  // reaches the edge does not run on through the book, and the wheel never opens the next book by itself.
-  const wheeled = useRef({ turned: 0, moved: 0 })
+  // it zooms around the pointer. A turn waits a quarter second after the last turn, and the wheel never opens the
+  // next book by itself.
+  const lastTurn = useRef(0)
+  // R-738: a spin that moved the page never turns it, however long it goes on. It has to rest for half a second first,
+  // so the end of a page is noticed before the next one appears. Returns whether the page moved in this spin.
+  const spin = useRef({ last: 0, moved: false })
+  const roll = (element: HTMLElement, dx: number, dy: number) => {
+    const state = spin.current
+    const now = performance.now()
+    if (now - state.last >= 500) state.moved = false
+    state.last = now
+    const left = element.scrollLeft
+    const top = element.scrollTop
+    element.scrollLeft = left + dx
+    element.scrollTop = top + dy
+    if (element.scrollLeft !== left || element.scrollTop !== top) state.moved = true
+    return state.moved
+  }
+  // R-739: the up and down arrows move an enlarged page like one notch of the wheel, also while held down.
+  const nudge = (direction: 1 | -1) => {
+    if (viewport.current && roll(viewport.current, 0, direction * 100)) return
+    step(direction, direction < 0)
+  }
   useWheel(viewport, (event, element) => {
     if (!latest.current.active) return
     event.preventDefault()
@@ -799,21 +841,13 @@ export function Reader({
       )
       return
     }
-    const left = element.scrollLeft
-    const top = element.scrollTop
-    const now = performance.now()
-    const state = wheeled.current
-    element.scrollLeft = left + dx
-    element.scrollTop = top + dy
-    if (element.scrollLeft !== left || element.scrollTop !== top) {
-      state.moved = now
-      return
-    }
+    if (roll(element, dx, dy)) return
     if (Math.abs(dy) < 4 || Math.abs(dy) <= Math.abs(dx)) return
-    if (now - state.turned < 250 || now - state.moved < 250) return
-    state.turned = now
+    const now = performance.now()
+    if (now - lastTurn.current < 250) return
+    lastTurn.current = now
     if (manga && dy > 0 && groupIndex === groups.length - 1) setEnding(true)
-    else step(dy > 0 ? 1 : -1)
+    else step(dy > 0 ? 1 : -1, dy < 0)
   })
   useEffect(() => {
     if (offerAt === undefined) return
@@ -913,7 +947,8 @@ export function Reader({
         )[event.key]
     if (onward) {
       consume(event)
-      readOn(onward)
+      if (event.key.startsWith('Arrow')) nudge(onward)
+      else readOn(onward)
       return
     }
     const direction = webtoon ? 0 : readerArrowStep(event.key, rtl)
@@ -943,7 +978,6 @@ export function Reader({
       setActiveKey(frame.key)
       setPendingThumb(undefined)
       setLoading(false)
-      if (!frame.upgrade) viewport.current?.scrollTo(0, 0)
       // The new page fades in over the old one (R-260); the old layer goes once the fade is done.
       const settle = () =>
         setFrames((previous) =>
@@ -1374,6 +1408,7 @@ export function Reader({
             setError={setError}
             fitSrc={fitSrc}
             pendingThumb={pendingThumb}
+            pendingFromEnd={fromEnd}
             group={group}
             page={page}
             sizes={sizes}
