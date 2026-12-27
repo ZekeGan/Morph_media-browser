@@ -325,13 +325,13 @@ Mantine 元件的顏色由 `src/ui/themes/mantineTheme.ts` 接到主題變數，
 | --- | --- | --- |
 | 主題顏色 | `src/ui/themes/themes.css` 最上面三組變數 | 可以；`mantineTheme.ts` 把它們接到所有元件 |
 | 圓角 | 同上的 `--radius`，Mantine 元件看 `ThemeProvider.tsx` 的 `defaultRadius` | 不夠，還有寫死的數字 |
-| 動畫快慢 | `src/ui/styles/style.css` 的 `--motion-fast`、`--motion`、`--ease`；彈窗與選單看 `ThemeProvider.tsx` | 不夠，還有寫死的數字 |
+| 動畫快慢 | `src/ui/themes/themes.css` 的 `--motion-fast`、`--motion`、`--ease`；彈窗與選單看 `ThemeProvider.tsx` | 不夠，還有寫死的數字 |
 | 圖示按鈕 | `src/ui/common/TipIconButton.tsx` | 可以 |
 | 提示等多久才出現 | `src/ui/common/AppTooltips.tsx` | 可以 |
 | 音樂的控制鍵、進度線 | `src/ui/media/PlaybackControls.tsx`、`PlaybackProgress.tsx` | 三種大小一起改 |
 | 文字按鈕、徽章、輸入框 | 顏色看 `mantineTheme.ts`，其他看 `ThemeProvider.tsx` 的 `components` | 顏色可以；大小現在寫在各畫面，還不行 |
 | 圖示的圖案 | `src/ui/common/icons.tsx` | 可以 |
-| 字級、間距、陰影、層級 | 還沒有變數 | 不行，等 R-750 |
+| 字級、間距、陰影、層級 | `themes.css` 的 `--font-*`、`--space-*`、`--shadow-*`、`--layer-*` | 還不行，畫面還沒換上（R-750） |
 | 確認列、提示條、卡片、清單列 | `style.css` 的 `.ui-*` | 用到這些樣式的地方可以 |
 | 等待多久才顯示載入 | `src/ui/common/loadingFeedback.ts` | 可以 |
 

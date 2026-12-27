@@ -41,6 +41,25 @@
   --source-type: #1d63a8; --source-level: #9a5f00; --source-default: #706b5e; --source-own: #a8208a; --star: #c77800;
   --app-backdrop: var(--app-bg); --modal-backdrop: #2b261a80;
 }
+/* R-750: the steps of the visual standard (docs/specs/UI_STYLE.md), the same in every theme. Screens use these and no
+   numbers of their own; mantineTheme.ts hands them to Mantine. The previews repeat the block because two steps are made
+   of the theme's own radius and shadow colour. */
+:root, [data-preview] {
+  --font-note: 11px; --font-compact: 12px; --font-list: 13px; --font-body: 14px; --font-title: 18px; --font-display: 24px;
+  --leading-tight: 1.25; --leading-compact: 1.35; --leading-body: 1.5;
+  --weight-normal: 400; --weight-medium: 500; --weight-strong: 600;
+  --space-3xs: 4px; --space-2xs: 6px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px;
+  --radius-small: min(6px, var(--radius)); --radius-round: 999px;
+  /* Menus, tips and small floating windows; then dialogs and panels that slide over the content. */
+  --shadow-float: 0 8px 24px var(--shadow); --shadow-dialog: 0 12px 48px var(--shadow);
+  /* Changes of colour, then movement. All of it stops under reduced motion. */
+  --motion-fast: 120ms; --motion: 180ms; --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* Bottom to top. The order inside one component needs no layer: small numbers up to 20 do. */
+  --layer-player: 350; --layer-player-menu: 390;
+  --layer-viewer: 400; --layer-viewer-menu: 450;
+  --layer-reader: 500; --layer-reader-menu: 510;
+  --layer-top: 600; --layer-top-menu: 650;
+}
 html, body { font-family: var(--mantine-font-family), system-ui, sans-serif; background: var(--app-bg); color: var(--text); }
 button, input, select, textarea { font-family: inherit; }
 .desktop-shell { background: var(--app-backdrop); }

@@ -826,8 +826,6 @@ button.breadcrumb-current > svg { flex:none; }
   from { transform: translateX(-16px); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
-/* Motion: one short duration and curve for everything that fades or slides; all of it stops under reduced motion. */
-:root { --motion-fast: 120ms; --motion: 180ms; --ease: cubic-bezier(0.2, 0, 0, 1); }
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
