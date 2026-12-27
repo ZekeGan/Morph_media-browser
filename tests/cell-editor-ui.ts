@@ -342,7 +342,7 @@ try {
   await page.keyboard.press('Delete')
   await page.waitForFunction((n) => document.querySelectorAll('.editor-cell').length === n, kept)
   await savesAndStays(kept)
-  await button('儲存').click()
+  await button('保存').click()
   await page.locator('.editor-page').waitFor({ state: 'hidden' })
   const saved = (await readJson(projectFile(media, project.projectId))) as Project
   assert.equal(saved.cells[0].presentation, 'progress')
@@ -385,7 +385,7 @@ try {
   await button('保存後切換').click()
   await page.locator('.editor-cell').first().click()
   await button('複製組件').click()
-  await button('儲存').click()
+  await button('保存').click()
   await page.locator('.editor-page').waitFor({ state: 'hidden' })
   const savedAfterSwitch = (await readJson(projectFile(media, project.projectId))) as Project
   assert.ok(savedAfterSwitch.revision > saved.revision)

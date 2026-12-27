@@ -89,8 +89,9 @@ function KeyRow({
           <Text size="sm" fw={600}>
             {site.name}
           </Text>
-          <Badge size="xs" variant="light" color={site.need === 'required' ? 'orange' : 'gray'}>
-            {site.need === 'required' ? tr('必要') : tr('選填')}
+          {/* R-759: nothing is wrong, so no warning colour; the key only matters when looking that site up. */}
+          <Badge size="xs" variant="light" color="gray">
+            {site.need === 'required' ? tr('查詢時需要') : tr('選填')}
           </Badge>
         </Group>
         <Badge size="xs" variant="light" color={state.color}>

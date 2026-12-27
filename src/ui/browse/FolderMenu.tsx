@@ -84,7 +84,16 @@ export function FolderMenu({
     </Menu.Item>
   )
   return createPortal(
-    <Menu opened onClose={close} position="bottom-start" offset={2} width={210} shadow="md">
+    <Menu
+      opened
+      onClose={close}
+      position="bottom-start"
+      offset={2}
+      width={210}
+      shadow="md"
+      // Without "keydown": Shift+F10, which opens the menu, would count as a key outside it and close it at once.
+      clickOutsideEvents={['mousedown', 'touchstart']}
+    >
       <Menu.Target>
         <div className="folder-menu-anchor" style={{ left: x, top: y }} />
       </Menu.Target>

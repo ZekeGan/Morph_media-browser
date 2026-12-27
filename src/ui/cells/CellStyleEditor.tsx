@@ -207,12 +207,7 @@ export function CellStyleEditor({
             />
             <Menu position="bottom-end" withinPortal>
               <Menu.Target>
-                <TipIconButton
-                  label={tr('樣式操作')}
-                  tooltipProps={{ openDelay: 300 }}
-                  variant="subtle"
-                  color="gray"
-                >
+                <TipIconButton label={tr('樣式操作')} variant="subtle" color="gray">
                   <Icon name="more" size={14} />
                 </TipIconButton>
               </Menu.Target>
@@ -277,7 +272,7 @@ export function CellStyleEditor({
               {tr('只在這個專案裡；套用後會蓋掉這個組件原本的樣式。')}
             </Text>
             <Button size="xs" disabled={!trimmed || duplicate} onClick={saveCurrent}>
-              {tr('儲存樣式')}
+              {tr('保存樣式')}
             </Button>
           </Stack>
         </Popover.Dropdown>

@@ -25,6 +25,18 @@ const sortMark = (keys: SortKey[], id: string) => {
   return ' ' + (keys.length > 1 ? at + 1 : '') + (keys[at].asc ? '↑' : '↓')
 }
 
+// R-761: 層級 and number fields (ratings) line up on the right. A column counts when every value it has is a number.
+function isNumberColumn(
+  id: string,
+  rows: FolderRow[],
+  valueOf: (row: FolderRow, columnId: string) => unknown
+) {
+  if (id === 'depth') return true
+  if (id === 'name' || id === 'path' || id.startsWith('@')) return false
+  const values = rows.map((row) => valueOf(row, id)).filter((value) => (value ?? '') !== '')
+  return values.length > 0 && values.every((value) => typeof value === 'number')
+}
+
 // The folders TABLE view: sortable, draggable and resizable columns, one row per folder.
 export function FolderTable({
   columns,
@@ -88,6 +100,9 @@ export function FolderTable({
   const table = useRef<HTMLTableElement>(null)
   const seen = useRef({ order: '', lefts: new Map<string, number>() })
   const order = columns.map((c) => c.id).join('|')
+  const numberColumns = new Set(
+    columns.filter((c) => isNumberColumn(c.id, rows, valueOf)).map((c) => c.id)
+  )
   // When the column order changes, slide each moved column from where it was to where it now is.
   useLayoutEffect(() => {
     const head = table.current?.tHead?.rows[0]
@@ -134,6 +149,7 @@ export function FolderTable({
                     : '',
                   dragColumn === c.id ? 'column-dragging' : '',
                   droppedColumn === c.id ? 'column-dropped' : '',
+                  numberColumns.has(c.id) ? 'numeric' : '',
                 ]
                   .filter(Boolean)
                   .join(' ')}
@@ -251,6 +267,9 @@ export function FolderTable({
                   key={c.id}
                   style={{ maxWidth: `var(--col-${c.id}, ${browse.widths[c.id] ?? 180}px)` }}
                   title={c.id === 'path' ? r.path : undefined}
+                  className={
+                    c.id === 'path' ? 'table-path' : numberColumns.has(c.id) ? 'numeric' : undefined
+                  }
                 >
                   {c.id === 'name' ? (
                     <>
@@ -273,7 +292,8 @@ export function FolderTable({
                       )}
                     </>
                   ) : c.id === 'path' ? (
-                    r.path
+                    // R-761: the cell cuts at the start (CSS) so the end, where rows differ, stays readable.
+                    <bdi dir="ltr">{r.path}</bdi>
                   ) : c.id === 'depth' ? (
                     r.depth
                   ) : c.id.startsWith('@') ? (

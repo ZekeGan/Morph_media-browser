@@ -487,6 +487,7 @@ try {
       await page.screenshot({ path: path.join(screens, `scheme-${theme}.png`) })
       await page
         .getByRole('button', { name: new RegExp('^(' + tr('放棄變更') + '|' + tr('關閉') + ')$') })
+        .first() // the × of the dialog has the same name
         .click()
       await page.keyboard.press('Control+k')
       await page.locator('.folder-search-dialog').waitFor()
@@ -536,6 +537,7 @@ try {
       assert.ok(visible)
       await page
         .getByRole('button', { name: new RegExp('^(' + tr('放棄變更') + '|' + tr('關閉') + ')$') })
+        .first() // the × of the dialog has the same name
         .click()
       await page.keyboard.press('Control+k')
       await page.locator('.folder-search-dialog').waitFor()

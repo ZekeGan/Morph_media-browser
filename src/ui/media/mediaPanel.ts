@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { trackTitle } from '../../shared/album'
+import { trackNames } from '../../shared/album'
 import type { MediaEntry } from '../../shared/explorer'
 import { audioCoverUrl } from '../../shared/mediaUrl'
 import type { FolderRow } from '../../shared/model'
 import type { NowPlaying, PanelTrack } from '../../shared/requests'
 import type { MediaKey } from '../../shared/workspace'
+
+import { cachedTags, readTags } from './PlaybackTags'
 
 type Item = { id: string; row: FolderRow; file: MediaEntry }
 type Keys = Partial<Record<MediaKey, () => unknown>>
@@ -73,18 +75,12 @@ export function useMediaPanel(
 }
 
 async function trackOf({ row, file }: Item): Promise<PanelTrack> {
-  const answer =
-    file.kind === 'audio'
-      ? await window.explorer
-          .request({ action: 'audioTags', rowId: row.rowId, fileIds: [file.id] })
-          .catch(() => undefined)
-      : undefined
-  const tags = answer?.audioTags?.[file.id]
+  if (file.kind === 'audio') await readTags(row.rowId, [file])
+  const names = trackNames(file.name, cachedTags(row.rowId, file))
   return {
     kind: file.kind === 'audio' ? 'audio' : 'video',
-    title: tags?.title || trackTitle(file.name),
-    artist: tags?.artist || tags?.albumArtist || '',
-    album: tags?.album || row.name,
+    ...names,
+    album: names.album || row.name,
   }
 }
 

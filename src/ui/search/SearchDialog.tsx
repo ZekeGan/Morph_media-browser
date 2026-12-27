@@ -1,5 +1,4 @@
 import {
-  ActionIcon,
   Alert,
   Badge,
   Button,
@@ -21,6 +20,7 @@ import { stabilizeQuery, type StableQuery } from '../../shared/query'
 
 import { Icon } from '../common/icons'
 import { useSteadyLoading } from '../common/loadingFeedback'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 
 import './search-dialog.css'
@@ -269,32 +269,26 @@ export function SearchDialog({
                 leftSection={<Icon name="search" size={17} />}
                 rightSection={
                   query ? (
-                    <ActionIcon
+                    <TipIconButton
+                      label={tr('清除搜尋')}
                       variant="subtle"
                       color="gray"
-                      aria-label={tr('清除搜尋')}
                       onClick={() => {
                         changeQuery('')
                         queryInput.current?.focus()
                       }}
                     >
                       <Icon name="close" size={15} />
-                    </ActionIcon>
+                    </TipIconButton>
                   ) : null
                 }
               />
               {/* R-551: concise syntax help tucked behind a ? popover. */}
               <Popover position="bottom-end" withArrow shadow="md" width={280}>
                 <Popover.Target>
-                  <ActionIcon
-                    size="lg"
-                    variant="subtle"
-                    color="gray"
-                    aria-label={tr('搜尋語法說明')}
-                    title={tr('搜尋語法說明')}
-                  >
+                  <TipIconButton label={tr('搜尋語法說明')} size="lg" variant="subtle" color="gray">
                     <Icon name="help" size={16} />
-                  </ActionIcon>
+                  </TipIconButton>
                 </Popover.Target>
                 <Popover.Dropdown>
                   <Text size="xs">
@@ -302,11 +296,13 @@ export function SearchDialog({
                   </Text>
                 </Popover.Dropdown>
               </Popover>
-              <ActionIcon
+              {/* A disabled button says why in its title; the tooltip would only repeat the name. */}
+              <TipIconButton
+                label={tr('保存目前條件')}
+                tooltipProps={{ disabled: !canSave }}
                 size="lg"
                 variant={canSave ? 'light' : 'default'}
-                aria-label={tr('保存目前條件')}
-                title={canSave ? tr('保存目前條件') : tr('先輸入搜尋條件，才能保存為常用搜尋')}
+                title={canSave ? undefined : tr('先輸入搜尋條件，才能保存為常用搜尋')}
                 disabled={!canSave}
                 onClick={() => {
                   setSavedOpen(false)
@@ -315,7 +311,7 @@ export function SearchDialog({
                 }}
               >
                 <Icon name="plus" size={17} />
-              </ActionIcon>
+              </TipIconButton>
             </Group>
             <Select
               aria-label={tr('搜尋範圍')}
@@ -394,7 +390,7 @@ export function SearchDialog({
               <Popover.Dropdown className="saved-search-dropdown">
                 <Stack gap="xs">
                   <Text size="xs" c="dimmed">
-                    {tr('選擇條件以套用；右側 × 可刪除。')}
+                    {tr('選擇條件以套用；按垃圾桶可刪除。')}
                   </Text>
                   <div className="saved-search-list">
                     {savedMatches.map((s) => (
@@ -419,16 +415,17 @@ export function SearchDialog({
                           <strong>{s.name}</strong>
                           <small>{s.query}</small>
                         </button>
-                        <ActionIcon
-                          size="sm"
+                        <TipIconButton
+                          label={tr('刪除')}
+                          aria-label={tr('刪除常用搜尋 {0}', s.name)}
+                          size={24}
                           variant="subtle"
                           color="gray"
-                          aria-label={tr('刪除常用搜尋 {0}', s.name)}
                           disabled={saving || dirty}
                           onClick={() => void removeSaved(s.id)}
                         >
-                          <Icon name="close" size={15} />
-                        </ActionIcon>
+                          <Icon name="trash" size={15} />
+                        </TipIconButton>
                       </div>
                     ))}
                     {!savedMatches.length && (

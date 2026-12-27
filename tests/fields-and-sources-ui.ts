@@ -500,7 +500,7 @@ try {
     .filter({ hasText: 'Owned' })
     .getByText('已收藏', { exact: true })
     .waitFor()
-  await button('儲存').click()
+  await button('保存').click()
   await page.locator('.editor-page').waitFor({ state: 'hidden' })
   await page
     .locator('.folder-card, .card-grid')

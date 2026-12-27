@@ -200,7 +200,7 @@ try {
   }
   await button('返回欄位清單').click()
 
-  await button('儲存').click()
+  await button('保存').click()
   await page.locator('.editor-page').waitFor({ state: 'hidden' })
   const saved = (await readJson(projectFile(media, project.projectId))) as Project
   const cell = saved.cells.find((c) => c.cellId === cellId)!
@@ -317,7 +317,7 @@ try {
   await heading('Note').waitFor()
   await page.keyboard.press('Escape')
   await manager.waitFor({ state: 'hidden' })
-  await button('儲存').click()
+  await button('保存').click()
   await page.locator('.editor-page').waitFor({ state: 'hidden' })
   const typed = (await readJson(projectFile(media, project.projectId))) as Project
   const binding = (id: string) => typed.fieldBindings.find((f) => f.attributeId === id)!

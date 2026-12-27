@@ -1,4 +1,4 @@
-import { ActionIcon, Button, FocusTrap, Menu } from '@mantine/core'
+import { Button, FocusTrap, Menu } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -818,9 +818,15 @@ export function NovelReader({
           {narrow ? (
             <Menu position="bottom-end" withinPortal={false}>
               <Menu.Target>
-                <ActionIcon aria-label={tr('更多')} size="lg" variant="subtle" color="gray">
+                <TipIconButton
+                  label={tr('更多')}
+                  tooltipProps={{ zIndex: 510 }}
+                  size="lg"
+                  variant="subtle"
+                  color="gray"
+                >
                   <Icon name="more" />
-                </ActionIcon>
+                </TipIconButton>
               </Menu.Target>
               <Menu.Dropdown>
                 <Menu.Item
@@ -857,7 +863,14 @@ export function NovelReader({
           />
           {book?.markdown &&
             tool(tr('Markdown 排版'), 'eye', () => setPlainText((value) => !value), !plainText)}
-          {tool(tr('沉浸閱讀'), 'focus', () => void toggleImmersive(), immersive, 'read.immersive')}
+          {/* R-756: name and icon say what pressing does, as in the manga reader. */}
+          {tool(
+            immersive ? tr('退出沉浸閱讀') : tr('沉浸閱讀'),
+            immersive ? 'focus-exit' : 'focus',
+            () => void toggleImmersive(),
+            undefined,
+            'read.immersive'
+          )}
           {tool(tr('退出 · ESC'), 'close', exit)}
         </div>
         <div className="novel-body">

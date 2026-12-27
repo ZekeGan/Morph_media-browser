@@ -1,4 +1,4 @@
-import { Button, Menu, Slider } from '@mantine/core'
+import { Menu, Slider } from '@mantine/core'
 import { Audio, AudioPlayer } from '@videojs/react/audio'
 import { useEffect, useRef, useState } from 'react'
 
@@ -9,14 +9,12 @@ import { Icon } from '../common/icons'
 import { useChangedKeys, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
-import { PlayOrderButton, usePlayOrder } from './playOrder'
+import { PlaybackControls, type ShuffleSwitch } from './PlaybackControls'
+import { PlaybackProgress } from './PlaybackProgress'
+import { type PlayingNames, playingNames } from './PlaybackTags'
+import { usePlayOrder } from './playOrder'
 import { usePlayerKeys } from './usePlayerKeys'
 import { useVideoAudio } from './useVideoAudio'
-
-const clock = (seconds: number) =>
-  Number.isFinite(seconds)
-    ? Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')
-    : '0:00'
 
 export function AudioViewer({
   background = false,
@@ -28,6 +26,8 @@ export function AudioViewer({
   next,
   first,
   startAt,
+  names = playingNames(file),
+  shuffle,
 }: {
   background?: boolean
   file: MediaEntry
@@ -41,6 +41,8 @@ export function AudioViewer({
   first?: () => void
   // Seconds to start from (a podcast episode heard part of the way, R-390).
   startAt?: number
+  names?: PlayingNames
+  shuffle?: ShuffleSwitch
 }) {
   const order = usePlayOrder()
   const root = useRef<HTMLDivElement>(null)
@@ -54,6 +56,8 @@ export function AudioViewer({
   const [error, setError] = useState('')
   const [coverError, setCoverError] = useState('')
   const [chosenCover, setChosenCover] = useState<string>()
+  const [coverMenu, setCoverMenu] = useState<{ x: number; y: number }>()
+  const coverButton = useRef<HTMLButtonElement>(null)
   const candidates = covers.filter((entry) =>
     /^(cover|folder|front|album)\.[^.]+$/i.test(entry.name)
   )
@@ -232,6 +236,39 @@ export function AudioViewer({
     'play.mute': toggleMute,
   })
   useChangedKeys()
+
+  // R-755: covers are changed from the cover itself: right click, or the keyboard while it has the focus.
+  const canChooseCover = !!cover || covers.length > 0
+  const openCoverMenu = (event: { clientX: number; clientY: number }) => {
+    const box = coverButton.current!.getBoundingClientRect()
+    setCoverMenu({
+      x: event.clientX || box.left + box.width / 2,
+      y: event.clientY || box.top + box.height / 2,
+    })
+  }
+  const chooseCover = (url?: string) => {
+    setChosenCover(url)
+    setCoverError('')
+  }
+  const closeCoverMenu = () => {
+    setCoverMenu(undefined)
+    coverButton.current?.focus({ preventScroll: true })
+  }
+  const coverPicture =
+    coverUrl && coverError !== coverUrl ? (
+      <img
+        key={coverUrl}
+        src={coverUrl}
+        alt={tr('專輯封面')}
+        onError={() => {
+          if (isAutoFallback) setFallbackFailed(true)
+          else setCoverError(coverUrl)
+        }}
+      />
+    ) : (
+      <Icon name="music" size={80} />
+    )
+
   return (
     <div className="audio-viewer" ref={root} tabIndex={0} aria-label={tr('音樂播放器')}>
       <AudioPlayer>
@@ -278,115 +315,95 @@ export function AudioViewer({
           }}
         />
       </AudioPlayer>
-      <div className="album-cover">
-        {coverUrl && coverError !== coverUrl ? (
-          <img
-            key={coverUrl}
-            src={coverUrl}
-            alt={tr('專輯封面')}
-            onError={() => {
-              if (isAutoFallback) setFallbackFailed(true)
-              else setCoverError(coverUrl)
+      <div className="audio-main">
+        {canChooseCover ? (
+          <button
+            ref={coverButton}
+            type="button"
+            className="album-cover"
+            title={tr('按右鍵可以換封面')}
+            aria-label={tr('專輯封面')}
+            aria-haspopup="menu"
+            aria-expanded={!!coverMenu}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              openCoverMenu(event)
             }}
-          />
+            onKeyDown={(event) => {
+              if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+              event.preventDefault()
+              openCoverMenu({ clientX: 0, clientY: 0 })
+            }}
+            // Enter and Space, not the mouse: a left click on the cover does nothing.
+            onClick={(event) => event.detail === 0 && openCoverMenu(event)}
+          >
+            {coverPicture}
+          </button>
         ) : (
-          <Icon name="music" size={80} />
+          <div className="album-cover">{coverPicture}</div>
         )}
-      </div>
-      {coverUrl && coverError === coverUrl ? (
-        <small role="alert">{tr('無法載入專輯封面')}</small>
-      ) : (
-        !coverUrl &&
-        !embeddedError && (
-          <small className="muted">{coverLoading ? '\u00a0' : tr('尚未設定專輯封面')}</small>
-        )
-      )}
-      {embeddedError && !cover && !chosenCover && <small role="alert">{embeddedError}</small>}
-      {(cover || covers.length > 0) && (
-        <Menu position="bottom" zIndex={450}>
-          <Menu.Target>
-            <Button
-              variant="subtle"
-              size="compact-xs"
-              leftSection={<Icon name="image" size={14} />}
+        {coverMenu && (
+          <Menu
+            opened
+            onClose={closeCoverMenu}
+            position="bottom-start"
+            offset={2}
+            zIndex={450}
+            // Without "keydown": the key that opens the menu would count as one outside it and close it at once.
+            clickOutsideEvents={['mousedown', 'touchstart']}
+          >
+            <Menu.Target>
+              <span
+                className="folder-menu-anchor"
+                style={{ left: coverMenu.x, top: coverMenu.y }}
+              />
+            </Menu.Target>
+            <Menu.Dropdown
+              aria-label={tr('選擇專輯封面')}
+              // Escape closes the menu only, not the player around it.
+              onKeyDown={(event) => event.key === 'Escape' && event.stopPropagation()}
             >
-              {tr('選擇專輯封面')}
-            </Button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            {cover && (
-              <Menu.Item
-                onClick={() => {
-                  setChosenCover(undefined)
-                  setCoverError('')
-                }}
-              >
-                {tr('使用資料夾指定封面')}
-              </Menu.Item>
-            )}
-            {covers.map((entry) => (
-              <Menu.Item
-                key={entry.id}
-                onClick={() => {
-                  setChosenCover(entry.url)
-                  setCoverError('')
-                }}
-              >
-                {entry.name}
-              </Menu.Item>
-            ))}
-          </Menu.Dropdown>
-        </Menu>
-      )}
-      <h2 title={file.name}>{file.name}</h2>
-      <Slider
-        aria-label={tr('音樂進度')}
-        value={time}
-        min={0}
-        max={duration || 1}
-        step={0.1}
-        disabled={!duration}
-        label={clock}
-        onChange={(value) => {
-          if (node.current) node.current.currentTime = value
-          setTime(value)
-        }}
-      />
-      <small>
-        {clock(time)} / {clock(duration)}
-      </small>
-      <div className="audio-buttons">
-        <TipIconButton
-          label={withKey(tr('上一首'), 'play.previous')}
-          tooltipProps={{ zIndex: 450 }}
-          aria-label={tr('上一首')}
-          variant="subtle"
-          disabled={!previous}
-          onClick={previous}
-        >
-          <Icon name="chevron-left" />
-        </TipIconButton>
-        <TipIconButton
-          label={withKey(paused ? tr('播放') : tr('暫停'), 'play.toggle')}
-          tooltipProps={{ zIndex: 450 }}
-          size="xl"
-          variant="light"
-          aria-label={paused ? tr('播放') : tr('暫停')}
-          onClick={toggle}
-        >
-          <Icon name={paused ? 'play' : 'pause'} />
-        </TipIconButton>
-        <TipIconButton
-          label={withKey(tr('下一首'), 'play.next')}
-          tooltipProps={{ zIndex: 450 }}
-          aria-label={tr('下一首')}
-          variant="subtle"
-          disabled={!next}
-          onClick={next}
-        >
-          <Icon name="chevron-right" />
-        </TipIconButton>
-        <PlayOrderButton />
+              {cover && (
+                <Menu.Item onClick={() => chooseCover()}>{tr('使用資料夾指定封面')}</Menu.Item>
+              )}
+              {covers.map((entry) => (
+                <Menu.Item key={entry.id} onClick={() => chooseCover(entry.url)}>
+                  {entry.name}
+                </Menu.Item>
+              ))}
+            </Menu.Dropdown>
+          </Menu>
+        )}
+        {coverUrl && coverError === coverUrl ? (
+          <small role="alert">{tr('無法載入專輯封面')}</small>
+        ) : (
+          !coverUrl &&
+          !embeddedError && (
+            <small className="muted">{coverLoading ? '\u00a0' : tr('尚未設定專輯封面')}</small>
+          )
+        )}
+        {embeddedError && !cover && !chosenCover && <small role="alert">{embeddedError}</small>}
+        <div className="audio-names" data-reading={names.isReading || undefined}>
+          <h2 title={names.title}>{names.title}</h2>
+          {names.artist && <p title={names.artist}>{names.artist}</p>}
+        </div>
+        <PlaybackProgress
+          time={time}
+          duration={duration}
+          seek={(value) => {
+            if (node.current) node.current.currentTime = value
+            setTime(value)
+          }}
+        />
+        <PlaybackControls
+          isLarge
+          isPaused={paused}
+          toggle={toggle}
+          previous={previous}
+          next={next}
+          shuffle={shuffle}
+        />
+        {(error || audio.error) && <p role="alert">{error || audio.error}</p>}
       </div>
       <div className="audio-volume">
         <TipIconButton
@@ -397,7 +414,7 @@ export function AudioViewer({
           aria-pressed={audio.muted}
           onClick={toggleMute}
         >
-          <Icon name={audio.muted ? 'muted' : 'volume'} />
+          <Icon name={audio.muted ? 'muted' : 'volume'} size={16} />
         </TipIconButton>
         <Slider
           aria-label={tr('音量')}
@@ -409,7 +426,6 @@ export function AudioViewer({
           onChange={(volume) => audio.change({ volume: volume / 100, muted: volume === 0 })}
         />
       </div>
-      {(error || audio.error) && <p role="alert">{error || audio.error}</p>}
     </div>
   )
 }

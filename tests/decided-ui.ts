@@ -175,7 +175,7 @@ try {
     .getByRole('button', { name: '系統資訊', exact: true })
     .dblclick()
   await choose('系統資訊', '檔案數')
-  await button('儲存').click()
+  await button('保存').click()
   await page.locator('.center-pane').waitFor()
   let saved = (await page.evaluate(() => window.media.request({ action: 'snapshot' }))).snapshot
     .projects[0].project!

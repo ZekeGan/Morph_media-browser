@@ -64,7 +64,7 @@ export function cellRegistry(): Record<CellKind, CellCapability> {
     name: textSpec(tr('資料夾名稱'), tr('顯示資料夾名稱'), 'folder', {
       overflowModes: overflowFor('name'),
     }),
-    path: textSpec(tr('目前路徑'), tr('顯示資料夾的完整路徑'), 'folder-go', {
+    path: textSpec(tr('目前路徑'), tr('顯示資料夾的完整路徑'), 'tree', {
       overflowModes: overflowFor('path'),
     }),
     'field-text': field('field-text', tr('文字欄位'), tr('顯示一個文字欄位的值'), {
@@ -83,10 +83,10 @@ export function cellRegistry(): Record<CellKind, CellCapability> {
       hasContent: true,
       overflowModes: overflowFor('static-text'),
     }),
-    spacer: textSpec(tr('空白間距'), tr('空白位置，用來撐開版面'), 'maximize', {
+    spacer: textSpec(tr('空白間距'), tr('空白位置，用來撐開版面'), 'fit-height', {
       hasTextStyle: false,
     }),
-    'system-info': textSpec(tr('系統資訊'), tr('顯示分類、檔案數或容量'), 'sliders', {
+    'system-info': textSpec(tr('系統資訊'), tr('顯示分類、檔案數或容量'), 'file', {
       hasContent: true,
     }),
     image: textSpec(tr('圖片'), tr('可為每個資料夾各自選圖，也可留空'), 'image', {
@@ -94,7 +94,7 @@ export function cellRegistry(): Record<CellKind, CellCapability> {
       hasTextStyle: false,
     }),
     divider: textSpec(tr('分隔線'), tr('分隔線'), 'minus', { hasTextStyle: false }),
-    'open-folder': textSpec(tr('開啟資料夾'), tr('一鍵開啟這個資料夾'), 'external', {
+    'open-folder': textSpec(tr('開啟資料夾'), tr('一鍵開啟這個資料夾'), 'folder-go', {
       hasContent: true,
       isButton: true,
       cardOnly: true,
@@ -171,35 +171,35 @@ export function systemInfoEntries(): SystemInfoMeta[] {
       value: 'category',
       label: tr('分類'),
       hint: tr('顯示分類、檔案數或容量'),
-      icon: 'sliders',
+      icon: 'file',
       group: 'general',
     },
     {
       value: 'files',
       label: tr('檔案數'),
       hint: tr('顯示分類、檔案數或容量'),
-      icon: 'sliders',
+      icon: 'file',
       group: 'general',
     },
     {
       value: 'size',
       label: tr('容量'),
       hint: tr('顯示分類、檔案數或容量'),
-      icon: 'sliders',
+      icon: 'file',
       group: 'general',
     },
     {
       value: 'playTime',
       label: tr('遊玩時間'),
       hint: tr('從 M:orph 啟動的累計遊玩時間'),
-      icon: 'sliders',
+      icon: 'clock',
       group: 'game',
     },
     {
       value: 'lastPlayed',
       label: tr('最後遊玩'),
       hint: tr('最後一次從 M:orph 啟動的時間'),
-      icon: 'sliders',
+      icon: 'flag',
       group: 'game',
     },
     {

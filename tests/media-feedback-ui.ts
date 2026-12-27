@@ -118,19 +118,29 @@ try {
   await page.locator('.gallery-loading').waitFor({ state: 'detached' })
   await filter('音樂')
   await open('track.wav')
-  // Multiple candidates must be explicit, never an arbitrary first image.
-  await button('選擇專輯封面').click()
-  await page.getByRole('menuitem', { name: 'cover.png', exact: true }).click()
+  // Multiple candidates must be explicit, never an arbitrary first image. R-755: the menu is on the cover itself.
+  const cover = page.locator('button.album-cover')
+  const coverItem = (name: string) => page.getByRole('menuitem', { name, exact: true })
+  await cover.click({ button: 'right' })
+  await coverItem('cover.png').click()
   await page.waitForFunction(() => {
     const img = document.querySelector('.album-cover img') as HTMLImageElement
     return !!img && img.complete && img.naturalWidth > 0
   })
   assert.equal(await page.locator('.playback-item').count(), 3)
-  await button('選擇專輯封面').click()
-  await page.getByRole('menuitem', { name: 'broken.png', exact: true }).click()
+  await cover.focus()
+  await page.keyboard.press('Shift+F10')
+  await coverItem('broken.png').waitFor()
+  // Escape closes the menu and gives the focus back; the player stays large.
+  await page.keyboard.press('Escape')
+  await coverItem('broken.png').waitFor({ state: 'detached' })
+  assert.equal(await page.locator('.playback-full').count(), 1)
+  assert.equal(await cover.evaluate((node) => node === document.activeElement), true)
+  await page.keyboard.press('Shift+F10')
+  await coverItem('broken.png').click()
   await page.getByRole('alert').filter({ hasText: '無法載入專輯封面' }).waitFor()
-  await button('選擇專輯封面').click()
-  await page.getByRole('menuitem', { name: 'folder.png', exact: true }).click()
+  await cover.click({ button: 'right' })
+  await coverItem('folder.png').click()
   await page.waitForFunction(() => {
     const img = document.querySelector('.album-cover img') as HTMLImageElement
     return !!img && img.complete && img.naturalWidth > 0
@@ -164,12 +174,12 @@ try {
   assert.ok(Math.abs(await listFillsPanel()) <= 2, 'folder list reaches the panel bottom')
   const second = page
     .locator('.playback-item')
-    .filter({ hasText: 'second.mp4' })
+    .filter({ hasText: 'second' })
     .locator('button')
     .first()
   await second.click()
   await page.waitForFunction(
-    () => document.querySelector('.media-viewer-shell>header strong')?.textContent === 'second.mp4'
+    () => document.querySelector('.media-viewer-shell>header strong')?.textContent === 'second'
   )
   await page.evaluate(() => {
     ;(window as any).feedbackVideo = document.querySelector('video')

@@ -121,7 +121,7 @@ export function FolderDetails({
               size="sm"
               onClick={openFolder}
             >
-              <Icon name="folder" size={14} />
+              <Icon name="folder-go" size={14} />
             </TipIconButton>
           </dd>
         </div>

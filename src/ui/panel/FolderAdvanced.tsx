@@ -59,7 +59,8 @@ export function FolderBoundary({
         disabled={disabled}
         onClick={() => boundary('root', true)}
       >
-        {tr('設為工具資料夾')}
+        {/* R-758: answering the question reads the same as on the game page. */}
+        {!confirmed && row.boundary ? tr('這是工具') : tr('設為工具資料夾')}
       </Button>
     </Tooltip>
   )
@@ -288,8 +289,7 @@ export function FolderAdvanced({
                   {row.duplicate && (
                     <Button
                       size="compact-xs"
-                      color="orange"
-                      variant="light"
+                      variant="default"
                       loading={spinning === 'copyIdentity'}
                       disabled={busy && pending !== 'copyIdentity'}
                       onClick={() =>
@@ -427,10 +427,14 @@ export function FolderAdvanced({
             </Group>
           </div>
           <div className="ui-card-body">
+            {/* R-758: what goes and what stays, before the click. */}
+            <Text size="xs" c="dimmed" mb="xs">
+              {tr('清掉 M:orph 建立的資訊、圖片和字幕副本，你的原始檔案不受影響。')}
+            </Text>
             <Group gap="xs" wrap="wrap">
               <Button
                 size="compact-xs"
-                variant="default"
+                variant="subtle"
                 color="red"
                 loading={spinning === 'preview:folder'}
                 disabled={(busy && pending !== 'preview:folder') || fieldDirty || row.readonly}
@@ -441,7 +445,7 @@ export function FolderAdvanced({
               {/* R-464: this folder and every folder below it (another project's root inside is left alone). */}
               <Button
                 size="compact-xs"
-                variant="default"
+                variant="subtle"
                 color="red"
                 loading={spinning === 'preview:tree'}
                 disabled={(busy && pending !== 'preview:tree') || fieldDirty || row.readonly}

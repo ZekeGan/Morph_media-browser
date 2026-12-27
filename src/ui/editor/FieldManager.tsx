@@ -369,7 +369,7 @@ function FieldDetail({
         </dd>
         <dt>{tr('來源')}</dt>
         <dd>
-          <Tooltip label={tr('只看這個來源')} openDelay={300}>
+          <Tooltip label={tr('只看這個來源')}>
             <Button size="compact-xs" variant="subtle" onClick={() => showSource(origin)}>
               {origin}
             </Button>
@@ -683,7 +683,8 @@ function GroupDetail({
                   label={tr('上移')}
                   variant="subtle"
                   color="gray"
-                  size="sm"
+                  size={24}
+                  my={-1}
                   aria-label={tr('上移 {0}', alias(id))}
                   disabled={index === 0}
                   onClick={() => move(index, index - 1)}
@@ -694,7 +695,8 @@ function GroupDetail({
                   label={tr('下移')}
                   variant="subtle"
                   color="gray"
-                  size="sm"
+                  size={24}
+                  my={-1}
                   aria-label={tr('下移 {0}', alias(id))}
                   disabled={index === group.memberIds.length - 1}
                   onClick={() => move(index, index + 1)}
@@ -705,7 +707,8 @@ function GroupDetail({
                   label={tr('移出群組')}
                   variant="subtle"
                   color="gray"
-                  size="sm"
+                  size={24}
+                  my={-1}
                   aria-label={tr('移出群組 {0}', alias(id))}
                   onClick={() => actions.remove(id)}
                 >

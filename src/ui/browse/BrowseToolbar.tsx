@@ -70,7 +70,7 @@ type Props = {
 // R-578: on a narrow pane the content switch shows only its icons (the name stays as tooltip and hidden label).
 function contentLabel(icon: IconName, text: string, tip: string) {
   return (
-    <Tooltip label={tip} openDelay={350} withArrow>
+    <Tooltip label={tip} withArrow>
       <span className="content-switch-label">
         <Icon name={icon} size={14} />
         <span className="content-switch-text">{text}</span>
@@ -399,7 +399,7 @@ export function BrowseToolbar(props: Props) {
                   variant="subtle"
                   fullWidth
                   justify="flex-start"
-                  leftSection={<Icon name="sliders" size={14} />}
+                  leftSection={<Icon name="layout" size={14} />}
                   disabled={busy}
                   onClick={() => {
                     setLayoutMenuOpen(false)

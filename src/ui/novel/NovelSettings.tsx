@@ -1,9 +1,10 @@
-import { ActionIcon, Popover, SegmentedControl, Slider, Stack, Text, Tooltip } from '@mantine/core'
+import { Popover, SegmentedControl, Slider, Stack, Text, Tooltip } from '@mantine/core'
 import type { Dispatch, SetStateAction } from 'react'
 
 import type { NovelBook } from '../../shared/explorer'
 
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import type { Settings } from './readingSettings'
 
@@ -36,15 +37,16 @@ export function NovelSettings({
       transitionProps={{ transition: 'fade' }}
     >
       <Popover.Target>
-        <ActionIcon
-          aria-label={tr('閱讀設定')}
+        <TipIconButton
+          label={tr('閱讀設定')}
+          tooltipProps={{ zIndex: 510 }}
           size="lg"
           variant={settingsOpen ? 'light' : 'subtle'}
           color="gray"
           onClick={() => setSettingsOpen((open) => !open)}
         >
           <Icon name="typography" />
-        </ActionIcon>
+        </TipIconButton>
       </Popover.Target>
       <Popover.Dropdown>
         <Stack gap="sm" className="novel-settings">

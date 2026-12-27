@@ -271,7 +271,7 @@ export function ProjectSettings({
               </Text>
               <Button
                 size="xs"
-                variant="light"
+                variant="subtle"
                 color="red"
                 loading={spinning === 'planDelete'}
                 disabled={(busy && pending !== 'planDelete') || dirty}

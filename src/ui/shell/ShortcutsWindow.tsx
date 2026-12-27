@@ -272,7 +272,7 @@ export function ShortcutsWindow({
                         <TipIconButton
                           label={tr('恢復預設')}
                           tooltipProps={{ zIndex: 630 }}
-                          size="sm"
+                          size={24}
                           variant="subtle"
                           color="gray"
                           onClick={() => {

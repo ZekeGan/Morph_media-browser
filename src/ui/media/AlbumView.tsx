@@ -6,7 +6,6 @@ import {
   albumSummary,
   type AlbumTrack,
   type AudioTags,
-  shuffled,
   trackClock,
   trackKey,
   trackTitle,
@@ -17,25 +16,13 @@ import type { FolderRow, Project } from '../../shared/model'
 import { Icon } from '../common/icons'
 import { t as tr } from '../i18n'
 import { usePlayback } from './Playback'
+import { cachedTags, rememberTags } from './PlaybackTags'
 import { listenState, podcastFolder, setPodcast, usePodcasts } from './podcast'
 
-// R-657: keep recently read audio tags in memory (keyed by folder, file id, size and mtime) so reopening an album
-// or finishing a paged folder listing never flashes filenames or re-fetches already-read tracks.
-const MAX_TAG_CACHE = 2000
-const albumTagCache = new Map<string, AudioTags>()
-const tagCacheKey = (rowId: string, file: MediaEntry) =>
-  `${rowId}/${file.id}:${file.size}:${file.modified}`
-const rememberTag = (key: string, value: AudioTags) => {
-  albumTagCache.delete(key)
-  albumTagCache.set(key, value)
-  if (albumTagCache.size > MAX_TAG_CACHE) {
-    albumTagCache.delete(albumTagCache.keys().next().value!)
-  }
-}
 const cachedTagsFor = (rowId: string, files: MediaEntry[]) => {
   const out: Record<string, AudioTags> = {}
   for (const file of files) {
-    const cached = albumTagCache.get(tagCacheKey(rowId, file))
+    const cached = cachedTags(rowId, file)
     if (cached !== undefined) out[trackKey(rowId, file.id)] = cached
   }
   return out
@@ -82,7 +69,7 @@ export function useAlbum(
         ? { rowId: row.rowId, tags: { ...previous.tags, ...cached } }
         : { rowId: row.rowId, tags: cached }
     )
-    const missing = files.filter((file) => !albumTagCache.has(tagCacheKey(row.rowId, file)))
+    const missing = files.filter((file) => !cachedTags(row.rowId, file))
     if (!missing.length) {
       return () => {
         active = false
@@ -99,7 +86,7 @@ export function useAlbum(
         const batch: Record<string, AudioTags> = {}
         for (const file of part) {
           const entry = read[file.id] ?? {}
-          rememberTag(tagCacheKey(row.rowId, file), entry)
+          rememberTags(row.rowId, file, entry)
           batch[trackKey(row.rowId, file.id)] = entry
         }
         setFetched((previous) => ({
@@ -152,8 +139,9 @@ export function AlbumActions({
   const playback = usePlayback()
   const { folder, podcast, places } = usePodcast(row)
   if (!playback || !album.ordered.length) return null
-  const start = (list: MediaEntry[]) => {
-    playback.replace({ row, project, entries }, list, 0)
+  // 隨機播放 is the album with the shuffle switch on (R-748): switched off, what is left follows in album order.
+  const start = (list: MediaEntry[], shuffle = false) => {
+    playback.replace({ row, project, entries }, list, 0, { shuffle })
   }
   // The episode heard most recently and not finished: 從上次繼續 plays it from where it was left.
   const resume = album.newest
@@ -195,7 +183,7 @@ export function AlbumActions({
               size="xs"
               variant="default"
               leftSection={<Icon name="shuffle" size={14} />}
-              onClick={() => start(shuffled(album.ordered))}
+              onClick={() => start(album.ordered, true)}
             >
               {tr('隨機播放')}
             </Button>

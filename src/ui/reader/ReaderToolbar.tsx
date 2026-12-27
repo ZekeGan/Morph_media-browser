@@ -54,7 +54,7 @@ export function ReaderToolbar({
   iconTool: (
     label: string,
     key: string,
-    kind: 'prev' | 'next' | 'minus' | 'plus' | 'reset' | 'focus' | 'settings',
+    kind: 'prev' | 'next',
     action: () => void,
     disabled?: boolean
   ) => ReactNode
@@ -198,7 +198,9 @@ export function ReaderToolbar({
                         key={tool.icon}
                         size="xs"
                         fullWidth
-                        justify="space-between"
+                        // R-761: the name stays beside its icon; only the key goes to the right.
+                        justify="flex-start"
+                        styles={{ label: { flex: 1 } }}
                         variant={tool.pressed ? 'light' : 'subtle'}
                         color={tool.pressed ? undefined : 'gray'}
                         aria-pressed={tool.pressed}

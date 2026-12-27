@@ -205,7 +205,7 @@ export function dropHandlers(
 export function UseCount({ uses }: { uses: FieldUse[] }) {
   const text = tr('使用 {0} 次', uses.length)
   return uses.length ? (
-    <Tooltip label={usesSummary(uses)} openDelay={300}>
+    <Tooltip label={usesSummary(uses)}>
       <span>{text}</span>
     </Tooltip>
   ) : (
@@ -283,11 +283,10 @@ export function GroupRow({
         <Menu.Target>
           <TipIconButton
             label={tr('群組操作')}
-            tooltipProps={{ openDelay: 300 }}
             className="palette-row-more"
             variant="subtle"
             color="gray"
-            size="sm"
+            size={24}
             aria-label={tr('群組操作 {0}', group.name)}
           >
             <Icon name="more" size={14} />
@@ -359,10 +358,9 @@ export function GroupView({
       <div className="palette-group-head">
         <TipIconButton
           label={tr('返回欄位清單')}
-          tooltipProps={{ openDelay: 300 }}
           variant="subtle"
           color="gray"
-          size="sm"
+          size={24}
           onClick={back}
         >
           <Icon name="arrow-left" size={14} />
@@ -451,7 +449,7 @@ export function GroupView({
                   )}
                 </span>
                 {isShown && (
-                  <Tooltip label={tr('預覽資料夾顯示這個欄位')} openDelay={300}>
+                  <Tooltip label={tr('預覽資料夾顯示這個欄位')}>
                     <span className="palette-member-shown" aria-label={tr('顯示中')}>
                       <Icon name="check" size={12} />
                     </span>
@@ -462,11 +460,10 @@ export function GroupView({
                 <Menu.Target>
                   <TipIconButton
                     label={tr('成員操作')}
-                    tooltipProps={{ openDelay: 300 }}
                     className="palette-row-more"
                     variant="subtle"
                     color="gray"
-                    size="sm"
+                    size={24}
                     aria-label={tr('成員操作 {0}', binding.alias)}
                   >
                     <Icon name="more" size={14} />

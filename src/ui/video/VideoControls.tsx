@@ -322,7 +322,7 @@ export function VideoControls(p: Props) {
             {p.external && tool(tr('用外部播放器開啟'), 'external', p.external)}
             {tool(
               p.fullscreen ? tr('退出全螢幕') : tr('全螢幕'),
-              p.fullscreen ? 'restore' : 'focus',
+              p.fullscreen ? 'focus-exit' : 'focus',
               p.full,
               false,
               'play.fullscreen'

@@ -85,7 +85,8 @@ export function CollapsibleSection({
             label={tr('重設{0}', titleText)}
             variant="subtle"
             color="gray"
-            size="sm"
+            size={24}
+            my={-1}
             className="style-section-reset"
             onClick={reset}
           >

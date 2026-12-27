@@ -253,6 +253,17 @@ try {
   await page.getByRole('menuitem', { name: '變更類型', exact: true }).waitFor()
   await page.getByRole('menuitem', { name: '指定版面…', exact: true }).waitFor()
   await page.keyboard.press('Escape')
+  await page
+    .getByRole('menuitem', { name: '資料夾設定', exact: true })
+    .waitFor({ state: 'detached' })
+  // The keyboard opens the same menu, and it stays open.
+  await card('A').press('Shift+F10')
+  await page.waitForTimeout(300)
+  await page.getByRole('menuitem', { name: '資料夾設定', exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await page
+    .getByRole('menuitem', { name: '資料夾設定', exact: true })
+    .waitFor({ state: 'detached' })
   await card('A').dblclick()
   await header().getByText('A', { exact: true }).waitFor()
   // The header can show A before its cards are drawn; wait for them instead of counting at once (R-462).
@@ -373,7 +384,7 @@ try {
   await page.getByRole('menuitem', { name: '新增外觀', exact: true }).click()
   await page.getByLabel('外觀名稱', { exact: true }).fill('第二方案')
   await page.getByRole('button', { name: '確認', exact: true }).click()
-  await page.getByRole('button', { name: '儲存', exact: true }).click()
+  await page.getByRole('button', { name: '保存', exact: true }).click()
   await page.locator('.center-pane').waitFor()
   assert.equal(
     await page.evaluate(

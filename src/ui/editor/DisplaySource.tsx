@@ -104,7 +104,8 @@ export function DisplaySource({
             label={tr('重新命名此欄位')}
             variant="subtle"
             color="gray"
-            size="xs"
+            size={24}
+            my={-1}
             onClick={() => setRenaming({ id: cell.attributeId!, name: name(cell.attributeId!) })}
           >
             <Icon name="edit" size={12} />

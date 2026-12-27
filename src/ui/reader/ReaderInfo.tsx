@@ -115,11 +115,12 @@ export function ReaderInfo({
           {openFolder && (
             <TipIconButton
               label={tr('開啟所在資料夾')}
+              tooltipProps={{ zIndex: 510 }}
               size="sm"
               variant="subtle"
               onClick={openFolder}
             >
-              <Icon name="folder" size={14} />
+              <Icon name="folder-go" size={14} />
             </TipIconButton>
           )}
           <span>

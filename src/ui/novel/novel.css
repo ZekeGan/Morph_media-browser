@@ -90,8 +90,7 @@
     font-size: 13px;
 }
 
-.novel-list button:not(.mantine-ActionIcon-root):hover,
-.novel-list button:not(.mantine-ActionIcon-root)[aria-current='true'] {
+.novel-list button:not(.mantine-ActionIcon-root):hover {
     background: var(--hover);
 }
 
@@ -469,7 +468,11 @@ div.novel-end-card {
 button.novel-end-card:hover,
 button.novel-end-card:focus-visible {
     background: rgb(127 127 127 / 12%);
-    outline: none;
+}
+
+/* In the text colour of the paper the reader chose. */
+button.novel-end-card:focus-visible {
+    outline: 2px solid currentColor;
 }
 
 .novel-end-card .mantine-Button-root {

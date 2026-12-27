@@ -418,7 +418,7 @@ const list = [
     id: 'edit.save',
     chapter: 'edit',
     layers: ['main', 'editor'],
-    name: '儲存',
+    name: '保存',
     about: '存下修改，留在原本的畫面',
     keys: ['Ctrl+S'],
   },

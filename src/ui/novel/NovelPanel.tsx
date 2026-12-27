@@ -1,10 +1,11 @@
-import { ActionIcon, SegmentedControl, Text, TextInput } from '@mantine/core'
+import { SegmentedControl, Text, TextInput } from '@mantine/core'
 import { type Dispatch, Fragment, type RefObject, type SetStateAction } from 'react'
 
 import type { MediaEntry, NovelBook } from '../../shared/explorer'
 import type { FolderRow } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { markdownHeadings } from './novelBooks'
 
@@ -140,15 +141,16 @@ export function NovelPanel({
                   <button type="button" onClick={() => goChapter(mark.chapter, mark.position)}>
                     {mark.label}
                   </button>
-                  <ActionIcon
+                  <TipIconButton
+                    label={tr('刪除書籤 {0}', mark.label)}
+                    tooltipProps={{ zIndex: 510 }}
                     size="sm"
                     variant="subtle"
                     color="gray"
-                    aria-label={tr('刪除書籤 {0}', mark.label)}
                     onClick={() => setBookmarks((list) => list.filter((_, i) => i !== index))}
                   >
-                    <Icon name="close" size={14} />
-                  </ActionIcon>
+                    <Icon name="trash" size={14} />
+                  </TipIconButton>
                 </div>
               ))}
             </div>
@@ -165,9 +167,15 @@ export function NovelPanel({
                 onChange={(event) => setQuery(event.currentTarget.value)}
                 onKeyDown={(event) => event.key === 'Enter' && search()}
                 rightSection={
-                  <ActionIcon size="sm" variant="subtle" aria-label={tr('搜尋')} onClick={search}>
+                  <TipIconButton
+                    label={tr('搜尋')}
+                    tooltipProps={{ zIndex: 510 }}
+                    size="sm"
+                    variant="subtle"
+                    onClick={search}
+                  >
                     <Icon name="search" size={14} />
-                  </ActionIcon>
+                  </TipIconButton>
                 }
               />
               {hits && (

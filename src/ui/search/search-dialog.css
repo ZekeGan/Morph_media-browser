@@ -8,7 +8,7 @@
 .saved-search-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
 .saved-search-row:last-child { border-bottom: 0; }
 .saved-search-apply { flex: 1; min-width: 0; display: grid; gap: 4px; padding: 10px 8px; text-align: left; background: transparent; border: 0; color: inherit; cursor: pointer; }
-.saved-search-apply:hover { background: var(--selected); }
+.saved-search-apply:hover { background: var(--hover); }
 .saved-search-apply:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .saved-search-apply strong,.saved-search-apply small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saved-search-apply small { color: var(--muted); }

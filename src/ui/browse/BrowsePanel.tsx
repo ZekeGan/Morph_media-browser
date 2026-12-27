@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, Group, Menu, Text } from '@mantine/core'
+import { Alert, Button, Group, Menu, Text } from '@mantine/core'
 
 import { pathKey } from '../../shared/browse'
 import type {
@@ -199,14 +199,14 @@ export function BrowsePanel(props: Props) {
                   {tr('設定')}
                 </Button>
               </div>
-              <ActionIcon
-                aria-label={expanded ? tr('還原內容區') : tr('放大內容區')}
+              <TipIconButton
+                label={expanded ? tr('還原內容區') : tr('放大內容區')}
                 variant="subtle"
                 color="gray"
                 onClick={toggleExpanded}
               >
-                <Icon name="maximize" />
-              </ActionIcon>
+                <Icon name={expanded ? 'panel-shrink' : 'panel-expand'} />
+              </TipIconButton>
               <Menu position="bottom-end" shadow="md" width={200}>
                 <Menu.Target>
                   <TipIconButton
@@ -244,14 +244,14 @@ export function BrowsePanel(props: Props) {
                   </Menu.Item>
                 </Menu.Dropdown>
               </Menu>
-              <ActionIcon
-                aria-label={tr('關閉資料夾內容')}
+              <TipIconButton
+                label={tr('關閉資料夾內容')}
                 variant="subtle"
                 color="gray"
                 onClick={togglePanel}
               >
                 <Icon name="close" />
-              </ActionIcon>
+              </TipIconButton>
             </>
           }
           footer={

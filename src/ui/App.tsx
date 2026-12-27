@@ -112,6 +112,8 @@ export function App() {
   const [problemsView, setProblemsView] = useState<'all' | 'pending' | null>(null)
   const isProblemsOpen = problemsView !== null
   const [cleanupPreview, setCleanupPreview] = useState<CleanupPreview>()
+  // The project whose repair from a backup waits for a second press (R-758).
+  const [projectToRestore, setProjectToRestore] = useState('')
   const [shouldRestartAfterCleanup, setShouldRestartAfterCleanup] = useState(false)
 
   const setNotice = useCallback((value: Notice | undefined) => {
@@ -763,18 +765,9 @@ export function App() {
                 {selectedLink && (
                   <>
                     <Button
-                      color="orange"
-                      variant="light"
+                      variant="default"
                       disabled={isBusy}
-                      onClick={() =>
-                        window.confirm(
-                          tr('用最近一次正常的備份修復這個專案？壞掉的檔案會另外留著。')
-                        ) &&
-                        requestLibrary({
-                          action: 'restoreProject',
-                          projectId: selectedLink.projectId,
-                        })
-                      }
+                      onClick={() => setProjectToRestore(selectedLink.projectId)}
                     >
                       {tr('從備份復原專案')}
                     </Button>
@@ -790,6 +783,34 @@ export function App() {
                   </>
                 )}
               </Group>
+              {selectedLink && projectToRestore === selectedLink.projectId && (
+                <div className="ui-confirm-bar" role="alert" style={{ marginTop: 16 }}>
+                  <span>{tr('用最近一次正常的備份修復這個專案？壞掉的檔案會另外留著。')}</span>
+                  <Group gap="xs">
+                    <Button
+                      size="xs"
+                      variant="subtle"
+                      color="gray"
+                      onClick={() => setProjectToRestore('')}
+                    >
+                      {tr('取消')}
+                    </Button>
+                    <Button
+                      size="xs"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setProjectToRestore('')
+                        void requestLibrary({
+                          action: 'restoreProject',
+                          projectId: selectedLink.projectId,
+                        })
+                      }}
+                    >
+                      {tr('從備份復原專案')}
+                    </Button>
+                  </Group>
+                </div>
+              )}
             </div>
           )}
         </DesktopShell>

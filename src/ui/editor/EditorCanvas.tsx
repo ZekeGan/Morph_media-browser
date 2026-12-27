@@ -1,5 +1,5 @@
 import { Button, Group, Stack, Text } from '@mantine/core'
-import type { Dispatch, RefObject, SetStateAction } from 'react'
+import { type Dispatch, type RefObject, type SetStateAction, useEffect } from 'react'
 import GridLayout, { type Layout, type Position } from 'react-grid-layout'
 
 import type { EditorField } from '../../shared/layouts'
@@ -11,6 +11,34 @@ import { Icon } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { EXTREME } from './editorOps'
+
+// R-735: react-grid-layout names its resize handles in English. A handle of our own (resizeConfig.handleComponent) would
+// lose the arrow-key resizing, which only the library's handle has, so its names are rewritten as they appear.
+function useResizeHandleNames(canvasRef: RefObject<HTMLDivElement | null>, name: string) {
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const rename = () => {
+      for (const handle of canvas.querySelectorAll('.react-resizable-handle')) {
+        handle.setAttribute('aria-label', name)
+        // "6 by 1" is the spoken value; written only when it changes, as writing it calls this again.
+        const size = handle.getAttribute('aria-valuetext')
+        if (size?.includes(' by ')) {
+          handle.setAttribute('aria-valuetext', size.replace(' by ', ' × '))
+        }
+      }
+    }
+    rename()
+    const observer = new MutationObserver(rename)
+    // The grid draws and resizes its items by itself, without this component rendering again.
+    observer.observe(canvas, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['aria-valuetext'],
+    })
+    return () => observer.disconnect()
+  }, [canvasRef, name])
+}
 
 // The grid the cells are placed on, its empty state and the buttons floating at the selected cell.
 export function EditorCanvas({
@@ -86,6 +114,7 @@ export function EditorCanvas({
   duplicateSelected: () => void
   removeSelected: () => void
 }) {
+  useResizeHandleNames(containerRef, tr('調整組件大小'))
   return (
     <main
       className="canvas-wrap"
@@ -327,7 +356,7 @@ export function EditorCanvas({
           >
             <TipIconButton
               label={tr('複製組件') + ' (Ctrl+D)'}
-              size="sm"
+              size={24}
               variant="subtle"
               aria-label={tr('複製組件')}
               onClick={duplicateSelected}
@@ -336,7 +365,7 @@ export function EditorCanvas({
             </TipIconButton>
             <TipIconButton
               label={tr('移除組件') + ' (Delete)'}
-              size="sm"
+              size={24}
               variant="subtle"
               color="red"
               aria-label={tr('移除組件')}

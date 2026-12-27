@@ -9,36 +9,37 @@
   --viewer-bg: #111316; --overlay: #202428ed; --shadow: #0005;
   --radius: 9px; --workspace-bg: transparent; --edge: #6f827b; --glass-blur: none;
   --tree-bg: var(--inset); --tree-dots: var(--line); --tree-map-mask: #282a2e99;
-  --source-type: #6aa6e6; --source-level: #e0b04f; --source-default: #9aa0a8; --source-own: #d77ad1; --source-on: #101214;
-  --app-backdrop: var(--app-bg);
+  --source-type: #6aa6e6; --source-level: #e0b04f; --source-default: #9aa0a8; --source-own: #d77ad1; --star: #f08c00;
+  --app-backdrop: var(--app-bg); --modal-backdrop: #0009;
 }
 [data-theme='glass'], [data-preview='glass'] {
   color-scheme: light;
   --app-bg: #eef2f8; --text: #253247; --surface: #ffffffb8; --line: #cbd5e380;
-  --muted: #5d6c83; --selected: #dceaff; --selected-text: #174e9c;
+  --muted: #5b6a81; --selected: #dceaff; --selected-text: #174e9c;
   --titlebar: #f9fbffb3; --sidebar: #edf3fbc2; --panel: #ffffffc9; --inset: #e8eef67a;
-  --hover: #e0eaf6b8; --soft: #6c91c10a; --accent: #347ff0; --accent-ink: #2563b0;
+  --hover: #e0eaf6b8; --soft: #6c91c10a; --accent: #186dee; --accent-ink: #2563b0;
   --accent-contrast: #fff; --scroll: #a4b4c680; --scroll-hover: #7e95af;
-  --warning: #916116; --warning-bg: #fff2dce8; --error: #ba3939;
+  --warning: #8f5f15; --warning-bg: #fff2dce8; --error: #ba3939;
   --viewer-bg: #e4eaf3; --overlay: #f8fbffeb; --shadow: #7890b51c;
   --radius: 12px; --workspace-bg: #ffffff7d; --edge: #9aaec6; --glass-blur: blur(20px);
   --tree-bg: var(--inset); --tree-dots: color-mix(in srgb, var(--edge) 45%, transparent); --tree-map-mask: var(--surface);
-  --source-type: #2a63c9; --source-level: #9a6100; --source-default: #667388; --source-own: #a52a9b; --source-on: #ffffff;
+  --source-type: #2a63c9; --source-level: #9a6100; --source-default: #667388; --source-own: #a52a9b; --star: #c77800;
   --app-backdrop: radial-gradient(ellipse at 4% 90%,#cfdefb80,transparent 60%),radial-gradient(ellipse at 92% 0%,#fff,transparent 60%),#eef2f8;
+  --modal-backdrop: #4a5f7d4d;
 }
 [data-theme='paper'], [data-preview='paper'] {
   color-scheme: light;
   --app-bg: #f3efe3; --text: #22211c; --surface: #f8f4e9; --line: #35332b80;
-  --muted: #6a665a; --selected: #ff681f; --selected-text: #21190e;
+  --muted: #656155; --selected: #ff681f; --selected-text: #21190e;
   --titlebar: #eee9dc; --sidebar: #eee9dc; --panel: #f7f2e6; --inset: #eae4d6;
-  --hover: #e7dfce; --soft: #302a1806; --accent: #db4a0d; --accent-ink: #a3390e;
+  --hover: #e7dfce; --soft: #302a1806; --accent: #c8430c; --accent-ink: #a3390e;
   --accent-contrast: #fff8ed; --scroll: #b3ab96; --scroll-hover: #837b66;
   --warning: #885619; --warning-bg: #f6e6c9; --error: #ae3321;
   --viewer-bg: #e7e0cf; --overlay: #f3efe3f2; --shadow: #46351a14;
   --radius: 2px; --workspace-bg: #f3efe3; --edge: #454138; --glass-blur: none;
   --tree-bg: var(--inset); --tree-dots: color-mix(in srgb, var(--text) 18%, transparent); --tree-map-mask: #f8f4e999;
-  --source-type: #1d63a8; --source-level: #9a5f00; --source-default: #706b5e; --source-own: #a8208a; --source-on: #ffffff;
-  --app-backdrop: var(--app-bg);
+  --source-type: #1d63a8; --source-level: #9a5f00; --source-default: #706b5e; --source-own: #a8208a; --star: #c77800;
+  --app-backdrop: var(--app-bg); --modal-backdrop: #2b261a80;
 }
 html, body { font-family: var(--mantine-font-family), system-ui, sans-serif; background: var(--app-bg); color: var(--text); }
 button, input, select, textarea { font-family: inherit; }
@@ -54,7 +55,6 @@ button, input, select, textarea { font-family: inherit; }
 .window-controls button { display: grid; place-items: center; }
 .folder-card, .sidebar-project, .home-projects > button, .home-empty, .sidebar-section, .search-launcher,
 .media-thumbnail, .video-tile { border-radius: var(--radius); }
-.sidebar-project.selected, .folder-card.selected { color: var(--selected-text); }
 .sidebar-project.selected:hover { background: var(--selected); }
 .center-mode .mantine-SegmentedControl-label { display: flex; gap: 6px; align-items: center; }
 /* R-446: the sliding indicator is measured when the control first shows; inside a window or popover that is still
@@ -62,26 +62,23 @@ button, input, select, textarea { font-family: inherit; }
    instead (Mantine's own look before it measures), so nothing is measured. */
 .mantine-SegmentedControl-indicator { display: none !important; }
 .mantine-SegmentedControl-root[data-initialized] .mantine-SegmentedControl-label[data-active]::before { display: block; }
-.center-mode .mantine-SegmentedControl-label[data-active]::before { background: var(--selected); }
-.center-mode .mantine-SegmentedControl-label[data-active] { color: var(--selected-text); }
-.mantine-ActionIcon-root[data-variant='subtle'] { color: var(--muted); }
-.mantine-ActionIcon-root:disabled { opacity: .45; }
-.mantine-Modal-content, .mantine-Drawer-content,
-.mantine-Menu-dropdown, .mantine-Popover-dropdown { background: var(--panel); color: var(--text); }
+.mantine-Modal-content, .mantine-Drawer-content, .mantine-Menu-dropdown, .mantine-Popover-dropdown,
+.mantine-Select-dropdown, .mantine-TagsInput-dropdown, .mantine-ColorInput-dropdown { background: var(--panel); color: var(--text); }
 /* R-614: theme-aware canvas background and dot pattern (replaces ReactFlow's default #141414 dark canvas and fixes the v12 pattern variable name). */
-.tree-canvas { border-radius: var(--radius); overflow: hidden; --xy-background-color: var(--tree-bg); --xy-background-pattern-color: var(--tree-dots); --xy-background-pattern-dots-color: var(--tree-dots); --xy-edge-stroke: var(--edge); --xy-minimap-background-color: var(--inset); --xy-minimap-mask-background-color: var(--tree-map-mask); --xy-minimap-node-background-color: var(--accent); }
+.tree-canvas { border-radius: var(--radius); overflow: hidden; --xy-background-color: var(--tree-bg); --xy-background-pattern-color: var(--tree-dots); --xy-background-pattern-dots-color: var(--tree-dots); --xy-edge-stroke: var(--edge); --xy-minimap-background-color: var(--inset); --xy-minimap-mask-background-color: var(--tree-map-mask); --xy-minimap-node-background-color: var(--accent); --xy-handle-background-color: var(--edge); --xy-handle-border-color: var(--surface); --xy-edge-stroke-selected: var(--accent); }
 .tree-canvas .react-flow__node-default { border-radius: var(--radius); background: var(--surface); color: var(--text); border-color: var(--line); }
-.tree-canvas .react-flow__node-default.selected { background: var(--selected); color: var(--selected-text); border-color: var(--accent); }
-.react-flow__node-default.selected small { color: inherit; }
+.tree-canvas .react-flow__node-default.selected { border-color: var(--accent); }
 .tree-canvas .react-flow__controls-button { background: var(--surface); color: var(--text); border-color: var(--line); }
 .tree-canvas .react-flow__controls-button:hover { background: var(--hover); }
+/* The library fills the pictures of its buttons; ours are drawn with lines. */
+.tree-canvas .react-flow__controls-button svg { fill: none; }
 .tree-node-title { display: flex; align-items: center; gap: 8px; }
 .tree-node-title .app-icon { color: var(--accent); }
-.react-flow__node-default.selected .app-icon { color: inherit; }
 [data-theme='glass'] .folder-card, [data-theme='glass'] .home-projects > button { box-shadow: 0 3px 12px var(--shadow), inset 0 1px #ffffffb3; }
 [data-theme='glass'] .titlebar { border-bottom-color: #ffffffb3; }
 [data-theme='glass'] .mantine-Modal-content, [data-theme='glass'] .mantine-Drawer-content,
-[data-theme='glass'] .mantine-Menu-dropdown, [data-theme='glass'] .mantine-Popover-dropdown { background: var(--panel); backdrop-filter: blur(24px); box-shadow: 0 12px 55px var(--shadow); }
+[data-theme='glass'] .mantine-Menu-dropdown, [data-theme='glass'] .mantine-Popover-dropdown,
+[data-theme='glass'] .mantine-Select-dropdown, [data-theme='glass'] .mantine-TagsInput-dropdown, [data-theme='glass'] .mantine-ColorInput-dropdown { background: var(--panel); backdrop-filter: blur(24px); box-shadow: 0 12px 55px var(--shadow); }
 [data-theme='paper'] h1 { font-weight: 850; letter-spacing: -.04em; }
 [data-theme='paper'] .home-section h2, [data-theme='paper'] .cell-name { font-weight: 800; }
 [data-theme='paper'] .folder-card { border-color: var(--line); }
@@ -94,7 +91,7 @@ button, input, select, textarea { font-family: inherit; }
 .theme-option:hover { border-color: var(--accent); }
 .theme-option.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .theme-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.theme-option:disabled { opacity: .6; cursor: default; }
+.theme-option:disabled { opacity: .45; cursor: default; }
 .theme-option-heading { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
 .theme-choice { width: 19px; height: 19px; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; color: var(--accent-contrast); }
 .selected .theme-choice { background: var(--accent); border-color: var(--accent); }
@@ -115,3 +112,67 @@ button, input, select, textarea { font-family: inherit; }
 .mantine-Modal-header,.mantine-Modal-body,.mantine-Drawer-header,.mantine-Drawer-body { background:transparent; color:inherit; }
 
 .mantine-Modal-header,.mantine-Drawer-header { position:static; }
+
+/* R-753: where Mantine's own style sheets choose a colour that no variable of mantineTheme.ts can correct. */
+.mantine-Modal-overlay, .mantine-Drawer-overlay { background: var(--modal-backdrop); }
+.mantine-Tooltip-tooltip, .mantine-Slider-label { border: 1px solid var(--edge); background: var(--app-bg); color: var(--text); }
+.mantine-Tooltip-arrow { border: 1px solid var(--edge); }
+.mantine-Notification-root { background: var(--overlay); }
+.mantine-Notification-description { color: var(--text); }
+.mantine-Menu-item:where(:hover, :focus):where(:not(:disabled, [data-disabled])),
+[data-combobox-option]:hover:where(:not([data-combobox-selected], [data-combobox-disabled])) { background: var(--hover); }
+.mantine-CloseButton-root:hover, .mantine-Modal-close:hover, .mantine-Notification-closeButton:hover { background: var(--hover); }
+/* An empty box, an unlit star and a switch that is off are drawn with a line that is easy to see. */
+.mantine-Checkbox-root { --checkbox-icon-color: var(--accent-contrast); }
+.mantine-Checkbox-input:not(:checked, [data-indeterminate]) { border-color: var(--muted); background: var(--surface); }
+.mantine-Rating-starSymbol:not([data-filled]) { fill: transparent; stroke: var(--muted); }
+:root .mantine-Switch-track { --switch-bg: var(--inset); --switch-text-color: var(--muted); --switch-thumb-bg: var(--muted); --switch-thumb-bg-disabled: var(--switch-thumb-bg); box-shadow: inset 0 0 0 1px var(--muted); }
+:root .mantine-Switch-input:checked + .mantine-Switch-track { --switch-bg: var(--switch-color); --switch-text-color: var(--accent-contrast); --switch-thumb-bg: var(--accent-contrast); box-shadow: none; }
+:root .mantine-Switch-thumb { --switch-thumb-bg-disabled: inherit; }
+/* The empty part of a slider or a progress line. */
+:root .mantine-Slider-root { --slider-track-bg: color-mix(in srgb, var(--muted) 35%, transparent); }
+.mantine-Progress-root { background: color-mix(in srgb, var(--muted) 35%, transparent); }
+.mantine-Slider-thumb { border-color: var(--slider-color); background: var(--slider-color); }
+:root .mantine-Tabs-root[data-variant] { --tab-hover-color: var(--hover); --tab-border-color: var(--line); }
+.mantine-SegmentedControl-root { background: var(--inset); }
+.mantine-SegmentedControl-label { color: var(--muted); }
+
+/* R-754: disabled is only fainter; the control keeps its own look and gets no filled box. */
+.mantine-ActionIcon-root:where(:disabled, [data-disabled]):where(:not([data-loading])) { opacity: .45; border: var(--ai-bd, 1px solid transparent); background: var(--ai-bg, var(--accent)); color: var(--ai-color); }
+.mantine-Button-root:where(:disabled, [data-disabled]):where(:not([data-loading])) { opacity: .45; border: var(--button-bd, 1px solid transparent); background: var(--button-bg, var(--accent)); color: var(--button-color); }
+.mantine-Input-input:disabled, .mantine-Checkbox-input:disabled, .mantine-Switch-input:disabled + .mantine-Switch-track, .mantine-Tabs-tab:disabled, .mantine-Menu-item:is(:disabled, [data-disabled]) { opacity: .45; }
+/* Pressed: a little deeper than under the mouse. */
+:is(.mantine-ActionIcon-root, .mantine-Button-root):active:where(:not(:disabled, [data-disabled], [data-loading])) { background-image: linear-gradient(color-mix(in srgb, currentColor 10%, transparent) 0 100%); }
+
+/* R-754: one look for whatever is selected. New kinds of rows and cards join this list. */
+:is(.folder-card:is(.selected, .marked), .folder-table tr:is(.selected, .marked), .react-flow__node-default.selected,
+.react-flow__node-card.selected .tree-card-node, .sidebar-project.selected, .search-results > button.selected,
+.image-file-row.selected, .file-overview-item.picked, .layout-config-item.picked, .palette-row:is(.is-picked, .is-chosen),
+.field-manager-row[aria-current='true'], .shortcuts-chapters button[aria-current], .tree-layout-switch button.is-active,
+.novel-list button:not(.mantine-ActionIcon-root)[aria-current='true'], .purpose-card:has(input:checked),
+[data-combobox-option][data-combobox-selected], .mantine-Tabs-tab[data-active], .mantine-SegmentedControl-label[data-active]) {
+  background: var(--selected); color: var(--selected-text);
+  /* Everything inside takes the text colour of the selection: paths, small text, icons, badges and focus frames. */
+  & > * {
+    --text: var(--selected-text); --muted: var(--selected-text); --accent: var(--selected-text); --accent-ink: var(--selected-text);
+    --accent-contrast: var(--selected); --warning: var(--selected-text); --error: var(--selected-text);
+    --mantine-color-text: var(--selected-text); --mantine-color-dimmed: var(--selected-text);
+    --mantine-color-accent-filled: var(--selected-text); --mantine-primary-color-filled: var(--selected-text);
+  }
+  & .mantine-Badge-root[data-variant='light'] { color: var(--selected-text); }
+  :root:not([data-input='pointer']) &:focus-visible { outline-color: var(--selected-text); }
+}
+.mantine-SegmentedControl-label[data-active] { outline-color: var(--selected-text); }
+.mantine-SegmentedControl-label[data-active]::before { background: var(--selected); }
+
+/* R-754: the keyboard focus. Whole cards, rows and nodes ask data-input (inputModality.ts): any key pressed after a
+   click would otherwise draw the frame. */
+:where(button, summary, a, [role='button']):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+:root[data-input='keyboard'] :is(.folder-card, .folder-table tr):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Outside the node: what is on a card would cover a frame inside it, and a selected node has its own ring. */
+:root[data-input='keyboard'] .react-flow__node:is(:focus-visible, :has(> .tree-node-label > div:focus-visible)) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.tree-node-label > div:focus-visible { outline: none; }
+/* The focus selects a component of the editor, and its colours are the person's own: a second ring around it. */
+:root[data-input='keyboard'] .editor-cell:focus-visible { box-shadow: 0 0 0 2px var(--app-bg), 0 0 0 4px var(--accent); }
+.purpose-card:has(input:checked):has(input:focus-visible) { outline-color: var(--selected-text); }
+:root[data-input='pointer'] :is(button, summary, [role='button'], .folder-card, .folder-table tr, .react-flow__node, .editor-cell):not(.folder-card.selected, .editor-cell.selected, .marked, [aria-checked='true']):focus-visible { outline: none; }

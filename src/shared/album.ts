@@ -38,6 +38,24 @@ const names = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' 
 // The file name without its extension, for a track that has no title tag.
 export const trackTitle = (name: string) => name.replace(/\.[^.]+$/, '')
 
+// R-755: how the player names a song everywhere: the large player, the mini window, the bar, the queue and Windows'
+// media panel.
+export interface TrackNames {
+  title: string
+  artist: string
+  album: string
+}
+
+export const trackNames = (fileName: string, tags?: AudioTags): TrackNames => ({
+  title: tags?.title || trackTitle(fileName),
+  artist: tags?.artist || tags?.albumArtist || '',
+  album: tags?.album || '',
+})
+
+// The second line under the title; empty for a file without tags.
+export const artistLine = ({ artist, album }: Pick<TrackNames, 'artist' | 'album'>) =>
+  [artist, album].filter(Boolean).join(' · ')
+
 export interface AlbumDisc {
   disc: number
   tracks: AlbumTrack[]

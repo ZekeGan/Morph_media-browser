@@ -910,7 +910,7 @@ export function LayoutConfig({
                   >
                     <Button
                       size="compact-xs"
-                      variant="light"
+                      variant="default"
                       disabled={busy || !!changes}
                       onClick={() => {
                         const { id } = choice(pickedRow)
@@ -960,7 +960,7 @@ export function LayoutConfig({
                   >
                     <Button
                       size="compact-xs"
-                      variant="light"
+                      variant="default"
                       disabled={busy || !!changes}
                       onClick={() => {
                         const { id } = choice(pickedRow)

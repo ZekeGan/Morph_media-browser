@@ -2286,10 +2286,10 @@
     "es": "Activado"
   },
   "關閉": {
-    "ja": "オフ",
     "zh-CN": "关闭",
-    "en": "Off",
-    "es": "Desactivado"
+    "en": "Close",
+    "ja": "閉じる",
+    "es": "Cerrar"
   },
   "播放設定": {
     "ja": "再生設定",
@@ -2921,12 +2921,6 @@
     "zh-CN": "匹配的常用搜索",
     "es": "Búsquedas guardadas coincidentes"
   },
-  "選擇條件以套用；右側 × 可刪除。": {
-    "en": "Select a search to apply it; use × on the right to delete it.",
-    "ja": "検索条件を選ぶと適用されます。右の × で削除できます。",
-    "zh-CN": "选择条件以应用；右侧 × 可删除。",
-    "es": "Selecciona una búsqueda para aplicarla; usa la × de la derecha para eliminarla."
-  },
   "沒有符合的常用搜尋": {
     "en": "No matching saved searches",
     "ja": "一致する保存済み検索はありません",
@@ -3113,12 +3107,6 @@
     "es": "Portada del álbum",
     "zh-CN": "专辑封面"
   },
-  "音樂進度": {
-    "en": "Audio position",
-    "ja": "再生位置",
-    "es": "Posición del audio",
-    "zh-CN": "音乐进度"
-  },
   "上一首": {
     "en": "Previous track",
     "ja": "前の曲",
@@ -3262,18 +3250,6 @@
     "en": "Mini player",
     "ja": "ミニプレーヤー",
     "es": "Minirreproductor"
-  },
-  "上一個媒體": {
-    "zh-CN": "上一个媒体",
-    "en": "Previous media",
-    "ja": "前のメディア",
-    "es": "Medio anterior"
-  },
-  "下一個媒體": {
-    "zh-CN": "下一个媒体",
-    "en": "Next media",
-    "ja": "次のメディア",
-    "es": "Medio siguiente"
   },
   "媒體不存在或需重新載入": {
     "zh-CN": "媒体不存在或需重新载入",
@@ -5375,7 +5351,7 @@
     "ja": "このプロジェクトだけのものです。適用するとコンポーネントの今のスタイルを置き換えます。",
     "es": "Solo en este proyecto; al aplicarlo sustituye el estilo actual del componente."
   },
-  "儲存樣式": {
+  "保存樣式": {
     "zh-CN": "保存样式",
     "en": "Save style",
     "ja": "スタイルを保存",
@@ -5476,12 +5452,6 @@
     "zh-CN": "极端情况",
     "en": "Extremes",
     "es": "Casos extremos"
-  },
-  "儲存": {
-    "ja": "保存",
-    "zh-CN": "保存",
-    "en": "Save",
-    "es": "Guardar"
   },
   "預覽中沒有內容被截掉": {
     "ja": "プレビューで切れている内容はありません",
@@ -7504,12 +7474,6 @@
     "en": "Saved",
     "ja": "設定済み",
     "es": "Guardada"
-  },
-  "必要": {
-    "zh-CN": "必要",
-    "en": "Required",
-    "ja": "必須",
-    "es": "Obligatoria"
   },
   "選填": {
     "zh-CN": "选填",
@@ -12737,7 +12701,7 @@
     "ja": "スペース区切り（空白を含む場合は二重引用符）",
     "es": "Separados por espacios; usa comillas si hay espacios"
   },
-  "儲存參數": {
+  "保存參數": {
     "zh-CN": "保存参数",
     "en": "Save args",
     "ja": "引数を保存",
@@ -13372,12 +13336,6 @@
     "en": "{0} layout",
     "ja": "{0}レイアウト",
     "es": "Diseño de {0}"
-  },
-  "展開全部": {
-    "zh-CN": "展开全部",
-    "en": "Expand all",
-    "ja": "すべて展開",
-    "es": "Expandir todo"
   },
   "共 {0} 個資料夾，全部展開可能較慢，要繼續嗎？": {
     "zh-CN": "共 {0} 个文件夹，全部展开可能较慢，要继续吗？",
@@ -14177,7 +14135,7 @@
     "zh-CN": "保存修改，留在原来的画面",
     "es": "Guarda los cambios sin salir de la pantalla"
   },
-  "儲存後離開": {
+  "保存後離開": {
     "en": "Save and leave",
     "ja": "保存して閉じる",
     "zh-CN": "保存后离开",
@@ -14350,5 +14308,65 @@
     "en": "Click left or right to turn pages · Wheel to zoom · {0} immersive · ESC back",
     "ja": "左右をクリックでページ送り · ホイールで拡大縮小 · {0} 没入表示 · ESC 戻る",
     "es": "Clic a los lados para pasar página · Rueda para zoom · {0} inmersivo · ESC volver"
+  },
+  "調整組件大小": {
+    "zh-CN": "调整组件大小",
+    "en": "Resize component",
+    "ja": "コンポーネントのサイズを変更",
+    "es": "Cambiar el tamaño del componente"
+  },
+  "隨機順序": {
+    "zh-CN": "随机顺序",
+    "en": "Shuffle order",
+    "ja": "シャッフル順",
+    "es": "Orden aleatorio"
+  },
+  "隨機順序：打亂還沒播的": {
+    "zh-CN": "随机顺序：打乱还没播的",
+    "en": "Shuffle order: mix what has not played yet",
+    "ja": "シャッフル順：まだ再生していない曲を混ぜます",
+    "es": "Orden aleatorio: mezcla lo que aún no ha sonado"
+  },
+  "隨機順序：按一下恢復原本的順序": {
+    "zh-CN": "随机顺序：点一下恢复原来的顺序",
+    "en": "Shuffle order: click to go back to the original order",
+    "ja": "シャッフル順：クリックで元の順番に戻します",
+    "es": "Orden aleatorio: haz clic para volver al orden original"
+  },
+  "按右鍵可以換封面": {
+    "zh-CN": "按右键可以换封面",
+    "en": "Right-click to change the cover",
+    "ja": "右クリックでカバーを変更できます",
+    "es": "Clic derecho para cambiar la portada"
+  },
+  "選擇條件以套用；按垃圾桶可刪除。": {
+    "zh-CN": "选择条件即可套用；点垃圾桶可删除。",
+    "en": "Pick a search to apply it; the trash icon deletes it.",
+    "ja": "条件を選ぶと適用します。ゴミ箱で削除できます。",
+    "es": "Elige una búsqueda para aplicarla; la papelera la elimina."
+  },
+  "此資料夾沒有檔案": {
+    "zh-CN": "此文件夹没有文件",
+    "en": "This folder has no files",
+    "ja": "このフォルダーにはファイルがありません",
+    "es": "Esta carpeta no tiene archivos"
+  },
+  "清除篩選": {
+    "zh-CN": "清除筛选",
+    "en": "Clear filter",
+    "ja": "絞り込みを解除",
+    "es": "Quitar filtro"
+  },
+  "查詢時需要": {
+    "zh-CN": "查询时需要",
+    "en": "Needed to look up",
+    "ja": "検索に必要",
+    "es": "Necesaria para buscar"
+  },
+  "清掉 M:orph 建立的資訊、圖片和字幕副本，你的原始檔案不受影響。": {
+    "zh-CN": "清除 M:orph 建立的信息、图片和字幕副本，你的原始文件不受影响。",
+    "en": "Clears what M:orph saved here, with its copies of pictures and subtitles. Your original files are not touched.",
+    "ja": "M:orph が作成した情報と、画像・字幕のコピーを消去します。元のファイルには影響しません。",
+    "es": "Borra lo que M:orph guardó aquí, con sus copias de imágenes y subtítulos. Tus archivos originales no se tocan."
   }
 }

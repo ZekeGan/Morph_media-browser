@@ -199,6 +199,36 @@ const paths = {
   check: <path d="m4 10 4 4 8-8" />,
   focus: <path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" />,
   'focus-exit': <path d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4" />,
+  clock: (
+    <>
+      <circle cx="10" cy="10" r="7" />
+      <path d="M10 6v4l2.8 1.8" />
+    </>
+  ),
+  // Back to 100%: "1:1" (R-756).
+  'zoom-reset': <path d="m4 7 2.5-1.8v9.6M10.2 8.3h.1m-.1 4h.1M13.5 7 16 5.2v9.6" />,
+  // The side panel over the whole content area, and back (R-756).
+  'panel-expand': <path d="M11.5 3.5h5v5M16.5 3.5 11 9M8.5 16.5h-5v-5M3.5 16.5 9 11" />,
+  'panel-shrink': <path d="M16.5 8.5h-5v-5M11.5 8.5l5.5-5.5M3.5 11.5h5v5M8.5 11.5 3 17" />,
+  // Playback sizes: down to the bar at the bottom, a small floating window, and back to the large player (R-756).
+  'to-bar': (
+    <>
+      <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+      <path d="M2.5 13.2h15M7.5 6.8l2.5 2.5 2.5-2.5" />
+    </>
+  ),
+  'mini-window': (
+    <>
+      <path d="M17.5 7.5v-2a2 2 0 0 0-2-2h-11a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2H7" />
+      <rect x="10" y="10.5" width="7.5" height="6" rx="1" />
+    </>
+  ),
+  'large-window': (
+    <>
+      <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+      <path d="M13 13 7 7M7 10.8V7h3.8" />
+    </>
+  ),
   // Reader page modes: one page, two pages side by side, a cover followed by pairs.
   'page-single': <rect x="6" y="3" width="8" height="14" rx="1" />,
   'page-spread': <path d="M2.5 4.5h7v11h-7ZM10.5 4.5h7v11h-7Z" />,

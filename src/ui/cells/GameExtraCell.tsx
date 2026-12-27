@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Tooltip } from '@mantine/core'
+import { Button, Tooltip } from '@mantine/core'
 import { useEffect, useRef, useState } from 'react'
 
 import type { GameExtra } from '../../shared/explorer'
@@ -6,6 +6,7 @@ import { isGameFolder } from '../../shared/media'
 import type { FolderRow } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { TipIconButton } from '../common/TipIconButton'
 import { useGameAvailability } from '../game/gameAvailability'
 import { t as tr } from '../i18n'
 import { describeError } from '../notices/errors'
@@ -19,8 +20,8 @@ export const gameExtraLabels: Record<GameExtra, string> = {
   store: '在商店開啟',
 }
 
-const icons: Record<GameExtra, 'folder' | 'play' | 'external'> = {
-  save: 'folder',
+const icons: Record<GameExtra, 'folder-go' | 'play' | 'external'> = {
+  save: 'folder-go',
   steam: 'play',
   store: 'external',
 }
@@ -77,39 +78,41 @@ export function GameExtraCell({
       setError(describeError(failure).message)
     }
   }
+  const accessibleName = reason ? label + '（' + reason + '）' : label
   return (
     <span
       ref={box}
       className={'cell-launch cell-game-extra' + (state === undefined ? ' pending' : '')}
     >
-      <Tooltip label={reason ?? label} withArrow disabled={preview}>
-        {iconOnly ? (
-          <ActionIcon
-            size="sm"
-            variant="default"
-            disabled={!row || preview || !answer?.ok}
-            aria-label={reason ? label + '（' + reason + '）' : label}
-            onClick={runExtra}
-            onDoubleClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
-          >
-            <Icon name={icons[extra]} size={14} />
-          </ActionIcon>
-        ) : (
+      {iconOnly ? (
+        <TipIconButton
+          label={accessibleName}
+          tooltipProps={{ disabled: preview }}
+          size="sm"
+          variant="default"
+          disabled={!row || preview || !answer?.ok}
+          onClick={runExtra}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          <Icon name={icons[extra]} size={14} />
+        </TipIconButton>
+      ) : (
+        <Tooltip label={reason ?? label} withArrow disabled={preview}>
           <Button
             size="compact-sm"
             variant="default"
             leftSection={<Icon name={icons[extra]} size={14} />}
             disabled={!row || preview || !answer?.ok}
-            aria-label={reason ? label + '（' + reason + '）' : label}
+            aria-label={accessibleName}
             onClick={runExtra}
             onDoubleClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => e.stopPropagation()}
           >
             {label}
           </Button>
-        )}
-      </Tooltip>
+        </Tooltip>
+      )}
       {error && <small role="alert">{error}</small>}
     </span>
   )

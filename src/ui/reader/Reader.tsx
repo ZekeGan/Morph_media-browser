@@ -1037,25 +1037,10 @@ export function Reader({
     }
   }, [active, asked, images, manga, webtoon])
   const pageLabel = (indices: number[]) => indices.map((index) => index + 1).join('–')
-  const icon = (kind: 'prev' | 'next' | 'minus' | 'plus' | 'reset' | 'focus' | 'settings') => (
-    <Icon
-      name={
-        kind === 'prev'
-          ? 'chevron-left'
-          : kind === 'next'
-            ? 'chevron-right'
-            : kind === 'reset'
-              ? 'refresh'
-              : kind === 'settings'
-                ? 'sliders'
-                : kind
-      }
-    />
-  )
   const iconTool = (
     label: string,
     key: string,
-    kind: Parameters<typeof icon>[0],
+    kind: 'prev' | 'next',
     action: () => void,
     disabled = false
   ) => (
@@ -1069,7 +1054,7 @@ export function Reader({
       disabled={disabled}
       onClick={action}
     >
-      {icon(kind)}
+      <Icon name={kind === 'prev' ? 'chevron-left' : 'chevron-right'} />
     </TipIconButton>
   )
 
@@ -1167,7 +1152,7 @@ export function Reader({
   const zoomReset: ReaderTool = {
     label: tr('重設縮放'),
     key: keyName('read.zoomReset'),
-    icon: 'refresh',
+    icon: 'zoom-reset',
     action: () => setFitMode(fit),
   }
   const immersiveTool: ReaderTool = {
@@ -1422,7 +1407,7 @@ export function Reader({
             <span>{tr('這本看起來是條漫')}</span>
             <Button
               size="compact-xs"
-              variant="light"
+              variant="default"
               onClick={() => {
                 setSuggest(false)
                 setAsked(true)
@@ -1449,7 +1434,7 @@ export function Reader({
             <span>{tr('上次讀到第 {0} 頁', String(offerAt + 1))}</span>
             <Button
               size="compact-xs"
-              variant="light"
+              variant="default"
               onClick={() => {
                 setOfferAt(undefined)
                 const index = groups.findIndex((group) => group.includes(offerAt))
@@ -1470,7 +1455,7 @@ export function Reader({
               </span>
             )}
             {webtoon && nextBook && (
-              <Button size="compact-xs" variant="light" onClick={pastEnd}>
+              <Button size="compact-xs" variant="default" onClick={pastEnd}>
                 {tr('前往下一本')}
               </Button>
             )}

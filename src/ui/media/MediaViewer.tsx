@@ -1,4 +1,4 @@
-import { ActionIcon, FocusTrap } from '@mantine/core'
+import { FocusTrap } from '@mantine/core'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -176,20 +176,22 @@ export function MediaViewer({
             </small>
             <TipIconButton
               label={tr('開啟所在資料夾')}
+              tooltipProps={{ zIndex: 450 }}
               variant="subtle"
               onClick={() => void act({ action: 'open', rowId: currentRowId })}
             >
-              <Icon name="folder" />
+              <Icon name="folder-go" />
             </TipIconButton>
             {queueButton}
-            <ActionIcon
+            <TipIconButton
+              label={tr('關閉媒體檢視器')}
+              tooltipProps={{ zIndex: 450 }}
               data-autofocus
               variant="subtle"
-              aria-label={tr('關閉媒體檢視器')}
               onClick={close}
             >
               <Icon name="close" />
-            </ActionIcon>
+            </TipIconButton>
           </header>
         )}
         <div className="media-viewer-layout">

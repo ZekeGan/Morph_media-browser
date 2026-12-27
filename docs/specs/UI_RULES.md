@@ -36,7 +36,7 @@
    - 視窗標題由 Modal／Drawer 標題持有；區塊標題用 `Text size="sm" fw={600}`；欄位標籤與正文用 `size="sm"`（緊湊檢視器用 `size="xs"`）；輔助說明用 `size="xs" c="dimmed"`。
    - 路徑與技術診斷文字一律加 `.path` 並附全文 Tooltip；統計數字與計數加 `font-variant-numeric: tabular-nums`。
 3. **按鈕主次與圖示**
-   - 每個操作區最多 1 個主動作（`variant="filled"`）；一般／次要動作 `variant="default"`；列內或工具列輕量動作 `variant="subtle"` 或 `variant="light"`；破壞性動作保留 `color="red"`（預覽入口 `variant="light"`，最終確認 `variant="filled"`）。
+   - 每個操作區最多 1 個主動作（`variant="filled"`）；一般／次要動作 `variant="default"`；列內或工具列輕量動作 `variant="subtle"`；`variant="light"` 只留給「已開啟」；破壞性動作保留 `color="red"`（入口 `variant="subtle"`，最終確認 `variant="filled"`）。
    - 純圖示按鈕（R-749）：
      - 每個都要有可存取名稱，沒有例外。
      - 滑過提示要延遲，滑鼠停約 0.5 秒才出現，只是經過不顯示；用 Tab 選到時立刻顯示。

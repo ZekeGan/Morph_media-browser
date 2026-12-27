@@ -25,9 +25,14 @@ await fs.access(executable).catch(() => {
   console.error(`No packaged build at ${executable}; run pnpm dist first.`)
   process.exit(1)
 })
-for (const name of ['LICENSE.txt', 'NOTICE.txt', 'LICENSES-libarchive.txt', 'LICENSES-rust.txt']) {
-  await fs.access(path.join(folder, name))
-}
+const licenseFiles = [
+  'LICENSE.txt',
+  'NOTICE.txt',
+  'LICENSES-libarchive.txt',
+  'LICENSES-rust.txt',
+  'LICENSES-web.txt',
+]
+for (const name of licenseFiles) await fs.access(path.join(folder, name))
 const base = testBase
 await fs.mkdir(base, { recursive: true })
 const local = await fs.mkdtemp(path.join(base, 'packaged-'))

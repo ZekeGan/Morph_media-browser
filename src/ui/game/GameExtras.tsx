@@ -53,7 +53,7 @@ export function GameExtraButtons({ row, busy, run }: { row: FolderRow; busy: boo
           <Button
             variant="default"
             disabled={busy || extras.save === 'pending'}
-            leftSection={<Icon name="folder" size={14} />}
+            leftSection={<Icon name="folder-go" size={14} />}
             onClick={() => void run({ action: 'runExtra', rowId: row.rowId, extra: 'save' })}
           >
             {tr('開啟存檔資料夾')}

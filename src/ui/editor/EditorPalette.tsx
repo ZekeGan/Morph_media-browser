@@ -1,5 +1,4 @@
 import {
-  ActionIcon,
   Badge,
   Button,
   Checkbox,
@@ -387,11 +386,10 @@ export function EditorPalette(props: EditorPaletteProps) {
           <Menu.Target>
             <TipIconButton
               label={tr('欄位操作')}
-              tooltipProps={{ openDelay: 300 }}
               className="palette-row-more"
               variant="subtle"
               color="gray"
-              size="sm"
+              size={24}
               aria-label={tr('欄位操作 {0}', name)}
             >
               <Icon name="more" size={14} />
@@ -457,7 +455,7 @@ export function EditorPalette(props: EditorPaletteProps) {
             </Menu.Item>
             <Menu.Item
               color="red"
-              leftSection={<Icon name="close" size={14} />}
+              leftSection={<Icon name="trash" size={14} />}
               disabled={busy || dirty || !added}
               onClick={() => void requestDelete(binding)}
             >
@@ -492,7 +490,7 @@ export function EditorPalette(props: EditorPaletteProps) {
         dragImage(e)
       }}
     >
-      <Tooltip label={hintOf(kind)} position="right" openDelay={400} withArrow multiline maw={260}>
+      <Tooltip label={hintOf(kind)} position="right" withArrow multiline maw={260}>
         <UnstyledButton
           className="palette-row-main"
           aria-label={labelOf(kind)}
@@ -608,8 +606,8 @@ export function EditorPalette(props: EditorPaletteProps) {
         action={
           <>
             {/* R-550: eye toggles to a bright "有值 ×" pill, replacing the separate hidden-count bar. */}
-            <Tooltip label={tr('只看預覽資料夾有值的欄位')} openDelay={300}>
-              {onlyFilled ? (
+            {onlyFilled ? (
+              <Tooltip label={tr('只看預覽資料夾有值的欄位')} withArrow>
                 <Button
                   size="compact-xs"
                   variant="light"
@@ -622,32 +620,41 @@ export function EditorPalette(props: EditorPaletteProps) {
                 >
                   {tr('有值')}
                 </Button>
-              ) : (
-                <ActionIcon
-                  variant="subtle"
-                  color="gray"
-                  size="sm"
-                  className="palette-value-filter"
-                  aria-label={tr('只看有值')}
-                  aria-pressed={false}
-                  disabled={!preview}
-                  onClick={() => setOnlyFilled(true)}
-                >
-                  <Icon name="eye" size={14} />
-                </ActionIcon>
-              )}
-            </Tooltip>
+              </Tooltip>
+            ) : (
+              <TipIconButton
+                label={tr('只看預覽資料夾有值的欄位')}
+                variant="subtle"
+                color="gray"
+                size={24}
+                my={-1}
+                className="palette-value-filter"
+                aria-label={tr('只看有值')}
+                aria-pressed={false}
+                disabled={!preview}
+                onClick={() => setOnlyFilled(true)}
+              >
+                <Icon name="eye" size={14} />
+              </TipIconButton>
+            )}
             <TipIconButton
               label={tr('新增欄位')}
               variant="subtle"
-              size="sm"
+              size={24}
+              my={-1}
               onClick={() => startNewField()}
             >
               <Icon name="plus" size={14} />
             </TipIconButton>
             <Menu position="bottom-end" withinPortal>
               <Menu.Target>
-                <TipIconButton label={tr('更多欄位操作')} variant="subtle" color="gray" size="sm">
+                <TipIconButton
+                  label={tr('更多欄位操作')}
+                  variant="subtle"
+                  color="gray"
+                  size={24}
+                  my={-1}
+                >
                   <Icon name="more" size={14} />
                 </TipIconButton>
               </Menu.Target>

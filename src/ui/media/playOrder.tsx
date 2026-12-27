@@ -76,22 +76,30 @@ const orderName = (value: PlayOrder) =>
         : tr('播完停止')
 
 // One button, one click per step: stop → next → loop all → loop one → stop. The tooltip names the current order and
-// the one a click switches to; it sits above the player overlays (R-273).
-export function PlayOrderButton({ zIndex = 450 }: { zIndex?: number }) {
+// the one a click switches to; it sits above the player overlays (R-273). Lit only while something repeats (R-748).
+export function PlayOrderButton({
+  size = 'md',
+  iconSize = 16,
+}: {
+  size?: string | number
+  iconSize?: number
+}) {
   const value = usePlayOrder()
   const label = playOrderLabel(value)
   const following = playOrders[(playOrders.indexOf(value) + 1) % playOrders.length]
   return (
     <TipIconButton
       label={tr('{0}（按一下改為{1}）', label, orderName(following))}
-      tooltipProps={{ zIndex: zIndex }}
-      className="play-order"
+      tooltipProps={{ zIndex: 450 }}
+      keepOnPress
+      className="playback-switch play-order"
+      size={size}
+      variant="subtle"
       aria-label={label}
-      aria-pressed={value !== 'stop'}
-      variant={value === 'stop' ? 'subtle' : 'light'}
+      aria-pressed={value === 'all' || value === 'one'}
       onClick={() => setPlayOrder(following)}
     >
-      <Icon name={icons[value]} />
+      <Icon name={icons[value]} size={iconSize} />
     </TipIconButton>
   )
 }

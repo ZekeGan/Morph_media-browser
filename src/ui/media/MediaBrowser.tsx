@@ -594,6 +594,7 @@ export function MediaBrowser({
               presentation={view}
               suspended={!!session}
               loading={pending}
+              onClearFilter={filter !== 'all' ? () => setFilter('all') : undefined}
               hasMore={scope === 'descendants' ? !!overview.nextCursor : hasMore}
               onLoadMore={scope === 'descendants' ? loadMoreOverview : onLoadMore}
               groupBySource={grouped && scope === 'descendants'}

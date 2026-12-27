@@ -172,7 +172,7 @@ export default function Tree({
             )
           }}
         >
-          <Icon name={isClosed ? 'plus' : 'minus'} size={15} />
+          <Icon name={isClosed ? 'chevron-right' : 'chevron-down'} size={15} />
         </button>
       )
       return {
@@ -210,7 +210,11 @@ export default function Tree({
                   {r.structural ? (
                     tr('結構祖先')
                   ) : r.boundary ? (
-                    <BoundaryFlag detail={tr('內部未納管')} />
+                    // R-761: a game says its level like its siblings, beside the shield.
+                    <>
+                      {tr('第 {0} 層', r.depth)}
+                      <BoundaryFlag detail={tr('內部未納管')} />
+                    </>
                   ) : r.readonly ? (
                     tr('唯讀')
                   ) : (
@@ -424,7 +428,7 @@ export default function Tree({
             }
           }}
         >
-          {tr('展開全部')}
+          {tr('全部展開')}
         </button>
         <button
           onClick={() => {
@@ -483,6 +487,8 @@ export default function Tree({
             onMenu(node.id, e.clientX, e.clientY)
           }}
           onMoveEnd={(_, v) => save(v)}
+          // R-752: no "React Flow" label in the corner.
+          proOptions={{ hideAttribution: true }}
         >
           <Background />
           <Controls showZoom={false} showFitView={false} showInteractive={false}>
@@ -505,7 +511,7 @@ export default function Tree({
               title={tr('重設縮放')}
               onClick={() => void flow?.fitView()}
             >
-              <Icon name="focus" />
+              <Icon name="zoom-reset" />
             </ControlButton>
           </Controls>
           {nodes.length > 12 && <MiniMap pannable zoomable />}

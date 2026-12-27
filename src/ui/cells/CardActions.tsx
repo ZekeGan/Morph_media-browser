@@ -1,7 +1,6 @@
-import { ActionIcon, Button, Tooltip } from '@mantine/core'
-import { useState } from 'react'
+import { Button, Tooltip } from '@mantine/core'
+import { type CSSProperties, useState } from 'react'
 
-import { shuffled } from '../../shared/album'
 import { launchChoice } from '../../shared/explorer'
 import { effectiveKind } from '../../shared/kind'
 import type { Cell, FolderRow, Project } from '../../shared/model'
@@ -9,6 +8,7 @@ import { latestNovel } from '../../shared/novel'
 
 import { Icon, type IconName } from '../common/icons'
 import { useSteadyLoading } from '../common/loadingFeedback'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { hasSavedVideoPlace, playCardAlbum, playCardVideo } from '../media/cardPlay'
 import { usePlayback } from '../media/Playback'
@@ -28,7 +28,7 @@ export function CardActionButton({
   disabled,
   loading,
   color,
-  variant = 'light',
+  variant = 'default',
   inheritColor,
   preview,
   onTrigger,
@@ -48,14 +48,16 @@ export function CardActionButton({
   const stop = (e: React.SyntheticEvent) => e.stopPropagation()
   const button =
     iconOnly && icon ? (
-      <ActionIcon
+      <TipIconButton
+        label={label}
+        // The wrapping tooltip below takes over when there is more to say than the name (R-756).
+        tooltipProps={{ disabled: preview || !!tooltip }}
         size="sm"
         variant={variant}
         color={color}
         style={inheritColor ? { color: 'inherit' } : undefined}
         disabled={disabled}
         loading={loading}
-        aria-label={label}
         onClick={(e) => {
           e.stopPropagation()
           void onTrigger()
@@ -64,13 +66,18 @@ export function CardActionButton({
         onKeyDown={stop}
       >
         <Icon name={icon} size={14} />
-      </ActionIcon>
+      </TipIconButton>
     ) : (
       <Button
         size="compact-sm"
         variant={variant}
         color={color}
-        style={inheritColor ? { color: 'inherit' } : undefined}
+        // The card's own text colour stands on the card's own background, not on the button's.
+        style={
+          inheritColor
+            ? ({ color: 'inherit', '--button-bg': 'transparent' } as CSSProperties)
+            : undefined
+        }
         leftSection={icon ? <Icon name={icon} size={14} /> : undefined}
         disabled={disabled}
         loading={loading}
@@ -84,8 +91,10 @@ export function CardActionButton({
         {label}
       </Button>
     )
-  return tooltip ? (
-    <Tooltip label={tooltip} withArrow disabled={preview}>
+  // An icon-only button shows no name, so its tooltip starts with it.
+  const hint = iconOnly && tooltip && tooltip !== label ? label + '（' + tooltip + '）' : tooltip
+  return hint ? (
+    <Tooltip label={hint} withArrow disabled={preview}>
       <span>{button}</span>
     </Tooltip>
   ) : (
@@ -120,10 +129,11 @@ export function CardActionCell({
     return (
       <CardActionButton
         label={label}
-        icon="external"
+        icon="folder-go"
         iconOnly={cell.iconOnly}
         tooltip={cell.iconOnly ? label : undefined}
-        variant="light"
+        // R-758: a plain action.
+        variant={cell.iconOnly ? 'subtle' : 'default'}
         inheritColor
         disabled={!row || preview}
         preview={preview}
@@ -219,8 +229,9 @@ export function CardActionCell({
         onTrigger={async () => {
           if (loading || !row || !project || !playback) return
           if (content?.album?.ordered.length) {
-            const list = isShuffle ? shuffled(content.album.ordered) : content.album.ordered
-            playback.replace({ row, project, entries: content.entries }, list, 0)
+            playback.replace({ row, project, entries: content.entries }, content.album.ordered, 0, {
+              shuffle: isShuffle,
+            })
             return
           }
           setLoading(true)

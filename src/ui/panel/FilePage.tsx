@@ -100,7 +100,7 @@ export function FilePage({
           size="sm"
           onClick={openFolder}
         >
-          <Icon name="folder" size={15} />
+          <Icon name="folder-go" size={15} />
         </TipIconButton>
       </div>
       {book?.author && <Text size="sm">{book.author}</Text>}
@@ -167,10 +167,13 @@ export function BookShelf({
   row,
   entries,
   open,
+  isMain = false,
 }: {
   row: FolderRow
   entries: MediaEntry[]
   open: (entry: MediaEntry) => void
+  // R-758: the page has no reading button of its own, so the list's one is the main action.
+  isMain?: boolean
 }) {
   useLocale()
   if (!entries.length) return null
@@ -213,7 +216,7 @@ export function BookShelf({
             </small>
             <Button
               size="compact-sm"
-              variant="light"
+              variant={isMain ? 'filled' : 'default'}
               aria-label={label + ' ' + entry.name}
               onClick={() => open(entry)}
             >

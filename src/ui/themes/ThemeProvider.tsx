@@ -1,4 +1,4 @@
-import { MantineProvider, Menu, Modal, Popover } from '@mantine/core'
+import { ActionIcon, MantineProvider, Menu, Modal, Popover, Rating, Tooltip } from '@mantine/core'
 import {
   createContext,
   type ReactNode,
@@ -11,27 +11,25 @@ import {
 import type { LocaleId } from '../../shared/locales'
 import type { ThemeId } from '../../shared/themes'
 
-import { setLocale, useLocale } from '../i18n'
+import { setLocale, t as tr, useLocale } from '../i18n'
 import { StartScreen } from '../shell/StartScreen'
+import { cssVariables, palettes, tagPalettes, variantColors } from './mantineTheme'
 
 export const themes = [
   {
     id: 'dark',
     name: '深色經典',
     scheme: 'dark',
-    accent: 'teal',
   },
   {
     id: 'glass',
     name: '霧白玻璃',
     scheme: 'light',
-    accent: 'blue',
   },
   {
     id: 'paper',
     name: '暖紙墨橘',
     scheme: 'light',
-    accent: 'orange',
   },
 ] as const
 
@@ -142,20 +140,41 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     >
       <MantineProvider
         forceColorScheme={definition.scheme}
+        cssVariablesResolver={cssVariables}
         theme={{
-          primaryColor: definition.accent,
+          primaryColor: 'accent',
+          colors: { ...palettes, ...tagPalettes },
+          variantColorResolver: variantColors,
           defaultRadius: theme === 'paper' ? 'xs' : 'md',
           fontFamily: "system-ui, 'Microsoft JhengHei', sans-serif",
           respectReducedMotion: true,
           components: {
+            // An icon button without a colour of its own is muted until the mouse is on it.
+            ActionIcon: ActionIcon.extend({
+              vars: (_theme, props) => ({
+                root:
+                  props.variant === 'subtle' && !props.color
+                    ? { '--ai-color': 'var(--muted)', '--ai-hover-color': 'var(--text)' }
+                    : {},
+              }),
+            }),
             Modal: Modal.extend({
-              defaultProps: { transitionProps: { transition: 'pop', duration: 150 } },
+              defaultProps: {
+                transitionProps: { transition: 'pop', duration: 150 },
+                closeButtonProps: { 'aria-label': tr('關閉') },
+              },
             }),
             Menu: Menu.extend({
               defaultProps: { transitionProps: { transition: 'pop', duration: 120 } },
             }),
             Popover: Popover.extend({
               defaultProps: { transitionProps: { transition: 'pop', duration: 120 } },
+            }),
+            // Gold stars, apart from the accent and the warning colour.
+            Rating: Rating.extend({ defaultProps: { color: 'var(--star)' } }),
+            // R-749: the keyboard focus shows a tooltip too; the delays are in AppTooltips.
+            Tooltip: Tooltip.extend({
+              defaultProps: { events: { hover: true, focus: true, touch: false } },
             }),
           },
         }}

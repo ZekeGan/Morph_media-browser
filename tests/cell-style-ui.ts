@@ -207,7 +207,7 @@ try {
   await inspector.getByRole('button', { name: '樣式操作', exact: true }).click()
   await page.getByRole('menuitem', { name: '存成樣式…', exact: true }).click()
   await page.getByRole('textbox', { name: '樣式名稱', exact: true }).fill('QA style')
-  await page.getByRole('button', { name: '儲存樣式', exact: true }).click()
+  await page.getByRole('button', { name: '保存樣式', exact: true }).click()
   await page.locator('.editor-cell').nth(1).click()
   await inspector.getByRole('textbox', { name: '套用預設樣式', exact: true }).click()
   await page.getByRole('option', { name: 'QA style', exact: true }).click()
@@ -229,7 +229,7 @@ try {
   }
   await withTabs()
   await inspector.getByRole('tab', { name: '樣式', exact: true }).click()
-  await page.getByRole('button', { name: '儲存', exact: true }).click()
+  await page.getByRole('button', { name: '保存', exact: true }).click()
   await page.locator('.editor-page').waitFor({ state: 'hidden' })
   await openLayoutEditor(page)
   await withTabs()

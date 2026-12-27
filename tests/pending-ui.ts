@@ -178,7 +178,7 @@ try {
   await toolbar.getByText('逐層瀏覽', { exact: true }).click()
   await openLayoutEditor(page)
   await page.locator('.editor-toolbar').waitFor()
-  const saveBox = (await button('儲存').boundingBox())!
+  const saveBox = (await button('保存').boundingBox())!
   const undoBox = (await button('復原').boundingBox())!
   assert.ok(Math.abs(saveBox.y - undoBox.y) < 12)
   await page.screenshot({ path: path.join(root, 'editor.png') })

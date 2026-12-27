@@ -12,6 +12,7 @@ import { PanelCard } from '../cells/PanelContent'
 import { Icon } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
+import { useMissingCover } from '../panel/FolderImages'
 import { FolderPage } from '../panel/FolderPage'
 import { kindIcon } from './GameActions'
 import { GameExtraButtons, GamePlaytime } from './GameExtras'
@@ -48,7 +49,7 @@ export function GamePage({
   // R-555: first bound launch action takes primary emphasis; other actions use lightweight default style with icons.
   const primaryId = boundTemplates.find((t) => ['exe', 'file-app', 'shortcut'].includes(t.kind))?.id
   const gap = launchGap(project, row.record?.details?.targets)
-  const noCover = !!row.record && !row.record.details?.bannerAssetId && !row.record.assets.length
+  const noCover = useMissingCover(row, !!row.record)
 
   return (
     <FolderPage
@@ -79,8 +80,10 @@ export function GamePage({
                     ? tr('可能是工具（程式），尚未確認')
                     : tr('可能是遊戲，尚未確認')}
                 </small>
+                {/* R-758: quiet (one main action per page); worded and sized like the settings. */}
                 <Button
-                  size="xs"
+                  size="compact-xs"
+                  variant="default"
                   disabled={disabled}
                   onClick={() =>
                     void run({
@@ -95,8 +98,8 @@ export function GamePage({
                 </Button>
                 {/* R-457: or a tool kept among the games: protected the same way, not shown as a game. */}
                 <Button
-                  size="xs"
-                  variant={row.boundary?.tool ? 'filled' : 'default'}
+                  size="compact-xs"
+                  variant="default"
                   disabled={disabled}
                   onClick={() =>
                     void run({
@@ -111,7 +114,7 @@ export function GamePage({
                   {tr('這是工具')}
                 </Button>
                 <Button
-                  size="xs"
+                  size="compact-xs"
                   variant="subtle"
                   disabled={disabled}
                   onClick={() =>
@@ -128,10 +131,10 @@ export function GamePage({
               </Group>
             )}
           <Group className="game-actions" gap="xs">
-            {/* R-555: in-place primary prompt when no launch target is bound yet. */}
+            {/* R-555, R-758: with no launch target bound, this prompt is the main action unless another button is. */}
             {gap === 'target' && (
               <Button
-                variant="light"
+                variant={primaryId ? 'default' : 'filled'}
                 leftSection={<Icon name="play" size={14} />}
                 onClick={() => configure('game')}
               >
@@ -140,7 +143,7 @@ export function GamePage({
             )}
             {gap === 'action' && (
               <Button
-                variant="light"
+                variant="filled"
                 leftSection={<Icon name="plus" size={14} />}
                 onClick={() => configure('game')}
               >
@@ -178,7 +181,7 @@ export function GamePage({
               variant="subtle"
               onClick={() => configure('game')}
             >
-              <Icon name="sliders" />
+              <Icon name="settings" />
             </TipIconButton>
           </Group>
           <GamePlaytime row={row} />

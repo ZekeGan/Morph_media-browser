@@ -1,4 +1,4 @@
-import { ActionIcon, Button, FocusTrap, Slider, Tabs } from '@mantine/core'
+import { Button, FocusTrap, Tabs } from '@mantine/core'
 import {
   createContext,
   type ReactNode,
@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom'
 import type { MediaEntry } from '../../shared/explorer'
 import { mediaUrl } from '../../shared/mediaUrl'
 import type { FolderRow, Project } from '../../shared/model'
+import { restoreUpcoming, shuffleUpcoming } from '../../shared/play-queue'
 
 import { ViewToggle } from '../browse/ViewToggle'
 import { folderCoverAsset } from '../cells/folderCover'
@@ -22,12 +23,14 @@ import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
 import { requestMemoryTrim } from '../common/memoryTrim'
-import { useChangedKeys, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { FileMenu } from './FileMenu'
 import { ownCover, useMediaPanel } from './mediaPanel'
 import { MediaThumb } from './MediaThumb'
+import { PlaybackControls, ShuffleButton, type ShuffleSwitch } from './PlaybackControls'
+import { clock, PlaybackProgress } from './PlaybackProgress'
+import { type PlayingFile, type PlayingNames, usePlayingNames } from './PlaybackTags'
 import { PlayOrderButton, usePlayOrder } from './playOrder'
 import { episodePlace, isPodcast, podcastFolder, saveEpisodePlace } from './podcast'
 
@@ -49,12 +52,13 @@ type PlaybackApi = {
   add: (source: Source, files: MediaEntry[]) => void
   // R-390: the queue becomes these files and the one at `start` plays in the mini player; the answer puts the
   // previous queue back (what is playing goes on). Nothing happens without a playable file.
-  // `big` plays in the big viewer instead of the mini player (videos).
+  // `big` plays in the big viewer instead of the mini player (videos). `shuffle` mixes all of them with the shuffle
+  // switch on (R-748); without it the new queue plays in the order given, with the switch off.
   replace: (
     source: Source,
     files: MediaEntry[],
     start: number,
-    big?: boolean
+    options?: { big?: boolean; shuffle?: boolean }
   ) => (() => void) | undefined
   // The file playing now, so a folder page can mark it.
   playing?: { rowId: string; fileId: string }
@@ -66,10 +70,11 @@ type PlaybackApi = {
 
 const Context = createContext<PlaybackApi | null>(null)
 export const usePlayback = () => useContext(Context)
-const clock = (value: number) =>
-  Number.isFinite(value)
-    ? `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`
-    : '0:00'
+// Tooltips of the player lie above it.
+const tip = { zIndex: 450 }
+
+// The whole name on hover, for lines that may be cut off.
+const fullName = ({ title, artist }: PlayingNames) => (artist ? title + '\n' + artist : title)
 
 const rowPriorityCover = (row?: FolderRow) => {
   const asset = folderCoverAsset(row)
@@ -81,8 +86,9 @@ const rowFallbackCover = (row?: FolderRow, full = false) =>
 export function PlaybackProvider({ children }: { children: ReactNode }) {
   useLocale()
   const order = usePlayOrder()
-  useChangedKeys()
+  // In the order they play. While shuffle is on, `original` holds the ids in the order they had before (R-748).
   const [items, setItems] = useState<Item[]>([])
+  const [original, setOriginal] = useState<string[]>()
   const [current, setCurrent] = useState<Item>()
   const [folder, setFolder] = useState<Source>()
   // R-675: three-state playback shell — full overlay, floating mini window, or zero-occlusion 44px bottom dock bar.
@@ -117,9 +123,11 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   }, [items.length, showQueue])
   const focus = useRef<HTMLElement | null>(null)
   const itemsRef = useRef(items)
+  const originalRef = useRef(original)
   const currentRef = useRef(current)
   const pickAnchor = useRef<number | undefined>(undefined)
   itemsRef.current = items
+  originalRef.current = original
   currentRef.current = current
   // R-451: where a podcast episode goes on from, read once when it becomes the current item; the stored place may
   // change while it loads, and the episode must still start where it was left.
@@ -225,25 +233,30 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   const [undo, setUndo] = useState<{ id: number; restore: () => void; count: number }>()
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(undoTimer.current), [])
-  const replace = useCallback((value: Source, files: MediaEntry[], start: number, big = false) => {
+  const replace = useCallback<PlaybackApi['replace']>((value, files, start, options = {}) => {
     const wanted = files.filter((file) => ['audio', 'video'].includes(file.kind))
     if (!wanted.length) return undefined
     const previous = itemsRef.current
-    const next = wanted.map((file) => make(value, file))
-    itemsRef.current = next
-    setItems(next)
+    const previousOriginal = originalRef.current
+    const made = wanted.map((file) => make(value, file))
+    const mixed = options.shuffle ? shuffleUpcoming(made, undefined) : undefined
+    const next = mixed?.items ?? made
+    const change = (list: Item[], order: string[] | undefined) => {
+      itemsRef.current = list
+      originalRef.current = order
+      setItems(list)
+      setOriginal(order)
+    }
+    change(next, mixed?.original)
     setFolder(value)
     focus.current = document.activeElement as HTMLElement
     setShowQueue(false)
     // R-675: keep background playback mode when switching albums/tracks instead of popping the mini window back up.
     setMode((prev) =>
-      big ? 'full' : currentRef.current && prev === 'background' ? 'background' : 'mini'
+      options.big ? 'full' : currentRef.current && prev === 'background' ? 'background' : 'mini'
     )
     void select(next[Math.min(Math.max(0, start), next.length - 1)])
-    const restore = () => {
-      itemsRef.current = previous
-      setItems(previous)
-    }
+    const restore = () => change(previous, previousOriginal)
     clearTimeout(undoTimer.current)
     if (previous.length) {
       setUndo({ id: Date.now(), restore, count: previous.length })
@@ -265,7 +278,22 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   const clearQueue = () => {
     if (index >= 0) media()?.pause()
     setItems([])
+    setOriginal(undefined)
     setConfirmClear(false)
+  }
+  const shuffle: ShuffleSwitch = {
+    isOn: !!original,
+    isDisabled: pending || (!original && items.length < 2),
+    change: () => {
+      if (original) {
+        setItems(restoreUpcoming(items, original, current?.id))
+        setOriginal(undefined)
+      } else {
+        const mixed = shuffleUpcoming(items, current?.id)
+        setItems(mixed.items)
+        setOriginal(mixed.original)
+      }
+    },
   }
   const step = (delta: number) => {
     const item = index < 0 ? undefined : items[index + delta]
@@ -281,6 +309,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     else step(-1)
   }
   const previous = index > 0 || restarts ? goPrevious : undefined
+  const next = index >= 0 && index < items.length - 1 ? () => step(1) : undefined
   // Goes through the player's own button: the player keeps whether playing is wanted, and would stop a sound that
   // starts without it.
   const togglePlay = () => {
@@ -308,7 +337,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
         }
       },
       previous: previous && (() => !pending && previous()),
-      next: index >= 0 && index < items.length - 1 ? () => !pending && step(1) : undefined,
+      next: next && (() => !pending && next()),
     }
   )
   // R-390: a podcast episode's place is kept on this computer every few seconds and whenever it pauses or ends.
@@ -337,6 +366,14 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
       savedAt.current = node.currentTime
       saveEpisodePlace(folder, playing.file.id, node.ended ? duration : node.currentTime, duration)
     }
+  }
+  const seek = (value: number) => {
+    const node = media()
+    if (node) {
+      if (!node.getAttribute('src') && current?.file.url) node.src = current.file.url
+      node.currentTime = value
+    }
+    sync()
   }
   const constrain = (x: number, y: number) => ({
     x: Math.max(0, Math.min(x, window.innerWidth - Math.min(380, window.innerWidth))),
@@ -384,6 +421,23 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   )
   const views = <ViewToggle view={queueView} change={setQueueView} />
   const folderFiles = folder?.entries.filter((file) => ['audio', 'video'].includes(file.kind)) ?? []
+  // The queue's names are read once it is looked at.
+  const namedFiles = useMemo<PlayingFile[]>(
+    () => [
+      ...(current ? [current] : []),
+      ...(full && showQueue
+        ? [...items, ...folderFiles.map((file) => ({ row: folder!.row, file }))]
+        : []),
+    ],
+    [current, full, showQueue, items, folder]
+  )
+  const namesOf = usePlayingNames(namedFiles)
+  const names = current && namesOf(current)
+  const isVideo = current?.file.kind === 'video'
+  const openLarge = () => {
+    setShowQueue(true)
+    setMode('full')
+  }
   const pickFolder = (file: MediaEntry, mode: 'toggle' | 'range') => {
     const at = folderFiles.findIndex((value) => value.id === file.id)
     if (mode === 'range') {
@@ -405,6 +459,26 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     if (!picked.includes(file.id)) setPicked([file.id])
     setMenu({ x: event.clientX || box.left + 8, y: event.clientY || box.top + 8 })
   }
+  const progress = (isOnEdge: boolean) => (
+    // Another song ends a drag, which would otherwise go on in it.
+    <PlaybackProgress
+      key={current?.id}
+      time={state.time}
+      duration={state.duration}
+      seek={seek}
+      isOnEdge={isOnEdge}
+    />
+  )
+  const smallControls = (
+    <PlaybackControls
+      isVideo={isVideo}
+      isPaused={state.paused}
+      toggle={togglePlay}
+      previous={pending ? undefined : previous}
+      next={pending ? undefined : next}
+      shuffle={shuffle}
+    />
+  )
   return (
     <Context.Provider value={api}>
       {children}
@@ -414,6 +488,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
         </p>
       )}
       {current &&
+        names &&
         createPortal(
           <FocusTrap active={full}>
             <div
@@ -479,51 +554,60 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     }
                   }}
                 >
-                  <strong title={current.file.name}>{current.file.name}</strong>
-                  <small className="media-viewer-source" title={current.row.path}>
-                    {current.project.name} · {current.row.name}
-                  </small>
+                  <div className="playback-names" data-reading={names.isReading || undefined}>
+                    {/* The large music player has the name under its cover (R-755). */}
+                    {(mini || isVideo) && <strong title={names.title}>{names.title}</strong>}
+                    {mini && names.artist ? (
+                      <small title={names.artist}>{names.artist}</small>
+                    ) : (
+                      <small title={current.row.path}>
+                        {current.project.name} · {current.row.name}
+                      </small>
+                    )}
+                  </div>
                   <TipIconButton
                     label={tr('背景播放')}
-                    tooltipProps={{ zIndex: 450 }}
+                    tooltipProps={tip}
                     variant="subtle"
                     onClick={() => {
                       setShowQueue(false)
                       setMode('background')
                     }}
                   >
-                    <Icon name="minus" />
+                    <Icon name="to-bar" size={16} />
                   </TipIconButton>
-                  <ActionIcon
+                  <TipIconButton
+                    key={mode}
+                    label={tr(mini ? '返回播放佇列' : '縮小播放')}
+                    tooltipProps={tip}
                     variant="subtle"
-                    aria-label={tr(mini ? '返回播放佇列' : '縮小播放')}
-                    onClick={() => {
-                      if (mini) {
-                        setShowQueue(true)
-                        setMode('full')
-                      } else {
-                        setMode('mini')
-                      }
-                    }}
+                    onClick={mini ? openLarge : () => setMode('mini')}
                   >
-                    <Icon name="layout" />
-                  </ActionIcon>
+                    <Icon name={mini ? 'large-window' : 'mini-window'} size={16} />
+                  </TipIconButton>
                   {full && (
-                    <ActionIcon
-                      variant="subtle"
-                      aria-label={tr('切換媒體佇列')}
+                    <TipIconButton
+                      label={tr('切換媒體佇列')}
+                      tooltipProps={tip}
+                      variant={showQueue ? 'light' : 'subtle'}
                       aria-pressed={showQueue}
                       onClick={() => setShowQueue(!showQueue)}
                     >
-                      <Icon name="list" />
-                    </ActionIcon>
+                      <Icon name="list" size={16} />
+                    </TipIconButton>
                   )}
-                  <ActionIcon variant="subtle" aria-label={tr('關閉媒體檢視器')} onClick={stop}>
-                    <Icon name="close" />
-                  </ActionIcon>
+                  <TipIconButton
+                    label={tr('關閉媒體檢視器')}
+                    tooltipProps={tip}
+                    variant="subtle"
+                    onClick={stop}
+                  >
+                    <Icon name="close" size={16} />
+                  </TipIconButton>
                 </header>
               )}
-              <div className="playback-layout">
+              {/* In the bar the player only plays on, out of sight: Tab must not stop in it. */}
+              <div className="playback-layout" inert={background}>
                 {/* Opening the big player puts the focus here, not on its first button. */}
                 <div
                   ref={body}
@@ -562,9 +646,11 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                       fallbackCover={fallbackCoverUrl}
                       covers={current.entries.filter((file) => file.kind === 'image')}
                       previous={previous}
-                      next={index >= 0 && index < items.length - 1 ? () => step(1) : undefined}
+                      next={next}
                       first={index > 0 ? () => void select(items[0]) : undefined}
                       startAt={resumeAt}
+                      names={names}
+                      shuffle={shuffle}
                     />
                   ) : (
                     <VideoViewer
@@ -582,7 +668,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                       changeAutoNext={async () => false}
                       changeAutoplay={async () => false}
                       previous={index > 0 ? previous : undefined}
-                      next={index >= 0 && index < items.length - 1 ? () => step(1) : undefined}
+                      next={next}
                       initialFileId={current.file.id}
                       hideStrip
                     />
@@ -619,7 +705,9 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                               : tr('共 {0} 項', String(items.length))}
                           </span>
                           <div className="playback-tools">
-                            <PlayOrderButton zIndex={450} />
+                            {/* Music has them among its controls; the video player has no room of its own. */}
+                            {isVideo && <ShuffleButton shuffle={shuffle} />}
+                            {isVideo && <PlayOrderButton />}
                             {views}
                             {items.length > 0 && (
                               <TipIconButton
@@ -666,8 +754,8 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                         {index < 0 && (
                           <div className="ui-banner is-info playback-trial" role="status">
                             <span className="ui-dot is-info" aria-hidden="true" />
-                            <span className="playback-trial-text" title={current.file.name}>
-                              {tr('試播中（未加入佇列）')} · {current.file.name}
+                            <span className="playback-trial-text" title={names.title}>
+                              {tr('試播中（未加入佇列）')} · {names.title}
                             </span>
                             <Button
                               size="compact-xs"
@@ -703,6 +791,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                           {items.map((item, position) => {
                             const isPlaying = item.id === current.id
                             const num = String(position + 1).padStart(2, '0')
+                            const named = namesOf(item)
                             return (
                               <div
                                 key={item.id}
@@ -748,10 +837,10 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                                 <Button
                                   variant="subtle"
                                   disabled={pending}
-                                  aria-label={item.file.name}
+                                  aria-label={named.label}
                                   aria-current={isPlaying ? 'true' : undefined}
                                   onClick={() => void select(item)}
-                                  title={queueView === 'images' ? item.file.name : item.row.path}
+                                  title={queueView === 'images' ? fullName(named) : item.row.path}
                                 >
                                   <span className="playback-item-slot" aria-hidden="true">
                                     {isPlaying ? (
@@ -782,21 +871,26 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                                       }
                                     />
                                   </span>
-                                  <span className="playback-item-text">
+                                  <span
+                                    className="playback-item-text"
+                                    data-reading={named.isReading || undefined}
+                                  >
                                     <small className="playback-item-order">{num}</small>
-                                    <strong>{item.file.name}</strong>
+                                    <strong title={named.title}>{named.title}</strong>
                                     <small className="playback-item-sub">
-                                      {item.project.name} · {item.row.name}
+                                      {named.artist || item.project.name + ' · ' + item.row.name}
                                     </small>
                                   </span>
                                 </Button>
-                                <ActionIcon
+                                <TipIconButton
                                   className="playback-item-remove"
+                                  label={tr('移除')}
+                                  tooltipProps={tip}
                                   size="sm"
                                   variant="subtle"
                                   color="gray"
                                   disabled={pending}
-                                  aria-label={tr('移除') + ' ' + item.file.name}
+                                  aria-label={tr('移除') + ' ' + named.label}
                                   onClick={() => {
                                     // Removing the playing entry moves on to the next one; with none left it
                                     // pauses and stays open as a trial (R-267).
@@ -809,7 +903,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                                   }}
                                 >
                                   <Icon name="close" size={14} />
-                                </ActionIcon>
+                                </TipIconButton>
                               </div>
                             )
                           })}
@@ -832,6 +926,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                             const isPlaying =
                               folder?.row.rowId === current.row.rowId && file.id === current.file.id
                             const num = String(position + 1).padStart(2, '0')
+                            const named = namesOf({ row: folder!.row, file })
                             return (
                               <div
                                 key={file.id}
@@ -844,9 +939,9 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                               >
                                 <Button
                                   variant="subtle"
-                                  aria-label={file.name}
+                                  aria-label={named.label}
                                   aria-pressed={picked.includes(file.id)}
-                                  title={file.name}
+                                  title={fullName(named)}
                                   onClick={(event) =>
                                     event.ctrlKey || event.metaKey
                                       ? pickFolder(file, 'toggle')
@@ -879,9 +974,12 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                                       }
                                     />
                                   </span>
-                                  <span className="playback-item-text">
+                                  <span
+                                    className="playback-item-text"
+                                    data-reading={named.isReading || undefined}
+                                  >
                                     <small className="playback-item-order">{num}</small>
-                                    <strong>{file.name}</strong>
+                                    <strong>{named.title}</strong>
                                   </span>
                                 </Button>
                               </div>
@@ -895,143 +993,57 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
               </div>
               {mini && (
                 <footer>
-                  <Slider
-                    aria-label={tr('播放進度')}
-                    thumbLabel={tr('播放進度')}
-                    min={0}
-                    max={state.duration || 1}
-                    value={state.time}
-                    disabled={!state.duration}
-                    label={clock}
-                    onChange={(value) => {
-                      const node = media()
-                      if (node) {
-                        if (!node.getAttribute('src') && current.file.url) {
-                          node.src = current.file.url
-                        }
-                        node.currentTime = value
-                      }
-                      sync()
-                    }}
-                  />
-                  <small>
-                    {clock(state.time)} / {clock(state.duration)}
-                  </small>
-                  <div>
-                    <ActionIcon
-                      variant="subtle"
-                      disabled={!previous || pending}
-                      aria-label={tr('上一個媒體')}
-                      onClick={previous}
-                    >
-                      <Icon name="chevron-left" />
-                    </ActionIcon>
-                    <TipIconButton
-                      label={withKey(tr(state.paused ? '播放' : '暫停'), 'play.toggle')}
-                      tooltipProps={{ zIndex: 450 }}
-                      variant="subtle"
-                      aria-label={tr(state.paused ? '播放' : '暫停')}
-                      onClick={togglePlay}
-                    >
-                      <Icon name={state.paused ? 'play' : 'pause'} />
-                    </TipIconButton>
-                    <ActionIcon
-                      variant="subtle"
-                      disabled={index < 0 || index >= items.length - 1 || pending}
-                      aria-label={tr('下一個媒體')}
-                      onClick={() => step(1)}
-                    >
-                      <Icon name="chevron-right" />
-                    </ActionIcon>
-                  </div>
+                  {progress(false)}
+                  {smallControls}
                 </footer>
               )}
               {background && (
                 <div className="playback-bg-bar">
-                  <div className="playback-bg-progress" aria-hidden="true">
-                    <i
-                      style={{
-                        width:
-                          state.duration > 0
-                            ? `${Math.min(100, (state.time / state.duration) * 100)}%`
-                            : '0%',
-                      }}
-                    />
+                  {progress(true)}
+                  <div className="playback-bg-song">
+                    <span className="playback-bg-thumb">
+                      <MediaThumb
+                        entry={current.file}
+                        size={16}
+                        priorityCover={rowPriorityCover(current.row)}
+                        fallbackCover={rowFallbackCover(current.row)}
+                      />
+                    </span>
+                    <div className="playback-bg-meta">
+                      <strong title={fullName(names)} data-reading={names.isReading || undefined}>
+                        {names.title}
+                      </strong>
+                      <small>
+                        {clock(state.time)} / {clock(state.duration)}
+                      </small>
+                    </div>
                   </div>
-                  <span className="playback-bg-thumb">
-                    <MediaThumb
-                      entry={current.file}
-                      size={16}
-                      priorityCover={rowPriorityCover(current.row)}
-                      fallbackCover={rowFallbackCover(current.row)}
-                    />
-                  </span>
-                  <div className="playback-bg-meta">
-                    <strong title={current.file.name}>{current.file.name}</strong>
-                    <small>
-                      {clock(state.time)} / {clock(state.duration)}
-                      {index >= 0
-                        ? ` · ${tr('第 {0} / {1} 首', String(index + 1), String(items.length))}`
-                        : ''}
-                    </small>
-                  </div>
+                  {smallControls}
                   <div className="playback-bg-actions">
-                    <ActionIcon
-                      variant="subtle"
-                      size="sm"
-                      disabled={!previous || pending}
-                      aria-label={tr('上一個媒體')}
-                      onClick={previous}
-                    >
-                      <Icon name="chevron-left" size={16} />
-                    </ActionIcon>
                     <TipIconButton
-                      label={withKey(tr(state.paused ? '播放' : '暫停'), 'play.toggle')}
-                      tooltipProps={{ zIndex: 450 }}
-                      variant="light"
-                      size="md"
-                      aria-label={tr(state.paused ? '播放' : '暫停')}
-                      onClick={togglePlay}
-                    >
-                      <Icon name={state.paused ? 'play' : 'pause'} size={16} />
-                    </TipIconButton>
-                    <ActionIcon
+                      label={tr('小視窗')}
+                      tooltipProps={tip}
                       variant="subtle"
-                      size="sm"
-                      disabled={index < 0 || index >= items.length - 1 || pending}
-                      aria-label={tr('下一個媒體')}
-                      onClick={() => step(1)}
-                    >
-                      <Icon name="chevron-right" size={16} />
-                    </ActionIcon>
-                    <Button
-                      size="compact-xs"
-                      variant="default"
-                      leftSection={<Icon name="layout" size={13} />}
                       onClick={() => setMode('mini')}
                     >
-                      {tr('小視窗')}
-                    </Button>
+                      <Icon name="mini-window" size={16} />
+                    </TipIconButton>
                     <TipIconButton
                       label={tr('返回播放佇列')}
-                      tooltipProps={{ zIndex: 450 }}
-                      size="sm"
+                      tooltipProps={tip}
                       variant="subtle"
-                      onClick={() => {
-                        setShowQueue(true)
-                        setMode('full')
-                      }}
+                      onClick={openLarge}
                     >
-                      <Icon name="list" size={15} />
+                      <Icon name="list" size={16} />
                     </TipIconButton>
-                    <ActionIcon
+                    <TipIconButton
+                      label={tr('關閉媒體檢視器')}
+                      tooltipProps={tip}
                       variant="subtle"
-                      size="sm"
-                      aria-label={tr('關閉媒體檢視器')}
                       onClick={stop}
                     >
-                      <Icon name="close" size={15} />
-                    </ActionIcon>
+                      <Icon name="close" size={16} />
+                    </TipIconButton>
                   </div>
                 </div>
               )}
@@ -1064,18 +1076,19 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
               >
                 {tr('復原')}
               </Button>
-              <ActionIcon
-                size="xs"
+              <TipIconButton
+                label={tr('關閉')}
+                tooltipProps={tip}
+                size={24}
                 variant="subtle"
                 color="gray"
-                aria-label={tr('關閉')}
                 onClick={() => {
                   clearTimeout(undoTimer.current)
                   setUndo(undefined)
                 }}
               >
-                <Icon name="close" size={12} />
-              </ActionIcon>
+                <Icon name="close" size={14} />
+              </TipIconButton>
             </div>
             <div className="playback-undo-timer" aria-hidden="true">
               <i />

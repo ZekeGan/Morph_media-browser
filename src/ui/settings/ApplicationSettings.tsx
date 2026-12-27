@@ -203,9 +203,7 @@ export function ApplicationSettings({
       <Tabs value={tab} onChange={setTab} keepMounted>
         {/* R-552: four focused pages (Appearance & language, External tools, Site keys, Backup & restore). */}
         <Tabs.List>
-          <Tabs.Tab value="general" leftSection={<Icon name="sliders" />}>
-            {tr('外觀與語言')}
-          </Tabs.Tab>
+          <Tabs.Tab value="general">{tr('外觀與語言')}</Tabs.Tab>
           <Tabs.Tab value="tools">{tr('外部工具')}</Tabs.Tab>
           <Tabs.Tab value="keys">{tr('網站金鑰')}</Tabs.Tab>
           <Tabs.Tab value="data">{tr('備份與還原')}</Tabs.Tab>

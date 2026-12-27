@@ -1,4 +1,4 @@
-import { Badge, Progress, Rating } from '@mantine/core'
+import { Badge, Progress, Rating, VisuallyHidden } from '@mantine/core'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { placeCells, rowsFor } from '../../shared/cardGrid'
@@ -17,7 +17,7 @@ import { mediaUrl } from '../../shared/mediaUrl'
 import { type Cell, fieldValue, type FolderRow, type Project } from '../../shared/model'
 import { latestNovel } from '../../shared/novel'
 
-import { useIsWork } from '../browse/folderKind'
+import { KindIcon, useIsWork } from '../browse/folderKind'
 import { useFolderStats } from '../browse/folderStats'
 import { releaseImageNode } from '../common/memoryTrim'
 import { yesNo } from '../editor/fieldTypes'
@@ -86,11 +86,13 @@ function CellPicture({
   alt,
   fit,
   empty,
+  row,
 }: {
   src: string
   alt: string
   fit: 'contain' | 'cover' | 'blur'
   empty?: string
+  row?: FolderRow
 }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => setFailed(false), [src])
@@ -110,7 +112,15 @@ function CellPicture({
     if (previous && previous !== node) releaseImageNode(previous)
     if (node && wanted.current && !node.getAttribute('src')) node.src = wanted.current
   }, [])
-  if (failed) return <span className="cell-image-placeholder">{empty ?? tr('沒有圖片')}</span>
+  // R-759: the folder's type icon instead of words; screen readers still get the words.
+  if (failed) {
+    return (
+      <span className="cell-image-placeholder">
+        {row && <KindIcon row={row} size={48} />}
+        <VisuallyHidden>{empty ?? tr('沒有圖片')}</VisuallyHidden>
+      </span>
+    )
+  }
   if (fit !== 'blur') {
     return (
       <img
@@ -347,9 +357,15 @@ function CellValue({ cell, row, open, preview = false, project }: CellProps) {
         src={mediaUrl(`asset/${row!.rowId}/${asset.assetId}`)}
         alt={asset.originalName}
         fit={cell.imageFit ?? 'contain'}
+        row={row}
       />
     ) : fallback ? (
-      <CellPicture src={fallback.src} alt={fallback.alt} fit={cell.imageFit ?? 'contain'} />
+      <CellPicture
+        src={fallback.src}
+        alt={fallback.alt}
+        fit={cell.imageFit ?? 'contain'}
+        row={row}
+      />
     ) : preview ? (
       <span>{tr('選用圖片 · 可留空')}</span>
     ) : null

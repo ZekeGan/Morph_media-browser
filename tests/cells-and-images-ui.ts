@@ -315,7 +315,7 @@ try {
     .locator('.editor-cell[data-cell-id="note"]')
     .getByText('Shown', { exact: true })
     .waitFor()
-  await button('儲存').click()
+  await button('保存').click()
   await page.locator('.editor-page').waitFor({ state: 'hidden' })
   const savedRules = (await readJson(projectFile(rulesMedia, rulesProject.projectId))) as Project
   const labelCell = savedRules.cells.find((c) => c.cellId === 'label')!

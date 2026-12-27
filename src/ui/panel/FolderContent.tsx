@@ -530,12 +530,10 @@ export function FolderContent({
     })
     .sort((a, b) => (novels[b.name]!.updated > novels[a.name]!.updated ? 1 : -1))[0]
   // R-572: unread novel/document folders also offer "開始閱讀" for the first book.
-  const firstDoc =
-    !firstPage && !lastRead
-      ? sortVolumes(
-          content.entries.filter((entry) => ['archive', 'pdf', 'text'].includes(entry.kind))
-        )[0]
-      : undefined
+  const shelf = content.entries.filter((entry) => ['archive', 'pdf', 'text'].includes(entry.kind))
+  const firstDoc = !firstPage && !lastRead ? sortVolumes(shelf)[0] : undefined
+  // R-758: with a single book its row in the list already has the button, so the page adds no second one.
+  const isOnlyBook = !firstPage && shelf.length === 1
   // The book page (R-389: the fill-ins of the shared folder page).
   return (
     <FolderPage
@@ -641,7 +639,7 @@ export function FolderContent({
       actions={
         // R-390: where the manga was left and the button to read on. It opens the first picture with resume on, so the
         // reader goes to the saved page (R-253); a click on a thumbnail opens that page instead (R-517).
-        !firstPage && (lastRead || firstDoc) ? (
+        isOnlyBook ? undefined : !firstPage && (lastRead || firstDoc) ? (
           <div className="book-actions">
             <Button size="compact-sm" onClick={() => setDocumentFile((lastRead ?? firstDoc)!)}>
               {lastRead ? tr('繼續閱讀') : tr('開始閱讀')}
@@ -671,13 +669,7 @@ export function FolderContent({
       list={
         <>
           {/* R-407, R-429: the book files, right under the actions like every page's content. */}
-          <BookShelf
-            row={row}
-            entries={content.entries.filter((entry) =>
-              ['archive', 'pdf', 'text'].includes(entry.kind)
-            )}
-            open={setDocumentFile}
-          />
+          <BookShelf row={row} entries={shelf} open={setDocumentFile} isMain={isOnlyBook} />
           {
             // R-338: a folder of books only has no picture list to show.
             (content.entries.some((entry) => entry.kind === 'image') ||

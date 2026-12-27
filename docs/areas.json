@@ -184,6 +184,7 @@
         "src/ui/media/media-workspace.css",
         "src/shared/media*",
         "src/shared/album*",
+        "src/shared/play-queue*",
         "src/shared/explorer*",
         "src-tauri/core/src/probe.rs",
         "src-tauri/core/src/explorer_dispatch/*",
@@ -210,6 +211,7 @@
         "media-workspace.test.ts",
         "explorer.test.ts",
         "album.test.ts",
+        "play-queue.test.ts",
         "audio-tags.test.ts",
         "podcast.test.ts",
         "video-place.test.ts"
@@ -597,6 +599,7 @@
         "src/ui/settings/ApplicationSettings*",
         "src/ui/settings/ExternalProgramSetting*",
         "src/ui/themes/ThemeProvider*",
+        "src/ui/themes/mantineTheme*",
         "src/ui/themes/themes.css",
         "src/ui/i18n/*",
         "src/ui/styles/mantine.css",
@@ -606,6 +609,7 @@
         "src/ui/common/BrandMark*",
         "src/ui/common/HelpTip*",
         "src/ui/common/TipIconButton*",
+        "src/ui/common/AppTooltips*",
         "src/ui/common/CollapsibleSection*",
         "src/ui/common/useListDrag*",
         "src/ui/common/inputModality*",
@@ -617,6 +621,7 @@
       ],
       "ui": [
         "appearance-ui",
+        "visual-standard-ui",
         "idle-memory-ui"
       ],
       "tests": [
@@ -788,6 +793,7 @@
         "morph-migration.test.ts",
         "routine-commands.test.ts",
         "test-report.test.ts",
+        "web-licenses.test.ts",
         "test-runner.test.ts"
       ]
     }

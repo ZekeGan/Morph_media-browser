@@ -1,15 +1,4 @@
-import {
-  ActionIcon,
-  Alert,
-  Badge,
-  Button,
-  Group,
-  Menu,
-  Modal,
-  Stack,
-  Text,
-  TextInput,
-} from '@mantine/core'
+import { Alert, Badge, Button, Group, Menu, Modal, Stack, Text, TextInput } from '@mantine/core'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { FolderRow, LinkedProject, Snapshot } from '../../shared/model'
@@ -93,6 +82,8 @@ export function DesktopShell(props: Props) {
   const [dropTarget, setDropTarget] = useState('')
   const [groupDrop, setGroupDrop] = useState<{ id: string; after: boolean }>()
   const [openMenu, setOpenMenu] = useState('')
+  // The group whose deletion waits for a second press, in the sidebar under its heading (R-758).
+  const [groupToDelete, setGroupToDelete] = useState('')
   const resizing = useRef(false)
   const sidebarSlot = useRef<HTMLDivElement>(null)
   const sidebarToggle = useRef<HTMLButtonElement>(null)
@@ -377,7 +368,7 @@ export function DesktopShell(props: Props) {
       >
         <TipIconButton
           label={placements[p.projectId].favorite ? tr('取消最愛') : tr('加入最愛')}
-          size="xs"
+          size={24}
           variant="subtle"
           color={placements[p.projectId].favorite ? undefined : 'gray'}
           aria-label={`${placements[p.projectId].favorite ? tr('取消最愛') : tr('加入最愛')} ${title(p)}`}
@@ -401,15 +392,16 @@ export function DesktopShell(props: Props) {
           }
         >
           <Menu.Target>
-            <ActionIcon
-              size="xs"
+            <TipIconButton
+              label={tr('更多')}
+              size={24}
               aria-label={tr('專案選單 {0}', title(p))}
               variant="subtle"
               color="gray"
               disabled={locked}
             >
               <Icon name="more" size={14} />
-            </ActionIcon>
+            </TipIconButton>
           </Menu.Target>
           <Menu.Dropdown>
             <Menu.Label>{title(p)}</Menu.Label>
@@ -506,14 +498,15 @@ export function DesktopShell(props: Props) {
             onChange={(opened) => setOpenMenu(opened ? 'group:' + id : '')}
           >
             <Menu.Target>
-              <ActionIcon
+              <TipIconButton
+                label={tr('更多')}
                 aria-label={tr('管理群組 {0}', label)}
                 variant="subtle"
                 color="gray"
                 disabled={locked}
               >
                 <Icon name="more" />
-              </ActionIcon>
+              </TipIconButton>
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Item onClick={() => editGroup()}>{tr('新增群組')}</Menu.Item>
@@ -524,18 +517,8 @@ export function DesktopShell(props: Props) {
                   <Menu.Item
                     color="red"
                     onClick={() => {
-                      if (
-                        !items.length ||
-                        window.confirm(
-                          tr(
-                            '刪除「{0}」群組？其中 {1} 個專案會移至未分類，資料及收藏保留。',
-                            label,
-                            items.length
-                          )
-                        )
-                      ) {
-                        void mutate({ action: 'removeGroup', id })
-                      }
+                      if (items.length) setGroupToDelete(id)
+                      else void mutate({ action: 'removeGroup', id })
                     }}
                   >
                     {tr('刪除群組')}
@@ -546,6 +529,38 @@ export function DesktopShell(props: Props) {
           </Menu>
         </div>
       </div>
+      {groupToDelete === id && (
+        <div className="ui-confirm-bar" role="alert">
+          <Text size="xs">
+            {tr(
+              '刪除「{0}」群組？其中 {1} 個專案會移至未分類，資料及收藏保留。',
+              label,
+              items.length
+            )}
+          </Text>
+          <Group gap="xs">
+            <Button
+              size="compact-xs"
+              variant="subtle"
+              color="gray"
+              onClick={() => setGroupToDelete('')}
+            >
+              {tr('取消')}
+            </Button>
+            <Button
+              size="compact-xs"
+              color="red"
+              disabled={locked}
+              onClick={() => {
+                setGroupToDelete('')
+                void mutate({ action: 'removeGroup', id })
+              }}
+            >
+              {tr('刪除群組')}
+            </Button>
+          </Group>
+        </div>
+      )}
       {!collapsed && (
         <div className="section-projects">
           {items.length ? (

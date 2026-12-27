@@ -63,7 +63,7 @@
     border-radius: 999px;
     background: var(--surface);
     border: 1px solid var(--line);
-    color: var(--mantine-color-dimmed);
+    color: var(--muted);
 }
 
 .tree-leaf-item .react-flow__handle {
@@ -102,8 +102,6 @@
 }
 
 .tree-layout-switch button.is-active {
-    background: color-mix(in srgb, var(--accent) 18%, var(--surface));
-    color: var(--accent-ink);
     font-weight: 600;
 }
 

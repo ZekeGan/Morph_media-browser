@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { writeRustLicenses } from './rust-licenses.mjs'
+import { writeWebLicenses } from './web-licenses.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const tauri = path.join(root, 'src-tauri')
@@ -20,4 +21,5 @@ cpSync(
   path.join(licenses, 'LICENSES-libarchive.txt')
 )
 writeRustLicenses(path.join(tauri, 'Cargo.toml'), path.join(licenses, 'LICENSES-rust.txt'))
+await writeWebLicenses(root, path.join(licenses, 'LICENSES-web.txt'))
 console.log('tauri prepared')

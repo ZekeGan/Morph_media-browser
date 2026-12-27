@@ -1,4 +1,4 @@
-import { Group, Modal, SegmentedControl, Stack, Tooltip } from '@mantine/core'
+import { Button, Group, Modal, SegmentedControl, Stack, Text, Tooltip } from '@mantine/core'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type { MediaEntry, OverviewEntry, ReadingPrefs } from '../../shared/explorer'
@@ -133,7 +133,7 @@ const Tile = memo(
             openFolder(entry)
           }}
         >
-          <Icon name="folder" size={16} />
+          <Icon name="folder-go" size={16} />
         </TipIconButton>
       ) : null
     const activate = (event: React.MouseEvent) =>
@@ -280,6 +280,7 @@ export function Gallery({
   groupBySource = false,
   sourceRoot,
   onSource,
+  onClearFilter,
 }: {
   entries: MediaEntry[]
   manga: boolean
@@ -300,6 +301,8 @@ export function Gallery({
   groupBySource?: boolean
   sourceRoot?: string
   onSource?: (id: string) => void
+  // R-759: given only while a filter is on, so an empty list says which of the two it is.
+  onClearFilter?: () => void
 }) {
   useLocale()
 
@@ -633,49 +636,65 @@ export function Gallery({
     []
   )
   const tiles = galleryWindow(layout, view.top, view.height, 240, focused)
+  const isEmpty = !images.length && !loading
+  const emptyText = onClearFilter
+    ? tr('沒有符合條件的檔案')
+    : mixed
+      ? tr('此資料夾沒有檔案')
+      : tr('此資料夾沒有直接圖片。')
   return (
     <div className="gallery">
-      <Group justify="space-between" mb="sm">
-        <strong>
-          {!mixed && (
+      {!isEmpty && (
+        <Group justify="space-between" mb="sm">
+          <strong>
+            {!mixed && (
+              <>
+                {Math.max(images.length, hasMore && totalCount ? totalCount : 0)} {tr('張圖片')}
+              </>
+            )}
+            {loading && (
+              <small className="gallery-loading" role="status">
+                {' '}
+                {tr('· 讀取中…')}
+              </small>
+            )}
+          </strong>
+          {!manga && !mixed && (
             <>
-              {Math.max(images.length, hasMore && totalCount ? totalCount : 0)} {tr('張圖片')}
+              <SegmentedControl
+                size="xs"
+                value={mode}
+                onChange={(value) => {
+                  const tile = layout.tiles
+                    .filter((tile) => tile.y + tile.height > actualTop.current)
+                    .sort((a, b) => a.y - b.y)[0]
+                  if (tile) {
+                    modeAnchor.current = {
+                      index: tile.index,
+                      origin: (scroll.current?.scrollTop ?? 0) - actualTop.current,
+                    }
+                  }
+                  setMode(value)
+                }}
+                data={[
+                  { value: 'masonry', label: tr('瀑布流') },
+                  { value: 'list', label: tr('列表') },
+                ]}
+              />
             </>
           )}
-          {loading && (
-            <small className="gallery-loading" role="status">
-              {' '}
-              {tr('· 讀取中…')}
-            </small>
+        </Group>
+      )}
+      {isEmpty && (
+        <Stack className="muted" align="center" gap="xs" mx="auto" maw={360} py="xl" ta="center">
+          <Icon name={onClearFilter ? 'search' : mixed ? 'file' : 'image'} size={48} />
+          <Text size="sm">{emptyText}</Text>
+          {onClearFilter && (
+            <Button size="xs" variant="default" onClick={onClearFilter}>
+              {tr('清除篩選')}
+            </Button>
           )}
-        </strong>
-        {!manga && !mixed && (
-          <>
-            <SegmentedControl
-              size="xs"
-              value={mode}
-              onChange={(value) => {
-                const tile = layout.tiles
-                  .filter((tile) => tile.y + tile.height > actualTop.current)
-                  .sort((a, b) => a.y - b.y)[0]
-                if (tile) {
-                  modeAnchor.current = {
-                    index: tile.index,
-                    origin: (scroll.current?.scrollTop ?? 0) - actualTop.current,
-                  }
-                }
-                setMode(value)
-              }}
-              data={[
-                { value: 'masonry', label: tr('瀑布流') },
-                { value: 'list', label: tr('列表') },
-              ]}
-            />
-          </>
-        )}
-      </Group>
-      {!images.length && !loading && (
-        <p className="muted">{mixed ? tr('沒有符合條件的檔案') : tr('此資料夾沒有直接圖片。')}</p>
+        </Stack>
       )}
       <div
         ref={grid}
@@ -762,7 +781,10 @@ export function Gallery({
                       })
                     }
                   >
-                    <Icon name={collapsed.has(group.id) ? 'chevron-right' : 'minus'} size={14} />
+                    <Icon
+                      name={collapsed.has(group.id) ? 'chevron-right' : 'chevron-down'}
+                      size={14}
+                    />
                     <span>
                       <strong>{group.name}</strong>
                       <small>{relative || group.name}</small>

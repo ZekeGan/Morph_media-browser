@@ -1,4 +1,4 @@
-import { albumDiscs, type AlbumTrack, type AudioTags, shuffled, trackKey } from '../../shared/album'
+import { albumDiscs, type AlbumTrack, type AudioTags, trackKey } from '../../shared/album'
 import type { MediaEntry } from '../../shared/explorer'
 import type { FolderRow, Project } from '../../shared/model'
 
@@ -24,7 +24,7 @@ async function loadAllEntries(rowId: string): Promise<MediaEntry[]> {
 }
 
 // R-571: on-demand album playback from a card. Play All reads audioTags first so disc/track order matches the detail page;
-// Shuffle shuffles immediately after listing audio files.
+// Shuffle starts immediately after listing audio files.
 export async function playCardAlbum(
   row: FolderRow,
   project: Project,
@@ -35,7 +35,7 @@ export async function playCardAlbum(
   const files = entries.filter((entry) => entry.kind === 'audio')
   if (!files.length) return
   if (shuffle) {
-    playback.replace({ row, project, entries }, shuffled(files), 0)
+    playback.replace({ row, project, entries }, files, 0, { shuffle: true })
     return
   }
   const tracks: AlbumTrack[] = files.map((file) => ({
@@ -72,7 +72,7 @@ export async function playCardVideo(
     .sort((a, b) => names.compare(a.name, b.name))
   if (!videos.length) return
   const resume = continueTarget(places, podcastFolder(row), videos)
-  playback.replace({ row, project, entries }, videos, resume?.index ?? 0, true)
+  playback.replace({ row, project, entries }, videos, resume?.index ?? 0, { big: true })
 }
 
 // Quick check without listing the folder: whether any saved video place belongs to this folder.

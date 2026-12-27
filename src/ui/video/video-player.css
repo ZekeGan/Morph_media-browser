@@ -230,7 +230,7 @@
   height: 12px;
   border-radius: 50%;
   background: var(--accent);
-  border: 1px solid #ffffff7a;
+  border: 0;
 }
 
 .player-timeline input:focus-visible {
@@ -284,12 +284,18 @@
   background: #ffffff20;
 }
 
-.video-controls .player-main {
-  background: color-mix(in srgb, var(--accent) 38%, transparent);
+/* Round and the only one with a fill, like the play button of the music player (R-755). */
+.video-controls .player-button.player-main {
+  width: 28px;
+  height: 28px;
+  margin-inline: 2px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 
-.video-controls .player-main:hover {
-  background: color-mix(in srgb, var(--accent) 55%, transparent);
+.video-controls .player-button.player-main:hover {
+  background: color-mix(in srgb, var(--accent) 88%, #fff);
 }
 
 .player-button:focus-visible {
@@ -568,6 +574,9 @@
   }
   .video-controls .player-button {
     width: 28px;
+  }
+  .video-controls .player-button.player-main {
+    margin-inline: 0;
   }
   .player-time {
     padding-inline: 4px;

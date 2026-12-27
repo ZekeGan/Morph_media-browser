@@ -9,16 +9,19 @@ import { App } from './App'
 import { PlaybackProvider } from './media/Playback'
 import { ErrorBoundary } from './notices/ErrorBoundary'
 import { watchInputModality } from './common/inputModality'
+import { AppTooltips } from './common/AppTooltips'
 
 watchInputModality()
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <AppThemeProvider>
-      <ErrorBoundary>
-        <PlaybackProvider>
-          <App />
-        </PlaybackProvider>
-      </ErrorBoundary>
+      <AppTooltips>
+        <ErrorBoundary>
+          <PlaybackProvider>
+            <App />
+          </PlaybackProvider>
+        </ErrorBoundary>
+      </AppTooltips>
     </AppThemeProvider>
   </React.StrictMode>
 )

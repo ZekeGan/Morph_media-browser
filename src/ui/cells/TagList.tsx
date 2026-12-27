@@ -6,16 +6,16 @@ import { t as tr } from '../i18n'
 // Colours of the E-Hentai style "namespace:name" tags; anything else stays grey.
 const namespaceColors: Record<string, string> = {
   female: 'pink',
-  male: 'blue',
+  male: 'tagBlue',
   mixed: 'grape',
   other: 'gray',
-  language: 'teal',
+  language: 'tagTeal',
   parody: 'violet',
-  character: 'orange',
+  character: 'tagOrange',
   artist: 'cyan',
   group: 'indigo',
   cosplayer: 'lime',
-  reclass: 'yellow',
+  reclass: 'tagYellow',
 }
 
 function tagLook(tag: string, colors: 'namespace' | undefined, prefix: boolean) {
@@ -93,7 +93,7 @@ export function TagList({
         <Badge
           data-more
           color="gray"
-          variant="filled"
+          variant="light"
           aria-label={tr('還有更多標籤')}
           style={{ display: 'none' }}
         >

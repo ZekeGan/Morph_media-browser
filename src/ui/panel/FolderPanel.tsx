@@ -64,7 +64,7 @@ import { t as tr, useLocale } from '../i18n'
 import { FolderSourceImport, useSourceImport } from '../metadata/FolderSourceImport'
 import { FolderAdvanced, FolderBoundary } from './FolderAdvanced'
 import { FieldValueText, FolderFieldRow } from './FolderFieldRow'
-import { FolderImages } from './FolderImages'
+import { FolderImages, useMissingCover } from './FolderImages'
 
 type Act = (request: Request) => Promise<Response | undefined>
 type Run = (request: ExplorerRequest) => Promise<ExplorerResponse | undefined>
@@ -161,6 +161,7 @@ export function FolderPanel({
   const detectedKind = detectFolderKind(row, kindSample, parentKind)
   const folderKind = detectedKind.kind
   const isGame = folderKind === 'game'
+  const noCover = useMissingCover(row, isGame && !!row.record)
   const kindLabel: Record<string, string> = {
     game: tr('遊戲'),
     book: tr('書籍／漫畫'),
@@ -737,7 +738,7 @@ export function FolderPanel({
         go: () => setTab('game'),
       })
     }
-    if (isGame && !row.record.details?.bannerAssetId && !assets.length) {
+    if (noCover) {
       todo.push({
         key: 'cover',
         text: tr('還沒有封面'),
@@ -884,7 +885,7 @@ export function FolderPanel({
       {todo.length > 0 && (
         <details className="folder-todo-bar" aria-label={tr('還可以補上')}>
           <summary>
-            <Badge size="xs" variant="light" color="blue">
+            <Badge size="xs" variant="light" color="gray">
               {tr('還缺 {0} 項', todo.length)}
             </Badge>
             <span className="folder-todo-summary">{todo.map((item) => item.text).join(' · ')}</span>
@@ -893,7 +894,7 @@ export function FolderPanel({
             {todo.map((item) => (
               <Group key={item.key} justify="space-between" wrap="nowrap" gap="xs">
                 <Text size="xs">{item.text}</Text>
-                <Button size="compact-xs" variant="light" onClick={item.go}>
+                <Button size="compact-xs" variant="default" onClick={item.go}>
                   {item.button}
                 </Button>
               </Group>
@@ -907,7 +908,7 @@ export function FolderPanel({
             {tr('資料')}
             {fieldDirty && <span className="tab-dirty-dot" role="img" aria-label={tr('未保存')} />}
             {privateValues && (
-              <Badge ml={5} size="xs" color="orange">
+              <Badge ml={5} size="xs" variant="light" color="orange">
                 {tr('私有')}
               </Badge>
             )}
@@ -1001,7 +1002,7 @@ export function FolderPanel({
                     {tr('加入常用欄位')}
                   </Button>
                   {onEditLayout && (
-                    <Button size="compact-sm" variant="light" onClick={onEditLayout}>
+                    <Button size="compact-sm" variant="default" onClick={onEditLayout}>
                       {tr('新增欄位')}
                     </Button>
                   )}

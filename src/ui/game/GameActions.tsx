@@ -35,7 +35,7 @@ export const kindLabel = (kind: ActionKind) =>
 export const kindIcon = (kind: ActionKind): IconName =>
   ({
     exe: 'play',
-    folder: 'folder',
+    folder: 'folder-go',
     'file-app': 'play',
     url: 'external',
     shortcut: 'play',
@@ -233,7 +233,7 @@ export function GameActionTargets({
               {
                 extra: 'save' as const,
                 label: tr('開啟存檔資料夾'),
-                icon: 'folder' as const,
+                icon: 'folder-go' as const,
                 meta:
                   extras.save === 'pending'
                     ? tr('還沒有存檔')
@@ -351,7 +351,7 @@ export function GameActionTargets({
             {inlineEditorKind ? (
               <Button
                 size="compact-xs"
-                variant={bound ? 'subtle' : 'light'}
+                variant={bound ? 'subtle' : pinnedPrimaryUnbound ? 'filled' : 'default'}
                 disabled={disabled}
                 onClick={() => toggleExpand(template.id)}
               >
@@ -360,7 +360,7 @@ export function GameActionTargets({
             ) : (
               <Button
                 size="compact-xs"
-                variant={bound ? 'subtle' : pinnedPrimaryUnbound ? 'light' : 'default'}
+                variant={bound ? 'subtle' : pinnedPrimaryUnbound ? 'filled' : 'default'}
                 disabled={disabled}
                 onClick={() => void bind(template)}
               >
@@ -409,7 +409,7 @@ export function GameActionTargets({
                 />
                 <Button
                   size="xs"
-                  variant="light"
+                  variant="default"
                   disabled={disabled || !draft.url.trim()}
                   onClick={() => void bind(template)}
                 >
@@ -448,7 +448,7 @@ export function GameActionTargets({
                 />
                 <Button
                   size="xs"
-                  variant="light"
+                  variant="default"
                   disabled={disabled || !choice[template.id]}
                   onClick={() => void bind(template)}
                 >
@@ -473,11 +473,11 @@ export function GameActionTargets({
                   {bound && (
                     <Button
                       size="xs"
-                      variant="light"
+                      variant="default"
                       disabled={disabled || !argsChanged}
                       onClick={() => void saveArgsOnly(template)}
                     >
-                      {tr('儲存參數')}
+                      {tr('保存參數')}
                     </Button>
                   )}
                   {argsChanged && (
@@ -637,7 +637,7 @@ export function GameActionTargets({
                         disabled={disabled || !canRun}
                         onClick={() => void run({ action: 'runExtra', rowId: row.rowId, extra })}
                       >
-                        <Icon name="external" size={14} />
+                        <Icon name="play" size={14} />
                       </TipIconButton>
                       <TipIconButton
                         label={visible ? tr('目前顯示，點一下隱藏') : tr('目前隱藏，點一下顯示')}
@@ -691,7 +691,7 @@ export function GameActionTargets({
                     </Group>
                     <Button
                       size="compact-xs"
-                      variant="light"
+                      variant="default"
                       disabled={disabled}
                       aria-label={tr('加入 {0}', item.name)}
                       onClick={() =>
@@ -763,7 +763,7 @@ export function NewGameAction({
         />
         <Button
           size="xs"
-          variant="light"
+          variant="default"
           disabled={disabled || !label.trim()}
           onClick={() => {
             onAdd({ id: crypto.randomUUID(), label: label.trim(), kind, color: '#168c77' })

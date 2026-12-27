@@ -217,7 +217,7 @@ try {
   await opened('.playback-full')
   await spaceWorks('big player, just opened')
   await page.keyboard.press('Shift+N')
-  await page.locator('.audio-viewer h2').getByText('two.wav').waitFor()
+  await page.locator('.audio-viewer h2').getByText('two', { exact: true }).waitFor()
   await spaceWorks('big player, next song')
   // Pressed faster than the sound can start: the last press still counts.
   await page.evaluate(() => {
@@ -231,7 +231,7 @@ try {
   await paused(false, 'Space pressed four times at once ends with the music playing')
   assert.equal(await page.locator('.audio-viewer [role="alert"]').count(), 0)
   await page.keyboard.press('Shift+P')
-  await page.locator('.audio-viewer h2').getByText('one.wav').waitFor()
+  await page.locator('.audio-viewer h2').getByText('one', { exact: true }).waitFor()
   await paused(false, 'the first song plays')
   await page.keyboard.press('m')
   await page.waitForFunction(() => document.querySelector('audio')?.muted === true)
@@ -281,7 +281,7 @@ try {
   for (const [name, first] of [
     ['播放', '播放／暫停'],
     ['閱讀', '翻頁'],
-    ['版面編輯', '儲存'],
+    ['版面編輯', '保存'],
     ['瀏覽', '搜尋資料夾'],
     ['閱讀', '翻頁'],
     ['瀏覽', '搜尋資料夾'],

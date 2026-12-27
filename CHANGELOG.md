@@ -24,6 +24,19 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Music playback: the bar below, the small window and the large player share one set of controls in the middle, with a round play button. The bar's progress line can be dragged or moved with the keyboard, songs show their title and artist from the tags, and the queue no longer covers the large player. (R-748, R-755)
+- Playback queue: a shuffle switch mixes only what is still to come and puts the original order back when turned off. (R-748)
+- All three themes: buttons, notes, switches, tooltips and delete actions use the colours of the theme, with enough contrast to read; selected, switched-on, disabled and keyboard-focused things look the same everywhere. (R-753, R-754)
+- The same action has the same icon everywhere: leaving full screen, enlarging the right panel, resetting the zoom and opening the containing folder were mixed up. (R-756)
+- Icon buttons show their name after half a second, and at once on the next button; Escape hides it, and the keyboard focus shows it too. Close buttons of windows have a name for screen readers, and small buttons are easier to hit. (R-749, R-757)
+- Each area has one main button. Clearing the information of a folder is marked in red and says what is removed; repairing a project and deleting a group ask inside the window. (R-758)
+- Empty folders say so instead of blaming a filter, a filter that hides everything can be cleared there, and a game that already has a cover is no longer said to have none. (R-759)
+- Tables align numbers to the right and shorten a path at its start, so the part that differs stays visible. (R-761)
+- The tree no longer shows the React Flow label in its corner. (R-752)
+- The menu of a folder opened with Shift+F10 stays open; it closed at once.
+- Buttons that close something said "Off" in English, Japanese and Spanish; they say "Close".
+- Screen readers hear the resize handle of the layout editor in the language of the app. (R-735)
+- The installer contains the licence texts of the libraries used by the window. (R-762)
 - The READMEs open with the banner instead of the small logo.
 - Components in the layout editor can be resized with the keyboard: Tab to the corner handle, then the arrow keys (Shift for bigger steps), from react-grid-layout 3.1.
 - Manga reader: an enlarged page with room left beside it stays in the middle; it could be dragged to one side and stayed there after zooming out. (R-736)

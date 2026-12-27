@@ -135,7 +135,7 @@ try {
   await drawer.getByRole('button', { name: '選檔', exact: true }).first().click()
   await idle()
   await args.fill('--fullscreen "save dir"')
-  await drawer.getByRole('button', { name: '儲存參數', exact: true }).click()
+  await drawer.getByRole('button', { name: '保存參數', exact: true }).click()
   await idle()
   assert.equal(
     (await hostCalls(app)).filter(({ op }) => op === 'chooseFile').length,

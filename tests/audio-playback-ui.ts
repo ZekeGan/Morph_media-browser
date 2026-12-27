@@ -81,6 +81,25 @@ await promisify(execFile)(
   { windowsHide: true }
 )
 await fs.copyFile(path.join(root, 'tone.mp3'), path.join(media, 'plain.mp3'))
+await promisify(execFile)(
+  'ffmpeg',
+  [
+    '-v',
+    'error',
+    '-i',
+    path.join(root, 'tone.mp3'),
+    '-c',
+    'copy',
+    '-metadata',
+    'title=Blue Song',
+    '-metadata',
+    'artist=The Testers',
+    '-metadata',
+    'album=First LP',
+    path.join(media, 'tagged.mp3'),
+  ],
+  { windowsHide: true }
+)
 const sample = process.env.AUDIO_SAMPLE
 const originalSample = sample ? await fs.readFile(sample) : undefined
 if (originalSample) await fs.writeFile(path.join(media, 'embedded.mp3'), originalSample)
@@ -324,14 +343,18 @@ try {
       const colors = await page.evaluate((theme) => {
         document.documentElement.dataset.theme = theme
         const track = document.querySelector('.audio-viewer .mantine-Slider-track')!
+        const progress = document.querySelector('.audio-viewer .playback-progress-track')!
         const root = document.querySelector('.global-playback')!
         return {
           track: getComputedStyle(track, '::before').backgroundColor,
+          progress: getComputedStyle(progress).backgroundColor,
           background: getComputedStyle(root).backgroundColor,
         }
       }, theme)
       assert.notEqual(colors.track, 'rgba(0, 0, 0, 0)')
       assert.notEqual(colors.track, colors.background)
+      assert.notEqual(colors.progress, 'rgba(0, 0, 0, 0)')
+      assert.notEqual(colors.progress, colors.background)
     }
     await page.evaluate(() => (document.documentElement.dataset.theme = 'glass'))
     await page.screenshot({ path: path.join(root, name + '.png') })
@@ -347,6 +370,21 @@ try {
         const image = document.querySelector('.album-cover img') as HTMLImageElement | null
         return !!image && image.src.includes('/cover/') && image.complete && image.naturalWidth > 0
       })
+      // R-755: a song is named by its tags, under the cover only; without tags by its file name without the extension.
+      const songName = page.locator('.audio-viewer .audio-names h2')
+      await songName.getByText('plain', { exact: true }).waitFor()
+      assert.equal(await page.locator('.audio-viewer .audio-names p').count(), 0)
+      await page
+        .locator('.playback-items:visible')
+        .getByRole('button', { name: 'Blue Song', exact: true }) // ui-names: ignore (from the tags)
+        .click()
+      await songName.getByText('Blue Song', { exact: true }).waitFor()
+      assert.equal(
+        await page.locator('.audio-viewer .audio-names p').textContent(),
+        'The Testers · First LP'
+      )
+      assert.equal(await page.locator('.playback-full>header strong').count(), 0)
+      await panelShows('Blue Song', 'audio', false)
       await page
         .locator('.playback-items:visible')
         .getByRole('button', { name: 'embedded.mp3', exact: true })
@@ -385,6 +423,57 @@ try {
         true,
         'background mode shrinks shell by 44px and keeps the same audio element playing'
       )
+      // R-748: the play button is in the middle of the window, and the progress line ends above the buttons.
+      const barLine = page.locator('.playback-bg-bar .playback-progress-line')
+      const barActive = page.locator('.playback-bg-bar .playback-progress[data-active]')
+      const barPlay = page.locator('.playback-bg-bar .playback-play')
+      const barShape = await page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+        const play = box('.playback-bg-bar .playback-play')
+        const buttons = [...document.querySelectorAll('.playback-bg-bar button')]
+        return {
+          offCentre: Math.abs((play.left + play.right) / 2 - window.innerWidth / 2),
+          height: box('.playback-background').height,
+          lineEnds: box('.playback-bg-bar .playback-progress-line').bottom,
+          buttonsStart: Math.min(...buttons.map((node) => node.getBoundingClientRect().top)),
+        }
+      })
+      assert.ok(barShape.offCentre <= 1, 'controls off the middle: ' + barShape.offCentre)
+      assert.equal(barShape.height, 44)
+      assert.ok(barShape.lineEnds <= barShape.buttonsStart, 'the line covers the buttons')
+      const audioTime = () =>
+        page.locator('audio').evaluate((node: HTMLAudioElement) => node.currentTime)
+      const lineBox = (await barLine.boundingBox())!
+      const lineAt = (part: number) => lineBox.x + lineBox.width * part
+      const lineY = lineBox.y + lineBox.height / 2
+      await barPlay.click()
+      await sounding('audio', false)
+      // A pointer that only passes over the line changes nothing; one that rests shows the time.
+      await page.mouse.move(lineAt(0.3), lineY + 25)
+      await page.mouse.move(lineAt(0.3), lineY)
+      await page.mouse.move(lineAt(0.3), lineY - 60)
+      await page.waitForTimeout(450)
+      assert.equal(await barActive.count(), 0, 'passing over the line shows nothing')
+      await page.mouse.move(lineAt(0.3), lineY)
+      await barActive.waitFor()
+      assert.match(
+        (await page.locator('.playback-bg-bar .playback-progress-time').textContent()) ?? '',
+        /^\d+:\d{2}$/
+      )
+      await page.mouse.down()
+      await page.mouse.move(lineAt(0.5), lineY - 30, { steps: 4 })
+      await barActive.waitFor()
+      await page.mouse.up()
+      assert.ok(Math.abs((await audioTime()) - 6) < 0.5, 'dragged to the middle of 12 seconds')
+      await barActive.waitFor({ state: 'detached' })
+      // The arrow keys on the line, which show the time at once.
+      await barLine.focus()
+      await page.keyboard.press('ArrowLeft')
+      await barActive.waitFor()
+      assert.ok(Math.abs((await audioTime()) - 1) < 0.5, 'one step back is five seconds')
+      await page.screenshot({ path: path.join(testBase, 'shot', 'r748-bar.png') })
+      await barPlay.click()
+      await sounding('audio', true)
       await page.getByRole('button', { name: '小視窗', exact: true }).click()
       await page.locator('.playback-mini').waitFor({ state: 'visible' })
       assert.equal(
@@ -447,7 +536,7 @@ try {
       )
       assert.equal(
         await queueRows
-          .filter({ hasText: 'embedded.mp3' })
+          .filter({ has: page.getByRole('button', { name: 'embedded.mp3', exact: true }) })
           .first()
           .locator('.media-thumb img')
           .evaluate(
@@ -487,7 +576,7 @@ try {
         return !!video && !video.paused && video.currentTime > 0.1
       })
       await page.getByRole('button', { name: '縮小播放', exact: true }).click()
-      await page.getByRole('button', { name: '下一個媒體', exact: true }).click()
+      await page.getByRole('button', { name: '下一部', exact: true }).click()
       await page.waitForFunction(() => {
         const audio = document.querySelector('audio')
         return !!audio && !audio.paused && audio.currentTime > 0.1
@@ -545,7 +634,7 @@ try {
       await mediaKey('pause')
       await sounding('audio', false)
       await songAt(5)
-      const back = page.locator('.playback-mini footer').getByRole('button', { name: '上一個媒體' })
+      const back = page.locator('.playback-mini footer').getByRole('button', { name: '上一首' })
       await back.click()
       await backAtStart()
       await songAt(2)
@@ -571,7 +660,8 @@ try {
       await rows.nth(0).getByRole('button', { name: '移除 embedded.mp3', exact: true }).click()
       assert.equal(await rows.count(), 3)
       // R-268: one play-order button cycles stop → next → loop all → loop one.
-      const auto = page.locator('.playback-queue-head:visible .play-order')
+      // R-755: only one of them is on screen, among the controls of music and in the queue for a video.
+      const auto = page.locator('.play-order:visible')
       const playOrder = async (label: string) => {
         for (let i = 0; i < 4 && (await auto.getAttribute('aria-label')) !== label; i++) {
           await auto.click()
@@ -580,7 +670,48 @@ try {
       }
       // R-390: with nothing chosen yet, the next track follows.
       assert.equal(await auto.getAttribute('aria-label'), '播放順序：接續下一首')
+      assert.equal(await auto.getAttribute('aria-pressed'), 'false')
+      // Paused, so that the short song does not end during the next steps.
+      await page.getByRole('button', { name: '暫停', exact: true }).click()
+      await sounding('audio', false)
+      // R-748: lit only while something repeats.
+      await playOrder('播放順序：全部循環')
       assert.equal(await auto.getAttribute('aria-pressed'), 'true')
+      // The shuffle switch keeps the playing song where it is; switched off, the order is what it was.
+      const shuffleSwitch = page.getByRole('button', { name: '隨機順序', exact: true })
+      const queueNow = () =>
+        rows.evaluateAll((nodes) =>
+          nodes.map((node) => ({
+            name: node.querySelector('button')!.getAttribute('aria-label'),
+            isPlaying: node.classList.contains('playing'),
+          }))
+        )
+      const queueBefore = await queueNow()
+      await shuffleSwitch.click()
+      assert.equal(await shuffleSwitch.getAttribute('aria-pressed'), 'true')
+      const queueMixed = await queueNow()
+      assert.equal(queueMixed.length, queueBefore.length)
+      assert.equal(
+        queueMixed.findIndex((row) => row.isPlaying),
+        queueBefore.findIndex((row) => row.isPlaying)
+      )
+      await shuffleSwitch.click()
+      assert.equal(await shuffleSwitch.getAttribute('aria-pressed'), 'false')
+      assert.deepEqual(await queueNow(), queueBefore)
+      // R-755: in a narrow window the queue leaves the controls, the progress and the volume free.
+      await resizeApp(app, { width: 900, height: 700 })
+      await page.waitForTimeout(400)
+      const overlap = await page.evaluate(() => {
+        const panel = document.querySelector('.playback-queue-open')!.getBoundingClientRect()
+        return ['.playback-controls', '.playback-progress', '.audio-volume'].filter(
+          (part) =>
+            document.querySelector('.audio-viewer ' + part)!.getBoundingClientRect().right >
+            panel.left
+        )
+      })
+      assert.deepEqual(overlap, [], 'parts of the player under the queue')
+      await page.screenshot({ path: path.join(testBase, 'shot', 'r755-narrow.png') })
+      await resizeApp(app, { width: 1280, height: 850 })
       await playOrder('播放順序：播完停止')
       await page.evaluate(() => {
         ;(window as any).beforeAutoAudio = document.querySelector('audio')
@@ -594,7 +725,6 @@ try {
         return !!a && !a.paused && Number.isFinite(a.duration) && a.duration > 0
       })
       await playOrder('播放順序：接續下一首')
-      assert.equal(await auto.getAttribute('aria-pressed'), 'true')
       await page.locator('audio').evaluate((node) => {
         const a = node as HTMLAudioElement
         a.currentTime = a.duration - 0.15
@@ -657,10 +787,12 @@ try {
       rect = await page.locator('.playback-mini').boundingBox()
       assert.ok(rect && rect.x + rect.width <= 800 && rect.y + rect.height <= 600)
       await page.screenshot({ path: path.join(root, 'mini.png') })
-      await page.locator('.playback-mini footer .mantine-Slider-thumb').hover()
-      await page.locator('.playback-mini footer .mantine-Slider-label').waitFor({ timeout: 3_000 })
+      await page.locator('.playback-mini footer .playback-progress-line').hover()
+      await page
+        .locator('.playback-mini footer .playback-progress-time')
+        .waitFor({ timeout: 3_000 })
       assert.match(
-        (await page.locator('.playback-mini footer .mantine-Slider-label').textContent()) ?? '',
+        (await page.locator('.playback-mini footer .playback-progress-time').textContent()) ?? '',
         /^\d+:\d{2}$/,
         'mini player progress label shows a clock, not raw seconds'
       )

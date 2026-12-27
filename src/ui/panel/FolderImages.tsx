@@ -5,7 +5,7 @@ import type { ExplorerRequest, ExplorerResponse } from '../../shared/explorer'
 import { mediaUrl } from '../../shared/mediaUrl'
 import type { Asset, Cell, FolderRow, Request, Response } from '../../shared/model'
 
-import { folderCoverPicture } from '../cells/folderCover'
+import { folderCoverAsset, folderCoverPicture } from '../cells/folderCover'
 import { Icon } from '../common/icons'
 import { t as tr } from '../i18n'
 import { ImageUrlImport } from '../metadata/ImageUrlImport'
@@ -22,6 +22,26 @@ export interface ImageCell {
 interface Picture {
   src: string
   alt: string
+}
+
+// R-759: true once it is known that no picture stands for this folder, by the one cover rule (folderCoverPicture):
+// none saved, and loading the address found nothing. Not known yet counts as having one, so hints do not flash.
+export function useMissingCover(row: FolderRow, isWanted: boolean): boolean {
+  const src = folderCoverPicture(row)?.src
+  const isSaved = !!folderCoverAsset(row)
+  const [missingSrc, setMissingSrc] = useState<string>()
+  useEffect(() => {
+    if (!isWanted || isSaved || !src) return
+    const probe = new Image()
+    probe.onload = () => setMissingSrc(undefined)
+    probe.onerror = () => setMissingSrc(src)
+    probe.src = src
+    return () => {
+      probe.onload = null
+      probe.onerror = null
+    }
+  }, [row, src, isSaved, isWanted])
+  return isWanted && !isSaved && !!src && missingSrc === src
 }
 
 // The folder settings' Images tab (R-509): the cover first, as the folder shows it now and where that picture comes
