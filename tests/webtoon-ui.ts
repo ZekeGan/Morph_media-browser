@@ -87,7 +87,39 @@ try {
     () => (document.querySelector('.reader-webtoon-column') as HTMLElement)?.style.width === '65%'
   )
   assert.match(await shownPage(), /第 1 \/ 12 頁/)
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Space')
+  // Where the column is once it no longer slides.
+  const settled = async () => {
+    let last = -1
+    for (const until = Date.now() + 8000; Date.now() < until; await page.waitForTimeout(80)) {
+      const now = await page.locator('.reader-webtoon').evaluate((element) => element.scrollTop)
+      if (now === last) return now
+      last = now
+    }
+    throw new Error('the column keeps moving')
+  }
+  // R-746: a press slides most of a window instead of jumping, and further presses add up.
+  const height = await page.locator('.reader-webtoon').evaluate((element) => element.clientHeight)
+  // The wider column above has already moved a little, to keep the middle of the window in place.
+  const from = await settled()
+  const trail = page.evaluate(
+    () =>
+      new Promise<number[]>((done) => {
+        const seen: number[] = []
+        const next = () => {
+          seen.push(document.querySelector('.reader-webtoon')!.scrollTop)
+          if (seen.length < 60) requestAnimationFrame(next)
+          else done(seen)
+        }
+        next()
+      })
+  )
+  await page.keyboard.press('Space')
+  assert.ok(new Set(await trail).size >= 6, 'the column slides: ' + [...new Set(await trail)])
+  const once = (await settled()) - from
+  assert.ok(Math.abs(once - height * 0.9) < 2, 'one press goes on by most of a window: ' + once)
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Space')
+  const four = (await settled()) - from
+  assert.ok(Math.abs(four - height * 3.6) < 4, 'presses in a row add up: ' + four)
   await page.waitForFunction(
     () => !/第 1 \//.test(document.querySelector('.reader-info strong')?.textContent ?? '')
   )
@@ -113,6 +145,11 @@ try {
   await reader().locator('.reader-end').waitFor()
   assert.match((await reader().locator('.reader-end').textContent()) ?? '', /已是最後一頁/)
   await page.screenshot({ path: path.join(base, 'shot', 'r414-webtoon-end.png') })
+  // Moving off the end takes the notice away; sliding back to it brings it again.
+  await page.keyboard.press('ArrowUp')
+  await reader().locator('.reader-end').waitFor({ state: 'detached' })
+  await page.keyboard.press('ArrowDown')
+  await reader().locator('.reader-end').waitFor()
   await page.keyboard.press('Home')
   await reader().locator('.reader-end').waitFor({ state: 'detached' })
   await page.screenshot({ path: path.join(base, 'shot', 'r256-webtoon.png') })

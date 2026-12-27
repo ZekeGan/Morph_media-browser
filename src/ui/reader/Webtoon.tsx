@@ -6,6 +6,7 @@ import { viewerImageUrl } from '../../shared/mediaUrl'
 import { releaseImageNode } from '../common/memoryTrim'
 import { useWheel } from '../common/readerInput'
 import { t as tr } from '../i18n'
+import { useGlide, webtoonStride } from './ReaderGlide'
 
 // R-256: webtoon reading. Every page in one column without gaps, as wide as the chosen share of the window; the page
 // number is the page under the middle of the window. Pages around the current one load ahead of the reader (R-375),
@@ -14,8 +15,8 @@ import { t as tr } from '../i18n'
 export interface WebtoonHandle {
   // Scroll so this page starts at the top of the window.
   toPage(index: number): void
-  // One window height down (1) or up (-1); false when already at that end.
-  screen(direction: 1 | -1): boolean
+  // Slides most of a window down (1) or up (-1); false once it has rested at that end and the key is pressed again.
+  screen(direction: 1 | -1, held: boolean): boolean
   edge(end: boolean): void
 }
 
@@ -60,6 +61,7 @@ export const Webtoon = forwardRef<
   }
 >(function Webtoon({ images, start, width, onPage, onWidth, onEnd }, handle) {
   const scroller = useRef<HTMLDivElement>(null)
+  const glide = useGlide(scroller)
   const pages = useRef<(HTMLImageElement | null)[]>([])
   const current = useRef(start)
   const frame = useRef(0)
@@ -72,22 +74,24 @@ export const Webtoon = forwardRef<
     const page = pages.current[index]
     if (!element || !page) return
     stickBottom.current = false
+    glide.reset()
     element.scrollTop = page.offsetTop
     current.current = index
     onPage(index)
   }
   useImperativeHandle(handle, () => ({
     toPage,
-    screen(direction) {
+    screen(direction, held) {
       const element = scroller.current
       if (!element) return false
       stickBottom.current = false
-      const before = element.scrollTop
-      element.scrollTop = before + direction * element.clientHeight * 0.9
-      return element.scrollTop !== before
+      return (
+        glide.move(direction, held, webtoonStride(element.clientHeight)) || held || !glide.rested()
+      )
     },
     edge(end) {
       const element = scroller.current
+      glide.reset()
       stickBottom.current = end
       if (element) {
         element.scrollTop = end ? element.scrollHeight : 0
@@ -128,6 +132,7 @@ export const Webtoon = forwardRef<
     const held = anchor.current
     anchor.current = undefined
     if (!element || !held) return
+    glide.stop()
     const page = pages.current[held.index]
     if (page) {
       element.scrollTop = page.offsetTop + held.ratio * page.offsetHeight - element.clientHeight / 2
@@ -173,6 +178,7 @@ export const Webtoon = forwardRef<
   useWheel(
     scroller,
     (event) => {
+      glide.stop()
       if (!event.ctrlKey) {
         if (event.deltaY < 0) stickBottom.current = false
         return
@@ -187,6 +193,7 @@ export const Webtoon = forwardRef<
       ref={scroller}
       className="reader-viewport reader-stage reader-webtoon"
       tabIndex={0}
+      onPointerDown={glide.stop}
       onScroll={track}
       aria-label={tr('條漫')}
     >

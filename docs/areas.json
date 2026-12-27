@@ -255,6 +255,7 @@
       ],
       "ui": [
         "reader-ui",
+        "reader-enlarged-ui",
         "reader-read-on-ui",
         "webtoon-ui",
         "reader-flow-ui",

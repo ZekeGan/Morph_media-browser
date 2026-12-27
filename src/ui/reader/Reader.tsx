@@ -439,8 +439,12 @@ export function Reader({
   const hdSrc = (entry: MediaEntry) => viewerImageUrl(entry.url, entry.mime)
   const frameSrc = (entry: MediaEntry, hd?: boolean) => (hd ? hdSrc(entry) : fitSrc(entry))
   const cacheLimit = spread ? 8 : 5
+  // R-745: while zoomed in the pages being turned to are loaded from their originals, so those must not be let go
+  // either: a picture dropped while it loads counts as one that failed, which brings the toolbar out.
   protectedUrls.current = new Set([
-    ...group.flatMap((index) => (images[index] ? [fitSrc(images[index])] : [])),
+    ...group.flatMap((index) =>
+      images[index] ? [fitSrc(images[index]), hdSrc(images[index])] : []
+    ),
     ...(active?.indices ?? []).flatMap((index) =>
       images[index] ? [frameSrc(images[index], active?.hd)] : []
     ),
@@ -895,7 +899,7 @@ export function Reader({
       return
     }
     if (event.ctrlKey || event.altKey || event.metaKey) return
-    // Webtoon: arrows, space and Page keys scroll a window height; Home and End go to either end.
+    // Webtoon: arrows, space and Page keys slide most of a window (R-746); Home and End go to either end.
     if (webtoon) {
       const move = (
         {
@@ -911,8 +915,8 @@ export function Reader({
       if (move || event.key === 'Home' || event.key === 'End') {
         consume(event)
         if (!move) strip.current?.edge(event.key === 'End')
-        else if (strip.current?.screen(move)) setEnding(false)
-        else if (move > 0) pastEnd()
+        // The column itself says when its end is reached or left (onEnd).
+        else if (!strip.current?.screen(move, event.repeat) && move > 0) pastEnd()
         return
       }
     }
