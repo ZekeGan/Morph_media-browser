@@ -590,7 +590,7 @@
       "id": "appearance",
       "name": "主題、語言、圖示與共用互動",
       "docs": [
-        "specs/UI_RULES.md#全域外觀與語言",
+        "specs/UI_STYLE.md#全域外觀與語言",
         "specs/UI_RULES.md#保存焦點與狀態"
       ],
       "code": [

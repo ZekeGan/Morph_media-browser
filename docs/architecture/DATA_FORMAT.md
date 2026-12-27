@@ -53,7 +53,7 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 - `shownExtras`（R-315）：這個遊戲按鈕列要顯示的自動操作，`steam`／`store`／`save` 的子集；沒有時都不顯示。
 - `cellImages`：圖片組件各自選定的資產；`bannerAssetId`：封面資產。
 - 刪除已保存圖片（`deleteImage`）：同一次原子寫入（含版本檢查）移除 `assets` 項目並清掉 `cellImages`／`bannerAssetId` 對它的引用；寫入成功後才刪除 `.morph/assets/` 內的受管檔案（需通過 `safePath`、必須是一般檔案、且無其他項目共用同一路徑）。寫入失敗則檔案與記錄都保留；使用者原始媒體檔不會被觸碰。刪除後不保留副本，但 `.bak` 仍含舊記錄，不會復活檔案。
-- `kind`：使用者手動指定的資料夾類型（`game`、`book`、`music`、`video`、`general`）；沒有時由程式偵測，不寫入記錄（規則見 [UI_RULES](../specs/UI_RULES.md) 的資料夾類型）。v1 的 `media`（影音合一）在升級到 v2 時移除。
+- `kind`：使用者手動指定的資料夾類型（`game`、`book`、`music`、`video`、`general`）；沒有時由程式偵測，不寫入記錄（規則見 [資料夾類型](../specs/UI_RULES.md#資料夾類型)）。v1 的 `media`（影音合一）在升級到 v2 時移除。
 - `reading`、`playback`、`subtitles`：漫畫閱讀偏好、影片續播進度與字幕設定。`reading` 的 `webtoon`、`webtoonWidth`（10～100）、`webtoonAsked`（R-256）記條漫模式、寬度與是否已回答過條漫提示。舊記錄的 `reading.mode`（`image`／`manga`）不再寫入也不再讀（R-411），舊值留著不動。`subtitles` 每項是 `{ id, name, relativePath }`：`name` 是原檔名，`relativePath` 是 `subtitles/<id>.<副檔名>`，副檔名一律小寫，只能是 `srt`、`vtt`、`ass`、`ssa`（R-659 起；0.44.0-beta.1 以前只接受 `srt`、`vtt`，舊版讀到 ASS／SSA 字幕的記錄會視為不合法）。
 - `playback` 裡字幕設定的 `encoding` 是 `utf-8`、`big5` 或 `shift_jis`；`utf-8` 表示由程式從檔案內容判斷（R-723 起，不升 `schemaVersion`）。不可加入新的值：舊版讀到會把整份記錄視為不合法，所以 GBK 記成 `utf-8`。
 - `subtitleTrack`（R-432，**暫定**，選用，不升 `schemaVersion`）：資料夾裡最後一次手選的內嵌字幕軌 `{ name?, language? }`，`name` 最多 200 字、`language` 最多 35 字（軌的名稱與語言碼），至少有一項、不得為空字串、不得有其他欄位；同資料夾的其他影片打開時先選同名的軌、沒有再選同語言的軌。每個檔案自己保存的字幕選擇（`playback`）優先，不被它覆蓋。

@@ -25,7 +25,7 @@ M:orph：Windows 優先的資料夾檢視器（Tauri＋Rust 後端＋React＋Vit
 
 - 最小必要修改、沿用現有風格；不加未要求的功能或抽象，不順手重構（另登記需求）。修錯先重現並找根因。新寫與改動到的程式遵守 [程式碼可讀性與命名約定](docs/architecture/IMPLEMENTATION.md#程式碼可讀性與命名約定)。
 - 規格寫目標，程式是現況，差距進需求清單；規格只寫現行規則，日期與理由寫進決策紀錄，未決選項寫 [OPEN_DECISIONS](docs/OPEN_DECISIONS.md)。新 UI 測試用 `tests/support/app.ts`；單元測試的資料夾、收藏庫與 Explorer 用 `tests/support/workspace.ts`。改函式或介面前先 `rg` 列出會用到它的測試，同批一起改。
-- 新增或修改的介面：文字照 [UI_RULES 介面文字](docs/specs/UI_RULES.md#介面文字) 的五條寫，尺寸、容器原語與按鈕／確認規則遵守 [UI_RULES 設計規範](docs/specs/UI_RULES.md#設計規範)；同批補齊五種語系（`pnpm i18n add <檔案>`）；沿用三主題、圖示、控制尺寸與焦點樣式；純圖示控制預設用 `TipIconButton`（名稱必備，提示的延遲與例外見設計規範第 3 條）。用 `pnpm shot` 看暗色寬窗與寬 900 窄窗；動到版型或樣式再加 `--theme glass`、`--theme paper`。
+- 新增或修改的介面：文字照 [介面文字](docs/specs/UI_TEXT.md#介面文字) 的五條寫，守則分三層（底線必守，其餘是預設、例外寫理由），見 [UI_RULES](docs/specs/UI_RULES.md#三層守則) 與 [視覺規範](docs/specs/UI_STYLE.md)；同批補齊五種語系（`pnpm i18n add <檔案>`）；沿用三主題、圖示、控制尺寸與焦點樣式；純圖示控制預設用 `TipIconButton`（名稱必備，提示的延遲與例外見設計規範第 3 條）。用 `pnpm shot` 看暗色寬窗與寬 900 窄窗；動到版型或樣式再加 `--theme glass`、`--theme paper`。
 - **長時間工作不能無聲卡住**：UI 測試一律經執行器（`pnpm test:ui:*`，或 `node scripts/run-ui-tests.mjs <名稱> [--repeat N]` 量偶發失敗，`--verbose` 顯示測試自己的輸出），不直接用 `tsx` 跑 UI 測試；修正時用 `--failed` 只重跑失敗的，全部測試一批只跑一次；跑 UI 測試時不同時編譯、提交或掃描磁碟；執行器會停掉久無進展的測試並印出停在哪裡（STUCK），看它的即時輸出，不接到跑完才顯示的過濾指令；測試裡的等待迴圈都要有期限；其他可能很久的指令加 `timeout`。拆成小步驟、每步完成就回報，先說大概要多久；背景工作超過預估約兩倍（或 10 分鐘）還沒結束，就主動看輸出、回報卡在哪並停掉。驗證新測試在舊程式會失敗用 `pnpm verify:old <測試>`（在另一個 worktree 跑），不在工作目錄換回舊檔。
 - 含反斜線或跳脫字元的內容用檔案編輯工具或腳本檔寫入，不用 heredoc 或命令列拼接；格式化工具改到無關檔案時加進 `.prettierignore`。
 

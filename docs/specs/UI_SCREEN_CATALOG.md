@@ -11,7 +11,7 @@ S 編號包含區域／彈窗／覆蓋層，不是獨立頁面數量，也不是
 | S-05 | TABLE／LIST | BrowseWorkspace | [瀏覽](BROWSE.md) |
 | S-06 | 資料夾設定（詳情面板內） | FolderPanel、BrowsePanel | [詳情面板](DETAIL_PANEL.md#資料夾設定)、[資料模型](../architecture/FOLDER_PROJECT_MODEL.md) |
 | S-07 | CELL 編輯器 | Editor、src/shared/layouts | [編輯器](EDITOR_DESIGN.md)、[CELL](CELL_CATALOG.md) |
-| S-08 | 應用程式設定／專案設定 | ApplicationSettings、ProjectSettings | [全域外觀與語言](UI_RULES.md#全域外觀與語言)、[外框與專案](SHELL_AND_PROJECTS.md) |
+| S-08 | 應用程式設定／專案設定 | ApplicationSettings、ProjectSettings | [全域外觀與語言](UI_STYLE.md#全域外觀與語言)、[外框與專案](SHELL_AND_PROJECTS.md) |
 | S-09 | 搜尋跳窗 | SearchDialog、`src-tauri/core/src/search.rs` | [搜尋](SEARCH_DESIGN.md) |
 | S-10 | 問題／復原／重連 | App、`src-tauri/core/src/library/` | [儲存](../architecture/STORAGE_OPTIONS.md) |
 | S-11 | 清理預覽／結果 | App、`src-tauri/core/src/library/cleanup.rs` | [儲存](../architecture/STORAGE_OPTIONS.md) |
