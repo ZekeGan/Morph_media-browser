@@ -10,8 +10,8 @@ import {
 import { loadable } from './loadable'
 import { MOTION } from './motion'
 
-// R-798: a dialog that is only in the page while it is needed. It is put there closed and opened in the same step, and
-// taken out after it has closed, so it can grow out of its button and shrink back. With `keep` it stays once opened.
+// R-798: a dialog that is only in the page while it is needed. It is put there closed and opened before the next frame,
+// and taken out after it has closed, so it can grow out of its button and shrink back. With `keep` it stays once opened.
 export function DialogSlot({
   open,
   keep = false,
@@ -22,9 +22,13 @@ export function DialogSlot({
   children: (opened: boolean) => ReactNode
 }) {
   const [isThere, setThere] = useState(open)
+  // The portal of a dialog takes its content one step after it was put in the page. Content that starts out open would
+  // simply be there, without its transition.
+  const [isFilled, setFilled] = useState(false)
   const [opened, setOpened] = useState(false)
   if (open && !isThere) setThere(true)
-  useLayoutEffect(() => setOpened(open), [open])
+  useLayoutEffect(() => setFilled(isThere), [isThere])
+  useLayoutEffect(() => setOpened(open && isFilled), [open, isFilled])
   useEffect(() => {
     if (open || keep || !isThere) return
     const timer = setTimeout(() => setThere(false), MOTION * 2)

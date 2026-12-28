@@ -76,10 +76,14 @@ let lastTab = 'fields'
 // Longer than any other motion: a hint where to look, which the eye may still be on its way to.
 const HINT = 900
 
-// R-795: goes to the box for a website's address, which can be typed in at once.
-function goToSourceSearch() {
+// R-795: goes to the box for a website's address, which can be typed in at once. The box is there a few frames after
+// its part was asked to unfold.
+function goToSourceSearch(framesLeft = 20) {
   const input = document.getElementById('folder-source-search')
-  if (!input) return
+  if (!input) {
+    if (framesLeft) requestAnimationFrame(() => goToSourceSearch(framesLeft - 1))
+    return
+  }
   input.focus({ preventScroll: true })
   const isDirect = isReducedMotion()
   input.scrollIntoView({ block: 'center', behavior: isDirect ? 'instant' : 'smooth' })
@@ -583,7 +587,7 @@ export function FolderPanel({
       row.record?.attributes.find((a) => providerOf(a.attributeId) === provider)?.sourceRecord?.url
     if (typeof address === 'string') importer.setSource(address)
     setImportSignal((n) => n + 1)
-    requestAnimationFrame(goToSourceSearch)
+    goToSourceSearch()
   }
   const removeSite = (provider: string) => {
     if (!row.record) return
@@ -764,7 +768,7 @@ export function FolderPanel({
         go: () => {
           setTab('fields')
           setImportSignal((n) => n + 1)
-          requestAnimationFrame(goToSourceSearch)
+          goToSourceSearch()
         },
       })
     }

@@ -310,6 +310,8 @@ button.breadcrumb-current > svg { flex:none; }
   .sort-menu-button .mantine-Button-section { margin-inline-end:0; }
   .workspace-file-scope .scope-button .mantine-Button-label { display:none; }
   .workspace-file-scope .scope-button .mantine-Button-section { margin-inline-end:0; }
+  /* A button with an icon has less room on that side; the icon alone is centred. */
+  .mantine-Button-root:is(.sort-menu-button, .scope-button) { padding-inline:calc(var(--button-padding-x) / 1.5); }
 }
 .workspace-toolbar .toolbar-views-menu { display:none; }
 @container center (max-width:580px) {

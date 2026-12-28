@@ -323,7 +323,8 @@ try {
   await button('更換 搜尋資料夾').click()
   await page.keyboard.press('F1')
   await line('搜尋資料夾').getByText('「快捷鍵」正在用這個按鍵。').waitFor()
-  await button('換一個').click()
+  // The question of the other line is still folding away.
+  await line('搜尋資料夾').getByRole('button', { name: '換一個', exact: true }).click()
   await page.keyboard.press('Escape')
   await line('搜尋資料夾').getByText('用名稱尋找資料夾').waitFor()
   await line('搜尋資料夾').getByRole('button', { name: '恢復預設' }).count()

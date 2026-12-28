@@ -48,6 +48,7 @@ import { EASE, MOTION_FAST } from '../common/motion'
 import { isReducedMotion } from '../common/moveItems'
 import {
   isHelpOpen,
+  overlayInPage,
   overlayShown,
   useChangedKeys,
   usePageShortcuts,
@@ -358,7 +359,7 @@ function BrowseWorkspaceBody({
       if (
         e.key === 'Escape' &&
         !e.defaultPrevented &&
-        !overlayShown('.reader,.mantine-Drawer-content,.mantine-Modal-content') &&
+        !overlayInPage('.reader,.mantine-Drawer-content,.mantine-Modal-content') &&
         expanded
       ) {
         e.preventDefault()
@@ -745,7 +746,7 @@ function BrowseWorkspaceBody({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || expanded || !(highlight || marked.length)) return
-      const overlayOpen = overlayShown(
+      const overlayOpen = overlayInPage(
         '.reader,.mantine-Drawer-content,.mantine-Modal-content,[role="dialog"],.mantine-Menu-dropdown,.mantine-Popover-dropdown'
       )
       if (
@@ -780,7 +781,7 @@ function BrowseWorkspaceBody({
     if (
       !ready ||
       busy ||
-      overlayShown(
+      overlayInPage(
         '.reader,.media-viewer-shell,.document-viewer,.mantine-Drawer-content,.mantine-Modal-content,.mantine-Menu-dropdown,.mantine-Select-dropdown,[role="dialog"]'
       )
     ) {

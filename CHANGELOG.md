@@ -25,7 +25,7 @@ The application version is independent of portable record `schemaVersion`.
 ## Unreleased
 
 - The company name of the program and the installer is Zekagon. (R-800)
-- Large projects and folders respond faster: the file list, folder table, tree and file overview draw only what changed, and folders are looked up instead of searched for. Song names of an album come back after a failed read, and Esc works right after a menu closes. (R-801)
+- Large projects and folders respond faster: the file list, folder table, tree and file overview draw only what changed, and folders are looked up instead of searched for. Song names of an album come back after a failed read. (R-801)
 - The queue is no longer drawn again several times a second while something plays. (R-802)
 - For developers: UI tests start with the longest and use far less disk space, and three long documents are split. (R-804)
 - Tabs and segmented buttons share one component everywhere: the highlight slides, content slides left or right in the direction you go (folder settings, content / settings of the right panel, application settings, layout editor, novel list, queue), and icons are always centred, which a test now measures. (R-786, R-787, R-789)

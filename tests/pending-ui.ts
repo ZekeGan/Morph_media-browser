@@ -73,7 +73,7 @@ try {
     const original = Element.prototype.animate
     ;(window as unknown as { groupMoves: number }).groupMoves = 0
     Element.prototype.animate = function (...args) {
-      if (this.matches('.sidebar-section')) {
+      if (this.matches('[data-move^="section:"]')) {
         ;(window as unknown as { groupMoves: number }).groupMoves++
       }
       return original.apply(this, args)

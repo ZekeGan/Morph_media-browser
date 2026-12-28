@@ -156,9 +156,11 @@ const screens = async () => {
   await audit('卡片與詳情', ['selectedCard', 'segmented'])
   // R-787: an icon 2 px too high, as it was, is found.
   const off = await page.evaluate(`(() => {
+    const count = () => (${iconCentres})().findings.length
+    const before = count()
     const icon = document.querySelector('.center-mode svg')
     icon.style.translate = '0 -2px'
-    const found = (${iconCentres})().findings.length
+    const found = count() - before
     icon.style.translate = ''
     return found
   })()`)
@@ -203,7 +205,8 @@ const screens = async () => {
   await page.keyboard.press('Escape')
   await layout.waitFor({ state: 'hidden' })
 
-  await card(folders.game).click()
+  // The game is still selected from the first screens; another click would let go of it.
+  await page.locator('.folder-card.selected').filter({ hasText: folders.game }).waitFor()
   await page.getByRole('tab', { name: '設定', exact: true }).click()
   const folder = page.locator('.folder-settings')
   await folder.getByRole('tab').first().waitFor()
@@ -236,8 +239,8 @@ const screens = async () => {
   await button('全部播放').click()
   await page.locator('audio').waitFor({ state: 'attached' })
   const player = dialog('播放佇列')
-  // 全部播放 starts in the small window, or in the size chosen last.
-  const enlarge = button('回到大視窗')
+  // 全部播放 starts in the small window, or in the size chosen last: the bar, after the theme before.
+  const enlarge = page.getByRole('button', { name: /^回到大視窗/ })
   await enlarge.or(player).first().waitFor()
   if (await enlarge.isVisible()) await enlarge.click()
   await player.waitFor()

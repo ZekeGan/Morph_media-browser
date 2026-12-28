@@ -348,13 +348,14 @@ export function iconCentres(): { checked: number; findings: Finding[] } {
     const control = icon.closest<HTMLElement>(controls)
     if (!control || !shown(icon) || icon.closest('[inert]')) continue
     // A name that is only there for screen readers lies over the whole control or takes no place.
-    const showsText = [...control.querySelectorAll('span, small, strong')].some(
-      (part) => part.textContent?.trim() && !part.querySelector('svg') && shown(part)
-    )
-    const ownText = [...control.childNodes].some(
-      (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()
-    )
-    if (showsText || ownText || control.querySelectorAll('svg, img').length > 1) continue
+    const texts = document.createTreeWalker(control, NodeFilter.SHOW_TEXT)
+    let showsText = false
+    while (!showsText && texts.nextNode()) {
+      const text = texts.currentNode
+      showsText =
+        !!text.textContent?.trim() && (text.parentElement === control || shown(text.parentElement!))
+    }
+    if (showsText || control.querySelectorAll('svg, img').length > 1) continue
     checked++
     const box = control.getBoundingClientRect()
     const at = icon.getBoundingClientRect()

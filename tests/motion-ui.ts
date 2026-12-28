@@ -69,6 +69,8 @@ try {
     assert.equal(entering?.from, 'translateX(-100%)', view + ' comes from the left')
   }
 
+  await button('開啟專案 Motion').first().click()
+
   // The mark of a row of segments starts where the last choice was.
   const modes = page.getByRole('radiogroup', { name: '瀏覽模式', exact: true })
   await modes.waitFor()
@@ -124,7 +126,7 @@ try {
   await still()
   assert.equal(await settings.getByRole('tabpanel').count(), 1)
   await moves('')
-  await settings.getByRole('button', { name: '關閉', exact: true }).click()
+  await settings.getByRole('button', { name: '關閉應用程式設定', exact: true }).click()
   await settings.waitFor({ state: 'hidden' })
   const [shrunk] = await moves('Modal-content')
   assert.match(shrunk.to, /^translate\(.+\) scale\(0\.\d+\)$/, 'shrinks back into it')

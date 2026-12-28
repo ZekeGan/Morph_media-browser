@@ -507,7 +507,7 @@ try {
   // Removing asks in the card first.
   await site.getByRole('button', { name: '移除這個來源的資料', exact: true }).click()
   await site.getByRole('button', { name: '取消', exact: true }).click()
-  assert.equal(await site.locator('.ui-confirm-bar').count(), 0)
+  await site.locator('.ui-confirm-bar').waitFor({ state: 'detached' })
   await site.getByRole('button', { name: '移除這個來源的資料', exact: true }).click()
   await site.getByRole('button', { name: '移除', exact: true }).click()
   let savedSrc = await readFolder(sourcesMedia)

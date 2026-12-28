@@ -168,6 +168,8 @@ try {
         ],
       }
     })
+  // The panel slides in first (R-778).
+  await page.waitForFunction(() => !document.querySelector('[data-sliding]'))
   const ownTheme = await page.evaluate(() => document.documentElement.dataset.theme!)
   for (const theme of ['dark', 'glass', 'paper']) {
     await page.evaluate((name) => (document.documentElement.dataset.theme = name), theme)

@@ -29,7 +29,7 @@ import {
 import {
   keyName,
   openHelp,
-  overlayShown,
+  overlayInPage,
   useChangedKeys,
   usePageShortcuts,
   withKey,
@@ -192,7 +192,7 @@ export function DesktopShell(props: Props) {
     clearTimeout(peekTimer.current)
     peekTimer.current = setTimeout(function check() {
       // A menu or dialog opened from the sidebar keeps it in place until it is closed.
-      const open = overlayShown(
+      const open = overlayInPage(
         '.mantine-Menu-dropdown,.mantine-Modal-content,.mantine-Popover-dropdown'
       )
       if (open) peekTimer.current = setTimeout(check, 400)
@@ -202,7 +202,7 @@ export function DesktopShell(props: Props) {
   useEffect(() => {
     if (!peeking) return
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !overlayShown('.mantine-Menu-dropdown,.mantine-Modal-content')) {
+      if (e.key === 'Escape' && !overlayInPage('.mantine-Menu-dropdown,.mantine-Modal-content')) {
         closePeekNow()
       }
     }

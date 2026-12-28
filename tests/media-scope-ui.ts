@@ -120,10 +120,16 @@ try {
     const a = page
       .locator('.gallery-source-header')
       .filter({ has: page.getByText('A', { exact: true }) })
+    // Files that leave fade for a moment (R-792).
+    const files = (count: number) =>
+      page.waitForFunction(
+        (wanted) => document.querySelectorAll('.media-thumbnail').length === wanted,
+        count
+      )
     await a.locator('button[aria-expanded]').click()
-    assert.equal(await page.locator('.media-thumbnail').count(), 3)
+    await files(3)
     await a.locator('button[aria-expanded]').click()
-    assert.equal(await page.locator('.media-thumbnail').count(), 5)
+    await files(5)
   }
   // Grouping is by source folder: dismissing the scope pill turns off grouping and disables it in the popover;
   // including subfolders again brings the grouping back.

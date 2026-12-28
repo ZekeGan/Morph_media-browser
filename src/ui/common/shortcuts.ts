@@ -652,15 +652,18 @@ export const openHelp = (chapter?: ShortcutChapter) =>
 const overlays =
   '.reader,.media-viewer-shell,.document-viewer,.mantine-Drawer-content,.mantine-Modal-content,.mantine-Menu-dropdown,.mantine-Select-dropdown,.mantine-Popover-dropdown,[role="dialog"]'
 
-// Closed selects and menus keep an invisible box in the page, so only what can be seen counts. One that was just
-// closed is still fading out (its own style already says 0) and no longer takes the keys.
-export const overlayShown = (selector = overlays) =>
-  Array.from(document.querySelectorAll<HTMLElement>(selector)).some(
-    (node) =>
-      node.getClientRects().length > 0 &&
-      node.style.opacity !== '0' &&
-      getComputedStyle(node).visibility !== 'hidden'
+// Closed selects and menus keep an invisible box in the page, so only what can be seen counts.
+const visible = (selector: string) =>
+  Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(
+    (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden'
   )
+
+// Also one that is still fading out, for Esc and Back: pressed twice quickly they must not go on to the page under it.
+export const overlayInPage = (selector: string) => visible(selector).length > 0
+
+// One that was just closed is still fading out (its own style already says 0) and no longer takes the keys.
+export const overlayShown = (selector = overlays) =>
+  visible(selector).some((node) => node.style.opacity !== '0')
 
 // Boxes to type in. The view switches are radio inputs, which take no text.
 const typing =

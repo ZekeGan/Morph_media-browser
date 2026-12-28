@@ -169,9 +169,11 @@ export function useSongMotion(
     const by = way.current * SONG_WAY
     songParts(shell).forEach((part, index) => {
       if (!(part instanceof HTMLElement)) return
+      // Read before the slide, which starts at 0.
+      const isHidden = getComputedStyle(part).opacity === '0'
       slideSong(part, by, 0)
       const old = parts[index]
-      if (!(old instanceof HTMLElement) || getComputedStyle(part).opacity === '0') return
+      if (!(old instanceof HTMLElement) || isHidden) return
       old.inert = true
       old.setAttribute('aria-hidden', 'true')
       old.dataset.songLeaving = 'true'

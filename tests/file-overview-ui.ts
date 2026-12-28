@@ -22,8 +22,10 @@ const library = new Library(local, undefined, false)
 await library.init()
 const workspace = new WorkspaceStore(local, ['zh-TW'])
 await workspace.init()
-const ownVideo = path.join(root, 'video.mp4')
-await fs.copyFile(video, ownVideo)
+// NTFS allows 1,023 more names for a file.
+const LINKS = 1000
+const ownVideo = (index: number) => path.join(root, `video-${Math.floor(index / LINKS)}.mp4`)
+for (let index = 0; index < count; index += LINKS) await fs.copyFile(video, ownVideo(index))
 const originals = new Map<string, Buffer>()
 const names = new Map<string, string[]>()
 const projects = []
@@ -39,8 +41,8 @@ for (const category of ['album', 'video'] as const) {
           `item-${String(start + offset).padStart(4, '0')}.${category === 'album' ? 'png' : 'mp4'}`
         )
         if (category === 'album') await fs.writeFile(file, tinyPng)
-        // One file on the disk under every name: 1,200 copies would be 450 MB.
-        else await fs.link(ownVideo, file)
+        // Few files on the disk under many names: 1,200 copies would be 450 MB.
+        else await fs.link(ownVideo(start + offset), file)
         if ([0, Math.floor(count / 2), count - 1].includes(start + offset)) {
           originals.set(file, await fs.readFile(file))
         }

@@ -84,8 +84,14 @@ export function dialogEnters() {
   if (away) play(dialog, away, true)
 }
 
-// The dialog on top closes first.
+let leftAt: CSSNumberish | null = null
+
+// The dialog on top closes first. Its backdrop calls this in the same frame as the dialog itself; the second call must
+// not take the dialog under it.
 export function dialogLeaves() {
+  const now = document.timeline.currentTime
+  if (now !== null && now === leftAt) return
+  leftAt = now
   const dialog = dialogsInPage()
     .filter((one) => openers.has(one))
     .at(-1)

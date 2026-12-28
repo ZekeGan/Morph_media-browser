@@ -43,8 +43,10 @@ try {
   await page.getByRole('tab', { name: '設定', exact: true }).click()
   await page.locator('.folder-panel-dock-settings').waitFor()
   // R-549: path is a single-line copyable button and website import starts collapsed.
-  await page.locator('.path-copy-button').click()
-  await page.locator('.path-copy-button').getByText('已複製', { exact: true }).waitFor()
+  // The content slides away beside it for a moment and has a button of its own (R-789).
+  const copyPath = page.locator('.folder-panel-dock-settings .path-copy-button')
+  await copyPath.click()
+  await copyPath.getByText('已複製', { exact: true }).waitFor()
   assert.equal(await page.locator('#folder-source-search').count(), 0)
   await page.getByRole('button', { name: '從網站匯入…', exact: true }).click()
   await page.locator('#folder-source-search').waitFor()
