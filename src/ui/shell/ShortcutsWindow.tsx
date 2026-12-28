@@ -1,6 +1,8 @@
 import { Button, Modal, Text, TextInput } from '@mantine/core'
 import { Fragment, useEffect, useRef, useState } from 'react'
 
+import { ConfirmBar } from '../common/ConfirmBar'
+import { EmptyState } from '../common/EmptyState'
 import { Icon, type IconName } from '../common/icons'
 import {
   giveKey,
@@ -166,7 +168,7 @@ export function ShortcutsWindow({
       title={tr('快捷鍵')}
       size={780}
       // Over the readers and the players, which open it with its own key.
-      zIndex={620}
+      zIndex="var(--layer-top)"
       className="shortcuts-window"
       closeButtonProps={{ 'aria-label': tr('關閉快捷鍵') }}
       closeOnEscape={!waiting}
@@ -194,24 +196,20 @@ export function ShortcutsWindow({
         </Button>
       </div>
       {confirmReset && (
-        <div className="ui-confirm-bar" role="region" aria-label={tr('全部恢復預設')}>
-          <span>{tr('你改過的按鍵都會變回原本的，要繼續嗎？')}</span>
-          <span className="shortcuts-actions">
-            <Button size="xs" variant="subtle" color="gray" onClick={() => setConfirmReset(false)}>
-              {tr('取消')}
-            </Button>
-            <Button
-              size="xs"
-              onClick={() => {
-                saveChanged({})
-                setConfirmReset(false)
-                ask()
-              }}
-            >
-              {tr('恢復預設')}
-            </Button>
-          </span>
-        </div>
+        <ConfirmBar
+          role="region"
+          aria-label={tr('全部恢復預設')}
+          mb="sm"
+          size="xs"
+          question={tr('你改過的按鍵都會變回原本的，要繼續嗎？')}
+          action={tr('恢復預設')}
+          onCancel={() => setConfirmReset(false)}
+          onConfirm={() => {
+            saveChanged({})
+            setConfirmReset(false)
+            ask()
+          }}
+        />
       )}
       <div className="shortcuts-body">
         <nav className="shortcuts-chapters" aria-label={tr('快捷鍵分類')}>
@@ -237,11 +235,7 @@ export function ShortcutsWindow({
             <span>{tr('按鍵')}</span>
             <span>{tr('說明')}</span>
           </div>
-          {!shown.length && (
-            <Text size="sm" c="dimmed" p="md">
-              {tr('沒有符合的快捷鍵')}
-            </Text>
-          )}
+          {!shown.length && <EmptyState isCompact icon="search" text={tr('沒有符合的快捷鍵')} />}
           {shown.map(({ id, name, about, fixed }) => {
             const own = taken?.id === id ? [taken.key] : keysOf(id, changed)
             return (
@@ -271,7 +265,7 @@ export function ShortcutsWindow({
                       {changed[id] && waiting !== id && taken?.id !== id && (
                         <TipIconButton
                           label={tr('恢復預設')}
-                          tooltipProps={{ zIndex: 630 }}
+                          tooltipProps={{ zIndex: 'var(--layer-top-menu)' }}
                           size={24}
                           variant="subtle"
                           color="gray"
@@ -296,20 +290,21 @@ export function ShortcutsWindow({
                   )}
                 </span>
                 {taken?.id === id && owner && (
-                  <div className="ui-confirm-bar shortcuts-taken" role="alert">
-                    <span>
-                      {tr('「{0}」正在用這個按鍵。', tr(owner.name))}
-                      {keysOf(owner.id, changed).length === 1 && tr('改用後，它就沒有按鍵了。')}
-                    </span>
-                    <span className="shortcuts-actions">
-                      <Button size="xs" variant="default" onClick={() => ask(id)}>
-                        {tr('換一個')}
-                      </Button>
-                      <Button size="xs" onClick={() => finish(id, taken.key)}>
-                        {tr('改用在這裡')}
-                      </Button>
-                    </span>
-                  </div>
+                  <ConfirmBar
+                    className="shortcuts-taken"
+                    role="alert"
+                    size="xs"
+                    question={
+                      <>
+                        {tr('「{0}」正在用這個按鍵。', tr(owner.name))}
+                        {keysOf(owner.id, changed).length === 1 && tr('改用後，它就沒有按鍵了。')}
+                      </>
+                    }
+                    cancel={tr('換一個')}
+                    action={tr('改用在這裡')}
+                    onCancel={() => ask(id)}
+                    onConfirm={() => finish(id, taken.key)}
+                  />
                 )}
               </div>
             )

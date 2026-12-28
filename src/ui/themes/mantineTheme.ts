@@ -1,4 +1,5 @@
-// Connects Mantine's own colours to the variables in themes.css (R-753), so every component follows the three themes.
+// Connects Mantine's own colours and sizes to the variables in themes.css (R-753, R-750), so every component follows
+// the three themes.
 // Mantine reads its palettes in two ways: as CSS variables in its style sheets (cssVariables) and as the colours of a
 // variant such as "filled" or "light" (variantColors). Both end in our variables; nothing here names a colour value.
 import {
@@ -6,6 +7,7 @@ import {
   DEFAULT_THEME,
   defaultVariantColorsResolver,
   type MantineColorsTuple,
+  type MantineThemeOverride,
   type VariantColorsResolver,
 } from '@mantine/core'
 
@@ -125,6 +127,52 @@ export const palettes: Record<string, MantineColorsTuple> = {
     'var(--inset)',
     'var(--app-bg)',
   ],
+}
+
+// R-750: the steps of themes.css under Mantine's names, so `gap="xs"` or `size="sm"` means the same as in a style sheet.
+const strongTitle = { fontWeight: 'var(--weight-strong)', lineHeight: 'var(--leading-tight)' }
+const heading = (size: string) => ({ fontSize: `var(${size})`, lineHeight: 'var(--leading-tight)' })
+
+export const dialogTitle = { fontSize: 'var(--font-title)', ...strongTitle }
+
+export const steps: MantineThemeOverride = {
+  fontSizes: {
+    xs: 'var(--font-compact)',
+    sm: 'var(--font-body)',
+    md: 'var(--font-body)',
+    lg: 'var(--font-title)',
+    xl: 'var(--font-display)',
+  },
+  lineHeights: {
+    xs: 'var(--leading-compact)',
+    sm: 'var(--leading-body)',
+    md: 'var(--leading-body)',
+    lg: 'var(--leading-tight)',
+    xl: 'var(--leading-tight)',
+  },
+  spacing: {
+    xs: 'var(--space-xs)',
+    sm: 'var(--space-sm)',
+    md: 'var(--space-md)',
+    lg: 'var(--space-lg)',
+  },
+  radius: { sm: 'var(--radius-small)', md: 'var(--radius)' },
+  shadows: {
+    md: 'var(--shadow-float)',
+    lg: 'var(--shadow-float)',
+    xl: 'var(--shadow-dialog)',
+  },
+  headings: {
+    fontWeight: 'var(--weight-strong)',
+    sizes: {
+      h1: heading('--font-display'),
+      h2: heading('--font-title'),
+      h3: heading('--font-body'),
+      h4: heading('--font-body'),
+      h5: heading('--font-body'),
+      h6: heading('--font-body'),
+    },
+  },
 }
 
 // The kinds of a tag (TagList) are told apart by colour, so these keep hues whose usual names are roles above.

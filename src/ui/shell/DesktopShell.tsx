@@ -12,9 +12,12 @@ import {
 
 import { matchCenterGap } from '../browse/useWidthDrag'
 import { BrandMark } from '../common/BrandMark'
+import { ConfirmBar } from '../common/ConfirmBar'
+import { EmptyState } from '../common/EmptyState'
 import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { useSteadyLoading } from '../common/loadingFeedback'
+import { EASE, MOTION } from '../common/motion'
 import { keyName, openHelp, useChangedKeys, usePageShortcuts, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
@@ -254,7 +257,7 @@ export function DesktopShell(props: Props) {
       ) {
         element.animate(
           [{ transform: `translateY(${previous - top}px)` }, { transform: 'translateY(0)' }],
-          { duration: 180, easing: 'ease-out' }
+          { duration: MOTION, easing: EASE }
         )
       }
     }
@@ -530,36 +533,22 @@ export function DesktopShell(props: Props) {
         </div>
       </div>
       {groupToDelete === id && (
-        <div className="ui-confirm-bar" role="alert">
-          <Text size="xs">
-            {tr(
-              '刪除「{0}」群組？其中 {1} 個專案會移至未分類，資料及收藏保留。',
-              label,
-              items.length
-            )}
-          </Text>
-          <Group gap="xs">
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              color="gray"
-              onClick={() => setGroupToDelete('')}
-            >
-              {tr('取消')}
-            </Button>
-            <Button
-              size="compact-xs"
-              color="red"
-              disabled={locked}
-              onClick={() => {
-                setGroupToDelete('')
-                void mutate({ action: 'removeGroup', id })
-              }}
-            >
-              {tr('刪除群組')}
-            </Button>
-          </Group>
-        </div>
+        <ConfirmBar
+          role="alert"
+          question={tr(
+            '刪除「{0}」群組？其中 {1} 個專案會移至未分類，資料及收藏保留。',
+            label,
+            items.length
+          )}
+          action={tr('刪除群組')}
+          color="red"
+          disabled={locked}
+          onCancel={() => setGroupToDelete('')}
+          onConfirm={() => {
+            setGroupToDelete('')
+            void mutate({ action: 'removeGroup', id })
+          }}
+        />
       )}
       {!collapsed && (
         <div className="section-projects">
@@ -912,7 +901,11 @@ export function DesktopShell(props: Props) {
                       ))}
                     </div>
                   ) : (
-                    <div className="home-empty">{tr('目前專案都已歸組；可從左側群組開啟。')}</div>
+                    <EmptyState
+                      isCompact
+                      icon="folder"
+                      text={tr('目前專案都已歸組；可從左側群組開啟。')}
+                    />
                   )}
                 </div>
               )}

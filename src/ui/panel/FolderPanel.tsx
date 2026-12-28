@@ -49,6 +49,8 @@ import {
 import { metadataSources } from '../../shared/sources'
 
 import { useIsWork, useParentKind } from '../browse/folderKind'
+import { Banner } from '../common/Banner'
+import { ConfirmBar } from '../common/ConfirmBar'
 import { HelpLabel } from '../common/HelpTip'
 import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
@@ -588,17 +590,15 @@ export function FolderPanel({
   }
   // A question in the place it is about, with the button that goes on (R-726).
   const confirmBar = (question: string, action: string, cancel: () => void, go: () => void) => (
-    <div className="ui-confirm-bar" role="alert">
-      <Text size="xs">{question}</Text>
-      <Group gap="xs" wrap="nowrap">
-        <Button size="compact-xs" variant="default" disabled={busy} onClick={cancel}>
-          {tr('取消')}
-        </Button>
-        <Button size="compact-xs" color="red" disabled={busy} onClick={go}>
-          {action}
-        </Button>
-      </Group>
-    </div>
+    <ConfirmBar
+      role="alert"
+      question={question}
+      action={action}
+      color="red"
+      isBusy={busy}
+      onCancel={cancel}
+      onConfirm={go}
+    />
   )
   const fieldCard = (name: string, header: ReactNode, body: ReactNode, className: string) => (
     <section key={name} className={'ui-card field-card ' + className} aria-label={name}>
@@ -834,29 +834,16 @@ export function FolderPanel({
           </Badge>
         )}
       </div>
-      {row.error && (
-        <div className="ui-banner is-warning">
-          <Text size="xs">{tr(row.error)}</Text>
-        </div>
-      )}
+      {row.error && <Banner kind="warning">{tr(row.error)}</Banner>}
       {error && (
-        <div className="ui-banner is-warning" style={{ justifyContent: 'space-between' }}>
-          <Text size="xs">{error}</Text>
-          <TipIconButton
-            label={tr('關閉')}
-            size="xs"
-            variant="subtle"
-            color="gray"
-            onClick={() => setError('')}
-          >
-            <Icon name="close" size={13} />
-          </TipIconButton>
-        </div>
+        <Banner kind="warning" onClose={() => setError('')}>
+          {error}
+        </Banner>
       )}
       {/* R-508 / R-595: only while it is still a question; a confirmed game or tool is settled. */}
       {!isGame && row.boundary && row.record?.details?.boundary?.state !== 'root' && (
-        <div className="ui-banner is-info folder-boundary-note">
-          <Stack gap={6} style={{ width: '100%' }}>
+        <Banner kind="info">
+          <Stack gap={6}>
             <Text size="xs">
               {row.boundary.tool
                 ? tr('偵測到工具（程式），為了保護內部檔案，不會在裡面建立資訊。')
@@ -879,7 +866,7 @@ export function FolderPanel({
               </Button>
             </Group>
           </Stack>
-        </div>
+        </Banner>
       )}
       {/* R-541: compact single-line collapsible "still to add" bar. */}
       {todo.length > 0 && (

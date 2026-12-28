@@ -197,6 +197,13 @@ const screens = async () => {
   const reader = dialog('漫畫閱讀器')
   await reader.locator('.reader-spread img').first().waitFor()
   await audit('漫畫閱讀器')
+  // R-747: the queue beside the page, with two pages in one frame.
+  const spread = reader.getByRole('button', { name: '雙頁', exact: true })
+  if ((await spread.getAttribute('aria-pressed')) !== 'true') await spread.click()
+  await button('切換媒體佇列').click()
+  await page.locator('.media-queue-row.together.current').waitFor()
+  await audit('漫畫佇列')
+  await narrow('漫畫佇列')
   await button('退出閱讀器').click()
   await reader.waitFor({ state: 'hidden' })
 

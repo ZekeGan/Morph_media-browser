@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { type KeySite, keySites, type KeyStatus } from '../../shared/keys'
 
+import { Banner } from '../common/Banner'
 import { t as tr } from '../i18n'
 import { describeError } from '../notices/errors'
 
@@ -20,11 +21,7 @@ export function SiteKeys({ opened, focus }: { opened: boolean; focus?: string })
   }, [opened])
   return (
     <Stack gap="sm">
-      {error && (
-        <div className="ui-banner is-warning">
-          <Text size="xs">{error}</Text>
-        </div>
-      )}
+      {error && <Banner kind="warning">{error}</Banner>}
       {keySites.map((site) => (
         <KeyRow
           key={site.id}
@@ -158,9 +155,9 @@ function KeyRow({
           </Text>
         )}
         {message && (
-          <div className="ui-banner is-warning" style={{ marginTop: 8 }}>
-            <Text size="xs">{message}</Text>
-          </div>
+          <Banner kind="warning" mt="xs">
+            {message}
+          </Banner>
         )}
       </div>
     </section>

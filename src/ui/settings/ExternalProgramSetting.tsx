@@ -1,6 +1,7 @@
 import { Button, Group, Text } from '@mantine/core'
 import { useEffect, useState } from 'react'
 
+import { Banner } from '../common/Banner'
 import { HelpTip } from '../common/HelpTip'
 import { t as tr } from '../i18n'
 import { describeError } from '../notices/errors'
@@ -83,9 +84,9 @@ export function ExternalProgramSetting({
           {file ?? tr('尚未指定')}
         </Text>
         {error && (
-          <div className="ui-banner is-warning" style={{ marginTop: 8 }}>
-            <Text size="xs">{error}</Text>
-          </div>
+          <Banner kind="warning" mt="xs">
+            {error}
+          </Banner>
         )}
       </div>
     </section>

@@ -26,6 +26,8 @@ import { type LocaleId, localeOptions } from '../../shared/locales'
 import type { Request, Response } from '../../shared/model'
 import type { ThemeId } from '../../shared/themes'
 
+import { Banner } from '../common/Banner'
+import { ConfirmBar } from '../common/ConfirmBar'
 import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
 import { t as tr, useLocale } from '../i18n'
@@ -317,14 +319,14 @@ export function ApplicationSettings({
                     </div>
                   </div>
                   {(error || appearance.error) && (
-                    <div className="ui-banner is-danger">
+                    <Banner kind="danger">
                       <Stack gap={2}>
                         <Text size="xs" fw={600}>
                           {tr('無法套用')}
                         </Text>
                         <Text size="xs">{error || appearance.error}</Text>
                       </Stack>
-                    </div>
+                    </Banner>
                   )}
                 </Stack>
               </div>
@@ -375,12 +377,9 @@ export function ApplicationSettings({
         </Tabs.Panel>
         <Tabs.Panel value="data" pt="md">
           <Stack gap="sm">
-            <div className="ui-banner is-safe">
-              <Icon name="shield" size={15} />
-              <Text size="xs">
-                {tr('僅備份應用程式設定、專案配置與記錄，不會複製你的原始檔案。')}
-              </Text>
-            </div>
+            <Banner kind="safe" icon="shield">
+              {tr('僅備份應用程式設定、專案配置與記錄，不會複製你的原始檔案。')}
+            </Banner>
             <section className="ui-card">
               <div className="ui-card-header">
                 <Text size="sm" fw={600}>
@@ -407,10 +406,11 @@ export function ApplicationSettings({
               </div>
               <div className="ui-card-body">
                 {undo && !restorePreview && (
-                  <div className="ui-banner is-info restore-undo" style={{ marginBottom: 12 }}>
-                    <Group justify="space-between" gap="xs" style={{ width: '100%' }}>
-                      <Text size="xs">{tr('已從 {0} 的備份還原設定。', when(undo.at))}</Text>
-                      <Group gap="xs" wrap="wrap">
+                  <Banner
+                    kind="info"
+                    mb="sm"
+                    action={
+                      <>
                         <Button
                           size="compact-xs"
                           variant="subtle"
@@ -430,9 +430,11 @@ export function ApplicationSettings({
                         >
                           {tr('回到還原之前')}
                         </Button>
-                      </Group>
-                    </Group>
-                  </div>
+                      </>
+                    }
+                  >
+                    {tr('已從 {0} 的備份還原設定。', when(undo.at))}
+                  </Banner>
                 )}
                 {restorePreview ? (
                   <Stack gap="sm" className="restore-preview">
@@ -570,29 +572,17 @@ export function ApplicationSettings({
                           </Group>
                         </div>
                         {confirmDeleteId === entry.id && (
-                          <div className="ui-confirm-bar">
-                            <Text size="xs">
-                              {tr('刪除 {0} 的備份？刪除後無法復原。', when(entry.createdAt))}
-                            </Text>
-                            <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
-                              <Button
-                                size="compact-xs"
-                                variant="default"
-                                disabled={busy}
-                                onClick={() => setConfirmDeleteId(null)}
-                              >
-                                {tr('取消')}
-                              </Button>
-                              <Button
-                                size="compact-xs"
-                                color="red"
-                                disabled={busy}
-                                onClick={() => void removeBackup(entry)}
-                              >
-                                {tr('刪除')}
-                              </Button>
-                            </Group>
-                          </div>
+                          <ConfirmBar
+                            question={tr(
+                              '刪除 {0} 的備份？刪除後無法復原。',
+                              when(entry.createdAt)
+                            )}
+                            action={tr('刪除')}
+                            color="red"
+                            isBusy={busy}
+                            onCancel={() => setConfirmDeleteId(null)}
+                            onConfirm={() => void removeBackup(entry)}
+                          />
                         )}
                       </li>
                     ))}
@@ -603,9 +593,9 @@ export function ApplicationSettings({
                   </Text>
                 )}
                 {error && (
-                  <div className="ui-banner is-danger" style={{ marginTop: 10 }}>
-                    <Text size="xs">{error}</Text>
-                  </div>
+                  <Banner kind="danger" mt="xs">
+                    {error}
+                  </Banner>
                 )}
               </div>
             </section>

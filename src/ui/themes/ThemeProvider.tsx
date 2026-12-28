@@ -11,9 +11,17 @@ import {
 import type { LocaleId } from '../../shared/locales'
 import type { ThemeId } from '../../shared/themes'
 
+import { MOTION, MOTION_FAST } from '../common/motion'
 import { setLocale, t as tr, useLocale } from '../i18n'
 import { StartScreen } from '../shell/StartScreen'
-import { cssVariables, palettes, tagPalettes, variantColors } from './mantineTheme'
+import {
+  cssVariables,
+  dialogTitle,
+  palettes,
+  steps,
+  tagPalettes,
+  variantColors,
+} from './mantineTheme'
 
 export const themes = [
   {
@@ -142,10 +150,12 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
         forceColorScheme={definition.scheme}
         cssVariablesResolver={cssVariables}
         theme={{
+          ...steps,
           primaryColor: 'accent',
           colors: { ...palettes, ...tagPalettes },
           variantColorResolver: variantColors,
-          defaultRadius: theme === 'paper' ? 'xs' : 'md',
+          // --radius is the theme's own: paper is square there.
+          defaultRadius: 'md',
           fontFamily: "system-ui, 'Microsoft JhengHei', sans-serif",
           respectReducedMotion: true,
           components: {
@@ -160,15 +170,16 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
             }),
             Modal: Modal.extend({
               defaultProps: {
-                transitionProps: { transition: 'pop', duration: 150 },
+                transitionProps: { transition: 'pop', duration: MOTION },
                 closeButtonProps: { 'aria-label': tr('關閉') },
               },
+              styles: { title: dialogTitle },
             }),
             Menu: Menu.extend({
-              defaultProps: { transitionProps: { transition: 'pop', duration: 120 } },
+              defaultProps: { transitionProps: { transition: 'pop', duration: MOTION_FAST } },
             }),
             Popover: Popover.extend({
-              defaultProps: { transitionProps: { transition: 'pop', duration: 120 } },
+              defaultProps: { transitionProps: { transition: 'pop', duration: MOTION_FAST } },
             }),
             // Gold stars, apart from the accent and the warning colour.
             Rating: Rating.extend({ defaultProps: { color: 'var(--star)' } }),

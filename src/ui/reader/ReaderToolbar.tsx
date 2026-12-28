@@ -99,13 +99,16 @@ export function ReaderToolbar({
               )}
             {manga ? (
               <>
-                <Tooltip zIndex={510} label={withKey(tr('跳至頁碼'), 'read.page')}>
+                <Tooltip
+                  zIndex="var(--layer-reader-menu)"
+                  label={withKey(tr('跳至頁碼'), 'read.page')}
+                >
                   <div className="reader-page-select">
                     <Select
                       ref={select}
                       size="xs"
                       aria-label={tr('頁碼')}
-                      comboboxProps={{ zIndex: 510 }}
+                      comboboxProps={{ zIndex: 'var(--layer-reader-menu)' }}
                       classNames={{ dropdown: 'reader-page-options' }}
                       searchable
                       allowDeselect={false}
@@ -149,7 +152,7 @@ export function ReaderToolbar({
           <Group className="reader-tool-group reader-zoom-tools" gap={3} wrap="nowrap">
             {webtoon ? (
               // The column width replaces fitting and zoom in webtoon mode (Ctrl + wheel changes it too).
-              <Tooltip zIndex={510} label={tr('條漫寬度 · Ctrl＋滾輪')}>
+              <Tooltip zIndex="var(--layer-reader-menu)" label={tr('條漫寬度 · Ctrl＋滾輪')}>
                 <div className="reader-webtoon-width">
                   <Slider
                     aria-label={tr('條漫寬度')}
@@ -179,11 +182,17 @@ export function ReaderToolbar({
             {toolButton(immersiveTool)}
             {extraTools}
             {secondaryModeTools.length > 0 && (
-              <Popover position="bottom-end" withArrow shadow="md" zIndex={510} width={220}>
+              <Popover
+                position="bottom-end"
+                withArrow
+                shadow="md"
+                zIndex="var(--layer-reader-menu)"
+                width={220}
+              >
                 <Popover.Target>
                   <TipIconButton
                     label={tr('閱讀設定')}
-                    tooltipProps={{ zIndex: 510 }}
+                    tooltipProps={{ zIndex: 'var(--layer-reader-menu)' }}
                     size="lg"
                     variant="subtle"
                     color="gray"

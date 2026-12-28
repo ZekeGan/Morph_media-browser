@@ -1,0 +1,23 @@
+/* R-750: the look of the shared components beside this file. Screens place them, they do not restyle them. */
+
+/* EmptyState */
+.ui-empty { display:flex; flex-direction:column; align-items:center; gap:var(--space-xs); max-width:360px; margin:0 auto; padding:calc(2 * var(--space-md)) var(--space-md); color:var(--muted); text-align:center; }
+.ui-empty > p { margin:0; font-size:var(--font-body); line-height:var(--leading-body); }
+.ui-empty > small { font-size:var(--font-compact); line-height:var(--leading-compact); }
+.ui-empty.is-compact { gap:var(--space-2xs); padding:var(--space-md) var(--space-sm); }
+.ui-empty.is-compact > p { font-size:var(--font-compact); line-height:var(--leading-compact); }
+
+/* Banner */
+.ui-banner { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-xs); padding:var(--space-xs) var(--space-sm); border:1px solid var(--line); border-radius:var(--radius); background:var(--soft); color:var(--text); font-size:var(--font-compact); line-height:var(--leading-compact); }
+.ui-banner:is(.is-safe, .is-info) { border-color:color-mix(in srgb, var(--accent) 28%, var(--line)); background:color-mix(in srgb, var(--accent) 8%, transparent); }
+.ui-banner.is-warning { border-color:color-mix(in srgb, var(--warning) 32%, var(--line)); background:color-mix(in srgb, var(--warning) 8%, transparent); }
+.ui-banner.is-danger { border-color:color-mix(in srgb, var(--error) 32%, var(--line)); background:color-mix(in srgb, var(--error) 7%, transparent); }
+/* The text shrinks to this width before the buttons go under it. */
+.ui-banner-text { flex:1 1 140px; min-width:0; overflow-wrap:anywhere; }
+.ui-banner-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-xs); }
+
+/* ConfirmBar */
+.ui-confirm-bar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-xs); padding:var(--space-xs) var(--space-sm); border:1px solid color-mix(in srgb, var(--warning) 35%, var(--line)); border-radius:var(--radius); background:color-mix(in srgb, var(--warning) 7%, transparent); font-size:var(--font-compact); line-height:var(--leading-compact); }
+.ui-confirm-bar.is-large { font-size:var(--font-list); }
+.ui-confirm-text { min-width:0; overflow-wrap:anywhere; }
+.ui-confirm-actions { display:flex; flex-wrap:wrap; gap:var(--space-xs); }

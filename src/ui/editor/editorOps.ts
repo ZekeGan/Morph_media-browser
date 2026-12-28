@@ -31,7 +31,7 @@ export function buildStarterCells(
   template: 'simple' | 'fields' | 'game',
   makeId: () => string = () => crypto.randomUUID()
 ): Cell[] {
-  const style = { textColor: '#e4e6e8', backgroundColor: 'transparent' }
+  const style = { textColor: '#e4e6e8', backgroundColor: 'transparent' } // fixed: the person's to change
   const cell = (kind: CellKind, y: number, h = 1): Cell => ({
     cellId: makeId(),
     kind,

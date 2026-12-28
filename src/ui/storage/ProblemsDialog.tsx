@@ -4,6 +4,8 @@ import { type ReactNode, useEffect, useState } from 'react'
 import type { ExplorerRequest, ExplorerResponse } from '../../shared/explorer'
 import type { FolderRow, LinkedProject, Request, Response, Snapshot } from '../../shared/model'
 
+import { ConfirmBar } from '../common/ConfirmBar'
+import { EmptyState } from '../common/EmptyState'
 import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
@@ -26,7 +28,7 @@ const shortPath = (path: string) => {
 interface InlineConfirm {
   prompt: string
   confirmLabel: string
-  color?: string
+  color?: 'red' | 'orange'
   onConfirm: () => void
 }
 
@@ -237,30 +239,17 @@ export function ProblemsDialog({
           )}
         </div>
         {confirming && confirm && (
-          <div className="problems-confirm-bar">
-            <Text size="xs">{confirm.prompt}</Text>
-            <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
-              <Button
-                size="compact-xs"
-                variant="default"
-                disabled={busy}
-                onClick={() => setConfirmKey(null)}
-              >
-                {tr('取消')}
-              </Button>
-              <Button
-                size="compact-xs"
-                color={confirm.color}
-                disabled={busy}
-                onClick={() => {
-                  setConfirmKey(null)
-                  confirm.onConfirm()
-                }}
-              >
-                {confirm.confirmLabel}
-              </Button>
-            </Group>
-          </div>
+          <ConfirmBar
+            question={confirm.prompt}
+            action={confirm.confirmLabel}
+            color={confirm.color}
+            isBusy={busy}
+            onCancel={() => setConfirmKey(null)}
+            onConfirm={() => {
+              setConfirmKey(null)
+              confirm.onConfirm()
+            }}
+          />
         )}
       </div>
     )
@@ -413,23 +402,15 @@ export function ProblemsDialog({
         <div className="problems-scroll">
           <Stack gap="sm">
             {!count && !others.length && activeFilter === 'all' && (
-              <div className="problems-healthy">
-                <span className="problems-healthy-icon" aria-hidden="true">
-                  <Icon name="check" size={16} />
-                </span>
-                <div>
-                  <Text fw={600} size="sm">
-                    {tr('目前沒有需要處理的問題。')}
-                  </Text>
-                  <Text size="xs" c="dimmed" mt={2}>
-                    {tr(
-                      '已連結 {0} 個專案，共收錄 {1} 個資料夾。',
-                      snapshot.projects.length,
-                      trackedFolders
-                    )}
-                  </Text>
-                </div>
-              </div>
+              <EmptyState
+                icon="check"
+                text={tr('目前沒有需要處理的問題。')}
+                note={tr(
+                  '已連結 {0} 個專案，共收錄 {1} 個資料夾。',
+                  snapshot.projects.length,
+                  trackedFolders
+                )}
+              />
             )}
 
             {showIssues && (

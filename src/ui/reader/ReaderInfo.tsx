@@ -115,7 +115,7 @@ export function ReaderInfo({
           {openFolder && (
             <TipIconButton
               label={tr('開啟所在資料夾')}
-              tooltipProps={{ zIndex: 510 }}
+              tooltipProps={{ zIndex: 'var(--layer-reader-menu)' }}
               size="sm"
               variant="subtle"
               onClick={openFolder}

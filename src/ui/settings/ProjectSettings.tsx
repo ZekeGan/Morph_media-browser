@@ -10,6 +10,7 @@ import type {
   Response,
 } from '../../shared/model'
 
+import { Banner } from '../common/Banner'
 import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
@@ -284,12 +285,11 @@ export function ProjectSettings({
           )}
           {fullPreview && (
             <Stack gap="sm" className="cleanup-section project-settings-danger-preview">
-              <div className="project-settings-reassure">
-                <Icon name="shield" size={16} />
+              <Banner kind="safe" icon="shield">
                 <Text size="sm" fw={500}>
                   {tr('你的檔案（漫畫、圖片、影片）不會被刪除。')}
                 </Text>
-              </div>
+              </Banner>
               <div
                 className="project-settings-scope-group"
                 role="radiogroup"

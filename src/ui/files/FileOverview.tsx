@@ -17,6 +17,7 @@ import { visibleFile } from '../../shared/media'
 import type { FolderRow, Project } from '../../shared/model'
 
 import { useRefreshNonce } from '../browse/refresh'
+import { EmptyState } from '../common/EmptyState'
 import { iconLabel } from '../common/IconLabel'
 import { Icon } from '../common/icons'
 import { useSteadyLoading } from '../common/loadingFeedback'
@@ -314,7 +315,7 @@ export function FileOverview({
         }}
       >
         {!loading && !visibleEntries.length && !notices.length && (
-          <p>{tr('此範圍沒有可顯示的檔案')}</p>
+          <EmptyState icon="file" text={tr('此範圍沒有可顯示的檔案')} />
         )}
         <div style={{ height: layout.height, position: 'relative' }}>
           {rendered.map((row) => (

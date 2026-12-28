@@ -27,6 +27,7 @@ import type { FolderRow, Project } from '../../shared/model'
 import { sortRows } from '../../shared/search'
 
 import { Card } from '../cells/Card'
+import { EmptyState } from '../common/EmptyState'
 import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
@@ -671,7 +672,7 @@ export function LayoutConfig({
           <div className="layout-config-tools">
             <TipIconButton
               label={rulesOpen ? tr('收合規則') : tr('展開規則')}
-              size="md"
+              size={30}
               variant="subtle"
               aria-expanded={rulesOpen}
               onClick={toggleRules}
@@ -688,7 +689,7 @@ export function LayoutConfig({
               onChange={(e) => setQuery(e.currentTarget.value)}
             />
             <Button
-              size="compact-xs"
+              size="xs"
               variant="subtle"
               onClick={() =>
                 setClosed(
@@ -698,7 +699,7 @@ export function LayoutConfig({
             >
               {tr('全部收合')}
             </Button>
-            <Button size="compact-xs" variant="subtle" onClick={() => setClosed([])}>
+            <Button size="xs" variant="subtle" onClick={() => setClosed([])}>
               {tr('全部展開')}
             </Button>
             <SegmentedControl
@@ -888,11 +889,7 @@ export function LayoutConfig({
                 </div>
               )
             })}
-            {!listed.length && (
-              <Text size="sm" c="dimmed" p="sm">
-                {tr('沒有符合的資料夾')}
-              </Text>
-            )}
+            {!listed.length && <EmptyState isCompact icon="search" text={tr('沒有符合的資料夾')} />}
           </div>
           {pickedRow && panel && (
             <div className="layout-config-preview">

@@ -17,7 +17,7 @@ export function ViewToggle({
       {(['list', 'images'] as const).map((mode) => (
         <TipIconButton
           label={tr(mode === 'list' ? '清單模式' : '圖片模式')}
-          tooltipProps={{ key: mode, zIndex: 450 }}
+          tooltipProps={{ key: mode, zIndex: 'var(--layer-viewer-menu)' }}
           variant={view === mode ? 'light' : 'subtle'}
           aria-pressed={view === mode}
           onClick={() => change(mode)}

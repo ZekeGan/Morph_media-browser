@@ -90,7 +90,7 @@ export function PlayOrderButton({
   return (
     <TipIconButton
       label={tr('{0}（按一下改為{1}）', label, orderName(following))}
-      tooltipProps={{ zIndex: 450 }}
+      tooltipProps={{ zIndex: 'var(--layer-viewer-menu)' }}
       keepOnPress
       className="playback-switch play-order"
       size={size}

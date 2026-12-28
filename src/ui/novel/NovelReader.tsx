@@ -777,7 +777,7 @@ export function NovelReader({
   ) => (
     <TipIconButton
       label={key ? withKey(label, key) : label}
-      tooltipProps={{ zIndex: 510 }}
+      tooltipProps={{ zIndex: 'var(--layer-reader-menu)' }}
       aria-label={label}
       aria-pressed={pressed}
       size="lg"
@@ -820,7 +820,7 @@ export function NovelReader({
               <Menu.Target>
                 <TipIconButton
                   label={tr('更多')}
-                  tooltipProps={{ zIndex: 510 }}
+                  tooltipProps={{ zIndex: 'var(--layer-reader-menu)' }}
                   size="lg"
                   variant="subtle"
                   color="gray"

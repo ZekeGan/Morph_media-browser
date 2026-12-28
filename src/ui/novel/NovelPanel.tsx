@@ -4,6 +4,7 @@ import { type Dispatch, Fragment, type RefObject, type SetStateAction } from 're
 import type { MediaEntry, NovelBook } from '../../shared/explorer'
 import type { FolderRow } from '../../shared/model'
 
+import { EmptyState } from '../common/EmptyState'
 import { Icon } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
@@ -132,9 +133,7 @@ export function NovelPanel({
           {panel === 'marks' && (
             <div className="novel-list">
               {!bookmarks.length && (
-                <Text size="sm" c="dimmed">
-                  {tr('還沒有書籤')}
-                </Text>
+                <EmptyState isCompact icon="bookmark" text={tr('還沒有書籤')} />
               )}
               {bookmarks.map((mark, index) => (
                 <div key={index} className="novel-mark">
@@ -143,7 +142,7 @@ export function NovelPanel({
                   </button>
                   <TipIconButton
                     label={tr('刪除書籤 {0}', mark.label)}
-                    tooltipProps={{ zIndex: 510 }}
+                    tooltipProps={{ zIndex: 'var(--layer-reader-menu)' }}
                     size="sm"
                     variant="subtle"
                     color="gray"
@@ -169,7 +168,7 @@ export function NovelPanel({
                 rightSection={
                   <TipIconButton
                     label={tr('搜尋')}
-                    tooltipProps={{ zIndex: 510 }}
+                    tooltipProps={{ zIndex: 'var(--layer-reader-menu)' }}
                     size="sm"
                     variant="subtle"
                     onClick={search}

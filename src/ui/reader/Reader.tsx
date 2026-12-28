@@ -19,6 +19,7 @@ import {
   isWidePage,
   readerArrowStep,
   readingGroups,
+  type ShownPages,
   spreadGeometry,
 } from '../../shared/reader'
 
@@ -56,6 +57,7 @@ export function Reader({
   extraTools,
   openFolder,
   onImmersive,
+  onShownPages,
   nextBook,
   startImmersive,
   resume = true,
@@ -73,6 +75,8 @@ export function Reader({
   openFolder?: () => void
   // Told when immersive reading starts or ends, so the media viewer can offer its queue on the right edge.
   onImmersive?: (value: boolean) => void
+  // R-747: told which pages are shown together and from which side, for the queue beside the page.
+  onShownPages?: (value: ShownPages) => void
   // The folder after this one in the browse list; offered after the last page (R-255).
   nextBook?: { name: string; open: (keepImmersive: boolean, settings?: ReadingPrefs) => void }
   // The window is already in fullscreen from the previous book: start in immersive mode (R-275).
@@ -377,6 +381,11 @@ export function Reader({
         wide.has(images[index].url)
       ),
     [images, manga, spread, first, webtoon, wide]
+  )
+  const paired = manga && spread && !webtoon
+  useEffect(
+    () => onShownPages?.({ groups: paired ? groups : undefined, rtl }),
+    [groups, paired, rtl]
   )
   const groupIndex = Math.max(
     0,
@@ -1046,7 +1055,7 @@ export function Reader({
   ) => (
     <TipIconButton
       label={label + (key ? ' · ' + key : '')}
-      tooltipProps={{ zIndex: 510 }}
+      tooltipProps={{ zIndex: 'var(--layer-reader-menu)' }}
       aria-label={label}
       size="lg"
       variant="subtle"
@@ -1165,7 +1174,7 @@ export function Reader({
     <TipIconButton
       key={tool.icon}
       label={tool.label + (tool.key ? ' · ' + tool.key : '')}
-      tooltipProps={{ zIndex: 510, position: position }}
+      tooltipProps={{ zIndex: 'var(--layer-reader-menu)', position: position }}
       aria-label={tool.label}
       aria-pressed={tool.pressed}
       size="lg"
@@ -1305,7 +1314,7 @@ export function Reader({
         {toolbar && (
           <TipIconButton
             label={tr('退出 · ESC')}
-            tooltipProps={{ zIndex: 510 }}
+            tooltipProps={{ zIndex: 'var(--layer-reader-menu)' }}
             className="reader-close"
             variant="subtle"
             color="gray"

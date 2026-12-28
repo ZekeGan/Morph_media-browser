@@ -12,6 +12,7 @@ import type { BrowseState } from '../../shared/explorer'
 import type { FolderRow } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { EASE, MOTION } from '../common/motion'
 import { yesNo } from '../editor/fieldTypes'
 import { BoundaryFlag } from '../game/BoundaryFlag'
 import { formatPlayValue } from '../game/playtime'
@@ -127,7 +128,7 @@ export function FolderTable({
       for (const row of rows) {
         row.cells[index]?.animate(
           [{ transform: `translateX(${shift}px)` }, { transform: 'none' }],
-          { duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
+          { duration: MOTION, easing: EASE }
         )
       }
     })

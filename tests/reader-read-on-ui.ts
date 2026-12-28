@@ -439,6 +439,25 @@ try {
   await page.locator('.reader-toolbar').waitFor()
   await page.keyboard.press('Tab')
   await page.waitForFunction(() => !document.activeElement?.matches('.reader-stage'))
+  // R-747: pages shown together stand in one frame of the queue, the first one on the right; page 4 is wide and alone.
+  await page.keyboard.press('q')
+  await queueOut(true)
+  const spreadButton = reader().getByRole('button', { name: '雙頁', exact: true })
+  if ((await spreadButton.getAttribute('aria-pressed')) !== 'true') await spreadButton.click()
+  await page.locator('.media-queue').getByRole('button', { name: '001.png', exact: true }).click()
+  await waitPages('1–2')
+  await page.locator('.media-queue-row.together.current').waitFor()
+  const queueRowsNow = await page.locator('.media-queue-row').evaluateAll((rows) =>
+    rows.map((row) =>
+      [...row.querySelectorAll('button')]
+        .sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x)
+        .map((button) => button.textContent)
+        .join(' ')
+    )
+  )
+  assert.deepEqual(queueRowsNow, ['2 1', '3', '4', '6 5', '8 7'])
+  assert.equal(await page.locator('.media-queue button.active').count(), 2)
+  assert.equal(await page.locator('.media-queue>header strong').innerText(), '第 1–2 頁 / 共 8 頁')
   assert.deepEqual(errors, [])
   passed = true
   console.log(

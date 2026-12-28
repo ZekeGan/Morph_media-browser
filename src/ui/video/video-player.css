@@ -1,8 +1,28 @@
 /* Player layout and subtitles. Loaded before themes so shared theme overrides keep precedence. */
 
+/* R-760: the colours of what lies on the video, the same in every theme. */
+.video-viewer {
+  --on-video: #fff; /* fixed: on video */
+  --on-video-soft: #e0e6ed; /* fixed: on video */
+  --on-video-button: #f7fafc; /* fixed: on video */
+  --on-video-fill-quiet: #ffffff18; /* fixed: on video */
+  --on-video-fill: #ffffff20; /* fixed: on video */
+  --on-video-edge: #ffffff24; /* fixed: on video */
+  --on-video-fill-strong: #ffffff30; /* fixed: on video */
+  --on-video-line: #ffffff40; /* fixed: on video */
+  --on-video-buffered: #c1c7cf88; /* fixed: on video */
+  --on-video-track: #8b93994d; /* fixed: on video */
+  --on-video-ground: #000; /* fixed: around the picture */
+  --on-video-bar: rgb(18 20 24 / .78); /* fixed: on video */
+  --on-video-card: #181b20f2; /* fixed: on video */
+  --on-video-scrim: #111d; /* fixed: on video */
+  --on-video-alert: #fff3df; /* fixed: on video */
+  --on-video-alert-bg: #4d281bea; /* fixed: on video */
+}
+
 .video-stage {
   position: relative;
-  background: #000;
+  background: var(--on-video-ground);
 }
 
 .video-stage video {
@@ -17,19 +37,19 @@
   text-align: center;
   z-index: 3;
   white-space: pre-line;
-  line-height: 1.35;
-  text-shadow: 1px 1px 3px #000;
+  line-height: var(--leading-compact);
+  text-shadow: 1px 1px 3px #000; /* fixed: outline of subtitle letters */
 }
 
 .subtitle-overlay span {
-  padding: 2px 4px;
+  padding: 2px var(--space-3xs);
   box-decoration-break: clone;
 }
 
 .subtitle-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-3xs);
 }
 
 .folder-panel.video-panel .folder-panel-body:has(.video-viewer) {
@@ -61,8 +81,8 @@
 
 .video-strip {
   display: flex;
-  gap: 8px;
-  padding: 9px;
+  gap: var(--space-xs);
+  padding: var(--space-xs);
   overflow-x: auto;
   flex-shrink: 0;
   height: 98px;
@@ -71,10 +91,10 @@
 
 .video-tile {
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: inherit;
-  padding: 3px;
+  padding: var(--space-3xs);
   width: 116px;
   flex-shrink: 0;
   overflow: hidden;
@@ -93,7 +113,7 @@
 }
 
 .video-tile>span {
-  font-size: 10px;
+  font-size: var(--font-note);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -104,39 +124,39 @@
   height: 52px;
   display: grid !important;
   place-items: center;
-  font-size: 24px !important;
+  font-size: var(--font-display) !important;
 }
 
 .video-error-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
 }
 
 .video-error-actions button {
-  padding: 4px 10px;
+  padding: var(--space-3xs) var(--space-xs);
   border: 1px solid currentColor;
   border-radius: var(--radius);
   background: transparent;
   color: inherit;
-  font-size: 12px;
+  font-size: var(--font-compact);
   cursor: pointer;
 }
 
 .video-error-actions button:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--on-video-fill);
 }
 
 .video-error {
   position: absolute;
   bottom: 55px;
-  left: 10px;
-  right: 10px;
+  left: var(--space-xs);
+  right: var(--space-xs);
   z-index: 4;
-  padding: 10px;
+  padding: var(--space-xs);
   background: var(--warning-bg);
-  font-size: 12px;
+  font-size: var(--font-compact);
 }
 
 .video-empty {
@@ -151,7 +171,7 @@
 
 .custom-video-stage {
   outline: none;
-  color: #fff;
+  color: var(--on-video);
 }
 
 .custom-video-stage:focus-visible {
@@ -169,11 +189,16 @@
 .video-viewer:fullscreen {
   width: 100%;
   height: 100%;
-  background: #000;
+  background: var(--on-video-ground);
 }
 
 .video-viewer:fullscreen .video-strip {
   display: none;
+}
+
+/* The notice at which time the video goes on: in the theme's look, so not in the white of the picture (R-760). */
+.video-stage .reader-notice {
+  color: var(--text);
 }
 
 /* Control bar and timeline */
@@ -182,21 +207,21 @@
   position: absolute;
   inset: auto 0 0;
   z-index: 5;
-  padding: 0 10px 7px;
+  padding: 0 var(--space-xs) var(--space-2xs);
   background: transparent;
-  color: #fff;
+  color: var(--on-video);
   opacity: 1;
   visibility: visible;
-  transition: opacity .18s;
+  transition: opacity var(--motion) var(--ease);
   container: playback / inline-size;
 }
 
 /* R-724: one bar with the theme's corners. It lies on the video, so it is dark in every theme. */
 .player-bar {
-  padding: 2px 8px 6px;
-  border: 1px solid #ffffff24;
+  padding: 2px var(--space-xs) var(--space-2xs);
+  border: 1px solid var(--on-video-edge);
   border-radius: var(--radius);
-  background: rgb(18 20 24 / .78);
+  background: var(--on-video-bar);
   backdrop-filter: blur(12px);
 }
 
@@ -219,8 +244,8 @@
   margin: 0;
   appearance: none;
   border: 0;
-  border-radius: 2px;
-  background: linear-gradient(to right,var(--accent) 0 var(--played),#c1c7cf88 var(--played) var(--buffered),#8b93994d var(--buffered) 100%);
+  border-radius: 2px; /* fixed: half the height of the line */
+  background: linear-gradient(to right,var(--accent) 0 var(--played),var(--on-video-buffered) var(--played) var(--buffered),var(--on-video-track) var(--buffered) 100%);
   cursor: pointer;
 }
 
@@ -234,8 +259,8 @@
 }
 
 .player-timeline input:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 4px;
+  outline: 2px solid var(--on-video);
+  outline-offset: 4px; /* fixed: clear of the thumb */
 }
 
 .player-timeline input:disabled {
@@ -247,11 +272,11 @@
   position: absolute;
   bottom: 22px;
   transform: translateX(-50%);
-  background: #111d;
-  color: white;
-  padding: 3px 7px;
-  border-radius: 4px;
-  font-size: 12px;
+  background: var(--on-video-scrim);
+  color: var(--on-video);
+  padding: var(--space-3xs) var(--space-xs);
+  border-radius: var(--radius-small);
+  font-size: var(--font-compact);
   pointer-events: none;
 }
 
@@ -263,7 +288,7 @@
 /* One row at every width: nothing moves away from the pointer while the volume slider opens. */
 .player-control-row {
   justify-content: space-between;
-  gap: 6px;
+  gap: var(--space-2xs);
 }
 
 .player-transport, .player-actions {
@@ -277,11 +302,11 @@
   min-width: 0;
   border-radius: var(--radius);
   background: transparent;
-  color: #f7fafc;
+  color: var(--on-video-button);
 }
 
 .video-controls .player-button:hover, .video-controls .player-button[aria-expanded='true'] {
-  background: #ffffff20;
+  background: var(--on-video-fill);
 }
 
 /* Round and the only one with a fill, like the play button of the music player (R-755). */
@@ -295,11 +320,11 @@
 }
 
 .video-controls .player-button.player-main:hover {
-  background: color-mix(in srgb, var(--accent) 88%, #fff);
+  background: color-mix(in srgb, var(--accent) 88%, var(--on-video));
 }
 
 .player-button:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--on-video);
   outline-offset: -2px;
 }
 
@@ -309,11 +334,11 @@
 }
 
 .player-time {
-  color: #e0e6ed;
-  font-size: 11px;
+  color: var(--on-video-soft);
+  font-size: var(--font-note);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  padding-inline: 8px;
+  padding-inline: var(--space-xs);
   height: 32px;
   display: inline-flex;
   align-items: center;
@@ -326,7 +351,7 @@
   opacity: 0;
   overflow: hidden;
   pointer-events: none;
-  transition: width .16s ease, opacity .16s ease;
+  transition: width var(--motion) var(--ease), opacity var(--motion) var(--ease);
 }
 
 .player-audio:is(:hover, :has(:focus-visible), [data-dragging='true']) .player-volume-reveal {
@@ -339,37 +364,101 @@
   width: 56px;
   min-width: 56px;
   height: 18px;
-  margin: 0 10px 0 2px;
+  margin: 0 var(--space-xs) 0 2px;
   accent-color: var(--accent);
   cursor: pointer;
 }
 
-/* Playback settings: in the theme's own look, like the settings of the readers (R-724). */
+/* Playback settings (R-760): dark and opaque in every theme, like the bar it opens from. The theme's variables, and the
+   Mantine ones its controls and lists read, are set again here: what Mantine computed at :root does not follow them. */
 
 .custom-video-stage .video-controls .player-settings {
+  color-scheme: dark;
+  --app-bg: var(--over-media);
+  --panel: var(--over-media);
+  --overlay: var(--over-media);
+  --surface: var(--over-media-surface);
+  --inset: var(--over-media-inset);
+  --hover: var(--over-media-hover);
+  --soft: var(--over-media-soft);
+  --line: var(--over-media-line);
+  --edge: var(--over-media-edge);
+  --text: var(--over-media-text);
+  --muted: var(--over-media-muted);
+  --accent: var(--accent-on-dark);
+  --accent-ink: var(--accent-on-dark);
+  --accent-contrast: var(--over-media);
+  --selected: color-mix(in srgb, var(--accent-on-dark) 24%, var(--over-media));
+  --selected-text: var(--over-media-text);
+  --warning: var(--over-media-warning);
+  --warning-bg: var(--over-media-warning-bg);
+  --error: var(--over-media-error);
+  --scroll: var(--over-media-line);
+  --scroll-hover: var(--over-media-edge);
+  --mantine-color-text: var(--text);
+  --mantine-color-bright: var(--text);
+  --mantine-color-body: var(--panel);
+  --mantine-color-dimmed: var(--muted);
+  --mantine-color-placeholder: var(--muted);
+  --mantine-color-error: var(--error);
+  --mantine-color-default: var(--surface);
+  --mantine-color-default-hover: var(--hover);
+  --mantine-color-default-color: var(--text);
+  --mantine-color-default-border: var(--line);
+  --mantine-color-disabled: var(--inset);
+  --mantine-color-disabled-color: var(--muted);
+  --mantine-color-disabled-border: var(--line);
+  --mantine-color-white: var(--text);
+  --mantine-color-black: var(--app-bg);
+  --mantine-color-gray-0: var(--hover);
+  --mantine-color-gray-2: var(--line);
+  --mantine-color-gray-3: var(--line);
+  --mantine-color-gray-4: var(--line);
+  --mantine-color-gray-6: var(--muted);
+  --mantine-color-gray-7: var(--muted);
+  --mantine-color-gray-9: var(--text);
+  --mantine-color-dark-1: var(--muted);
+  --mantine-color-dark-3: var(--muted);
+  --mantine-color-dark-4: var(--line);
+  --mantine-color-dark-5: var(--hover);
+  --mantine-color-dark-6: var(--surface);
+  --mantine-color-dark-7: var(--panel);
+  --mantine-color-dark-8: var(--inset);
+  --mantine-primary-color-filled: var(--accent);
+  --mantine-primary-color-filled-hover: color-mix(in srgb, var(--accent) 90%, var(--text));
+  --mantine-primary-color-contrast: var(--accent-contrast);
   padding: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--overlay);
-  backdrop-filter: blur(18px);
+  background: var(--panel);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--font-compact);
+}
+
+/* In a light theme Mantine takes "white" for the ground of an input and "black" for its text. */
+:root[data-mantine-color-scheme='light'] .custom-video-stage .video-controls .player-settings {
+  --mantine-color-white: var(--surface);
+  --mantine-color-black: var(--text);
+}
+
+.player-settings .mantine-ColorPicker-thumb {
+  border-color: var(--text);
 }
 
 .player-settings-heading {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2xs);
   height: 40px;
-  padding: 0 8px 0 12px;
+  padding: 0 var(--space-xs) 0 var(--space-sm);
   border-bottom: 1px solid var(--line);
   background: var(--soft);
-  font-size: 13px;
+  font-size: var(--font-list);
 }
 
 .player-settings-heading strong {
   flex: 1;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 
 .player-settings-body {
@@ -382,7 +471,7 @@
   flex-wrap: nowrap;
   min-height: 36px;
   margin: 0;
-  padding: 4px 12px;
+  padding: var(--space-3xs) var(--space-sm);
   border-top: 1px solid var(--line);
 }
 
@@ -395,13 +484,13 @@
 }
 
 .player-section strong {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 
 .player-row-label {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-3xs);
 }
 
 .player-sources {
@@ -418,7 +507,7 @@
   border-color: var(--line);
   background: transparent;
   color: inherit;
-  font-size: 12px;
+  font-size: var(--font-compact);
   text-align: left;
 }
 
@@ -433,7 +522,7 @@
 .player-source>small {
   flex-shrink: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-note);
 }
 
 .player-settings button.player-source {
@@ -459,7 +548,7 @@
 
 .player-settings .player-note {
   flex-wrap: wrap;
-  padding-block: 8px;
+  padding-block: var(--space-xs);
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -472,7 +561,7 @@
 .player-stepper {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-3xs);
 }
 
 .player-stepper input {
@@ -495,23 +584,23 @@
   top: 40%;
   transform: translate(-50%,-50%);
   width: min(300px,calc(100% - 24px));
-  padding: 16px;
-  background: #181b20f2;
-  border: 1px solid #ffffff40;
+  padding: var(--space-md);
+  background: var(--on-video-card);
+  border: 1px solid var(--on-video-line);
   border-radius: var(--radius);
-  box-shadow: 0 8px 30px #0005;
-  color: #fff;
+  box-shadow: 0 8px 24px #0005; /* fixed: on video */
+  color: var(--on-video);
 }
 
 .video-up-next strong, .video-up-next > span {
   display: block;
-  font-size: 13px;
+  font-size: var(--font-list);
 }
 
 .video-up-next > span {
-  font-size: 12px;
-  color: #d6dce3;
-  margin: 7px 0 14px;
+  font-size: var(--font-compact);
+  color: var(--on-video-soft);
+  margin: var(--space-2xs) 0 var(--space-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -520,20 +609,20 @@
 .video-up-next > div {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--space-xs);
 }
 
 .video-up-next button {
-  background: #ffffff18;
-  border: 1px solid #ffffff40;
-  color: white;
-  padding: 6px 9px;
-  font-size: 12px;
-  border-radius: 5px;
+  background: var(--on-video-fill-quiet);
+  border: 1px solid var(--on-video-line);
+  color: var(--on-video);
+  padding: var(--space-2xs) var(--space-xs);
+  font-size: var(--font-compact);
+  border-radius: var(--radius-small);
 }
 
 .video-up-next button:hover {
-  background: #ffffff30;
+  background: var(--on-video-fill-strong);
 }
 
 .video-up-next button:focus-visible {
@@ -546,20 +635,20 @@
   top: 45%;
   left: 50%;
   transform: translate(-50%,-50%);
-  padding: 6px 12px;
-  border-radius: 6px;
-  background: #111d;
-  color: #fff;
-  font-size: 12px;
+  padding: var(--space-2xs) var(--space-sm);
+  border-radius: var(--radius-small);
+  background: var(--on-video-scrim);
+  color: var(--on-video);
+  font-size: var(--font-compact);
   pointer-events: none;
 }
 
 .custom-video-stage .video-error {
   z-index: 7;
-  top: 10px;
+  top: var(--space-xs);
   bottom: auto;
-  background: #4d281bea;
-  color: #fff3df;
+  background: var(--on-video-alert-bg);
+  color: var(--on-video-alert);
 }
 
 /* Responsive controls and motion preference */
@@ -579,8 +668,8 @@
     margin-inline: 0;
   }
   .player-time {
-    padding-inline: 4px;
-    font-size: 10px;
+    padding-inline: var(--space-3xs);
+    font-size: 10px; /* fixed: one row on the narrowest panel */
   }
 }
 

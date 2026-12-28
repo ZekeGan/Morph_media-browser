@@ -24,6 +24,9 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Queue beside manga and pictures: a grid of two pages to a row with their page numbers, pages shown together in one frame, right-to-left books with the first page on the right, a short list as the other view, and "page N of M" on top. Videos in the player's lists show their length, how far they were watched and whether they are finished. (R-747)
+- Panels that lie over the content no longer let pictures show through: dialogs, queues and the narrow details panel in the glass theme, and the playback settings of videos, which are dark in every theme. The type mark of a card lies inside its picture. (R-760)
+- One set of sizes, spacing, corners, shadows and motion for all screens, and shared parts for empty screens, confirmations and notices. (R-750)
 - Music playback: the bar below, the small window and the large player share one set of controls in the middle, with a round play button. The bar's progress line can be dragged or moved with the keyboard, songs show their title and artist from the tags, and the queue no longer covers the large player. (R-748, R-755)
 - Playback queue: a shuffle switch mixes only what is still to come and puts the original order back when turned off. (R-748)
 - All three themes: buttons, notes, switches, tooltips and delete actions use the colours of the theme, with enough contrast to read; selected, switched-on, disabled and keyboard-focused things look the same everywhere. (R-753, R-754)

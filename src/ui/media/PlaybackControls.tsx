@@ -7,7 +7,7 @@ import { t as tr } from '../i18n'
 import { PlayOrderButton } from './playOrder'
 
 // Above the player, which covers the app.
-const tip = { zIndex: 450 }
+const tip = { zIndex: 'var(--layer-viewer-menu)' }
 
 export interface ShuffleSwitch {
   isOn: boolean

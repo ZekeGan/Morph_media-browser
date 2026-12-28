@@ -1,5 +1,5 @@
 import { FocusTrap } from '@mantine/core'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import type {
@@ -12,6 +12,7 @@ import { effectiveKind } from '../../shared/kind'
 import { canPreviewMedia, mediaIdentity, mediaQueue } from '../../shared/media'
 import { mediaUrl } from '../../shared/mediaUrl'
 import type { FolderRow, Project, Request, Response } from '../../shared/model'
+import type { ShownPages } from '../../shared/reader'
 
 import { folderCoverAsset } from '../cells/folderCover'
 import { Icon } from '../common/icons'
@@ -73,7 +74,8 @@ export function MediaViewer({
   // R-517: opened by "繼續閱讀": a manga opens at its saved page. Anything else opens the picture picked.
   resume?: boolean
 }) {
-  const [queueView, setQueueView] = useState<'list' | 'images'>('list')
+  const [queueView, setQueueView] = useState<'list' | 'images'>('images')
+  const [shownPages, setShownPages] = useState<ShownPages>()
   const [selected, setSelected] = useState(() => mediaIdentity(file))
   const [showQueue, setShowQueue] = useState(false)
   const [immersive, setImmersive] = useState(false)
@@ -89,7 +91,8 @@ export function MediaViewer({
   const returnFocus = useRef(document.activeElement as HTMLElement)
   const closing = useRef(close)
   closing.current = close
-  const queue = mediaQueue(entries, file)
+  // Kept while the list is the same: the reader works out its page groups again for a new one.
+  const queue = useMemo(() => mediaQueue(entries, file), [entries, file])
   const current = queue.find((entry) => mediaIdentity(entry) === selected)
   const index = queue.findIndex((entry) => mediaIdentity(entry) === selected)
   const currentRowId =
@@ -142,7 +145,7 @@ export function MediaViewer({
   const queueButton = (
     <TipIconButton
       label={image ? withKey(queueLabel, 'read.queue') : queueLabel}
-      tooltipProps={{ zIndex: 450 }}
+      tooltipProps={{ zIndex: 'var(--layer-viewer-menu)' }}
       ref={queueToggle}
       size="lg"
       variant={showQueue ? 'light' : 'subtle'}
@@ -176,7 +179,7 @@ export function MediaViewer({
             </small>
             <TipIconButton
               label={tr('開啟所在資料夾')}
-              tooltipProps={{ zIndex: 450 }}
+              tooltipProps={{ zIndex: 'var(--layer-viewer-menu)' }}
               variant="subtle"
               onClick={() => void act({ action: 'open', rowId: currentRowId })}
             >
@@ -185,7 +188,7 @@ export function MediaViewer({
             {queueButton}
             <TipIconButton
               label={tr('關閉媒體檢視器')}
-              tooltipProps={{ zIndex: 450 }}
+              tooltipProps={{ zIndex: 'var(--layer-viewer-menu)' }}
               data-autofocus
               variant="subtle"
               onClick={close}
@@ -210,6 +213,7 @@ export function MediaViewer({
                   setImmersive(value)
                   if (value) setQueueMounted(true)
                 }}
+                onShownPages={setShownPages}
                 manga={manga}
                 nextBook={nextBook}
                 startImmersive={startImmersive}
@@ -304,7 +308,8 @@ export function MediaViewer({
                 selected={selected}
                 choose={(entry) => setSelected(mediaIdentity(entry))}
                 loading={loading}
-                tiles={file.kind === 'video' || file.kind === 'image'}
+                pages={file.kind === 'image'}
+                shown={shownPages}
                 view={queueView}
                 changeView={setQueueView}
                 priorityCover={coverUrl}

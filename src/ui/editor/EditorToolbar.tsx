@@ -176,7 +176,7 @@ export function EditorToolbar({
       <Group className="editor-preview" gap={4} wrap="nowrap">
         <TipIconButton
           label={tr('上一個資料夾')}
-          size={24}
+          size={30}
           variant="subtle"
           disabled={!rows.length}
           onClick={() => step(-1)}
@@ -219,7 +219,7 @@ export function EditorToolbar({
         />
         <TipIconButton
           label={tr('下一個資料夾')}
-          size={24}
+          size={30}
           variant="subtle"
           disabled={!rows.length}
           onClick={() => step(1)}
@@ -231,7 +231,7 @@ export function EditorToolbar({
         <TipIconButton
           label={withKey(tr('復原'), 'edit.undo')}
           aria-label={tr('復原')}
-          size={24}
+          size={30}
           variant="subtle"
           disabled={!undo}
           onClick={undo}
@@ -241,7 +241,7 @@ export function EditorToolbar({
         <TipIconButton
           label={withKey(tr('重做'), 'edit.redo')}
           aria-label={tr('重做')}
-          size={24}
+          size={30}
           variant="subtle"
           disabled={!redo}
           onClick={redo}

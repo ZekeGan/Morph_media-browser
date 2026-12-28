@@ -173,6 +173,7 @@
         "src/ui/media/FileMenu*",
         "src/ui/media/useVideoAudio*",
         "src/ui/media/MediaThumb*",
+        "src/ui/media/VideoPlaceMark*",
         "src/ui/media/fileLabels*",
         "src/ui/media/AlbumView*",
         "src/ui/media/cardPlay*",
@@ -609,6 +610,11 @@
         "src/ui/common/BrandMark*",
         "src/ui/common/HelpTip*",
         "src/ui/common/TipIconButton*",
+        "src/ui/common/Banner*",
+        "src/ui/common/ConfirmBar*",
+        "src/ui/common/EmptyState*",
+        "src/ui/common/common.css",
+        "src/ui/common/motion*",
         "src/ui/common/AppTooltips*",
         "src/ui/common/CollapsibleSection*",
         "src/ui/common/useListDrag*",
@@ -627,6 +633,7 @@
       "tests": [
         "appearance.test.ts",
         "theme-contrast.test.ts",
+        "check-visual.test.ts",
         "message.test.ts"
       ]
     },

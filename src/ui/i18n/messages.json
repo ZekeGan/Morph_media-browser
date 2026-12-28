@@ -14368,5 +14368,29 @@
     "en": "Clears what M:orph saved here, with its copies of pictures and subtitles. Your original files are not touched.",
     "ja": "M:orph が作成した情報と、画像・字幕のコピーを消去します。元のファイルには影響しません。",
     "es": "Borra lo que M:orph guardó aquí, con sus copias de imágenes y subtítulos. Tus archivos originales no se tocan."
+  },
+  "第 {0} 頁 / 共 {1} 頁": {
+    "zh-CN": "第 {0} 页 / 共 {1} 页",
+    "en": "Page {0} of {1}",
+    "ja": "{0} / {1} ページ",
+    "es": "Página {0} de {1}"
+  },
+  "第 {0} 個 / 共 {1} 個": {
+    "zh-CN": "第 {0} 个 / 共 {1} 个",
+    "en": "{0} of {1}",
+    "ja": "{0} / {1} 件",
+    "es": "{0} de {1}"
+  },
+  "已看完": {
+    "zh-CN": "已看完",
+    "en": "Watched",
+    "ja": "視聴済み",
+    "es": "Visto"
+  },
+  "看到 {0}": {
+    "zh-CN": "看到 {0}",
+    "en": "Watched to {0}",
+    "ja": "{0} まで視聴",
+    "es": "Visto hasta {0}"
   }
 }

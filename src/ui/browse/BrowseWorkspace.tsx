@@ -37,9 +37,11 @@ import type { FolderRow, Project, Request, Response } from '../../shared/model'
 import type { FolderNavigation } from '../../shared/workspace'
 
 import { Card } from '../cells/Card'
+import { EmptyState } from '../common/EmptyState'
 import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
+import { EASE, MOTION_FAST } from '../common/motion'
 import {
   isHelpOpen,
   overlayShown,
@@ -395,8 +397,8 @@ function BrowseWorkspaceBody({
     shownLocation.current = location
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       scroll.current?.animate([{ opacity: 0.35 }, { opacity: 1 }], {
-        duration: 140,
-        easing: 'ease-out',
+        duration: MOTION_FAST,
+        easing: EASE,
       })
     }
   }, [location])
@@ -1351,10 +1353,11 @@ function BrowseWorkspaceBody({
             />
           )}
           {viewReady && !current.length && browse.mode !== 'TREE' && (
-            <div className="empty-folder">
-              {tr('此資料夾沒有子資料夾')}
-              <small>{tr('資料夾的內容顯示在詳情面板。')}</small>
-            </div>
+            <EmptyState
+              icon="folder"
+              text={tr('此資料夾沒有子資料夾')}
+              note={tr('資料夾的內容顯示在詳情面板。')}
+            />
           )}
         </div>
       </section>

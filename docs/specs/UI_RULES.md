@@ -45,7 +45,7 @@
      - 預設用共用的 `TipIconButton`（自帶名稱與提示）。
    - 同一排的圖示大小一致即可。
 4. **統一容器原語**
-   - 所有設定區塊、群組清單與狀態提示條共用 `src/ui/styles/style.css` 的 `.ui-*` 原語：
+   - 所有設定區塊、群組清單與狀態提示條共用 `.ui-*` 原語（提示條、確認列與空白畫面是 `src/ui/common/` 的元件，其他在 `src/ui/styles/style.css`）：
      - `.ui-card`（中性外框卡，`border: 1px solid var(--line)`、`border-radius: var(--radius)`、`background: var(--surface)`）搭配 `.ui-card-header`（`var(--soft)` 底與底線）與 `.ui-card-body`。
      - `.ui-list` 與 `.ui-list-row`（分隔線緊湊列表，列間以 `1px solid var(--line)` 分隔，窄空間自動換行）。
      - `.ui-banner`（`.is-safe`／`.is-info`／`.is-warning`／`.is-danger`，採 `color-mix` 6–8% 低飽和底色與柔和邊框）與 `.ui-dot`（嚴重度色點）。
@@ -64,7 +64,7 @@
 
 ## 共用版面
 
-沿用 Mantine 與共用樣式，不增加第二套表單／按鈕方案。同類間距、控制及捲軸一致；長名稱／路徑可省略但可查看全文，編輯時不截斷。圖片等比，過寬表格在自身區域捲動，不能撐寬整個應用或遮住視窗控制。拖曳標題列不得吞掉按鈕與輸入。
+新的介面用 `src/ui/common/` 的共用元件，不直接用 Mantine，也不為同一種東西做第二套（見 [共用元件](UI_STYLE.md#共用元件)）。同類間距、控制及捲軸一致；長名稱／路徑可省略但可查看全文，編輯時不截斷。圖片等比，過寬表格在自身區域捲動，不能撐寬整個應用或遮住視窗控制。拖曳標題列不得吞掉按鈕與輸入。
 
 修改幾何或焦點時才檢查受影響的窄視窗、長中文／日文名稱與顯示縮放；一般文案不例行重跑所有尺寸。快捷鍵一律寫進共用的按鍵表，見 [外框與專案](SHELL_AND_PROJECTS.md#快捷鍵)。
 

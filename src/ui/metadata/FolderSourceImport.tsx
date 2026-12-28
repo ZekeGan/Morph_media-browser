@@ -32,6 +32,7 @@ import {
   sourceForUrl,
 } from '../../shared/sources'
 
+import { Banner } from '../common/Banner'
 import { Icon } from '../common/icons'
 import { useSteadyLoading } from '../common/loadingFeedback'
 import { importedFieldLabels } from '../editor/importedFieldLabels'
@@ -674,24 +675,20 @@ export function FolderSourceImport({
           {keyed &&
             (missingKey ||
               (keyed.need === 'optional' && keyStatus && !keyStatus[keyed.id]?.set)) && (
-              <div className={`ui-banner ${missingKey ? 'is-warning' : ''}`}>
-                <Group justify="space-between" wrap="wrap" gap="xs" style={{ width: '100%' }}>
-                  <Text size="xs">
-                    {missingKey
-                      ? tr('{0} 需要你自己的金鑰才能查資料。', keyed.name)
-                      : tr('{0} 可以加上你的金鑰：{1}', keyed.name, tr(keyed.purpose))}
-                  </Text>
+              <Banner
+                kind={missingKey ? 'warning' : undefined}
+                action={
                   <Button size="compact-xs" variant="light" onClick={openKeys}>
                     {tr('前往設定')}
                   </Button>
-                </Group>
-              </div>
+                }
+              >
+                {missingKey
+                  ? tr('{0} 需要你自己的金鑰才能查資料。', keyed.name)
+                  : tr('{0} 可以加上你的金鑰：{1}', keyed.name, tr(keyed.purpose))}
+              </Banner>
             )}
-          {importer.result && (
-            <div className="ui-banner is-safe">
-              <Text size="xs">{importer.result}</Text>
-            </div>
-          )}
+          {importer.result && <Banner kind="safe">{importer.result}</Banner>}
           {preview && (
             <section className="ui-card source-preview">
               <div className="ui-card-body">
@@ -772,11 +769,10 @@ export function FolderSourceImport({
                   </Stack>
                 )}
                 {preview.related && (
-                  <div className="ui-banner is-info source-related" style={{ marginTop: 8 }}>
-                    <Group gap="xs" justify="space-between" wrap="wrap" style={{ width: '100%' }}>
-                      <Text size="xs">
-                        {tr('VNDB 也有這部作品：{0}', preview.related.title || preview.related.url)}
-                      </Text>
+                  <Banner
+                    kind="info"
+                    mt="xs"
+                    action={
                       <Button
                         size="compact-xs"
                         variant="light"
@@ -789,8 +785,10 @@ export function FolderSourceImport({
                       >
                         {tr('改看 VNDB 的資料')}
                       </Button>
-                    </Group>
-                  </div>
+                    }
+                  >
+                    {tr('VNDB 也有這部作品：{0}', preview.related.title || preview.related.url)}
+                  </Banner>
                 )}
                 {importableValues.length > 0 && (
                   <div className="source-preview-fields">
@@ -875,20 +873,14 @@ export function FolderSourceImport({
                   </div>
                 )}
                 {preview.values.find((v) => v.key === 'COVER_STATUS') && (
-                  <div className="ui-banner is-warning" style={{ marginTop: 8 }}>
-                    <Text size="xs">
-                      {String(preview.values.find((v) => v.key === 'COVER_STATUS')!.value)}
-                    </Text>
-                  </div>
+                  <Banner kind="warning" mt="xs">
+                    {String(preview.values.find((v) => v.key === 'COVER_STATUS')!.value)}
+                  </Banner>
                 )}
                 {languageNotice(preview.values.find((v) => v.key === 'LANGUAGE_NOTICE')?.value) && (
-                  <div className="ui-banner is-warning" style={{ marginTop: 8 }}>
-                    <Text size="xs">
-                      {languageNotice(
-                        preview.values.find((v) => v.key === 'LANGUAGE_NOTICE')!.value
-                      )}
-                    </Text>
-                  </div>
+                  <Banner kind="warning" mt="xs">
+                    {languageNotice(preview.values.find((v) => v.key === 'LANGUAGE_NOTICE')!.value)}
+                  </Banner>
                 )}
                 {!!preview.images?.length && (
                   <details className="source-images-fold">

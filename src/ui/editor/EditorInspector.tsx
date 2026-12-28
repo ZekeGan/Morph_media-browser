@@ -29,6 +29,7 @@ import { CellStyleEditor } from '../cells/CellStyleEditor'
 import { EnumColors } from '../cells/EnumColors'
 import { FallbackActions } from '../cells/FallbackActions'
 import { gameExtraLabels } from '../cells/GameExtraCell'
+import { Banner } from '../common/Banner'
 import { CollapsibleSection } from '../common/CollapsibleSection'
 import { HelpLabel } from '../common/HelpTip'
 import { Icon } from '../common/icons'
@@ -693,8 +694,8 @@ export function EditorInspector(props: EditorInspectorProps) {
             <div className="ui-card-body">
               <Stack gap="xs">
                 {overflowing.length > 0 ? (
-                  <div className="ui-banner is-warning">
-                    <Stack gap={4} style={{ width: '100%' }}>
+                  <Banner kind="warning">
+                    <Stack gap={4}>
                       <Text size="xs" fw={500}>
                         {tr('在預覽中被截掉的組件（點一下選取並處理）：')}
                       </Text>
@@ -715,13 +716,12 @@ export function EditorInspector(props: EditorInspectorProps) {
                           ))}
                       </Stack>
                     </Stack>
-                  </div>
+                  </Banner>
                 ) : (
                   cells.length > 0 && (
-                    <div className="ui-banner is-safe">
-                      <Icon name="check" size={14} />
-                      <Text size="xs">{tr('預覽中沒有內容被截掉')}</Text>
-                    </div>
+                    <Banner kind="safe" icon="check">
+                      {tr('預覽中沒有內容被截掉')}
+                    </Banner>
                   )
                 )}
                 <Stack gap={4}>

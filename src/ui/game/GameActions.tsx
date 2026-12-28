@@ -13,6 +13,7 @@ import {
 import { formatLaunchArgs, parseLaunchArgs } from '../../shared/launchArgs'
 import type { FolderRow, Project } from '../../shared/model'
 
+import { Banner } from '../common/Banner'
 import { HelpTip } from '../common/HelpTip'
 import { Icon, type IconName } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
@@ -433,7 +434,7 @@ export function GameActionTargets({
                 <Select
                   style={{ flex: 1, minWidth: 160 }}
                   size="xs"
-                  comboboxProps={{ zIndex: 460 }}
+                  comboboxProps={{ zIndex: 'var(--layer-viewer-menu)' }}
                   label={tr('選擇資料夾內的捷徑')}
                   placeholder={
                     shortcuts && !shortcuts.length
@@ -556,18 +557,9 @@ export function GameActionTargets({
   return (
     <Stack gap="sm">
       {error && (
-        <div className="ui-banner is-warning" style={{ justifyContent: 'space-between' }}>
-          <Text size="xs">{error}</Text>
-          <TipIconButton
-            label={tr('關閉')}
-            size="xs"
-            variant="subtle"
-            color="gray"
-            onClick={() => setError('')}
-          >
-            <Icon name="close" size={13} />
-          </TipIconButton>
-        </div>
+        <Banner kind="warning" onClose={() => setError('')}>
+          {error}
+        </Banner>
       )}
 
       <section className="ui-card game-actions-panel">
@@ -766,7 +758,7 @@ export function NewGameAction({
           variant="default"
           disabled={disabled || !label.trim()}
           onClick={() => {
-            onAdd({ id: crypto.randomUUID(), label: label.trim(), kind, color: '#168c77' })
+            onAdd({ id: crypto.randomUUID(), label: label.trim(), kind, color: '#168c77' }) // fixed: the person's to change
             setLabel('')
           }}
         >

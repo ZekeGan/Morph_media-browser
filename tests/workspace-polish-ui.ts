@@ -481,7 +481,7 @@ try {
         rects
           .filter((rect) => rect.height > 0)
           .every(
-            (rect) => Math.abs(rect.height - 36) < 1 && Math.abs(rect.bottom - rects[0].bottom) < 1
+            (rect) => Math.abs(rect.height - 30) < 1 && Math.abs(rect.bottom - rects[0].bottom) < 1
           )
       )
       await page.screenshot({ path: path.join(screens, `scheme-${theme}.png`) })

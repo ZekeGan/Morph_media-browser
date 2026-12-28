@@ -10,6 +10,8 @@ import type {
 } from '../../shared/model'
 import { isNewerFormat } from '../../shared/upgrade'
 
+import { Banner } from '../common/Banner'
+import { ConfirmBar } from '../common/ConfirmBar'
 import { HelpTip } from '../common/HelpTip'
 import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
@@ -323,62 +325,32 @@ export function FolderAdvanced({
                   </Text>
                 )}
                 {confirmAction === 'copyIdentity' && (
-                  <div className="ui-confirm-bar">
-                    <Text size="xs">
-                      {tr('確定這是複製出來的資料夾？兩邊的資料都保留，之後各自獨立。')}
-                    </Text>
-                    <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
-                      <Button
-                        size="compact-xs"
-                        variant="default"
-                        disabled={busy}
-                        onClick={() => setConfirmAction(null)}
-                      >
-                        {tr('取消')}
-                      </Button>
-                      <Button
-                        size="compact-xs"
-                        color="orange"
-                        disabled={busy}
-                        onClick={() => {
-                          setConfirmAction(null)
-                          void runPending('copyIdentity', () =>
-                            act({ action: 'copyIdentity', rowId: row.rowId })
-                          )
-                        }}
-                      >
-                        {tr('確定另配新 ID')}
-                      </Button>
-                    </Group>
-                  </div>
+                  <ConfirmBar
+                    question={tr('確定這是複製出來的資料夾？兩邊的資料都保留，之後各自獨立。')}
+                    action={tr('確定另配新 ID')}
+                    color="orange"
+                    isBusy={busy}
+                    onCancel={() => setConfirmAction(null)}
+                    onConfirm={() => {
+                      setConfirmAction(null)
+                      void runPending('copyIdentity', () =>
+                        act({ action: 'copyIdentity', rowId: row.rowId })
+                      )
+                    }}
+                  />
                 )}
                 {confirmAction === 'restore' && (
-                  <div className="ui-confirm-bar">
-                    <Text size="xs">{tr('從上一個有效備份恢復？原檔會保留。')}</Text>
-                    <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
-                      <Button
-                        size="compact-xs"
-                        variant="default"
-                        disabled={busy}
-                        onClick={() => setConfirmAction(null)}
-                      >
-                        {tr('取消')}
-                      </Button>
-                      <Button
-                        size="compact-xs"
-                        color="orange"
-                        disabled={busy}
-                        onClick={() => {
-                          setConfirmAction(null)
-                          void runPending('restore', () =>
-                            act({ action: 'restore', rowId: row.rowId })
-                          )
-                        }}
-                      >
-                        {tr('確定恢復')}
-                      </Button>
-                    </Group>
-                  </div>
+                  <ConfirmBar
+                    question={tr('從上一個有效備份恢復？原檔會保留。')}
+                    action={tr('確定恢復')}
+                    color="orange"
+                    isBusy={busy}
+                    onCancel={() => setConfirmAction(null)}
+                    onConfirm={() => {
+                      setConfirmAction(null)
+                      void runPending('restore', () => act({ action: 'restore', rowId: row.rowId }))
+                    }}
+                  />
                 )}
               </Stack>
             </div>
@@ -468,13 +440,12 @@ export function FolderAdvanced({
             </Group>
             {cleanup && (
               <Stack gap="xs" mt="sm">
-                <div className="ui-banner is-safe">
-                  <Icon name="shield" size={15} />
+                <Banner kind="safe" icon="shield">
                   <Text size="xs" fw={500}>
                     {tr('你的檔案（漫畫、圖片、影片）不會被刪除。')}
                   </Text>
-                </div>
-                <div className="ui-banner is-warning">
+                </Banner>
+                <Banner kind="warning">
                   <Stack gap={2}>
                     <Text size="xs" fw={600}>
                       {tr('清理預覽')}
@@ -491,7 +462,7 @@ export function FolderAdvanced({
                       {cleanup.count} {tr('筆。認不得的檔案、沒接上的磁碟不會處理。')}
                     </Text>
                   </Stack>
-                </div>
+                </Banner>
                 <details className="project-settings-files">
                   <summary>{tr('查看檔案清單（{0}）', cleanup.paths.length)}</summary>
                   <div className="file-list">
@@ -550,10 +521,7 @@ export function FolderAdvanced({
               </Stack>
             )}
             {cleanupResult && (
-              <div
-                className={`ui-banner ${cleanupResult.failed.length ? 'is-warning' : 'is-safe'}`}
-                style={{ marginTop: 10 }}
-              >
+              <Banner kind={cleanupResult.failed.length ? 'warning' : 'safe'} mt="xs">
                 <Stack gap={2}>
                   <Text size="xs" fw={600}>
                     {tr('已清理 ') + cleanupResult.removed + tr(' 筆')}
@@ -565,7 +533,7 @@ export function FolderAdvanced({
                     </Text>
                   ))}
                 </Stack>
-              </div>
+              </Banner>
             )}
           </div>
         </section>

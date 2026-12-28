@@ -348,7 +348,7 @@ export function AudioViewer({
             onClose={closeCoverMenu}
             position="bottom-start"
             offset={2}
-            zIndex={450}
+            zIndex="var(--layer-viewer-menu)"
             // Without "keydown": the key that opens the menu would count as one outside it and close it at once.
             clickOutsideEvents={['mousedown', 'touchstart']}
           >
@@ -408,7 +408,7 @@ export function AudioViewer({
       <div className="audio-volume">
         <TipIconButton
           label={withKey(tr('靜音'), 'play.mute')}
-          tooltipProps={{ zIndex: 450 }}
+          tooltipProps={{ zIndex: 'var(--layer-viewer-menu)' }}
           aria-label={tr('靜音')}
           variant="subtle"
           aria-pressed={audio.muted}

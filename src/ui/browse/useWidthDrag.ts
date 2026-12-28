@@ -15,6 +15,8 @@ export interface WidthDrag {
   max?: number
 }
 
+const NO_COLOUR = 'rgba(0, 0, 0, 0)' // fixed: how the browser says there is none
+
 // R-580: when a dragged pane gets narrower, the strip it leaves (its slot keeps its place until the drag ends) looks
 // like more of the center pane: the center's background, with its toolbar line carried across.
 export function matchCenterGap(slot: HTMLElement) {
@@ -25,7 +27,7 @@ export function matchCenterGap(slot: HTMLElement) {
   let background = 'transparent'
   for (let node: HTMLElement | null = center; node; node = node.parentElement) {
     const color = getComputedStyle(node).backgroundColor
-    if (color && color !== 'transparent' && color !== 'rgba(0, 0, 0, 0)') {
+    if (color && color !== 'transparent' && color !== NO_COLOUR) {
       background = color
       break
     }

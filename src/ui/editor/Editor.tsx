@@ -508,7 +508,7 @@ export function Editor({
         w: 12,
         h: kind === 'image' ? 3 : 1,
       },
-      style: { textColor: '#e4e6e8', backgroundColor: 'transparent' },
+      style: { textColor: '#e4e6e8', backgroundColor: 'transparent' }, // fixed: the person's to change
     }
     if (cell.grid.y + cell.grid.h > 100) {
       setError(tr('畫布沒有空間，請先移動或刪除組件'))

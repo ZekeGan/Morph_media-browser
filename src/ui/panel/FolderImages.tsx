@@ -6,6 +6,7 @@ import { mediaUrl } from '../../shared/mediaUrl'
 import type { Asset, Cell, FolderRow, Request, Response } from '../../shared/model'
 
 import { folderCoverAsset, folderCoverPicture } from '../cells/folderCover'
+import { ConfirmBar } from '../common/ConfirmBar'
 import { Icon } from '../common/icons'
 import { t as tr } from '../i18n'
 import { ImageUrlImport } from '../metadata/ImageUrlImport'
@@ -371,42 +372,32 @@ export function FolderImages({
               })}
             </div>
             {confirmDelete && (
-              <div className="ui-confirm-bar" style={{ marginTop: 10 }}>
-                <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
-                  <Text size="xs" fw={600}>
-                    {tr('刪除已保存的圖片「{name}」？').replace('{name}', confirmDelete.name)}
-                  </Text>
-                  {deleteTargets(confirmDelete.assetId).length > 0 && (
-                    <Text size="xs" c="dimmed">
-                      {tr('正在使用：{places}，刪除後會一併清除。').replace(
-                        '{places}',
-                        deleteTargets(confirmDelete.assetId).join('、')
-                      )}
+              <ConfirmBar
+                mt="xs"
+                question={
+                  <Stack gap={2}>
+                    <Text size="xs" fw={600}>
+                      {tr('刪除已保存的圖片「{name}」？').replace('{name}', confirmDelete.name)}
                     </Text>
-                  )}
-                  <Text size="xs" c="dimmed">
-                    {tr('只刪除此資料夾內保存的副本，原始檔案不受影響。')}
-                  </Text>
-                </Stack>
-                <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
-                  <Button
-                    size="compact-xs"
-                    variant="default"
-                    disabled={disabled || locked}
-                    onClick={() => setConfirmDelete(null)}
-                  >
-                    {tr('取消')}
-                  </Button>
-                  <Button
-                    size="compact-xs"
-                    color="red"
-                    disabled={disabled || locked}
-                    onClick={() => executeDeleteImage(confirmDelete.assetId)}
-                  >
-                    {tr('刪除圖片')}
-                  </Button>
-                </Group>
-              </div>
+                    {deleteTargets(confirmDelete.assetId).length > 0 && (
+                      <Text size="xs" c="dimmed">
+                        {tr('正在使用：{places}，刪除後會一併清除。').replace(
+                          '{places}',
+                          deleteTargets(confirmDelete.assetId).join('、')
+                        )}
+                      </Text>
+                    )}
+                    <Text size="xs" c="dimmed">
+                      {tr('只刪除此資料夾內保存的副本，原始檔案不受影響。')}
+                    </Text>
+                  </Stack>
+                }
+                action={tr('刪除圖片')}
+                color="red"
+                isBusy={disabled || locked}
+                onCancel={() => setConfirmDelete(null)}
+                onConfirm={() => executeDeleteImage(confirmDelete.assetId)}
+              />
             )}
           </div>
         </section>

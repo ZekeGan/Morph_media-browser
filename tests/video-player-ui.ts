@@ -436,6 +436,8 @@ async function runGroup(group: Group, fixture: string) {
 
     appearance: async () => {
       const styles: Record<string, unknown> = {}
+      // R-760: the colours of the settings panel, as each theme shows it.
+      const panels: string[][] = []
       const captureStyles = async (name: string) => {
         await focus()
         styles[name] = await page.evaluate(() => {
@@ -525,10 +527,24 @@ async function runGroup(group: Group, fixture: string) {
           )
         })
         assert.equal(contained, true, theme + ': settings fit narrow stage')
+        const colours = await panel.evaluate((element) => [
+          getComputedStyle(element).backgroundColor,
+          getComputedStyle(element).color,
+          getComputedStyle(element.querySelector('input')!).backgroundColor,
+        ])
+        // rgb() without a fourth number: nothing of the picture shows through.
+        assert.match(colours[0]!, /^rgb\(/, theme + ': settings panel is opaque')
+        panels.push(colours)
         await page.screenshot({
           path: path.join(screens, theme + '-narrow-settings.png'),
           animations: 'disabled',
         })
+        if (process.env.KEEP_SCREENS) {
+          await fs.copyFile(
+            path.join(screens, theme + '-narrow-settings.png'),
+            path.join(process.env.KEEP_SCREENS, theme + '-video-settings.png')
+          )
+        }
         await page.keyboard.press('Escape')
         await stage.press('f')
         await page.waitForFunction(() =>
@@ -559,6 +575,7 @@ async function runGroup(group: Group, fixture: string) {
         await controls.getByRole('button', { name: 'Fullscreen', exact: true }).waitFor()
         await captureTheme(theme)
       }
+      for (const colours of panels) assert.deepEqual(colours, panels[0], 'panel follows no theme')
       await fs.writeFile(path.join(root, 'computed-styles.json'), JSON.stringify(styles, null, 2))
       if (process.env.VIDEO_CSS_REFERENCE) {
         assert.deepEqual(

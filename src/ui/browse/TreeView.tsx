@@ -24,6 +24,7 @@ import { cardChoice } from '../../shared/layouts'
 import type { FolderRow, Project } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { MOTION } from '../common/motion'
 import { BoundaryFlag } from '../game/BoundaryFlag'
 import { t as tr, useLocale } from '../i18n'
 import { type Direction, neighbour } from './arrowSelect'
@@ -327,7 +328,7 @@ export default function Tree({
     if (prevLayoutMode.current === layoutMode) return
     prevLayoutMode.current = layoutMode
     const frame = requestAnimationFrame(() => {
-      void flow?.fitView({ duration: 220, padding: 0.12 })
+      void flow?.fitView({ duration: MOTION, padding: 0.12 })
     })
     return () => cancelAnimationFrame(frame)
   }, [layoutMode, flow])

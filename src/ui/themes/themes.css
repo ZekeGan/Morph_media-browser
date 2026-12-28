@@ -11,6 +11,7 @@
   --tree-bg: var(--inset); --tree-dots: var(--line); --tree-map-mask: #282a2e99;
   --source-type: #6aa6e6; --source-level: #e0b04f; --source-default: #9aa0a8; --source-own: #d77ad1; --star: #f08c00;
   --app-backdrop: var(--app-bg); --modal-backdrop: #0009;
+  --panel-solid: #222528; --accent-on-dark: #70b5a4;
 }
 [data-theme='glass'], [data-preview='glass'] {
   color-scheme: light;
@@ -26,6 +27,7 @@
   --source-type: #2a63c9; --source-level: #9a6100; --source-default: #667388; --source-own: #a52a9b; --star: #c77800;
   --app-backdrop: radial-gradient(ellipse at 4% 90%,#cfdefb80,transparent 60%),radial-gradient(ellipse at 92% 0%,#fff,transparent 60%),#eef2f8;
   --modal-backdrop: #4a5f7d4d;
+  --panel-solid: #f9fbff; --accent-on-dark: #6ea8ff;
 }
 [data-theme='paper'], [data-preview='paper'] {
   color-scheme: light;
@@ -40,6 +42,7 @@
   --tree-bg: var(--inset); --tree-dots: color-mix(in srgb, var(--text) 18%, transparent); --tree-map-mask: #f8f4e999;
   --source-type: #1d63a8; --source-level: #9a5f00; --source-default: #706b5e; --source-own: #a8208a; --star: #c77800;
   --app-backdrop: var(--app-bg); --modal-backdrop: #2b261a80;
+  --panel-solid: #f7f2e6; --accent-on-dark: #ff8a4c;
 }
 /* R-750: the steps of the visual standard (docs/specs/UI_STYLE.md), the same in every theme. Screens use these and no
    numbers of their own; mantineTheme.ts hands them to Mantine. The previews repeat the block because two steps are made
@@ -59,11 +62,23 @@
   --layer-viewer: 400; --layer-viewer-menu: 450;
   --layer-reader: 500; --layer-reader-menu: 510;
   --layer-top: 600; --layer-top-menu: 650;
+  /* R-760: what lies on a picture or a video is dark in every theme; --accent-on-dark above is the theme's hue there. */
+  --over-media: #121418; --over-media-surface: #23262c; --over-media-inset: #1b1e23; --over-media-hover: #2e323a;
+  --over-media-line: #434852; --over-media-edge: #6b727d; --over-media-soft: #ffffff0a;
+  --over-media-text: #e4e6e8; --over-media-muted: #a5aab1;
+  --over-media-warning: #e4b76e; --over-media-warning-bg: #332c22; --over-media-error: #ff9890;
 }
 html, body { font-family: var(--mantine-font-family), system-ui, sans-serif; background: var(--app-bg); color: var(--text); }
 button, input, select, textarea { font-family: inherit; }
 .desktop-shell { background: var(--app-backdrop); }
 .titlebar, .project-sidebar, .folder-panel, .statusbar { backdrop-filter: var(--glass-blur); }
+/* R-760: where the details panel or a document lies over the content it is opaque; beside the content the glass stays. */
+@media (max-width: 1100px) {
+  .folder-panel { background: var(--panel-solid); backdrop-filter: none; }
+}
+.content-expanded .folder-panel, .content-collapsing .folder-panel,
+.content-panel-slot:is([data-sliding='in'], [data-sliding='out'], [data-resizing='true']) > .folder-panel { background: var(--panel-solid); backdrop-filter: none; }
+:root .document-viewer.overlay-frame { background: var(--panel-solid); }
 .center-pane { background: var(--workspace-bg); }
 .app-icon { display: inline-block; vertical-align: middle; flex-shrink: 0; pointer-events: none; }
 .app-brand { color: var(--accent-ink); padding-inline: 4px; }
@@ -72,7 +87,7 @@ button, input, select, textarea { font-family: inherit; }
 .global-settings { flex-shrink: 0; margin-inline: 3px 8px; --drags-window: no; }
 .window-controls { border-left: 1px solid var(--line); }
 .window-controls button { display: grid; place-items: center; }
-.folder-card, .sidebar-project, .home-projects > button, .home-empty, .sidebar-section, .search-launcher,
+.folder-card, .sidebar-project, .home-projects > button, .sidebar-section, .search-launcher,
 .media-thumbnail, .video-tile { border-radius: var(--radius); }
 .sidebar-project.selected:hover { background: var(--selected); }
 .center-mode .mantine-SegmentedControl-label { display: flex; gap: 6px; align-items: center; }
@@ -97,7 +112,7 @@ button, input, select, textarea { font-family: inherit; }
 [data-theme='glass'] .titlebar { border-bottom-color: #ffffffb3; }
 [data-theme='glass'] .mantine-Modal-content, [data-theme='glass'] .mantine-Drawer-content,
 [data-theme='glass'] .mantine-Menu-dropdown, [data-theme='glass'] .mantine-Popover-dropdown,
-[data-theme='glass'] .mantine-Select-dropdown, [data-theme='glass'] .mantine-TagsInput-dropdown, [data-theme='glass'] .mantine-ColorInput-dropdown { background: var(--panel); backdrop-filter: blur(24px); box-shadow: 0 12px 55px var(--shadow); }
+[data-theme='glass'] .mantine-Select-dropdown, [data-theme='glass'] .mantine-TagsInput-dropdown, [data-theme='glass'] .mantine-ColorInput-dropdown { background: var(--panel-solid); box-shadow: 0 12px 55px var(--shadow); }
 [data-theme='paper'] h1 { font-weight: 850; letter-spacing: -.04em; }
 [data-theme='paper'] .home-section h2, [data-theme='paper'] .cell-name { font-weight: 800; }
 [data-theme='paper'] .folder-card { border-color: var(--line); }

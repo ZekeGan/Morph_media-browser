@@ -588,6 +588,16 @@ export function Card({
         <div
           key={cell.cellId}
           className="card-cell"
+          // R-760: a picture in the top right corner that the card's type badge has to move into (style.css). A bled
+          // picture reaches the card's edge, where the badge already is.
+          data-under-badge={
+            (cell.kind === 'image' &&
+              !cell.imageBleed &&
+              y === 0 &&
+              h > 1 &&
+              cell.grid.x + cell.grid.w === 12) ||
+            undefined
+          }
           title={groupSourceTitle(project, cell, row)}
           style={{
             gridColumn: `${cell.grid.x + 1} / span ${cell.grid.w}`,

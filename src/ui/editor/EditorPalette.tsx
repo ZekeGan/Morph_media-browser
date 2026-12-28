@@ -30,6 +30,7 @@ import {
 
 import { cellCapabilities, systemInfoEntry } from '../cells/cellRegistry'
 import { CollapsibleSection } from '../common/CollapsibleSection'
+import { EmptyState } from '../common/EmptyState'
 import { Icon, type IconName } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
@@ -688,19 +689,20 @@ export function EditorPalette(props: EditorPaletteProps) {
         }
       >
         {!allFields.length && (
-          <>
-            <Text size="xs" c="dimmed" mb={6}>
-              {tr('還沒有欄位。按「＋」建立，再拖到畫布。')}
-            </Text>
-            <Button
-              size="compact-xs"
-              variant="light"
-              mb={6}
-              onClick={() => change(addCommonFields(draft, commonFieldNames()))}
-            >
-              {tr('加入常用欄位')}
-            </Button>
-          </>
+          <EmptyState
+            isCompact
+            icon="list"
+            text={tr('還沒有欄位。按「＋」建立，再拖到畫布。')}
+            action={
+              <Button
+                size="compact-xs"
+                variant="light"
+                onClick={() => change(addCommonFields(draft, commonFieldNames()))}
+              >
+                {tr('加入常用欄位')}
+              </Button>
+            }
+          />
         )}
         {opened ? (
           <GroupView
@@ -835,9 +837,7 @@ export function EditorPalette(props: EditorPaletteProps) {
                   )
                 })}
             {allFields.length > 0 && !shownFields.length && !query && !hiddenCount && (
-              <Text size="xs" c="dimmed">
-                {tr('沒有符合的欄位')}
-              </Text>
+              <EmptyState isCompact icon="search" text={tr('沒有符合的欄位')} />
             )}
             {query && !shownFields.length && (
               <Button
@@ -858,7 +858,7 @@ export function EditorPalette(props: EditorPaletteProps) {
         onClose={() => setAdding(false)}
         title={tr('新增欄位')}
         size="sm"
-        zIndex={400}
+        zIndex="var(--layer-viewer)"
       >
         <form
           className="new-field-form"

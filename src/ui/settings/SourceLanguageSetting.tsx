@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 
 import { type LocaleId, localeIds, localeOptions } from '../../shared/locales'
 
+import { Banner } from '../common/Banner'
 import { HelpTip } from '../common/HelpTip'
 import { Icon } from '../common/icons'
 import { useListDrag } from '../common/useListDrag'
@@ -104,9 +105,9 @@ export function SourceLanguageSetting({ opened, locale }: { opened: boolean; loc
           </ol>
         )}
         {error && (
-          <div className="ui-banner is-warning" style={{ marginTop: 8 }}>
-            <Text size="xs">{error}</Text>
-          </div>
+          <Banner kind="warning" mt="xs">
+            {error}
+          </Banner>
         )}
       </div>
     </section>

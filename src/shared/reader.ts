@@ -23,6 +23,21 @@ export function readingGroups(
   return groups
 }
 
+// R-747: what the reader tells the queue beside it. `groups` only while pages are shown in pairs.
+export interface ShownPages {
+  groups?: number[][]
+  rtl: boolean
+}
+
+// The rows of the queue: the reader's own groups when it shows pairs, otherwise so many pages to a row.
+export function queueRows(count: number, columns: number, groups?: number[][]): number[][] {
+  // The groups arrive a moment after the list has grown: until they fit it, the plain rows are shown.
+  if (groups && groups.at(-1)?.at(-1) === count - 1) return groups
+  return Array.from({ length: Math.ceil(count / columns) }, (_, row) =>
+    Array.from({ length: Math.min(columns, count - row * columns) }, (_, i) => row * columns + i)
+  )
+}
+
 export function spreadGeometry(
   sizes: ImageSize[],
   fit: 'width' | 'height' | 'original' | 'contain',

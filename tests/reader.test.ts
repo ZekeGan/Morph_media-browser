@@ -6,6 +6,7 @@ import { mediaUrl, sizedImageUrl, viewerImageUrl } from '../src/shared/mediaUrl'
 import type { FolderRow } from '../src/shared/model'
 import {
   bookFinished,
+  queueRows,
   readerArrowStep,
   readingGroups,
   savedPlace,
@@ -178,4 +179,14 @@ test('R-634: sizedImageUrl quantizes viewport limits for static images and leave
     globalThis.__MORPH_MEDIA_BASE__ = prevMedia
     globalThis.__MORPH_VIEW_BASE__ = prevView
   }
+})
+
+test('the queue follows the pages the reader shows together (R-747)', () => {
+  assert.deepEqual(queueRows(5, 2), [[0, 1], [2, 3], [4]])
+  assert.deepEqual(queueRows(3, 1), [[0], [1], [2]])
+  assert.deepEqual(queueRows(0, 2), [])
+  const groups = readingGroups(5, true, true)
+  assert.equal(queueRows(5, 2, groups), groups)
+  // Groups of a list that has grown since are not used.
+  assert.deepEqual(queueRows(7, 2, groups), [[0, 1], [2, 3], [4, 5], [6]])
 })

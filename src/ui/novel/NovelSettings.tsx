@@ -39,7 +39,7 @@ export function NovelSettings({
       <Popover.Target>
         <TipIconButton
           label={tr('閱讀設定')}
-          tooltipProps={{ zIndex: 510 }}
+          tooltipProps={{ zIndex: 'var(--layer-reader-menu)' }}
           size="lg"
           variant={settingsOpen ? 'light' : 'subtle'}
           color="gray"
@@ -137,7 +137,7 @@ export function NovelSettings({
                   ['dark', tr('深色')],
                 ] as const
               ).map(([value, label]) => (
-                <Tooltip key={value} zIndex={510} label={label}>
+                <Tooltip key={value} zIndex="var(--layer-reader-menu)" label={label}>
                   <button
                     type="button"
                     role="radio"

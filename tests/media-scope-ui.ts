@@ -216,7 +216,9 @@ try {
     .click()
   await page.locator('.media-viewer-shell .is-active').waitFor()
   await page.getByRole('button', { name: '切換媒體佇列', exact: true }).click()
-  const queued = await page.locator('.media-queue-scroll button').allInnerTexts()
+  const queued = await page
+    .locator('.media-queue-scroll button')
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label') ?? ''))
   assert.ok(
     queued.findIndex((t) => t.includes('002.png')) < queued.findIndex((t) => t.includes('001.png'))
   )

@@ -25,6 +25,7 @@ import type {
 } from '../../shared/model'
 
 import { EnumColors } from '../cells/EnumColors'
+import { EmptyState } from '../common/EmptyState'
 import { Icon } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
@@ -965,9 +966,7 @@ export function FieldManager({
               )
             })}
             {!shown.length && !groups.length && (
-              <Text size="sm" c="dimmed">
-                {tr('沒有符合的欄位')}
-              </Text>
+              <EmptyState isCompact icon="search" text={tr('沒有符合的欄位')} />
             )}
           </div>
           <div className="field-manager-detail">

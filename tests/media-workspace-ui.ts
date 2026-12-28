@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { promisify } from 'node:util'
 
 import { closeApp, hostCalls, launchApp, minimizeApp, resizeApp, restoreApp } from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
@@ -43,6 +45,18 @@ await fs.writeFile(path.join(media, 'track-1.wav'), wave)
 await fs.writeFile(path.join(media, 'track-2.wav'), wave)
 await fs.copyFile(await videoFixture(), path.join(media, 'video-1.mp4'))
 await fs.copyFile(await videoFixture(), path.join(media, 'video-2.mp4'))
+// Long enough for its place to be remembered (R-405).
+await promisify(execFile)(
+  'ffmpeg',
+  ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=#526c85:s=160x90:r=1', '-t', '400'].concat([
+    '-g',
+    '10',
+    '-pix_fmt',
+    'yuv420p',
+    path.join(media, 'video-long.mp4'),
+  ]),
+  { windowsHide: true }
+)
 await fs.writeFile(
   path.join(media, 'book.cbz'),
   zipFixture([
@@ -195,11 +209,29 @@ try {
       .evaluate((node) => getComputedStyle(node).transitionDuration.includes('0.18s'))
   )
   assert.equal((await page.locator('.media-queue-scroll button').count()) < 30, true)
-  assert.ok((await page.locator('.media-queue>header strong').innerText()).includes('241'))
+  assert.equal(await page.locator('.media-queue>header strong').innerText(), '第 1 頁 / 共 241 頁')
+  // R-747: pictures are a grid of two with their numbers; the list has one short line each.
+  assert.deepEqual(
+    await page
+      .locator('.media-queue-grid .media-queue-row')
+      .first()
+      .locator('small')
+      .allInnerTexts(),
+    ['1', '2']
+  )
+  await page.locator('.media-queue').getByRole('button', { name: '清單模式', exact: true }).click()
+  const line = page.locator('.media-queue-pages .media-queue-row').first()
+  assert.equal(await line.evaluate((node) => node.clientHeight), 30)
+  assert.equal(await line.locator('small').innerText(), '1')
+  assert.equal(await line.locator('span').innerText(), 'image-001.png')
+  await page.locator('.media-queue').getByRole('button', { name: '圖片模式', exact: true }).click()
   assert.equal(await page.evaluate(() => !!document.fullscreenElement), false)
   await page.keyboard.press('ArrowRight')
   await page.waitForFunction(() =>
-    document.querySelector('.media-queue button.active')?.textContent?.includes('image-002')
+    document
+      .querySelector('.media-queue button.active')
+      ?.getAttribute('aria-label')
+      ?.includes('image-002')
   )
   await page
     .locator('.media-queue')
@@ -319,6 +351,37 @@ try {
     const video = document.querySelector('video')
     return !!video && !video.paused
   })
+  // R-747: a video watched before shows its length and how far it was watched in the lists of the player.
+  const longVideo = page.locator('.playback-item:visible').filter({ hasText: 'video-long' })
+  const folderTab = page.getByRole('tab', { name: '目前資料夾' })
+  if (!(await folderTab.isVisible())) await button('切換媒體佇列').click()
+  await folderTab.click()
+  assert.equal(await longVideo.locator('.playback-item-sub, .video-place').count(), 0)
+  await longVideo.getByRole('button').first().click()
+  await page.waitForFunction(() => document.querySelector('video')?.duration === 400)
+  const watchTo = (time: number) =>
+    page.evaluate(async (seconds) => {
+      const video = document.querySelector('video')!
+      video.currentTime = seconds
+      await video.play()
+      video.pause()
+    }, time)
+  await watchTo(100)
+  await longVideo.locator('.playback-item-sub', { hasText: '看到 1:4' }).waitFor()
+  assert.equal(await longVideo.locator('.video-place small').innerText(), '6:40')
+  assert.equal(
+    await longVideo.locator('.video-place i').evaluate((node) => (node as HTMLElement).style.width),
+    '25%'
+  )
+  await page.screenshot({ path: path.join(root, 'video-places.png') })
+  if (process.env.KEEP_SCREENS) {
+    await fs.copyFile(
+      path.join(root, 'video-places.png'),
+      path.join(process.env.KEEP_SCREENS, 'video-places.png')
+    )
+  }
+  await watchTo(395)
+  await longVideo.locator('.playback-item-sub', { hasText: '已看完' }).waitFor()
   await close()
   await filter('圖片')
   assert.equal(await button('下一組').count(), 0)

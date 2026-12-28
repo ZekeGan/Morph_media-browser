@@ -19,6 +19,9 @@ import { restoreUpcoming, shuffleUpcoming } from '../../shared/play-queue'
 
 import { ViewToggle } from '../browse/ViewToggle'
 import { folderCoverAsset } from '../cells/folderCover'
+import { Banner } from '../common/Banner'
+import { ConfirmBar } from '../common/ConfirmBar'
+import { EmptyState } from '../common/EmptyState'
 import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
@@ -33,6 +36,8 @@ import { clock, PlaybackProgress } from './PlaybackProgress'
 import { type PlayingFile, type PlayingNames, usePlayingNames } from './PlaybackTags'
 import { PlayOrderButton, usePlayOrder } from './playOrder'
 import { episodePlace, isPodcast, podcastFolder, saveEpisodePlace } from './podcast'
+import { useVideoPlaces } from './videoPlace'
+import { VideoPlaceMark, videoPlaceText } from './VideoPlaceMark'
 
 import './media-workspace.css'
 
@@ -71,7 +76,7 @@ type PlaybackApi = {
 const Context = createContext<PlaybackApi | null>(null)
 export const usePlayback = () => useContext(Context)
 // Tooltips of the player lie above it.
-const tip = { zIndex: 450 }
+const tip = { zIndex: 'var(--layer-viewer-menu)' }
 
 // The whole name on hover, for lines that may be cut off.
 const fullName = ({ title, artist }: PlayingNames) => (artist ? title + '\n' + artist : title)
@@ -432,6 +437,8 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     [current, full, showQueue, items, folder]
   )
   const namesOf = usePlayingNames(namedFiles)
+  // R-747: the lists follow how far each video was watched.
+  useVideoPlaces()
   const names = current && namesOf(current)
   const isVideo = current?.file.kind === 'video'
   const openLarge = () => {
@@ -715,7 +722,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                                 size="sm"
                                 variant={confirmClear ? 'light' : 'subtle'}
                                 color={confirmClear ? 'red' : 'gray'}
-                                tooltipProps={{ zIndex: 450 }}
+                                tooltipProps={{ zIndex: 'var(--layer-viewer-menu)' }}
                                 disabled={pending}
                                 onClick={() => setConfirmClear((value) => !value)}
                               >
@@ -725,62 +732,54 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                           </div>
                         </div>
                         {confirmClear && items.length > 0 && (
-                          <div
-                            className="ui-confirm-bar playback-clear-confirm"
+                          <ConfirmBar
+                            className="playback-clear-confirm"
                             role="region"
                             aria-label={tr('清空佇列')}
-                          >
-                            <span>{tr('確定清空目前佇列（{0} 項）？', String(items.length))}</span>
-                            <div className="playback-clear-actions">
-                              <Button
-                                size="compact-xs"
-                                variant="subtle"
-                                color="gray"
-                                onClick={() => setConfirmClear(false)}
-                              >
-                                {tr('取消')}
-                              </Button>
-                              <Button
-                                size="compact-xs"
-                                variant="filled"
-                                color="red"
-                                onClick={clearQueue}
-                              >
-                                {tr('清空')}
-                              </Button>
-                            </div>
-                          </div>
+                            question={tr('確定清空目前佇列（{0} 項）？', String(items.length))}
+                            action={tr('清空')}
+                            color="red"
+                            onCancel={() => setConfirmClear(false)}
+                            onConfirm={clearQueue}
+                          />
                         )}
                         {index < 0 && (
-                          <div className="ui-banner is-info playback-trial" role="status">
-                            <span className="ui-dot is-info" aria-hidden="true" />
+                          <Banner
+                            className="playback-trial"
+                            kind="info"
+                            icon="music"
+                            role="status"
+                            action={
+                              <Button
+                                size="compact-xs"
+                                variant="light"
+                                leftSection={<Icon name="plus" size={12} />}
+                                onClick={() =>
+                                  add(
+                                    {
+                                      row: current.row,
+                                      project: current.project,
+                                      entries: current.entries,
+                                    },
+                                    [current.file]
+                                  )
+                                }
+                              >
+                                {tr('加入')}
+                              </Button>
+                            }
+                          >
                             <span className="playback-trial-text" title={names.title}>
                               {tr('試播中（未加入佇列）')} · {names.title}
                             </span>
-                            <Button
-                              size="compact-xs"
-                              variant="light"
-                              leftSection={<Icon name="plus" size={12} />}
-                              onClick={() =>
-                                add(
-                                  {
-                                    row: current.row,
-                                    project: current.project,
-                                    entries: current.entries,
-                                  },
-                                  [current.file]
-                                )
-                              }
-                            >
-                              {tr('加入')}
-                            </Button>
-                          </div>
+                          </Banner>
                         )}
                         {!items.length && (
-                          <div className="playback-empty">
-                            <Icon name="music" size={28} />
-                            <p className="muted">{tr('佇列是空的，在檔案上按右鍵可加入')}</p>
-                          </div>
+                          <EmptyState
+                            isCompact
+                            icon="music"
+                            text={tr('佇列是空的，在檔案上按右鍵可加入')}
+                          />
                         )}
                         <div
                           className={
@@ -860,7 +859,11 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                                       </>
                                     )}
                                   </span>
-                                  <span className="playback-item-preview">
+                                  <span
+                                    className="playback-item-preview"
+                                    data-kind={item.file.kind}
+                                  >
+                                    <VideoPlaceMark row={item.row} file={item.file} />
                                     <MediaThumb
                                       entry={item.file}
                                       size={18}
@@ -878,7 +881,12 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                                     <small className="playback-item-order">{num}</small>
                                     <strong title={named.title}>{named.title}</strong>
                                     <small className="playback-item-sub">
-                                      {named.artist || item.project.name + ' · ' + item.row.name}
+                                      {[
+                                        videoPlaceText(item.row, item.file),
+                                        named.artist || item.project.name + ' · ' + item.row.name,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
                                     </small>
                                   </span>
                                 </Button>
@@ -927,6 +935,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                               folder?.row.rowId === current.row.rowId && file.id === current.file.id
                             const num = String(position + 1).padStart(2, '0')
                             const named = namesOf({ row: folder!.row, file })
+                            const watched = videoPlaceText(folder!.row, file)
                             return (
                               <div
                                 key={file.id}
@@ -963,7 +972,8 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                                       <span className="playback-item-index">{num}</span>
                                     )}
                                   </span>
-                                  <span className="playback-item-preview">
+                                  <span className="playback-item-preview" data-kind={file.kind}>
+                                    <VideoPlaceMark row={folder!.row} file={file} />
                                     <MediaThumb
                                       entry={file}
                                       size={18}
@@ -980,6 +990,9 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                                   >
                                     <small className="playback-item-order">{num}</small>
                                     <strong>{named.title}</strong>
+                                    {watched && (
+                                      <small className="playback-item-sub">{watched}</small>
+                                    )}
                                   </span>
                                 </Button>
                               </div>

@@ -1,5 +1,5 @@
 // Single static-check entrypoint shared by .githooks/pre-commit and .github/workflows/ci.yml.
-// Runs UI-name, i18n, layer, and area checks, plus hard checks against broken doc file refs, unused i18n keys
+// Runs UI-name, i18n, layer, visual and area checks, plus hard checks against broken doc file refs, unused i18n keys
 // and retired names in living docs.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -12,6 +12,7 @@ const steps = [
   ['scripts/check-ui-names.mjs'],
   ['scripts/check-i18n.mjs'],
   ['scripts/check-layers.mjs'],
+  ['scripts/check-visual.mjs'],
   ['scripts/areas.mjs', 'check'],
 ]
 

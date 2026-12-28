@@ -1,4 +1,4 @@
-import { Button, Group, Modal, SegmentedControl, Stack, Text, Tooltip } from '@mantine/core'
+import { Button, Group, Modal, SegmentedControl, Stack, Tooltip } from '@mantine/core'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type { MediaEntry, OverviewEntry, ReadingPrefs } from '../../shared/explorer'
@@ -12,6 +12,7 @@ import {
 import { canPreviewMedia, mediaIdentity } from '../../shared/media'
 import { viewerImageUrl } from '../../shared/mediaUrl'
 
+import { EmptyState } from '../common/EmptyState'
 import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
@@ -686,15 +687,17 @@ export function Gallery({
         </Group>
       )}
       {isEmpty && (
-        <Stack className="muted" align="center" gap="xs" mx="auto" maw={360} py="xl" ta="center">
-          <Icon name={onClearFilter ? 'search' : mixed ? 'file' : 'image'} size={48} />
-          <Text size="sm">{emptyText}</Text>
-          {onClearFilter && (
-            <Button size="xs" variant="default" onClick={onClearFilter}>
-              {tr('清除篩選')}
-            </Button>
-          )}
-        </Stack>
+        <EmptyState
+          icon={onClearFilter ? 'search' : mixed ? 'file' : 'image'}
+          text={emptyText}
+          action={
+            onClearFilter && (
+              <Button size="xs" variant="default" onClick={onClearFilter}>
+                {tr('清除篩選')}
+              </Button>
+            )
+          }
+        />
       )}
       <div
         ref={grid}
@@ -857,7 +860,7 @@ export function Gallery({
         onClose={() => setInfo(undefined)}
         title={info?.name}
         size="sm"
-        zIndex={600}
+        zIndex="var(--layer-top)"
       >
         {info && (
           <dl className="file-info">

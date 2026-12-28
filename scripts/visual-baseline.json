@@ -1,0 +1,54 @@
+{
+  "src/ui/App.tsx": {
+    "system-confirm": 3
+  },
+  "src/ui/browse/BrowseWorkspace.tsx": {
+    "system-confirm": 2
+  },
+  "src/ui/cells/CardActions.tsx": {
+    "system-confirm": 1
+  },
+  "src/ui/editor/Editor.tsx": {
+    "system-confirm": 1
+  },
+  "src/ui/editor/FieldManager.tsx": {
+    "system-confirm": 1
+  },
+  "src/ui/game/GameActions.tsx": {
+    "system-confirm": 1
+  },
+  "src/ui/game/GamePage.tsx": {
+    "system-confirm": 1
+  },
+  "src/ui/panel/FolderPanel.tsx": {
+    "system-confirm": 1
+  },
+  "src/ui/reader/Reader.tsx": {
+    "time": 1
+  },
+  "src/ui/settings/ApplicationSettings.tsx": {
+    "system-confirm": 1
+  },
+  "src/ui/settings/ProjectSettings.tsx": {
+    "system-confirm": 1
+  },
+  "src/ui/shell/DesktopShell.tsx": {
+    "system-confirm": 1
+  },
+  "src/ui/themes/themes.css": {
+    "color": 2,
+    "shadow": 2,
+    "font-weight": 2,
+    "font-size": 1,
+    "radius": 2
+  },
+  "src/ui/useDrafts.ts": {
+    "system-confirm": 1
+  },
+  "src/ui/video/VideoControls.tsx": {
+    "layer": 1
+  },
+  "src/ui/video/VideoSubtitleSettings.tsx": {
+    "layer": 1
+  }
+}

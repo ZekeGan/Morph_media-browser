@@ -28,6 +28,7 @@ import type { Notice } from '../shared/notifications'
 import { BrowseEntry, loadBrowseWorkspace } from './browse/BrowseEntry'
 import type { CardLayoutTarget } from './browse/BrowseToolbar'
 import { RefreshContext } from './browse/refresh'
+import { ConfirmBar } from './common/ConfirmBar'
 import { loadable } from './common/loadable'
 import { isGlobalTask, useSteadyLoading } from './common/loadingFeedback'
 import { useIdleTrim } from './common/memoryTrim'
@@ -784,32 +785,22 @@ export function App() {
                 )}
               </Group>
               {selectedLink && projectToRestore === selectedLink.projectId && (
-                <div className="ui-confirm-bar" role="alert" style={{ marginTop: 16 }}>
-                  <span>{tr('用最近一次正常的備份修復這個專案？壞掉的檔案會另外留著。')}</span>
-                  <Group gap="xs">
-                    <Button
-                      size="xs"
-                      variant="subtle"
-                      color="gray"
-                      onClick={() => setProjectToRestore('')}
-                    >
-                      {tr('取消')}
-                    </Button>
-                    <Button
-                      size="xs"
-                      disabled={isBusy}
-                      onClick={() => {
-                        setProjectToRestore('')
-                        void requestLibrary({
-                          action: 'restoreProject',
-                          projectId: selectedLink.projectId,
-                        })
-                      }}
-                    >
-                      {tr('從備份復原專案')}
-                    </Button>
-                  </Group>
-                </div>
+                <ConfirmBar
+                  role="alert"
+                  mt="md"
+                  size="xs"
+                  question={tr('用最近一次正常的備份修復這個專案？壞掉的檔案會另外留著。')}
+                  action={tr('從備份復原專案')}
+                  disabled={isBusy}
+                  onCancel={() => setProjectToRestore('')}
+                  onConfirm={() => {
+                    setProjectToRestore('')
+                    void requestLibrary({
+                      action: 'restoreProject',
+                      projectId: selectedLink.projectId,
+                    })
+                  }}
+                />
               )}
             </div>
           )}

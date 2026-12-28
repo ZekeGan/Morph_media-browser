@@ -1,16 +1,16 @@
-.cell-copy { margin-left:auto; flex-shrink:0; padding-left:6px; }
+.cell-copy { margin-left:auto; flex-shrink:0; padding-left:var(--space-2xs); }
 /* R-328: a fixed size, whatever the cell's own font size, weight or style. */
-.cell-copy button { font-family:inherit; font-size:12px; font-weight:400; font-style:normal; line-height:1.4; text-decoration:none; color:inherit; border:1px solid currentColor; border-radius:4px; background:transparent; cursor:pointer; padding:2px 5px; }
+.cell-copy button { font-family:inherit; font-size:var(--font-compact); font-weight:var(--weight-normal); font-style:normal; line-height:var(--leading-compact); text-decoration:none; color:inherit; border:1px solid currentColor; border-radius:var(--radius-small); background:transparent; cursor:pointer; padding:2px var(--space-2xs); }
 .cell-copy button:disabled { opacity:.45; cursor:default; }
 .cell-copy small { display:block; white-space:normal; }
-.card-cell .cell-progress,.editor-cell .cell-progress { display:flex; flex:1; min-width:0; flex-direction:column; gap:3px; }
+.card-cell .cell-progress,.editor-cell .cell-progress { display:flex; flex:1; min-width:0; flex-direction:column; gap:var(--space-3xs); }
 .cell-progress>.mantine-Progress-root { width:100%; }
-.card-cell .cell-rating,.editor-cell .cell-rating { display:flex; min-width:0; flex-wrap:wrap; align-items:center; gap:5px; }
+.card-cell .cell-rating,.editor-cell .cell-rating { display:flex; min-width:0; flex-wrap:wrap; align-items:center; gap:var(--space-2xs); }
 .cell-condition-hidden { opacity:.55; font-style:italic; }
 
 
 /* R-759: a card without a picture shows the folder's type icon, quietly. */
-.cell-image-placeholder { display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; box-sizing: border-box; padding: 8px; color: var(--muted); }
+.cell-image-placeholder { display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; box-sizing: border-box; padding: var(--space-xs); color: var(--muted); }
 .cell-image-placeholder > span.kind-icon { margin: 0; color: var(--muted); max-width: 100%; max-height: 100%; }
 .cell-image-placeholder > span.kind-icon svg { max-width: 100%; max-height: 100%; }
 /* R-409: the right panel's main visuals fill their component; their own outer spacing is the grid's. */
@@ -22,11 +22,11 @@
 .cell-scroll-body:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 .cell-grow-body { width:100%; min-width:0; }
 .card-cell .cell-scroll-body span, .editor-cell .cell-scroll-body span, .card-cell .cell-grow-body span, .editor-cell .cell-grow-body span { overflow:visible; white-space:pre-wrap; overflow-wrap:anywhere; text-overflow:clip; }
-.tag-list { display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px; width:100%; }
+.tag-list { display:flex; flex-wrap:wrap; align-items:flex-start; gap:var(--space-3xs); width:100%; }
 .tag-list-fit { position:relative; max-height:100%; overflow:hidden; }
 .help-tip { vertical-align:middle; opacity:.75; } .help-tip:hover,.help-tip:focus-visible { opacity:1; }
-.boundary-flag { display:inline-flex; align-items:center; margin-left:6px; color:var(--warning); vertical-align:middle; } .boundary-flag:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:3px; }
-.palette-field-value { display:block; margin-top:4px; font-size:11px; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .palette-field-value.is-empty { color:var(--muted); font-style:italic; }
+.boundary-flag { display:inline-flex; align-items:center; margin-left:var(--space-2xs); color:var(--warning); vertical-align:middle; } .boundary-flag:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:var(--radius-small); }
+.palette-field-value { display:block; margin-top:var(--space-3xs); font-size:var(--font-note); color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .palette-field-value.is-empty { color:var(--muted); font-style:italic; }
 
 /* An empty field component (R-237): dimmed so it never reads like a value. */
 .cell-empty { opacity:.55; font-style:italic; }

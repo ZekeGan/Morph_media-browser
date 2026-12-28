@@ -18,6 +18,7 @@ import type { SearchHit, SearchResult } from '../../shared/explorer'
 import type { LinkedProject, Snapshot } from '../../shared/model'
 import { stabilizeQuery, type StableQuery } from '../../shared/query'
 
+import { EmptyState } from '../common/EmptyState'
 import { Icon } from '../common/icons'
 import { useSteadyLoading } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
@@ -286,7 +287,7 @@ export function SearchDialog({
               {/* R-551: concise syntax help tucked behind a ? popover. */}
               <Popover position="bottom-end" withArrow shadow="md" width={280}>
                 <Popover.Target>
-                  <TipIconButton label={tr('搜尋語法說明')} size="lg" variant="subtle" color="gray">
+                  <TipIconButton label={tr('搜尋語法說明')} size={36} variant="subtle" color="gray">
                     <Icon name="help" size={16} />
                   </TipIconButton>
                 </Popover.Target>
@@ -300,7 +301,7 @@ export function SearchDialog({
               <TipIconButton
                 label={tr('保存目前條件')}
                 tooltipProps={{ disabled: !canSave }}
-                size="lg"
+                size={36}
                 variant={canSave ? 'light' : 'default'}
                 title={canSave ? undefined : tr('先輸入搜尋條件，才能保存為常用搜尋')}
                 disabled={!canSave}
@@ -429,13 +430,17 @@ export function SearchDialog({
                       </div>
                     ))}
                     {!savedMatches.length && (
-                      <Text size="sm" c="dimmed">
-                        {!project
-                          ? tr('開啟專案後可保存常用搜尋。')
-                          : savedSearches.length
-                            ? tr('沒有符合的常用搜尋')
-                            : tr('尚未保存常用搜尋')}
-                      </Text>
+                      <EmptyState
+                        isCompact
+                        icon="search"
+                        text={
+                          !project
+                            ? tr('開啟專案後可保存常用搜尋。')
+                            : savedSearches.length
+                              ? tr('沒有符合的常用搜尋')
+                              : tr('尚未保存常用搜尋')
+                        }
+                      />
                     )}
                   </div>
                 </Stack>
@@ -510,16 +515,15 @@ export function SearchDialog({
               </button>
             ))}
           {!busy && !error && !result?.hits.length && (
-            <div className="search-empty">
-              <Text fw={500}>
-                {query.trim() ? tr('找不到符合的資料夾') : tr('目前沒有可搜尋的資料夾')}
-              </Text>
-              <Text size="sm" c="dimmed">
-                {query.trim()
+            <EmptyState
+              icon="search"
+              text={query.trim() ? tr('找不到符合的資料夾') : tr('目前沒有可搜尋的資料夾')}
+              note={
+                query.trim()
                   ? tr('試試較短的關鍵字，或切換搜尋範圍。')
-                  : tr('先建立／連結專案，並確認資料夾已完成掃描。')}
-              </Text>
-            </div>
+                  : tr('先建立／連結專案，並確認資料夾已完成掃描。')
+              }
+            />
           )}
         </div>
         {(result?.total ?? 0) > 100 && (

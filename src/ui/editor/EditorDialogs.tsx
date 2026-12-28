@@ -76,7 +76,7 @@ export function EditorDialogs({
         opened={!!fieldDeletion}
         onClose={() => !busy && setFieldDeletion(undefined)}
         title={tr('刪除自訂欄位')}
-        zIndex={400}
+        zIndex="var(--layer-viewer)"
       >
         <Stack>
           {fieldDeletion && (
@@ -251,7 +251,7 @@ export function EditorDialogs({
         onClose={() => setRenaming(undefined)}
         title={tr('重新命名欄位')}
         size="sm"
-        zIndex={400}
+        zIndex="var(--layer-viewer)"
       >
         {renaming && (
           <form
