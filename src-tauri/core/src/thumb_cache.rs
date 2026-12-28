@@ -6,7 +6,7 @@ use std::fs::{self, FileTimes, OpenOptions};
 use std::io::Write;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
@@ -17,6 +17,33 @@ use crate::host::{Failure, Reply};
 
 const FOLDER: &str = "thumbnails";
 const MAX_THUMB_BYTES: usize = 8 * 1024 * 1024;
+/// The longer side of a thumbnail.
+pub const EDGE: u32 = 640;
+/// A file written aside is put in its place at once; one this old was left by a program that ended meanwhile.
+const LEFT_BEHIND: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// A number as JavaScript writes it.
+pub fn js_number(n: f64) -> String {
+    if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 {
+        format!("{}", n as i64)
+    } else {
+        format!("{n}")
+    }
+}
+
+/// What a thumbnail's address says about its file, so another file or time is another address.
+pub fn version(size: u64, modified: f64) -> String {
+    format!("{size}-{}-{EDGE}", js_number(modified))
+}
+
+/// Whether `name` is `<64 hex>.<ending>.<uuid>.tmp`, what a cache of the app writes aside, and long left behind.
+pub fn left_behind(name: &str, ending: &str, meta: &fs::Metadata) -> bool {
+    let parts: Vec<&str> = name.split('.').collect();
+    let [stem, end, id, "tmp"] = parts[..] else { return false };
+    let ours = named(stem).is_ok() && end == ending && id.len() == 36 && uuid::Uuid::try_parse(id).is_ok();
+    let old = || meta.modified().ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age > LEFT_BEHIND);
+    ours && meta.is_file() && !meta.file_type().is_symlink() && old()
+}
 
 // A JPEG starts with FF D8 and ends with FF D9: a thumbnail cut short by a crash is made again.
 fn jpeg(bytes: &[u8]) -> bool {
@@ -111,7 +138,8 @@ pub fn write(root: &Path, args: &Value) -> Result<Value, Failure> {
     Ok(Value::Null)
 }
 
-/// Drops the thumbnails used longest ago until at most `files` of them and `bytes` in all are kept (R-502).
+/// Drops the thumbnails used longest ago until at most `files` of them and `bytes` in all are kept (R-502), and what a
+/// program that ended while writing left behind.
 pub fn trim(root: &Path, args: &Value) -> Result<Value, Failure> {
     let (Some(most_files), Some(most_bytes)) = (args["files"].as_u64(), args["bytes"].as_u64()) else {
         return Err("invalid limit".into());
@@ -127,11 +155,20 @@ pub fn trim(root: &Path, args: &Value) -> Result<Value, Failure> {
     for entry in listed {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        let Some(stem) = name.strip_suffix(".jpg").filter(|stem| named(stem).is_ok()) else { continue };
+        let stem = name.strip_suffix(".jpg").filter(|stem| named(stem).is_ok());
+        if stem.is_none() && !name.ends_with(".tmp") {
+            continue;
+        }
         let meta = match entry.metadata() {
             Ok(meta) => meta,
             Err(error) if crate::folder::gone(&error) => continue,
             Err(error) => return Err(error.into()),
+        };
+        let Some(stem) = stem else {
+            if left_behind(&name, "jpg", &meta) {
+                let _ = fs::remove_file(exact(&folder.join(&name)));
+            }
+            continue;
         };
         if meta.is_file() && !meta.file_type().is_symlink() {
             let used = match meta.modified() {
@@ -186,6 +223,8 @@ mod tests {
             "a whole number has no .0, as in JavaScript"
         );
         assert!(named("../x").is_err());
+        assert_eq!(version(12, 1734512345000.0), "12-1734512345000-640");
+        assert_eq!(version(12, 1734512345678.125), "12-1734512345678.125-640");
         assert!(named(&"A".repeat(64)).is_err());
     }
 }

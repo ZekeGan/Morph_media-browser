@@ -91,6 +91,10 @@ moxcms.opt-level = 3
 png.opt-level = 3
 weezl.opt-level = 3
 
+# Where a failure happened is enough; the rest of the debug information fills the disk (R-803).
+[profile.dev]
+debug = "line-tables-only"
+
 # Without this `pnpm dev` takes a second for each thumbnail or page.
 [profile.dev.package]
 aho-corasick.opt-level = 3

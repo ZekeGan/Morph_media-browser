@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 
 use super::record_files::{legacy_data_dir, used_dir};
+use super::row::Readable;
 use super::{Library, Reader};
 use crate::folder::{check, exact, safe_path};
 use crate::host::Failure;
@@ -30,9 +31,21 @@ impl Library {
         crate::search::locked(&self.served).insert(key(row, id), served);
     }
 
+    /// Lets the window ask for a file directly in a folder that the backend picked itself; its id is the one the listing
+    /// gives it.
+    pub fn serve_name(&self, folder: &Readable, name: &str, mime: &str) -> Result<String, Failure> {
+        let row = folder.row();
+        safe_path(&row.path, Path::new(name))?;
+        let id = crate::content::id_of(name);
+        let served = Served { name: name.into(), file: row.path.join(name), mime: mime.into(), portable: false };
+        self.serve(&row.id, &id, served);
+        Ok(id)
+    }
+
     /// A served file as it is now: where it is, its size and time. `rowId`, `name` and `mime` as listed.
-    fn served_file(&self, row_id: &str, id: &str) -> Result<Value, Failure> {
-        let row = self.readable_row(row_id)?;
+    pub fn served_in(&self, folder: &Readable, id: &str) -> Result<Value, Failure> {
+        let row = folder.row();
+        let row_id = &row.id;
         let (name, file, mime, portable) = {
             let table = crate::search::locked(&self.served);
             let entry = table.get(&key(row_id, id)).ok_or("媒體不存在或需重新載入")?;
@@ -95,23 +108,14 @@ impl Reader {
 /// listing gives it).
 pub fn serve_file(args: &Value) -> Result<Value, Failure> {
     let reader = Reader::open(args)?;
-    let row_id = args["rowId"].as_str().unwrap_or("");
-    let row = reader.readable_row(row_id)?;
-    let name = args["name"].as_str().unwrap_or("");
-    safe_path(&row.path, Path::new(name))?;
-    let id = crate::content::id_of(name);
-    let served = Served {
-        name: name.into(),
-        file: row.path.join(name),
-        mime: args["mime"].as_str().unwrap_or("").into(),
-        portable: false,
-    };
-    reader.0.serve(row_id, &id, served);
-    Ok(json!(id))
+    let text = |key: &str| args[key].as_str().unwrap_or("");
+    let folder = reader.0.readable(text("rowId"))?;
+    Ok(json!(reader.0.serve_name(&folder, text("name"), text("mime"))?))
 }
 
 /// The request "servedFile": {store, rowId, fileId}.
 pub fn served_file(args: &Value) -> Result<Value, Failure> {
     let reader = Reader::open(args)?;
-    reader.0.served_file(args["rowId"].as_str().unwrap_or(""), args["fileId"].as_str().unwrap_or(""))
+    let folder = reader.0.readable(args["rowId"].as_str().unwrap_or(""))?;
+    reader.0.served_in(&folder, args["fileId"].as_str().unwrap_or(""))
 }

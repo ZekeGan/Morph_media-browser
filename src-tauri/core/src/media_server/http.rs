@@ -20,7 +20,7 @@ use crate::stream;
 use crate::thumb_cache;
 use crate::thumbnail;
 
-use super::{audio_mime, image_mime, js_number, thumb_version, PortKind, ServerShared, THUMB_EDGE};
+use super::{audio_mime, image_mime, PortKind, ServerShared};
 
 const MAX_HEADER_BYTES: usize = 16 * 1024;
 const HEADER_DEADLINE: Duration = Duration::from_secs(5);
@@ -508,6 +508,24 @@ fn handle_stream(
     let Ok(entry) = library::served_file(&json!({ "store": store, "rowId": row_id, "fileId": file_id })) else {
         return empty_response(404);
     };
+    stream_entry(shared, user_data, row_id, file_id, &entry, query, range, is_head, is_thumb, port_kind, peer)
+}
+
+/// The same for a file that this request has already looked up.
+#[allow(clippy::too_many_arguments)]
+fn stream_entry(
+    shared: &ServerShared,
+    user_data: &Path,
+    row_id: &str,
+    file_id: &str,
+    entry: &Value,
+    query: &str,
+    range: Option<&str>,
+    is_head: bool,
+    is_thumb: bool,
+    port_kind: PortKind,
+    peer: &TcpStream,
+) -> HttpResponse {
     let file = PathBuf::from(entry["file"].as_str().unwrap_or(""));
     let mime = entry["mime"].as_str().unwrap_or("");
     let size = entry["stat"]["size"].as_u64().unwrap_or(0);
@@ -534,7 +552,7 @@ fn handle_stream(
         ) else {
             return empty_response(404);
         };
-        let cache = if query_param(query, "v").as_deref() == Some(thumb_version(size, mtime_ms).as_str()) {
+        let cache = if query_param(query, "v").as_deref() == Some(thumb_cache::version(size, mtime_ms).as_str()) {
             "private, max-age=86400, immutable"
         } else {
             "no-cache"
@@ -557,7 +575,7 @@ fn handle_stream(
         let max_w = parsed_dim(query, "w");
         let max_h = parsed_dim(query, "h");
         if (max_w.is_some() || max_h.is_some()) && !client_disconnected(peer) {
-            let key = format!("f:{}:{size}:{}:{:?}:{:?}", file.to_string_lossy(), js_number(mtime_ms), max_w, max_h);
+            let key = format!("f:{}:{size}:{mtime_ms}:{max_w:?}:{max_h:?}", file.to_string_lossy());
             if let Some(cached) = shared.view_cache.get(&key) {
                 return bytes_response(200, "image/jpeg", cache_ctrl, cached);
             }
@@ -622,7 +640,9 @@ fn handle_folder_cover(
     peer: &TcpStream,
 ) -> HttpResponse {
     let Ok(lib) = library::get(store) else { return empty_response(404) };
-    let Ok(row) = lib.readable_row(row_id) else { return empty_response(404) };
+    // The folder is checked once for the whole request; each file taken from it is still checked by itself.
+    let Ok(folder) = lib.readable(row_id) else { return empty_response(404) };
+    let row = folder.row();
     let full = query_param(query, "full").as_deref() == Some("1");
 
     // 1. Chosen banner asset or first non-role asset in the record (streamed safely with reparse-point check).
@@ -637,7 +657,7 @@ fn handle_folder_cover(
             })
             .and_then(|a| a["assetId"].as_str());
         if let Some(asset_id) = chosen {
-            if let Ok(asset) = lib.asset(row_id, asset_id) {
+            if let Ok(asset) = folder.asset(asset_id) {
                 let path = PathBuf::from(asset["file"].as_str().unwrap_or(""));
                 let mime = asset["mediaType"]
                     .as_str()
@@ -652,25 +672,19 @@ fn handle_folder_cover(
         }
     }
 
-    // 2. Folder file list: check first audio track's embedded cover via library::served_file (reparse-safe).
+    // 2. Folder file list: check first audio track's embedded cover via served_in (reparse-safe).
     let Ok(names_val) = content::files(&row.path) else { return empty_response(404) };
     let names: Vec<String> =
         names_val.as_array().into_iter().flatten().filter_map(|v| v.as_str().map(String::from)).collect();
 
     if let Some(track) = names.iter().find(|n| audio_mime(n).is_some()) {
         if let Some(mime) = audio_mime(track) {
-            if let Ok(id_val) = library::serve_file(&json!({
-                "store": store,
-                "rowId": row_id,
-                "name": track,
-                "mime": mime,
-            })) {
-                let id = id_val.as_str().unwrap_or("");
-                if let Ok(entry) = library::served_file(&json!({ "store": store, "rowId": row_id, "fileId": id })) {
+            if let Ok(id) = lib.serve_name(&folder, track, mime) {
+                if let Ok(entry) = lib.served_in(&folder, &id) {
                     let track_path = PathBuf::from(entry["file"].as_str().unwrap_or(""));
                     let size = entry["stat"]["size"].as_u64().unwrap_or(0);
                     let mtime_ms = entry["stat"]["mtimeMs"].as_f64().unwrap_or(0.0);
-                    let made_at = format!("audio-cover/{THUMB_EDGE}");
+                    let made_at = format!("audio-cover/{}", thumb_cache::EDGE);
                     if !full {
                         if let Ok(Reply::Both(_, bytes)) = thumb_cache::read(
                             user_data,
@@ -730,36 +744,15 @@ fn handle_folder_cover(
     let chosen_name = if named.len() == 1 { Some(named[0]) } else { images.first().copied() };
     let Some(name) = chosen_name else { return empty_response(404) };
     let Some(mime) = image_mime(name) else { return empty_response(404) };
-    let Ok(id_val) = library::serve_file(&json!({
-        "store": store,
-        "rowId": row_id,
-        "name": name,
-        "mime": mime,
-    })) else {
-        return empty_response(404);
-    };
-    let id = id_val.as_str().unwrap_or("");
-    if full {
-        return handle_stream(
-            shared,
-            store,
-            user_data,
-            row_id,
-            id,
-            query,
-            range,
-            is_head,
-            false,
-            PortKind::Media,
-            peer,
-        );
+    let Ok(id) = lib.serve_name(&folder, name, mime) else { return empty_response(404) };
+    let Ok(entry) = lib.served_in(&folder, &id) else { return empty_response(404) };
+    let small =
+        stream_entry(shared, user_data, row_id, &id, &entry, query, range, is_head, !full, PortKind::Media, peer);
+    if full || (200..300).contains(&small.status) {
+        return small;
     }
-    let small = handle_stream(shared, store, user_data, row_id, id, query, range, is_head, true, PortKind::Media, peer);
-    if (200..300).contains(&small.status) {
-        small
-    } else {
-        handle_stream(shared, store, user_data, row_id, id, query, range, is_head, false, PortKind::Media, peer)
-    }
+    // Making the thumbnail may have taken long: the folder is asked about again.
+    handle_stream(shared, store, user_data, row_id, &id, query, range, is_head, false, PortKind::Media, peer)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -779,8 +772,8 @@ fn handle_nth_image(
         return empty_response(404);
     }
     let Ok(lib) = library::get(store) else { return empty_response(404) };
-    let Ok(row) = lib.readable_row(row_id) else { return empty_response(404) };
-    let Ok(names_val) = content::files(&row.path) else { return empty_response(404) };
+    let Ok(folder) = lib.readable(row_id) else { return empty_response(404) };
+    let Ok(names_val) = content::files(&folder.row().path) else { return empty_response(404) };
     let chosen = names_val
         .as_array()
         .into_iter()
@@ -790,17 +783,10 @@ fn handle_nth_image(
         .nth(index - 1);
     let Some(name) = chosen else { return empty_response(404) };
     let Some(mime) = image_mime(name) else { return empty_response(404) };
-    let Ok(id_val) = library::serve_file(&json!({
-        "store": store,
-        "rowId": row_id,
-        "name": name,
-        "mime": mime,
-    })) else {
-        return empty_response(404);
-    };
-    let id = id_val.as_str().unwrap_or("");
+    let Ok(id) = lib.serve_name(&folder, name, mime) else { return empty_response(404) };
+    let Ok(entry) = lib.served_in(&folder, &id) else { return empty_response(404) };
     let full = query_param(query, "full").as_deref() == Some("1");
-    handle_stream(shared, store, user_data, row_id, id, query, range, is_head, !full, PortKind::Media, peer)
+    stream_entry(shared, user_data, row_id, &id, &entry, query, range, is_head, !full, PortKind::Media, peer)
 }
 
 #[allow(clippy::too_many_arguments)]

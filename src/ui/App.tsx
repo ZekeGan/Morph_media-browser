@@ -145,6 +145,21 @@ export function App() {
     return () => window.removeEventListener('unhandledrejection', onRejection)
   }, [notifyError])
 
+  // R-666: pull the completed snapshot when a background startup scan finishes without blocking the UI.
+  // Forward any one-shot notice (e.g. startup recovery rollback) in case this wins the race against initial snapshot.
+  const refreshSnapshot = useCallback(async () => {
+    try {
+      const result = await window.media.request({ action: 'snapshot' })
+      takeSnapshot(result.snapshot)
+      if (result.notice) setNotice(result.notice)
+    } catch {
+      // Non-fatal background refresh; explicit user actions surface errors.
+    }
+  }, [takeSnapshot, setNotice])
+  // R-806: a scan ended while a request was under way. The answer to that brings what the scan found; asking beside it
+  // would have the backend send the whole collection twice.
+  const scanEndedRef = useRef(false)
+
   const requestLibrary: LibraryRequestFn = useCallback(
     async (request) => {
       if (busyRef.current && request.action !== 'cancelScan') return
@@ -157,6 +172,7 @@ export function App() {
       try {
         const result = await window.media.request(request)
         takeSnapshot(result.snapshot)
+        if (!result.snapshot.progress.active) scanEndedRef.current = false
         if (!['snapshot', 'scan'].includes(request.action)) setNotice(undefined)
         if (result.notice) setNotice(result.notice)
         if (result.preview?.scope === 'all') {
@@ -171,10 +187,14 @@ export function App() {
           busyRef.current = false
           setIsBusy(false)
           setBusyAction(null)
+          if (scanEndedRef.current) {
+            scanEndedRef.current = false
+            void refreshSnapshot()
+          }
         }
       }
     },
-    [notifyError, setNotice]
+    [notifyError, setNotice, takeSnapshot, refreshSnapshot]
   )
 
   // R-618: the window was closed during a scan; close it once this page's own request has ended too, so the
@@ -221,22 +241,12 @@ export function App() {
     }
   })()
 
-  // R-666: pull the completed snapshot when a background startup scan finishes without blocking the UI.
-  // Forward any one-shot notice (e.g. startup recovery rollback) in case this wins the race against initial snapshot.
-  const refreshSnapshot = useCallback(async () => {
-    try {
-      const result = await window.media.request({ action: 'snapshot' })
-      takeSnapshot(result.snapshot)
-      if (result.notice) setNotice(result.notice)
-    } catch {
-      // Non-fatal background refresh; explicit user actions surface errors.
-    }
-  }, [takeSnapshot, setNotice])
-
   useEffect(() => {
     const unlisten = window.media.onProgress((progress) => {
       takeProgress(progress)
-      if (!progress.active) void refreshSnapshot()
+      if (progress.active) return
+      if (busyRef.current) scanEndedRef.current = true
+      else void refreshSnapshot()
     })
     void requestLibrary({ action: 'snapshot' })
     return unlisten

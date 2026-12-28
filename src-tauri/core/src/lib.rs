@@ -4,7 +4,7 @@
 pub mod app_data;
 mod audio;
 pub mod backup;
-mod content;
+pub mod content;
 mod embedded_subtitles;
 pub mod error_log;
 pub mod explorer_dispatch;
@@ -40,7 +40,7 @@ pub mod settings;
 mod shape;
 pub mod sources;
 pub mod stream;
-mod subtitle_files;
+pub mod subtitle_files;
 mod subtitles_text;
 pub mod thumb_cache;
 pub mod thumbnail;

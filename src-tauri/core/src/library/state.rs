@@ -122,7 +122,7 @@ impl Row {
     }
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq)]
 pub struct Progress {
     pub visited: u64,
     pub created: u64,
@@ -157,6 +157,17 @@ pub struct State {
 impl State {
     pub fn row(&self, id: &str) -> Result<&Arc<Row>, Failure> {
         self.structure.iter().find(|row| row.id == id).ok_or_else(|| "資料已更新，請重新選取".into())
+    }
+
+    /// Whether nothing was changed in this copy of `old`: every part of it is still the same item.
+    pub fn is_still(&self, old: &State) -> bool {
+        fn same<T>(new: &[Arc<T>], old: &[Arc<T>]) -> bool {
+            new.len() == old.len() && new.iter().zip(old).all(|(new, old)| Arc::ptr_eq(new, old))
+        }
+        same(&self.projects, &old.projects)
+            && same(&self.structure, &old.structure)
+            && Arc::ptr_eq(&self.problems, &old.problems)
+            && self.progress == old.progress
     }
 
     /// Changes every row that `wanted` names.
@@ -300,6 +311,10 @@ mod tests {
         assert_eq!(news["structure"][1]["row"]["name"], "new");
         assert_eq!(news["structure"][2], json!([2, 3]));
         assert!(news.get("problems").is_none());
+        assert!(!state.is_still(&old));
+        let known = state.clone();
+        state.take(Vec::new(), vec![row("a", "A"), row("b", "new"), row("c", "C")], vec!["p".into()]);
+        assert!(state.is_still(&known), "a scan that finds the same changes nothing");
         state.change_rows(|row| row.id == "a", |row| row.name = "A".into());
         assert!(Arc::ptr_eq(&state.structure[0], &old.structure[0]));
     }

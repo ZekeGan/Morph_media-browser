@@ -91,3 +91,36 @@ fn the_old_data_folder_is_used_when_it_cannot_be_renamed() {
     assert!(asked.get());
     assert_eq!(found, json!({ "dir": new, "migrated": false, "conflict": true }));
 }
+
+// R-806: a program that ended while it wrote leaves what it had written aside; only those of the caches, and only old ones.
+#[test]
+fn what_a_cache_left_behind_goes_after_a_day() {
+    let root = Folder::new("left-behind");
+    let (name, id) = ("a".repeat(64), "11111111-1111-4111-8111-111111111111");
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(25 * 60 * 60);
+    let place = |folder: &str, file: String, is_old: bool| {
+        std::fs::create_dir_all(root.0.join(folder)).unwrap();
+        let path = root.0.join(folder).join(file);
+        let file = std::fs::File::create(&path).unwrap();
+        if is_old {
+            file.set_modified(old).unwrap();
+        }
+        path
+    };
+    for (folder, ending) in [("thumbnails", "jpg"), ("subtitle-cache", "json")] {
+        let left = place(folder, format!("{name}.{ending}.{id}.tmp"), true);
+        let kept = [
+            place(folder, format!("{}.{ending}.{id}.tmp", "b".repeat(64)), false),
+            place(folder, format!("{name}.{ending}.notes.tmp"), true),
+            place(folder, format!("holiday.{ending}.{id}.tmp"), true),
+            place(folder, "notes.tmp".into(), true),
+        ];
+        if ending == "jpg" {
+            morph_core::thumb_cache::trim(&root.0, &json!({ "files": 10, "bytes": 1000 })).unwrap();
+        } else {
+            morph_core::subtitle_files::cache_write(&root.0, &"c".repeat(64), "{}").unwrap();
+        }
+        assert!(!left.exists(), "{folder}");
+        kept.iter().for_each(|file| assert!(file.exists(), "{}", file.display()));
+    }
+}

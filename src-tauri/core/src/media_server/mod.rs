@@ -18,7 +18,6 @@ use http::spawn_accept_loop;
 use thumb_queue::ThumbQueue;
 use warmer::{spawn_warm_worker, start_warm_thumbnails, WarmCoord};
 
-const THUMB_EDGE: u32 = 640;
 const MAX_MEDIA_CONNECTIONS: usize = 128;
 const MAX_DECODE_CONNECTIONS: usize = 16;
 const MAX_VIEW_CONNECTIONS: usize = 32;
@@ -116,18 +115,6 @@ fn audio_mime(name: &str) -> Option<&'static str> {
 
 fn is_rust_thumb_mime(mime: &str) -> bool {
     matches!(mime, "image/jpeg" | "image/png" | "image/gif" | "image/webp")
-}
-
-fn js_number(n: f64) -> String {
-    if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 {
-        format!("{}", n as i64)
-    } else {
-        format!("{n}")
-    }
-}
-
-fn thumb_version(size: u64, modified: f64) -> String {
-    format!("{size}-{}-{THUMB_EDGE}", js_number(modified))
 }
 
 struct ServerShared {

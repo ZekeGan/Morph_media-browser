@@ -586,10 +586,9 @@ try {
   await waitPages('1–2')
   // R-255: past the last page the reader says so instead of doing nothing; Escape only closes the note.
   await page.keyboard.press('g')
-  assert.equal(
-    await page.getByRole('listbox', { name: '頁碼', exact: true }).getByRole('option').count(),
-    12
-  )
+  const pageOptions = page.getByRole('listbox', { name: '頁碼', exact: true }).getByRole('option')
+  await pageOptions.first().waitFor()
+  assert.equal(await pageOptions.count(), 12)
   await reader().getByRole('textbox', { name: '頁碼', exact: true }).fill('23')
   await page.getByRole('option', { name: '23–24', exact: true }).click()
   await waitPages('23–24')
@@ -661,6 +660,7 @@ try {
   console.error(
     await page.evaluate(() => ({
       active: document.activeElement?.outerHTML?.slice(0, 250),
+      details: document.querySelector('.media-info-template')?.outerHTML.slice(0, 1500),
       fullscreen: !!document.fullscreenElement,
       reader: document.querySelector('.reader')?.textContent,
       images: [...document.querySelectorAll('.reader-frame-layer')].map((element) => ({

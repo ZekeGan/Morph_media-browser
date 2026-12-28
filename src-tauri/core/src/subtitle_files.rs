@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use crate::folder::{exact, read_small, real};
 use crate::host::{Failure, Reply};
 use crate::novel::decode_text;
+use crate::thumb_cache::left_behind;
 
 const MOST: u64 = 5 * 1024 * 1024;
 
@@ -97,6 +98,8 @@ pub fn cache_write(root: &Path, key: &str, content: &str) -> Result<Reply, Failu
         let Ok(meta) = entry.metadata() else { continue };
         if named && meta.is_file() {
             kept.push((meta.modified().ok(), meta.len(), entry.path()));
+        } else if left_behind(&name, "json", &meta) {
+            let _ = std::fs::remove_file(exact(&entry.path()));
         }
     }
     kept.sort_by_key(|file| std::cmp::Reverse(file.0));

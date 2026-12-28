@@ -1,6 +1,6 @@
 # 現況架構與定位
 
-> 最後確認：2026-12-24（R-707）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
+> 最後確認：2026-12-29（R-803,R-805,R-806）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
 
 依目前程式整理；版本與依賴查 package.json。此頁持有名稱、資料流、安全邊界與儲存位置；各模組的檔案與責任在 [模組與入口](MODULES.md)，功能規格由 [任務索引](../README.md) 導向。各規格裡的「main」「主程序」都是指 Rust 後端（`src-tauri/`）。
 
@@ -76,7 +76,7 @@ flowchart LR
   C <-->|"pipes"| X
 ```
 
-本機媒體伺服器（`src-tauri/core/src/media_server/mod.rs`）只聽 127.0.0.1（三個埠：`media_port`、專供頁面解碼的 `decode_port`，以及供閱讀器原圖短期快取的 `view_port`，後兩個只給檔案、不給縮圖與封面），每個請求都檢查 Host（防 DNS rebinding）與每次啟動產生的 media token，並驗證 Origin；內嵌頁框（PDF 等）讀得到自己的媒體網址也不能呼叫 Tauri IPC。所有 Tauri 指令都先以 `verify_main_window` 核對主視窗與受信任來源，再把請求讀成 `requests.rs` 的型別，讀不成就拒絕。設定隱藏只接受 `.morph`／`.media-viewer` 資料夾；遊戲辨識與每個資料夾的內容統計全部唯讀；掃描、邊界判斷、隱藏屬性與記錄寫入都在 `src-tauri/core/src/library`，每次寫入前重驗路徑沒有離開專案、沒有經過連結。
+本機媒體伺服器（`src-tauri/core/src/media_server/mod.rs`）只聽 127.0.0.1（三個埠：`media_port`、專供頁面解碼的 `decode_port`，以及供閱讀器原圖短期快取的 `view_port`，後兩個只給檔案、不給縮圖與封面），每個請求都檢查 Host（防 DNS rebinding）與每次啟動產生的 media token，並驗證 Origin；資料夾是否可讀（身分、連結、受保護的遊戲）每個請求問一次磁碟，結果只在這個請求裡用（`library/row.rs` 的 `Readable`），不留給下一個，取用的每個檔案仍各自檢查；內嵌頁框（PDF 等）讀得到自己的媒體網址也不能呼叫 Tauri IPC。所有 Tauri 指令都先以 `verify_main_window` 核對主視窗與受信任來源，再把請求讀成 `requests.rs` 的型別，讀不成就拒絕。設定隱藏只接受 `.morph`／`.media-viewer` 資料夾；遊戲辨識與每個資料夾的內容統計全部唯讀；掃描、邊界判斷、隱藏屬性與記錄寫入都在 `src-tauri/core/src/library`，每次寫入前重驗路徑沒有離開專案、沒有經過連結。
 
 視窗先開，Rust 後端於背景執行緒同步啟動：media token 與三個本機媒體埠直接寫入最上層頁面的啟動腳本，頁面待 `backend_ready` 完成後開始請求，在那之前畫面是 `StartScreen`、內嵌頁框一律不能連網。縮小約 30 秒後 WebView2 休眠（`src-tauri/src/sleep.rs`），播放中不休眠。視窗還開著但沒人用時（切到別的程式 15 秒，或 2 分鐘沒有滑鼠與鍵盤動作），頁面請 WebView2 放掉暫存的記憶體，回來時恢復；播放中、閱讀器或播放器開著、焦點在 PDF 時不做（`src/ui/common/memoryTrim.ts`）。資料在 `%APPDATA%\morph`，與舊版共用並以獨佔 `lockfile` 互斥，不能同時開；結束時先停止掃描並等所有寫檔完成才釋放 `lockfile`。
 

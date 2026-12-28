@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use serde_json::{json, Map, Value};
 
-use super::record_files::{read_folder, save_folder};
+use super::record_files::save_folder;
 use super::state::Row;
 use super::Job;
 use crate::host::{words, Failure};
@@ -151,6 +151,18 @@ fn folder_kind(request: &Value) -> Result<Option<&str>, Failure> {
     }
 }
 
+/// The values of a change of fields, at most 200 and each field once, and whether they are only this project's.
+fn field_values<'a>(values: &'a Value, private: &Value) -> Result<(&'a [Value], bool), Failure> {
+    let values = values.as_array().filter(|values| values.len() <= 200).ok_or("欄位更新不合法")?;
+    let mut ids: Vec<String> = values.iter().map(|value| value["attributeId"].to_string()).collect();
+    ids.sort();
+    ids.dedup();
+    match private {
+        Value::Bool(private) if ids.len() == values.len() => Ok((values, *private)),
+        _ => Err("欄位更新不合法".into()),
+    }
+}
+
 fn set_kind(details: &mut Value, kind: Option<&str>) {
     match kind {
         Some(kind) => details["kind"] = json!(kind),
@@ -170,7 +182,10 @@ impl Job<'_> {
     pub fn edit(&mut self, id: &str, revision: f64, request: &Value, file: &str) -> Result<(), Failure> {
         let then = match request["action"].as_str().unwrap_or("") {
             "attributes" => {
-                self.attributes(id, revision, &request["values"], &request["private"])?;
+                // Checked before the folder is looked at.
+                let (values, private) = field_values(&request["values"], &request["private"])?;
+                let (row, record) = self.record(id, revision)?;
+                self.attributes(&row, record, revision, values, private)?;
                 Then::Refresh
             }
             "restoreAttribute" => self.restore_attribute(id, revision, request)?,
@@ -224,16 +239,14 @@ impl Job<'_> {
                 Err(failure) => failed.push(json!([item["rowId"], failure.message])),
             }
         }
-        for item in rows {
-            let _ = self.library.refresh(item["rowId"].as_str().unwrap_or(""));
-        }
+        // Taken in together: one after the other, each would go through the whole collection.
+        self.library.refresh_all(rows.iter().filter_map(|item| item["rowId"].as_str()));
         Ok(json!({ "saved": saved, "failed": failed }))
     }
 
     /// A folder's record whose revision is still the one the window saw, about to be changed.
     pub(super) fn record(&self, id: &str, revision: f64) -> Result<(Arc<Row>, Value), Failure> {
-        let row = self.checked_row(id, true)?;
-        let record = read_folder(&row.path)?;
+        let (row, record) = self.checked_record(id, true)?;
         if record["revision"].as_f64() != Some(revision) {
             return Err(CONFLICT.into());
         }
@@ -273,8 +286,7 @@ impl Job<'_> {
             "targetArgs" if program_args(&request["args"]).is_none() => return Err("參數不合法".into()),
             _ => {}
         }
-        let row = self.checked_row(id, true)?;
-        let mut record = read_folder(&row.path)?;
+        let (row, mut record) = self.checked_record(id, true)?;
         let revision = revision.unwrap_or_else(|| record["revision"].as_f64().unwrap_or(-1.0));
         if record["revision"].as_f64() != Some(revision) {
             return Err(CONFLICT.into());
@@ -531,16 +543,14 @@ impl Job<'_> {
     }
 
     /// Values of fields typed by hand, shared by every project or only this one's (`private`).
-    fn attributes(&self, id: &str, revision: f64, values: &Value, private: &Value) -> Result<(), Failure> {
-        let values = values.as_array().filter(|values| values.len() <= 200).ok_or("欄位更新不合法")?;
-        let mut ids: Vec<String> = values.iter().map(|value| value["attributeId"].to_string()).collect();
-        ids.sort();
-        ids.dedup();
-        if !private.is_boolean() || ids.len() != values.len() {
-            return Err("欄位更新不合法".into());
-        }
-        let private = *private == true;
-        let (row, mut record) = self.record(id, revision)?;
+    fn attributes(
+        &self,
+        row: &Row,
+        mut record: Value,
+        revision: f64,
+        values: &[Value],
+        private: bool,
+    ) -> Result<(), Failure> {
         let project = self.linked(&row.project)?;
         let bindings = array(&project.definition()["fieldBindings"]);
         let binding_of = |id: &Value| bindings.iter().find(|field| field["attributeId"] == *id);
@@ -731,8 +741,7 @@ impl Job<'_> {
         put(&mut new, "value", value.as_ref());
         new["source"] = json!("manual");
         put(&mut new, "key", field.get("alias"));
-        drop(record);
-        self.attributes(id, revision, &json!([new]), &json!(false))
+        self.attributes(&row, record, revision, &[new], false)
     }
 }
 

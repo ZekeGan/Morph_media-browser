@@ -1,5 +1,5 @@
 import { Button, Loader, Menu, Popover, Select, Stack, Switch } from '@mantine/core'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   builtinPanelFor,
@@ -9,6 +9,7 @@ import {
   type MediaEntry,
   type MediaPrefs,
   type OverviewEntry,
+  type OverviewResult,
 } from '../../shared/explorer'
 import { effectiveKind, type FolderKind } from '../../shared/kind'
 import {
@@ -25,6 +26,7 @@ import type { FolderRow, Project, Request, Response } from '../../shared/model'
 
 import { useRefreshNonce } from '../browse/refresh'
 import { PanelCard } from '../cells/PanelContent'
+import { useBatches } from '../common/batches'
 import { Icon } from '../common/icons'
 import { useSteadyLoading } from '../common/loadingFeedback'
 import { Segments } from '../common/Segments'
@@ -105,11 +107,6 @@ export function MediaBrowser({
     loading: boolean
     nextCursor?: string
   }>({ entries: [], notices: [], loading: false })
-  const [overviewReload, setOverviewReload] = useState(0)
-  const overviewToken = useRef(0)
-  const overviewCursor = useRef<string | undefined>(undefined)
-  const overviewInFlight = useRef(false)
-  const overviewDrainAll = useRef(false)
   const [session, setSession] = useState<{
     file: MediaEntry
     source: FolderRow
@@ -142,113 +139,45 @@ export function MediaBrowser({
     }
     if (JSON.stringify(next) !== JSON.stringify({ ...prefs })) onPrefs?.(next)
   }, [scope, filter, view, grouped, sort])
-  const loadMoreOverview = useCallback(() => {
-    const token = overviewToken.current
-    const cursor = overviewCursor.current
-    if (scope !== 'descendants' || !cursor || overviewInFlight.current) return
-    overviewInFlight.current = true
-    setOverview((previous) => ({ ...previous, loading: true }))
-    void (async () => {
-      let next: string | undefined = cursor
-      do {
-        const response = await window.explorer.request({
-          action: 'overview',
-          rowId: row.rowId,
-          scope,
-          limit: 200,
-          cursor: next,
-        })
-        if (overviewToken.current !== token) return
-        const page = response.overview
-        if (!page) throw new Error(tr('無法取得檔案總覽'))
-        overviewCursor.current = page.nextCursor
-        next = page.nextCursor
-        setOverview((previous) => ({
-          entries: [...previous.entries, ...page.entries],
-          notices: [...new Set([...previous.notices, ...page.notices])].slice(0, 100),
-          loading: !!(next && overviewDrainAll.current),
-          nextCursor: next,
-        }))
-        if (next && overviewDrainAll.current) {
-          await new Promise((resolve) => setTimeout(resolve, 20))
-        }
-      } while (overviewToken.current === token && next && overviewDrainAll.current)
-    })()
-      .catch((reason) => {
-        if (overviewToken.current !== token) return
-        const expired = String(reason).includes('已過期') // i18n-ignore
-        if (expired) {
-          overviewCursor.current = undefined
-          setOverviewReload((value) => value + 1)
-        } else {
+  const { loadMore: loadMoreOverview, loadAll: loadAllOverview } =
+    useBatches<OverviewResult>(() => {
+      if (scope !== 'descendants') return
+      setOverview({ entries: [], notices: [], loading: true, nextCursor: undefined })
+      return {
+        ask: async (cursor) => {
+          const response = await window.explorer.request({
+            action: 'overview',
+            rowId: row.rowId,
+            scope,
+            // R-601: fetch only the first batch (96 entries) on open; subsequent batches load on demand on scroll or viewer
+            // open. R-492: each folder's files come in the order the list shows.
+            ...(cursor ? { limit: 200, cursor } : { limit: 96, ...(sort ? { sort } : {}) }),
+          })
+          if (!response.overview) throw new Error(tr('無法取得檔案總覽'))
+          return response.overview
+        },
+        take: (page) =>
           setOverview((previous) => ({
             ...previous,
-            notices: [...previous.notices, String(reason)],
-            loading: false,
-          }))
-        }
-      })
-      .finally(() => {
-        if (overviewToken.current === token) {
-          overviewInFlight.current = false
-          setOverview((previous) => (previous.loading ? { ...previous, loading: false } : previous))
-        }
-      })
-  }, [scope, row.rowId])
-  useEffect(() => {
-    if (scope !== 'descendants') return
-    const token = ++overviewToken.current
-    overviewInFlight.current = true
-    overviewDrainAll.current = false
-    overviewCursor.current = undefined
-    setOverview({ entries: [], notices: [], loading: true, nextCursor: undefined })
-    void (async () => {
-      // R-601: fetch only the first batch (96 entries) on open; subsequent batches load on demand on scroll or viewer open.
-      const response = await window.explorer.request({
-        action: 'overview',
-        rowId: row.rowId,
-        scope,
-        limit: 96,
-        // R-492: each folder's files come in the order the list shows.
-        ...(sort ? { sort } : {}),
-      })
-      if (overviewToken.current !== token) return
-      const page = response.overview
-      if (!page) throw new Error(tr('無法取得檔案總覽'))
-      overviewCursor.current = page.nextCursor
-      setOverview({
-        entries: page.entries,
-        notices: [...new Set(page.notices)].slice(0, 100),
-        loading: false,
-        nextCursor: page.nextCursor,
-      })
-    })()
-      .catch((reason) => {
-        if (overviewToken.current === token) {
-          setOverview((previous) => ({
-            ...previous,
-            notices: [...previous.notices, String(reason)],
-            loading: false,
-          }))
-        }
-      })
-      .finally(() => {
-        if (overviewToken.current === token) {
-          overviewInFlight.current = false
-          if (overviewDrainAll.current && overviewCursor.current) loadMoreOverview()
-        }
-      })
-    return () => {
-      overviewToken.current++
-    }
-  }, [scope, row.rowId, version, overviewReload, loadMoreOverview])
+            entries: [...previous.entries, ...page.entries],
+            notices: [...new Set([...previous.notices, ...page.notices])].slice(0, 100),
+            nextCursor: page.nextCursor,
+          })),
+        loading: (loading) =>
+          setOverview((previous) =>
+            previous.loading === loading ? previous : { ...previous, loading }
+          ),
+        fail: (reason) =>
+          setOverview((previous) => ({ ...previous, notices: [...previous.notices, reason] })),
+        pause: 20,
+      }
+    }, [scope, row.rowId, version])
   useEffect(() => {
     if (scope === 'current' && hasMore && (filter !== 'all' || !!session || album || video)) {
       onLoadAll?.()
     }
     if (scope === 'descendants' && overview.nextCursor && (filter !== 'all' || !!session)) {
-      overviewDrainAll.current = true
-      loadMoreOverview()
+      loadAllOverview()
     }
   }, [
     scope,
@@ -259,7 +188,7 @@ export function MediaBrowser({
     album,
     video,
     onLoadAll,
-    loadMoreOverview,
+    loadAllOverview,
   ])
   const files = useMemo(
     () =>

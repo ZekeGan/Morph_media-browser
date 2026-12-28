@@ -15,7 +15,7 @@ use crate::thumb_cache;
 use crate::thumbnail;
 
 use super::http::client_disconnected;
-use super::{is_rust_thumb_mime, MediaHost, THUMB_EDGE};
+use super::{is_rust_thumb_mime, MediaHost};
 
 const THUMB_SMALL_BYTES: u64 = 512 * 1024;
 const THUMB_BURST_MS: u128 = 50;
@@ -274,15 +274,15 @@ impl ThumbQueue {
                 let bytes = if mime_bg.starts_with("video/") {
                     host.video_thumbnail(&file_bg)?
                 } else if let Some(raw) = inline_bytes {
-                    thumbnail::thumbnail_bytes(&raw, THUMB_EDGE)
-                        .or_else(|_| host.decode_image(&decode_url, THUMB_EDGE).map_err(|e| e.message))
+                    thumbnail::thumbnail_bytes(&raw, thumb_cache::EDGE)
+                        .or_else(|_| host.decode_image(&decode_url, thumb_cache::EDGE).map_err(|e| e.message))
                         .map_err(Failure::from)?
                 } else if is_rust_thumb_mime(&mime_bg) {
-                    thumbnail::thumbnail(&file_bg, THUMB_EDGE)
-                        .or_else(|_| host.decode_image(&decode_url, THUMB_EDGE).map_err(|e| e.message))
+                    thumbnail::thumbnail(&file_bg, thumb_cache::EDGE)
+                        .or_else(|_| host.decode_image(&decode_url, thumb_cache::EDGE).map_err(|e| e.message))
                         .map_err(Failure::from)?
                 } else {
-                    host.decode_image(&decode_url, THUMB_EDGE)?
+                    host.decode_image(&decode_url, thumb_cache::EDGE)?
                 };
                 thumb_cache::write_bytes(&root_bg, &name_bg, &bytes)?;
                 Ok(bytes)
@@ -355,11 +355,13 @@ impl ThumbQueue {
             return Ok(());
         }
         let bytes = if is_rust_thumb_mime(mime) {
-            thumbnail::thumbnail(file, THUMB_EDGE)
-                .or_else(|_| host.decode_image_cancelable(decode_url, THUMB_EDGE, cancelled).map_err(|e| e.message))
+            thumbnail::thumbnail(file, thumb_cache::EDGE)
+                .or_else(|_| {
+                    host.decode_image_cancelable(decode_url, thumb_cache::EDGE, cancelled).map_err(|e| e.message)
+                })
                 .map_err(Failure::from)?
         } else {
-            host.decode_image_cancelable(decode_url, THUMB_EDGE, cancelled)?
+            host.decode_image_cancelable(decode_url, thumb_cache::EDGE, cancelled)?
         };
         if cancelled() {
             return Ok(());

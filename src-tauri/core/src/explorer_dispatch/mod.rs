@@ -24,6 +24,7 @@ use crate::native_text::{completion_notice, fmt};
 use crate::probe;
 use crate::requests::{self, ExplorerRequest, Int, Ref};
 use crate::search::{self, locked};
+use crate::thumb_cache;
 
 pub use archive::host_archive_read;
 pub use host_bridge::host_dispatch;
@@ -31,8 +32,6 @@ pub use host_bridge::host_dispatch;
 use archive::CachedArchive;
 use metadata::Version;
 use subtitles::{ExternalSubtitle, SubtitleFrom};
-
-const THUMB_EDGE: u64 = 640;
 
 pub trait ExplorerHost: Send + Sync {
     fn version(&self) -> String;
@@ -84,18 +83,6 @@ fn str_arg<'a>(req: &'a Value, key: &str) -> &'a str {
     req[key].as_str().unwrap_or("")
 }
 
-fn js_number(n: f64) -> String {
-    if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 {
-        format!("{}", n as i64)
-    } else {
-        format!("{n}")
-    }
-}
-
-fn thumb_version(size: u64, modified: f64) -> String {
-    format!("{size}-{}-{THUMB_EDGE}", js_number(modified))
-}
-
 /// Gives one listed entry its `url` and optional `thumb`, stripping internal `file`/`portable`.
 fn serve_entry(media_base: &str, row_id: &str, mut entry: Value) -> Value {
     if let Some(obj) = entry.as_object_mut() {
@@ -107,7 +94,7 @@ fn serve_entry(media_base: &str, row_id: &str, mut entry: Value) -> Value {
         let modified = obj.get("modified").and_then(Value::as_f64).unwrap_or(0.0);
         obj.insert("url".into(), json!(format!("{media_base}file/{row_id}/{id}")));
         if kind == "image" || kind == "video" {
-            let ver = thumb_version(size, modified);
+            let ver = thumb_cache::version(size, modified);
             obj.insert("thumb".into(), json!(format!("{media_base}thumb/{row_id}/{id}?v={ver}")));
         }
     }

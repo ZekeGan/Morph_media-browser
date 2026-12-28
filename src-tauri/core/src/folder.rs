@@ -91,12 +91,29 @@ pub fn gone(error: &std::io::Error) -> bool {
 
 /// Every part below the trusted root is checked, and the root itself must not be reached through a link.
 pub fn safe_path(root: &Path, below: &Path) -> Result<(), Failure> {
+    only_names(below)?;
+    not_linked(root)?;
+    safe_below(root, below)
+}
+
+fn only_names(below: &Path) -> Result<(), Failure> {
     if !below.components().all(|part| matches!(part, Component::Normal(_))) {
         return Err("路徑超出受管範圍".into());
     }
+    Ok(())
+}
+
+/// The root is where its path says: no link is on the way to it.
+pub fn not_linked(root: &Path) -> Result<(), Failure> {
     if key(&real(root)?) != key(root) {
         return Err("不跟隨符號連結或 junction".into());
     }
+    Ok(())
+}
+
+/// `safe_path` for the many names of one listing, whose root `not_linked` was asked about just before.
+pub fn safe_below(root: &Path, below: &Path) -> Result<(), Failure> {
+    only_names(below)?;
     let mut current = root.to_path_buf();
     for part in below.components() {
         current.push(part);

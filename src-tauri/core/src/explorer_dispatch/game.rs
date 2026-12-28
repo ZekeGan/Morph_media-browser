@@ -9,8 +9,9 @@ use crate::library::{self, Library};
 use crate::probe;
 use crate::requests::{Int, Ref};
 use crate::settings;
+use crate::thumb_cache;
 
-use super::{js_number, ExplorerDispatcher, ExplorerHost};
+use super::{ExplorerDispatcher, ExplorerHost};
 
 pub(super) fn external_player_args(program: &str, file: &str, time: Option<f64>) -> Vec<String> {
     let name = program.rsplit(['\\', '/']).next().unwrap_or("").to_ascii_lowercase();
@@ -33,7 +34,7 @@ pub(super) fn external_player_args(program: &str, file: &str, time: Option<f64>)
         vec![file.to_string(), format!("/seek={h:02}:{m:02}:{s:02}")]
     } else {
         let rounded = (seconds * 1000.0).round() / 1000.0;
-        vec![format!("--start={}", js_number(rounded)), file.to_string()]
+        vec![format!("--start={}", thumb_cache::js_number(rounded)), file.to_string()]
     }
 }
 

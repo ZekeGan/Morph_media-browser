@@ -120,12 +120,15 @@ impl Walk<'_> {
         walked.row.listed = walked.row.structural == Some(false);
         let mut looked = Looked::default();
         let known = self.known.get(&place_key).filter(|_| !readonly);
+        // The folder's record as it was read here, so it is read once.
+        let mut read: Option<Arc<Value>> = None;
         let mut judge = || -> Result<(Looked, Option<Value>), Stop> {
             check(&self.linked.root, dir)?;
             let record = match known.and_then(|known| known.record.clone()) {
                 Some(record) => Some(record),
                 None => known_folder(dir)?.map(Arc::new),
             };
+            read = record.clone();
             let saved = record.as_deref().and_then(boundary);
             let state = |state: &str| saved.is_some_and(|saved| saved["state"] == state);
             let open = state("not-game") && !bundle;
@@ -169,7 +172,7 @@ impl Walk<'_> {
                 return walked;
             }
         }
-        let known = known.cloned().unwrap_or_else(|| self.record_of(dir, stopped || readonly, &mut walked));
+        let known = known.cloned().unwrap_or_else(|| self.record_of(dir, stopped || readonly, read, &mut walked));
         walked.row.record = known.record;
         walked.row.error = known.error;
         if bundle {
@@ -200,19 +203,19 @@ impl Walk<'_> {
         walked
     }
 
-    // Reads the folder's record, or makes it; `only_read`: not here.
-    fn record_of(&self, dir: &Path, only_read: bool, walked: &mut Walked) -> Known {
-        let mut read = || -> Result<Option<Value>, Failure> {
-            check(&self.linked.root, dir)?;
-            if only_read {
-                return known_folder(dir);
+    // The folder's record that was just `read`, or a new one where it has none; `only_read`: not here.
+    fn record_of(&self, dir: &Path, only_read: bool, read: Option<Arc<Value>>, walked: &mut Walked) -> Known {
+        let found = || -> Result<Option<Arc<Value>>, Failure> {
+            if read.is_some() || only_read {
+                return Ok(read);
             }
+            check(&self.linked.root, dir)?;
             let (record, created) = ensure_folder(dir, false)?;
             walked.created = created;
-            Ok(Some(record))
+            Ok(Some(Arc::new(record)))
         };
-        let known = match read() {
-            Ok(record) => Known { record: record.map(Arc::new), error: None },
+        let known = match found() {
+            Ok(record) => Known { record, error: None },
             Err(failure) => {
                 walked.errors += 1;
                 walked.problems.push(at(dir, &failure.message));

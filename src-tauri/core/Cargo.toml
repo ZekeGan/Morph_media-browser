@@ -10,6 +10,15 @@ links = "morph_archive"
 [lints]
 workspace = true
 
+# Nothing in the comments is run as a test, and the program has no tests of its own: neither is linked for them (R-803).
+[lib]
+doctest = false
+
+[[bin]]
+name = "morph-core"
+path = "src/main.rs"
+test = false
+
 [dependencies]
 base64 = "0.23"
 bzip2-sys = { version = "0.1", features = ["static"] }

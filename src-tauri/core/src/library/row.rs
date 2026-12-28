@@ -1,5 +1,6 @@
 // One folder of the collection: whether it may be read or written, its values and pictures, and records that need a
 // decision (a copy with the same id, a folder where recording was stopped).
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -21,9 +22,51 @@ use crate::sources::values::length;
 
 const PROTECTED: &str = "這個資料夾在受保護的遊戲或 App 裡面";
 
+/// A folder that was found readable for the request being answered. Made and dropped with it, never kept: the next
+/// request asks the disk again, so a folder that became protected or another one meanwhile is refused.
+pub struct Readable {
+    pub(super) row: Arc<Row>,
+    /// Its record as it was read for the check.
+    record: Value,
+}
+
+impl Readable {
+    pub fn row(&self) -> &Row {
+        &self.row
+    }
+
+    /// Where a picture of the folder is.
+    pub fn asset(&self, asset: &str) -> Result<Value, Failure> {
+        asset_of(&self.row, &self.record, asset)
+    }
+}
+
+fn asset_of(row: &Row, record: &Value, asset: &str) -> Result<Value, Failure> {
+    let asset = array(&record["assets"]).iter().find(|known| known["assetId"] == asset).ok_or("圖片不存在")?;
+    let below = asset["relativePath"].as_str().unwrap_or("").replace('/', "\\");
+    let file = used_dir(&row.path)?.join(below);
+    check(&row.path, &file)?;
+    Ok(json!({ "file": file, "mediaType": asset["mediaType"] }))
+}
+
 impl Library {
     /// The folder of a row, checked again on the disk. `writable`: its record is about to be changed.
     pub fn checked_row(&self, id: &str, writable: bool) -> Result<Arc<Row>, Failure> {
+        Ok(self.checked(id, writable)?.0)
+    }
+
+    /// The same with the record as it is now.
+    pub(super) fn checked_record(&self, id: &str, writable: bool) -> Result<(Arc<Row>, Value), Failure> {
+        let (row, record) = self.checked(id, writable)?;
+        let record = match record {
+            Some(record) => record,
+            None => read_folder(&row.path)?,
+        };
+        Ok((row, record))
+    }
+
+    // The record was read only for a folder that had one.
+    fn checked(&self, id: &str, writable: bool) -> Result<(Arc<Row>, Option<Value>), Failure> {
         let state = self.state();
         let row = state.row(id)?.clone();
         if writable && !(row.usable() && !row.duplicate) {
@@ -33,30 +76,31 @@ impl Library {
         if writable && (in_app_bundle(&row.path) || is_protected(&row.path)?) {
             return Err("這裡在受保護的遊戲或 App 裡面，不能寫入".into());
         }
-        if row.record.is_some() && read_folder(&row.path)?["folderId"] != row.record()["folderId"] {
+        let record = row.record.is_some().then(|| read_folder(&row.path)).transpose()?;
+        if record.as_ref().is_some_and(|record| record["folderId"] != row.record()["folderId"]) {
             return Err("目前位置已是另一資料夾，請重新掃描".into());
         }
-        Ok(row)
+        Ok((row, record))
     }
 
     /// A row whose values may be shown and whose files may be opened.
     pub fn readable_row(&self, id: &str) -> Result<Arc<Row>, Failure> {
-        let row = self.checked_row(id, false)?;
-        if !row.usable() || row.duplicate || is_protected(&row.path)? {
-            return Err("這個資料夾還沒有資訊，或在受保護的遊戲裡面".into());
+        Ok(self.readable(id)?.row)
+    }
+
+    /// The same, for a request that takes several files of the folder.
+    pub fn readable(&self, id: &str) -> Result<Readable, Failure> {
+        let (row, record) = self.checked(id, false)?;
+        match record {
+            Some(record) if row.usable() && !row.duplicate && !is_protected(&row.path)? => Ok(Readable { row, record }),
+            _ => Err("這個資料夾還沒有資訊，或在受保護的遊戲裡面".into()),
         }
-        Ok(row)
     }
 
     /// Where a picture of a folder is.
     pub fn asset(&self, id: &str, asset: &str) -> Result<Value, Failure> {
-        let row = self.checked_row(id, false)?;
-        let record = read_folder(&row.path)?;
-        let asset = array(&record["assets"]).iter().find(|known| known["assetId"] == asset).ok_or("圖片不存在")?;
-        let below = asset["relativePath"].as_str().unwrap_or("").replace('/', "\\");
-        let file = used_dir(&row.path)?.join(below);
-        check(&row.path, &file)?;
-        Ok(json!({ "file": file, "mediaType": asset["mediaType"] }))
+        let (row, record) = self.checked_record(id, false)?;
+        asset_of(&row, &record, asset)
     }
 
     /// Another program changed what the record says about the folder's protection: only a scan takes that in, so the
@@ -69,18 +113,35 @@ impl Library {
 
     /// Reads a folder's record again, for every project that has the folder.
     pub fn refresh(&self, id: &str) -> Result<(), Failure> {
-        let row = self.checked_row(id, false)?;
+        let (place, record) = self.reread_record(id)?;
+        self.take_records(&HashMap::from([(place, record)]));
+        Ok(())
+    }
+
+    /// The same for many folders, taken in together; one that cannot be read stays as it was.
+    pub(super) fn refresh_all<'a>(&self, ids: impl Iterator<Item = &'a str>) {
+        self.take_records(&ids.filter_map(|id| self.reread_record(id).ok()).collect());
+    }
+
+    fn reread_record(&self, id: &str) -> Result<(String, Arc<Value>), Failure> {
+        let row = self.state().row(id)?.clone();
+        // Its times before the record: what is written in between counts as changed at the next look.
         let seen = stamps::of_record(&row.path);
-        let record = Arc::new(read_folder(&row.path)?);
+        let (row, record) = self.checked_record(id, false)?;
         self.expect_boundary(&row, &record);
         if let Some(stamps) = locked(&self.stamps).as_mut() {
             stamps.renew(seen);
         }
-        let place = key(&row.path);
+        Ok((key(&row.path), Arc::new(record)))
+    }
+
+    fn take_records(&self, records: &HashMap<String, Arc<Value>>) {
         self.change(|state| {
-            state.change_rows(|other| key(&other.path) == place, |row| row.record = Some(record.clone()));
+            state.change_rows(
+                |row| records.contains_key(&key(&row.path)),
+                |row| row.record = records.get(&key(&row.path)).cloned(),
+            );
         });
-        Ok(())
     }
 }
 
@@ -102,10 +163,9 @@ impl Job<'_> {
 
     /// Saves values of text fields. `values`: the text for each field's id.
     pub fn save_values(&mut self, id: &str, revision: f64, values: &Value) -> Result<(), Failure> {
-        let row = self.checked_row(id, true)?;
+        let (row, mut record) = self.checked_record(id, true)?;
         let linked = self.linked(&row.project)?;
         let bindings = array(&linked.definition()["fieldBindings"]);
-        let mut record = read_folder(&row.path)?;
         let before = record["attributes"].clone();
         for (field, value) in values.as_object().into_iter().flatten() {
             let field = field.as_str();
@@ -143,8 +203,7 @@ impl Job<'_> {
 
     /// Copies a picture into a folder's record; `cell`: the layout component it is for.
     pub fn add_image(&mut self, id: &str, revision: f64, source: &Path, cell: Option<&str>) -> Result<(), Failure> {
-        let row = self.checked_row(id, true)?;
-        let mut record = read_folder(&row.path)?;
+        let (row, mut record) = self.checked_record(id, true)?;
         let bytes = super::record_files::bytes(source)?;
         let linked = self.linked(&row.project)?;
         // The field the component shows, or the component itself.
@@ -209,8 +268,7 @@ impl Job<'_> {
 
     /// Gives a copied folder an id of its own.
     pub fn copy_identity(&mut self, id: &str) -> Result<(), Failure> {
-        let row = self.checked_row(id, false)?;
-        let mut record = read_folder(&row.path)?;
+        let (row, mut record) = self.checked_record(id, false)?;
         if row.readonly || is_protected(&row.path)? {
             return Err(PROTECTED.into());
         }

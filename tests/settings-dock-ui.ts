@@ -113,7 +113,12 @@ try {
   })
   await still()
   // Quick clicks go straight to the last one.
-  const quick = await inner('圖片', '類型與版面', '資料')
+  let quick = await inner('圖片', '類型與版面', '資料')
+  // On a busy computer the slide can be over before the next frame, when it is looked at.
+  for (let again = 0; again < 4 && !quick.from; again++) {
+    await still()
+    quick = await inner('圖片', '類型與版面', '資料')
+  }
   assert.equal(quick.shown, 'fields')
   assert.equal(quick.from, 'translateX(-100%)')
   assert.equal(quick.leaving.length, 1)

@@ -122,7 +122,8 @@
         "src/ui/panel/FolderImages*",
         "src/ui/metadata/FolderSourceImport*",
         "src/ui/panel/PanelSkeleton*",
-        "src/ui/common/SaveBar*"
+        "src/ui/common/SaveBar*",
+        "src/ui/common/batches*"
       ],
       "ui": [
         "settings-dock-ui",
@@ -146,7 +147,8 @@
       ],
       "code": [
         "src/ui/files/FileOverview*",
-        "src-tauri/core/src/hidden*"
+        "src-tauri/core/src/hidden*",
+        "src/ui/common/batches*"
       ],
       "ui": [
         "file-overview-ui",
@@ -156,7 +158,8 @@
       ],
       "tests": [
         "decided-media.test.ts",
-        "file-probe.test.ts"
+        "file-probe.test.ts",
+        "batches.test.ts"
       ]
     },
     {
@@ -211,7 +214,8 @@
         "src-tauri/src/media_panel.rs",
         "src/ui/media/sound*",
         "src/ui/media/SwapIcon*",
-        "src/ui/media/QueueViewSwitch*"
+        "src/ui/media/QueueViewSwitch*",
+        "src/ui/common/batches*"
       ],
       "ui": [
         "media-scope-ui",

@@ -15,6 +15,7 @@ use crate::mkv;
 use crate::search::locked;
 use crate::subtitle_files;
 use crate::subtitles_text::{cues_to_srt, Cue};
+use crate::thumb_cache::js_number;
 
 const CACHE_VERSION: u64 = 3;
 const KEPT: usize = 6;
@@ -79,11 +80,14 @@ fn valid_cached_tracks(value: &Value) -> bool {
     })
 }
 
+/// The subtitle tracks of a video, shared: they can hold 200,000 pictures.
+type Tracks = Arc<Vec<Value>>;
+
 struct JobState {
     ready: bool,
     done: bool,
     live: Option<Vec<Value>>,
-    result: Option<Result<Vec<Value>, Failure>>,
+    result: Option<Result<Tracks, Failure>>,
 }
 
 struct EmbeddedJob {
@@ -107,7 +111,7 @@ impl EmbeddedJob {
         }
     }
 
-    fn wait_ready(&self) -> Result<(Vec<Value>, bool), Failure> {
+    fn wait_ready(&self) -> Result<(Tracks, bool), Failure> {
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         while !st.ready && !st.done {
             st = self.cond.wait(st).unwrap_or_else(|e| e.into_inner());
@@ -118,11 +122,11 @@ impl EmbeddedJob {
                 Err(err) => Err(err.clone()),
             }
         } else {
-            Ok((st.live.clone().unwrap_or_default(), true))
+            Ok((Arc::new(st.live.clone().unwrap_or_default()), true))
         }
     }
 
-    fn wait_done(&self) -> Result<Vec<Value>, Failure> {
+    fn wait_done(&self) -> Result<Tracks, Failure> {
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         while !st.done {
             st = self.cond.wait(st).unwrap_or_else(|e| e.into_inner());
@@ -145,22 +149,18 @@ pub struct EmbeddedVideo {
 
 pub struct EmbeddedManager {
     root: PathBuf,
-    kept: Mutex<VecDeque<(String, Vec<Value>)>>,
+    kept: Mutex<VecDeque<(String, Tracks)>>,
     jobs: Mutex<HashMap<String, Arc<EmbeddedJob>>>,
 }
 
 enum FoundJob {
-    Cached(Vec<Value>, PathBuf),
+    Cached(Tracks, PathBuf),
     Running(Arc<EmbeddedJob>, PathBuf),
 }
 
 fn cache_key(file: &Path, size: u64, mtime_ms: f64) -> String {
     // Match JS template string `${CACHE_VERSION}|${found.file}|${found.stat.size}|${found.stat.mtimeMs}`.
-    let mtime_str = if mtime_ms.fract() == 0.0 && mtime_ms.abs() < 9_007_199_254_740_992.0 {
-        format!("{}", mtime_ms as i64)
-    } else {
-        format!("{mtime_ms}")
-    };
+    let mtime_str = js_number(mtime_ms);
     library::digest(format!("{CACHE_VERSION}|{}|{size}|{mtime_str}", file.to_string_lossy()).as_bytes())
 }
 
@@ -288,9 +288,9 @@ impl EmbeddedManager {
         let file_bg = file.clone();
         let key_bg = key.clone();
         std::thread::spawn(move || {
-            let outcome: Result<Vec<Value>, Failure> = catch_unwind(AssertUnwindSafe(|| {
+            let outcome: Result<Tracks, Failure> = catch_unwind(AssertUnwindSafe(|| {
                 if let Some(cached) = read_disk_cache(&manager.root, &key_bg, size, mtime_ms) {
-                    return cached.map_err(Failure::from);
+                    return cached.map(Arc::new).map_err(Failure::from);
                 }
                 let last_percent = Mutex::new(-1i64);
                 let on_event = |event: Value| {
@@ -361,11 +361,14 @@ impl EmbeddedManager {
                 let args = json!({ "job": job_bg.mkv_job_id, "focus": 0 });
                 match mkv::read(&file_bg, &args, &on_event) {
                     Ok(val) => {
-                        let tracks = val.as_array().cloned().unwrap_or_default();
+                        let tracks = match val {
+                            Value::Array(tracks) => Arc::new(tracks),
+                            _ => Tracks::default(),
+                        };
                         save_disk_cache(
                             &manager.root,
                             &key_bg,
-                            json!({ "size": size, "mtimeMs": mtime_ms, "tracks": tracks }),
+                            json!({ "size": size, "mtimeMs": mtime_ms, "tracks": *tracks }),
                         );
                         Ok(tracks)
                     }
@@ -501,7 +504,7 @@ impl EmbeddedManager {
         if raw_pics.is_empty() && !partial {
             return Err("這個字幕軌沒有可顯示的圖片".into());
         }
-        let mut all = raw_pics.clone();
+        let mut all: Vec<&Value> = raw_pics.iter().collect();
         if partial {
             all.sort_by(|a, b| {
                 a["start"]
@@ -515,7 +518,7 @@ impl EmbeddedManager {
         let mut chosen: Vec<&Value> = Vec::new();
         let mut until: Option<f64> = None;
         let mut bytes: usize = 0;
-        for cue in &all {
+        for cue in all {
             if cue["end"].as_f64().unwrap_or(0.0) <= from {
                 continue;
             }

@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use morph_core::content;
 use morph_core::host::Failure;
 use morph_core::library;
 use morph_core::media_server::{MediaHost, MediaServer};
@@ -57,18 +58,15 @@ fn real_temp_dir(name: &str) -> PathBuf {
     raw.canonicalize().unwrap().to_string_lossy().replace(r"\\?\", "").into()
 }
 
-#[test]
-fn http_security_range_and_media_routes() {
-    let dir = real_temp_dir("morph-media-srv");
+/// A collection in `dir` with one folder "Album" of two pictures: its store and the folder's row.
+fn album(dir: &Path) -> (String, String) {
     let user_data = dir.join("user");
     let root = dir.join("collection");
     let folder = root.join("Album");
     std::fs::create_dir_all(&user_data).unwrap();
     std::fs::create_dir_all(&folder).unwrap();
-
-    let png = tiny_png();
-    std::fs::write(folder.join("cover.png"), &png).unwrap();
-    std::fs::write(folder.join("page2.png"), &png).unwrap();
+    std::fs::write(folder.join("cover.png"), tiny_png()).unwrap();
+    std::fs::write(folder.join("page2.png"), tiny_png()).unwrap();
 
     let store_val = library::open(&user_data, &json!({}));
     let store = store_val.as_str().unwrap().to_string();
@@ -95,6 +93,119 @@ fn http_security_range_and_media_routes() {
         .as_str()
         .unwrap()
         .to_string();
+    (store, row_id)
+}
+
+fn start_server(token: &str, store: &str, user_data: &Path) -> MediaServer {
+    let (store, user_data) = (store.to_string(), user_data.to_path_buf());
+    MediaServer::start(
+        token.into(),
+        vec!["http://tauri.localhost".into()],
+        Arc::new(move || Some((store.clone(), user_data.clone()))),
+        Arc::new(DummyHost),
+    )
+    .unwrap()
+}
+
+fn junction(link: &Path, to: &Path) {
+    let made = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(link).arg(to).output().unwrap();
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+}
+
+// R-806: a request asks about its folder once, and that answer is not used for the next one.
+#[test]
+fn a_folder_is_asked_about_again_for_every_request() {
+    let dir = real_temp_dir("morph-media-again");
+    let (store, row_id) = album(&dir);
+    let token = "testtoken123456";
+    let server = start_server(token, &store, &dir.join("user"));
+    let port = server.media_port();
+    let get = |route: &str| {
+        send_raw(
+            port,
+            &format!("GET /m/{token}/{route} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"),
+        )
+        .0
+    };
+    let args = json!({ "store": store, "rowId": row_id, "name": "cover.png", "mime": "image/png" });
+    let id = library::serve_file(&args).unwrap().as_str().unwrap().to_string();
+    let routes = [
+        format!("file/{row_id}/{id}"),
+        format!("thumb/{row_id}/{id}"),
+        format!("cover/{row_id}"),
+        format!("cover/{row_id}?full=1"),
+        format!("nth/{row_id}/1"),
+        format!("nth/{row_id}/2?full=1"),
+    ];
+    let all =
+        |status: u16, when: &str| routes.iter().for_each(|route| assert_eq!(get(route), status, "{when}: {route}"));
+    all(200, "at first");
+
+    // The folder above becomes a game, written by another program: nothing was scanned.
+    let record = dir.join("collection").join(".morph").join("folder.json");
+    let before = std::fs::read(&record).unwrap();
+    let mut value: serde_json::Value = serde_json::from_slice(&before).unwrap();
+    value["details"] = json!({ "schemaVersion": 1, "boundary": { "state": "root", "engines": [], "evidence": [] } });
+    std::fs::write(&record, value.to_string()).unwrap();
+    all(404, "inside a game");
+    std::fs::write(&record, &before).unwrap();
+    all(200, "no game any more");
+
+    // The folder is moved away and a link to it left in its place.
+    let (folder, away) = (dir.join("collection").join("Album"), dir.join("away"));
+    std::fs::rename(&folder, &away).unwrap();
+    junction(&folder, &away);
+    all(404, "behind a link");
+    std::fs::remove_dir(&folder).unwrap();
+    std::fs::rename(&away, &folder).unwrap();
+
+    // Another folder with an id of its own.
+    let own = folder.join(".morph").join("folder.json");
+    let mut value: serde_json::Value = serde_json::from_slice(&std::fs::read(&own).unwrap()).unwrap();
+    value["folderId"] = json!("11111111-1111-4111-8111-111111111111");
+    std::fs::write(&own, value.to_string()).unwrap();
+    all(404, "another folder");
+    server.stop();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// R-806: the folder is asked about once for a batch of a listing, each name in it by itself.
+#[test]
+fn a_name_that_became_a_link_is_left_out_of_a_listing() {
+    let dir = real_temp_dir("morph-listing-link");
+    let (store, row_id) = album(&dir);
+    let folder = dir.join("collection").join("Album");
+    let outside = dir.join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    for name in ["a", "b", "c"] {
+        std::fs::create_dir(folder.join(name)).unwrap();
+    }
+    let first = content::request(&json!({ "store": store, "rowId": row_id, "limit": 1 })).unwrap();
+    assert_eq!(first["entries"][0]["name"], "a");
+    std::fs::remove_dir(folder.join("b")).unwrap();
+    junction(&folder.join("b"), &outside);
+    let rest = json!({ "store": store, "rowId": row_id, "limit": 500, "cursor": first["nextCursor"] });
+    let rest = content::request(&rest).unwrap();
+    let names: Vec<&str> = rest["entries"].as_array().unwrap().iter().filter_map(|e| e["name"].as_str()).collect();
+    assert_eq!(names, ["c", "cover.png", "page2.png"]);
+    assert!(rest["notices"][0].as_str().unwrap().starts_with("b: "), "{}", rest["notices"]);
+
+    // The whole folder behind a link: nothing of the next batch is given.
+    let first = content::request(&json!({ "store": store, "rowId": row_id, "limit": 1 })).unwrap();
+    std::fs::rename(&folder, dir.join("away")).unwrap();
+    junction(&folder, &dir.join("away"));
+    let rest = json!({ "store": store, "rowId": row_id, "limit": 500, "cursor": first["nextCursor"] });
+    assert!(content::request(&rest).is_err());
+    std::fs::remove_dir(&folder).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn http_security_range_and_media_routes() {
+    let dir = real_temp_dir("morph-media-srv");
+    let user_data = dir.join("user");
+    let (store, row_id) = album(&dir);
+    let png = tiny_png();
     let file_id = library::serve_file(&json!({
         "store": store,
         "rowId": row_id,
@@ -107,15 +218,7 @@ fn http_security_range_and_media_routes() {
     .to_string();
 
     let token = "testtoken123456";
-    let store_clone = store.clone();
-    let ud_clone = user_data.clone();
-    let server = MediaServer::start(
-        token.into(),
-        vec!["http://tauri.localhost".into()],
-        Arc::new(move || Some((store_clone.clone(), ud_clone.clone()))),
-        Arc::new(DummyHost),
-    )
-    .unwrap();
+    let server = start_server(token, &store, &user_data);
     let mp = server.media_port();
     let dp = server.decode_port();
 

@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::content;
 use crate::host::Failure;
@@ -153,22 +153,10 @@ fn run_warm_thumbnails(shared: &Arc<ServerShared>, row_ids: Vec<String>, generat
             if is_aborted() {
                 return;
             }
-            let Ok(id_val) = library::serve_file(&json!({
-                "store": store,
-                "rowId": row_id,
-                "name": name,
-                "mime": mime,
-            })) else {
-                continue;
-            };
-            let id = id_val.as_str().unwrap_or("");
-            let Ok(entry) = library::served_file(&json!({
-                "store": store,
-                "rowId": row_id,
-                "fileId": id,
-            })) else {
-                continue;
-            };
+            // Asked for every picture: this can wait long between two of them.
+            let Ok(folder) = lib.readable(&row_id) else { continue };
+            let Ok(id) = lib.serve_name(&folder, &name, mime) else { continue };
+            let Ok(entry) = lib.served_in(&folder, &id) else { continue };
             let file = PathBuf::from(entry["file"].as_str().unwrap_or(""));
             let size = entry["stat"]["size"].as_u64().unwrap_or(0);
             let mtime_ms = entry["stat"]["mtimeMs"].as_f64().unwrap_or(0.0);

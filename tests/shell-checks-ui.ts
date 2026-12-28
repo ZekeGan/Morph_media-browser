@@ -261,6 +261,14 @@ try {
   await page.waitForFunction(
     () => document.querySelector('.content-panel-slot')?.getAttribute('data-open') === 'false'
   )
+  // The cards are still on their way to their new places while the panel closes.
+  await page.waitForFunction(
+    () =>
+      !document
+        .querySelector('.project-workspace')!
+        .getAnimations({ subtree: true })
+        .some((animation) => animation.playState === 'running')
+  )
   await card('Game B').dblclick()
   await page.locator('.project-workspace.content-expanded').waitFor()
   // Escape returns directly to closed panel without a width transition flash.

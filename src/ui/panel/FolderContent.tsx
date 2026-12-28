@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   builtinPanel,
@@ -11,7 +11,7 @@ import {
   withBookCard,
 } from '../../shared/explorer'
 import { effectiveKind, markdownAsBook, sampleOf, templateKind } from '../../shared/kind'
-import { isGameFolder, visibleFile } from '../../shared/media'
+import { isGameFolder, type MediaSort, visibleFile } from '../../shared/media'
 import { type FolderRow, type Project, type Request, type Response } from '../../shared/model'
 import { savedPlace, sortVolumes } from '../../shared/reader'
 
@@ -19,6 +19,7 @@ import { useParentKind } from '../browse/folderKind'
 import { cacheFolderStats } from '../browse/folderStats'
 import { useRefreshNonce } from '../browse/refresh'
 import { PanelCard } from '../cells/PanelContent'
+import { useBatches } from '../common/batches'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
 import { requestMemoryTrim } from '../common/memoryTrim'
@@ -110,13 +111,7 @@ export function FolderContent({
   const content = contentRow.current === row.rowId ? loadedContent : contentCache.get(row.rowId)
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState('')
-  const [reload, setReload] = useState(0)
   const refresh = useRefreshNonce()
-  const loadToken = useRef(0)
-  const cursorRef = useRef<string | undefined>(undefined)
-  const accumulatedRef = useRef<ContentResult | undefined>(undefined)
-  const inFlight = useRef(false)
-  const drainAll = useRef(false)
   const [, setReader] = useState(false)
   const [fileReader, setFileReader] = useState(false)
   const [documentFile, setDocumentFile] = useState<ContentResult['entries'][number]>()
@@ -170,125 +165,56 @@ export function FolderContent({
           open: () => setDocumentFile(entry),
         }))
       : undefined
-  const loadMore = useCallback(() => {
-    const token = loadToken.current
-    const cursor = cursorRef.current
-    if (!cursor || inFlight.current) return
-    inFlight.current = true
-    setFetching(true)
-    void (async () => {
-      let next: string | undefined = cursor
-      do {
-        const response = await window.explorer.request({
-          action: 'content',
-          rowId: row.rowId,
-          limit: 256,
-          cursor: next,
-        })
-        if (loadToken.current !== token) return
-        const chunk = response.content
-        if (!chunk) throw new Error(tr('無法取得資料夾內容'))
-        const prev = accumulatedRef.current
-        const merged: ContentResult = prev
-          ? {
-              ...chunk,
-              entries: [...prev.entries, ...chunk.entries],
-              notices: [...prev.notices, ...chunk.notices],
-            }
-          : chunk
-        accumulatedRef.current = merged
-        cursorRef.current = chunk.nextCursor
-        setContent(merged)
-        next = chunk.nextCursor
-        if (!next) {
-          cacheFolderStats(row.rowId, merged.entries)
-          rememberContent(row.rowId, merged)
-        } else if (drainAll.current) {
-          await new Promise((resolve) => setTimeout(resolve, 20))
-        }
-      } while (loadToken.current === token && next && drainAll.current)
-    })()
-      .catch((e) => {
-        if (loadToken.current !== token) return
-        const expired = String(e).includes('已過期') // i18n-ignore
-        if (expired) {
-          cursorRef.current = undefined
-          setReload((value) => value + 1)
-        } else {
-          setError(String(e))
-        }
-      })
-      .finally(() => {
-        if (loadToken.current === token) {
-          inFlight.current = false
-          setFetching(false)
-        }
-      })
-  }, [row.rowId])
-  const loadAll = useCallback(() => {
-    drainAll.current = true
-    loadMore()
-  }, [loadMore])
-  useEffect(() => {
-    const token = ++loadToken.current
-    inFlight.current = true
-    drainAll.current = false
-    cursorRef.current = undefined
-    accumulatedRef.current = undefined
+  const { loadMore, loadAll, reload } = useBatches<ContentResult>(() => {
     if (contentRow.current !== row.rowId) {
       setContent(contentCache.get(row.rowId))
       contentRow.current = row.rowId
     }
     setError('')
-    setFetching(true)
     const paged = !isGameFolder(row)
     const { sort, parentKind: parent } = listOrder.current
     const isList = (counts?: ContentResult['sample']) =>
       folderPageKind(templateKind(effectiveKind(row, counts, parent)), row) === 'media'
-    let sorted = !!sort && isList(contentCache.get(row.rowId)?.sample ?? row.contents)
-    void (async () => {
-      // R-601: fetch only the first batch (96 entries) on open; subsequent batches load on demand on scroll or viewer open.
-      let again = false
-      do {
-        again = false
-        const response = await window.explorer.request({
-          action: 'content',
-          rowId: row.rowId,
-          ...(paged ? { limit: 96 } : {}),
-          ...(paged && sorted ? { sort } : {}),
-        })
-        if (loadToken.current !== token) return
-        const chunk = response.content
-        if (!chunk) throw new Error(tr('無法取得資料夾內容'))
-        // The guess was wrong: read again from the start in the order that page uses (once, the kind is now known).
-        if (paged && sort && chunk.sample && isList(chunk.sample) !== sorted) {
-          sorted = !sorted
-          again = true
-          continue
-        }
-        accumulatedRef.current = chunk
-        cursorRef.current = chunk.nextCursor
-        setContent(chunk)
-        if (!chunk.nextCursor) {
-          cacheFolderStats(row.rowId, chunk.entries)
-          rememberContent(row.rowId, chunk)
-        }
-      } while (loadToken.current === token && again)
-    })()
-      .catch((e) => {
-        if (loadToken.current === token) setError(String(e))
+    const ask = async (part: { limit?: number; cursor?: string; sort?: MediaSort }) => {
+      const response = await window.explorer.request({
+        action: 'content',
+        rowId: row.rowId,
+        ...part,
       })
-      .finally(() => {
-        if (loadToken.current === token) {
-          inFlight.current = false
-          setFetching(false)
-          if (drainAll.current && cursorRef.current) loadMore()
-        }
-      })
-    return () => {
-      loadToken.current++
+      if (!response.content) throw new Error(tr('無法取得資料夾內容'))
+      return response.content
     }
-  }, [row.rowId, row.path, reload, refresh, loadMore])
+    let loaded: ContentResult | undefined
+    return {
+      ask: async (cursor) => {
+        if (cursor) return ask({ limit: 256, cursor })
+        // R-601: fetch only the first batch (96 entries) on open; subsequent batches load on demand on scroll or viewer open.
+        if (!paged) return ask({})
+        const sorted = !!sort && isList(contentCache.get(row.rowId)?.sample ?? row.contents)
+        const first = await ask({ limit: 96, ...(sorted ? { sort } : {}) })
+        // The guess was wrong: read again from the start in the order that page uses (once, the kind is now known).
+        if (!sort || !first.sample || isList(first.sample) === sorted) return first
+        return ask({ limit: 96, ...(sorted ? {} : { sort }) })
+      },
+      take: (chunk) => {
+        loaded = loaded
+          ? {
+              ...chunk,
+              entries: [...loaded.entries, ...chunk.entries],
+              notices: [...loaded.notices, ...chunk.notices],
+            }
+          : chunk
+        setContent(loaded)
+        if (!chunk.nextCursor) {
+          cacheFolderStats(row.rowId, loaded.entries)
+          rememberContent(row.rowId, loaded)
+        }
+      },
+      loading: setFetching,
+      fail: setError,
+      pause: 20,
+    }
+  }, [row.rowId, row.path, refresh])
   useEffect(() => {
     if ((galleryFile || fileReader || autoRead || selectedFileId) && content?.nextCursor) {
       loadAll()
@@ -401,7 +327,7 @@ export function FolderContent({
     return (
       <p role="alert" className="media-content-error">
         {error}
-        <Button size="compact-xs" variant="subtle" onClick={() => setReload((value) => value + 1)}>
+        <Button size="compact-xs" variant="subtle" onClick={reload}>
           {tr('重新載入')}
         </Button>
       </p>
@@ -589,11 +515,7 @@ export function FolderContent({
           <p role="alert" className="media-content-error">
             {tr('部分內容讀取未完成，已載入的圖片仍可查看。')}
             {error}
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              onClick={() => setReload((value) => value + 1)}
-            >
+            <Button size="compact-xs" variant="subtle" onClick={reload}>
               {tr('重新載入')}
             </Button>
           </p>

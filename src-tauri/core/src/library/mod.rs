@@ -221,11 +221,15 @@ impl Library {
         locked(&self.state).clone()
     }
 
-    /// Replaces the state by a changed copy.
+    /// Replaces the state by a changed copy. Where nothing changed it keeps its version, so the window is told nothing
+    /// new and the search index is not made again.
     fn change(&self, change: impl FnOnce(&mut State)) {
         let mut state = locked(&self.state);
         let mut next = State::clone(&state);
         change(&mut next);
+        if next.is_still(&state) {
+            return;
+        }
         next.version += 1;
         *state = Arc::new(next);
     }
@@ -552,6 +556,7 @@ impl Reader {
 }
 
 pub use imports::{hold_picture, hold_preview};
+pub use row::Readable;
 pub use served::{serve_file, served_file};
 pub use targets::program;
 

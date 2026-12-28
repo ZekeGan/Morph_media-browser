@@ -2,11 +2,12 @@ import { Alert, Button, Group, Loader, Popover, Select, Text, Tooltip } from '@m
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import type { OverviewEntry } from '../../shared/explorer'
+import type { OverviewEntry, OverviewResult } from '../../shared/explorer'
 import { visibleFile } from '../../shared/media'
 import type { FolderRow, Project } from '../../shared/model'
 
 import { useRefreshNonce } from '../browse/refresh'
+import { useBatches } from '../common/batches'
 import { EmptyState } from '../common/EmptyState'
 import { Details } from '../common/Fold'
 import { Icon } from '../common/icons'
@@ -69,11 +70,9 @@ export function FileOverview({
   const [view, setView] = useState({ top: 0, height: 500, width: 600 })
   const viewport = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    let alive = true
+  useBatches<OverviewResult>(() => {
     setEntries([])
     setNotices([])
-    setLoading(true)
     viewport.current?.scrollTo(0, 0)
     let waiting: OverviewEntry[] = []
     let waitingNotices: string[] = []
@@ -90,9 +89,9 @@ export function FileOverview({
         setNotices((previous) => [...new Set([...previous, ...addedNotices])].slice(0, 100))
       }
     }
-    void (async () => {
-      let cursor: string | undefined
-      do {
+    return {
+      all: true,
+      ask: async (cursor) => {
         const response = await window.explorer.request({
           action: 'overview',
           rowId: root.rowId,
@@ -100,29 +99,24 @@ export function FileOverview({
           limit: cursor ? MORE_FILES : FIRST_FILES,
           cursor,
         })
-        if (!alive) return
         if (!response.overview) throw new Error(tr('無法取得檔案總覽'))
-        const result = response.overview
-        waiting.push(...result.entries)
-        waitingNotices.push(...result.notices)
-        if (cursor) timer ??= window.setTimeout(showWaiting, ADD_EVERY_MS)
-        else showWaiting()
-        cursor = result.nextCursor
-      } while (alive && cursor)
-    })()
-      .catch((reason) => {
-        if (!alive) return
+        return response.overview
+      },
+      take: (page, isFirst) => {
+        waiting.push(...page.entries)
+        waitingNotices.push(...page.notices)
+        if (isFirst) showWaiting()
+        else timer ??= window.setTimeout(showWaiting, ADD_EVERY_MS)
+      },
+      loading: (isLoading) => {
+        if (!isLoading) showWaiting()
+        setLoading(isLoading)
+      },
+      fail: (reason) => {
         showWaiting()
-        setNotices((previous) => [...previous, String(reason)])
-      })
-      .finally(() => {
-        if (!alive) return
-        showWaiting()
-        setLoading(false)
-      })
-    return () => {
-      alive = false
-      window.clearTimeout(timer)
+        setNotices((previous) => [...previous, reason])
+      },
+      end: () => window.clearTimeout(timer),
     }
   }, [root.rowId, root.path, scope, reload])
   const measure = () => {

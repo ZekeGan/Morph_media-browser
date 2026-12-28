@@ -14,7 +14,7 @@
 | `node scripts/run-unit-tests.mjs <名稱片段>` | 受影響資料測試；加 `--verbose` 顯示全部輸出，其他 `--` 參數交給 Node（如 `--test-name-pattern=`） |
 | `pnpm test` | 所有 `tests/*.test.ts`，適用跨模組風險／交付；先編譯 `src-tauri/core` 的小程式，檔案工作由它回答（第一次約 2 分鐘，之後整批約 1 分鐘）。失敗當場印出；某個檔很久沒有進展（平常最長間隔的 3 倍，至少 30 秒；沒有紀錄時 60 秒）就只停掉它，標 STUCK，印出卡在哪個測試與最後在等待的程式位置（R-650，`scripts/test-process.mjs`） |
 | `pnpm types:rust` | 改了 `src-tauri/core/src/requests.rs` 的請求型別後，重新產生 `src/shared/requests.ts`；忘了跑時 `pnpm test:rust` 會失敗 |
-| `pnpm test:rust` | `src-tauri/core` 的測試（不含視窗外殼）；第一次要編譯約 2 分鐘，之後數秒 |
+| `pnpm test:rust` | `src-tauri/core` 的測試（不含視窗外殼）；第一次要編譯約 2 分鐘，之後數秒。會讀寫檔案的測試放在同一個程式 `core/tests/files`，只有會影響整個程式的才另開一個（R-803） |
 | `pnpm format`／`pnpm format:check` | Prettier（設定見 prettier.config.cjs）；只涵蓋 src、tests、scripts 的 ts／tsx／mjs，不含 CSS、JSON 與文件。提交前跑 format:check |
 | `pnpm lint`／`pnpm lint:fix` | ESLint（設定見 eslint.config.mjs）；檢查單一宣告、多行大括號、重複 import、import 分組排序與區塊空行，涵蓋 src、tests、scripts；src 與 tests 另查忘了等待的 Promise、等待不是 Promise 的值、switch 漏掉的情況（會讀型別；故意不等的寫 `void`）；pre-commit 檢查暫存檔（改到設定檔時跑全站；Prettier 也是，R-702），CI 每次跑全站 |
 | `pnpm format:rust`／`pnpm lint:rust` | Rust 的格式（rustfmt，設定見 `src-tauri/rustfmt.toml`；加 `--check` 只檢查，提交到 `.rs` 時自動檢查）與 clippy（警告即失敗；放行的規則在 `src-tauri/Cargo.toml` 的 `[workspace.lints]`，CI 會跑，約 20 秒）。clippy 的建議先確認不改變行為再套用 |

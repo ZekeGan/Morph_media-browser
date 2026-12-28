@@ -215,6 +215,10 @@ fn content(
     };
     let end = limit.map_or(names.len(), |limit| (offset + limit).min(names.len()));
     let mut entries = Vec::new();
+    // Once for the batch; every name is still looked at by itself.
+    if offset < end {
+        folder::not_linked(&row.path)?;
+    }
     for name in &names[offset..end] {
         match entry(&row.path, name, hidden.contains(name)) {
             Ok(Some(entry)) => entries.push(entry),
@@ -290,9 +294,10 @@ fn listing(row: &Row, sort: Option<&Value>) -> Result<Listing, Failure> {
     Ok((Arc::new(names), Arc::new(hidden), inside.contents()))
 }
 
-/// One name of a batch as it is now; None when it is neither a file nor a folder any more.
+/// One name of a batch as it is now; None when it is neither a file nor a folder any more. `dir` was found not to be
+/// behind a link.
 fn entry(dir: &Path, name: &str, hidden: bool) -> Result<Option<Value>, Failure> {
-    folder::safe_path(dir, Path::new(name))?;
+    folder::safe_below(dir, Path::new(name))?;
     let file = dir.join(name);
     let meta = std::fs::metadata(exact(&file))?;
     if !meta.is_file() && !meta.is_dir() {
