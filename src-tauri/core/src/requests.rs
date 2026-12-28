@@ -237,6 +237,7 @@ choices! {
     DepthMode { Through = "through", Exact = "exact" }
     PackageMode { Merge = "merge", Replace = "replace" }
     PlayOrderChoice { Stop = "stop", Next = "next", All = "all", One = "one" }
+    PlayerSizeChoice { Full = "full", Mini = "mini", Bar = "bar" }
     SidebarSection { Favorites = "favorites", Unclassified = "unclassified" }
     PanelKind { Audio = "audio", Video = "video" }
     SearchFolderKind { Game = "game", Book = "book", Music = "music", Video = "video", General = "general" }
@@ -879,6 +880,10 @@ pub enum WorkspaceCommand {
     PlayOrder {
         value: PlayOrderChoice,
     },
+    PlayerSize {
+        player: PanelKind,
+        value: PlayerSizeChoice,
+    },
     Appearance {
         #[cfg_attr(test, ts(type = "ThemeId"))]
         theme: Ref,
@@ -993,7 +998,7 @@ mod tests {
         out.push('\n');
         add!("" Ref Text Int Uuid SearchSource PanelLine PanelCover);
         add!("\nexport " OverviewScope MediaSortField BatchMode BoundaryState GameExtraKind ImportMode CleanupScope);
-        add!("\nexport " DepthMode PackageMode PlayOrderChoice SidebarSection PanelKind SearchFolderKind);
+        add!("\nexport " DepthMode PackageMode PlayOrderChoice PlayerSizeChoice SidebarSection PanelKind SearchFolderKind);
         add!("\nexport " MediaOrder LocaleChoice RevisionRow ProjectDepth ProjectInput PanelTrack NowPlaying);
         add!("\nexport " LibraryRequest ExplorerRequest WorkspaceCommand);
         out

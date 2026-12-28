@@ -9,7 +9,7 @@ import {
   Tooltip,
   UnstyledButton,
 } from '@mantine/core'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Layout } from 'react-grid-layout'
 
 import { groupValue, isFilled } from '../../shared/cells'
@@ -30,11 +30,14 @@ import {
 
 import { cellCapabilities, systemInfoEntry } from '../cells/cellRegistry'
 import { CollapsibleSection } from '../common/CollapsibleSection'
+import { DialogSlot } from '../common/DialogSlot'
 import { EmptyState } from '../common/EmptyState'
+import { Details, FoldArrow } from '../common/Fold'
 import { Icon, type IconName } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { commonFieldNames } from './commonFields'
+import { useLast } from './EditorDialogs'
 import { typeKinds } from './editorKinds'
 import {
   dropHandlers,
@@ -116,7 +119,7 @@ export type EditorPaletteProps = {
   panel?: boolean
   // R-452: the kind whose right panel is edited; only its section of main visuals is offered.
   panelKind?: FolderKind
-  dragImage: (event: React.DragEvent<HTMLDivElement>) => void
+  dragImage: (event: React.DragEvent<HTMLElement>) => void
   act: (request: Request) => Promise<Response | undefined>
   add: (
     kind: CellKind,
@@ -212,6 +215,7 @@ export function EditorPalette(props: EditorPaletteProps) {
   const [typedOptions, setTypedOptions] = useState<string[]>([])
   const [optionsProblem, setOptionsProblem] = useState('')
   const [managing, setManaging] = useState<{ focus?: string }>()
+  const managed = useLast(managing)
   // An opened group replaces the field list (like opening a folder); `fresh` focuses its name to rename it.
   const [openGroup, setOpenGroup] = useState<{ id: string; fresh?: boolean }>()
   // Fields picked with Ctrl+click (or the row menu) to form a group together.
@@ -295,7 +299,15 @@ export function EditorPalette(props: EditorPaletteProps) {
     const group = draft.fieldGroups?.find((g) => g.groupId === groupId)
     return group ? typeKinds[groupType(draft, group) ?? ''] : undefined
   }
+  // The form is cleared at the next opening, so the closing dialog keeps what was typed (R-798).
+  const wasAdded = useRef(false)
   const startNewField = (name = '') => {
+    if (wasAdded.current) {
+      setTypedOptions([])
+      setOptionsProblem('')
+      setNewType('string')
+    }
+    wasAdded.current = false
     setNewField(name)
     setAdding(true)
   }
@@ -794,29 +806,35 @@ export function EditorPalette(props: EditorPaletteProps) {
                   const addedFields = fields.filter((f) => bound(f.attributeId))
                   const unadded = fields.filter((f) => !bound(f.attributeId))
                   return (
-                    <details
+                    <Details
                       key={source}
                       className="field-source-group"
                       open={folding.isOpen(source, addedFields.length > 0)}
+                      onToggle={() => folding.toggle(source, addedFields.length > 0)}
+                      summary={
+                        <>
+                          <FoldArrow open={folding.isOpen(source, addedFields.length > 0)} />
+                          <span>
+                            {source}{' '}
+                            <Text
+                              component="span"
+                              size="xs"
+                              c="dimmed"
+                              className="field-source-count"
+                            >
+                              {tr(
+                                '{0} 項有資料',
+                                fields.filter((f) =>
+                                  preview
+                                    ? isFilled(fieldValue(preview, f.attributeId))
+                                    : sources.find((s) => s.attributeId === f.attributeId)?.hasData
+                                ).length
+                              )}
+                            </Text>
+                          </span>
+                        </>
+                      }
                     >
-                      <summary
-                        onClick={(event) => {
-                          event.preventDefault()
-                          folding.toggle(source, addedFields.length > 0)
-                        }}
-                      >
-                        {source}{' '}
-                        <Text component="span" size="xs" c="dimmed">
-                          {tr(
-                            '{0} 項有資料',
-                            fields.filter((f) =>
-                              preview
-                                ? isFilled(fieldValue(preview, f.attributeId))
-                                : sources.find((s) => s.attributeId === f.attributeId)?.hasData
-                            ).length
-                          )}
-                        </Text>
-                      </summary>
                       <div className="palette-rows">
                         {addedFields.map(fieldRow)}
                         {unadded.length > 0 && !folding.showsUnadded(source) ? (
@@ -833,7 +851,7 @@ export function EditorPalette(props: EditorPaletteProps) {
                           unadded.map(fieldRow)
                         )}
                       </div>
-                    </details>
+                    </Details>
                   )
                 })}
             {allFields.length > 0 && !shownFields.length && !query && !hiddenCount && (
@@ -895,10 +913,7 @@ export function EditorPalette(props: EditorPaletteProps) {
                 },
               ],
             })
-            setNewField('')
-            setTypedOptions([])
-            setOptionsProblem('')
-            setNewType('string')
+            wasAdded.current = true
             setAdding(false)
             setManaging((now) => now && { focus: attributeId })
             setSearch('')
@@ -980,28 +995,31 @@ export function EditorPalette(props: EditorPaletteProps) {
           </Button>
         </form>
       </Modal>
-      {managing && (
-        <FieldManager
-          focusId={managing.focus}
-          onClose={() => setManaging(undefined)}
-          draft={draft}
-          busy={busy}
-          dirty={dirty}
-          sources={sources}
-          availableFields={availableFields}
-          attributes={attributes}
-          cardEditor={cardEditor}
-          values={values}
-          change={change}
-          onNewField={() => startNewField()}
-          reference={reference}
-          requestDelete={(binding) => void requestDelete(binding)}
-          act={act}
-          rows={rows}
-          bindSource={bindSource}
-          setError={setError}
-        />
-      )}
+      <DialogSlot open={!!managing}>
+        {(opened) => (
+          <FieldManager
+            opened={opened}
+            focusId={managed?.focus}
+            onClose={() => setManaging(undefined)}
+            draft={draft}
+            busy={busy}
+            dirty={dirty}
+            sources={sources}
+            availableFields={availableFields}
+            attributes={attributes}
+            cardEditor={cardEditor}
+            values={values}
+            change={change}
+            onNewField={() => startNewField()}
+            reference={reference}
+            requestDelete={(binding) => void requestDelete(binding)}
+            act={act}
+            rows={rows}
+            bindSource={bindSource}
+            setError={setError}
+          />
+        )}
+      </DialogSlot>
     </aside>
   )
 }

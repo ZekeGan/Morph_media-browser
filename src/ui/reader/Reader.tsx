@@ -25,6 +25,8 @@ import {
 
 import { Icon } from '../common/icons'
 import { releaseImageNode, requestMemoryTrim, useActiveMedia } from '../common/memoryTrim'
+import { EASE, MOTION } from '../common/motion'
+import { isReducedMotion } from '../common/moveItems'
 import { consume, focusNextFrame, useCapturedKeys, useWheel } from '../common/readerInput'
 import { keyName, type ShortcutId, shortcutIn, useChangedKeys } from '../common/shortcuts'
 import { useThumbMotion } from '../common/thumbMotion'
@@ -33,6 +35,7 @@ import { t as tr, useLocale } from '../i18n'
 import { useGlide } from './ReaderGlide'
 import type { CachedImage, Frame } from './ReaderImages'
 import { ReaderInfo } from './ReaderInfo'
+import { ReaderNotice } from './ReaderNotice'
 import { ReaderStage } from './ReaderStage'
 import { type ReaderTool, ReaderToolbar } from './ReaderToolbar'
 import { lastTurnMotion, rememberTurnMotion } from './turnMotion'
@@ -709,6 +712,45 @@ export function Reader({
     viewport.current.scrollTop =
       (surface.height - geometry.height) / 2 + point.ratioY * geometry.height - point.y
   }, [zoom])
+  // R-794: buttons, keys and reset travel from the size on screen to the new one. The page is laid out once at the new
+  // size; only its transform moves, so the point in the middle of the window stays there all the way.
+  const zoomRun = useRef<Animation>(undefined)
+  const zoomFrom = useRef<DOMRect>(undefined)
+  const activeSpread = () =>
+    viewport.current?.querySelector<HTMLElement>('.reader-frame-layer.is-active .reader-spread')
+  // Taken while the old size is on screen, a travel on its way included: another press goes on from there.
+  const zoomFromHere = (travel: boolean) => {
+    zoomFrom.current =
+      travel && !isReducedMotion() ? activeSpread()?.getBoundingClientRect() : undefined
+  }
+  const zoomTiming = { duration: MOTION, easing: EASE }
+  useLayoutEffect(() => {
+    const from = zoomFrom.current
+    zoomFrom.current = undefined
+    zoomRun.current?.cancel()
+    const spread = activeSpread()
+    if (!from || !spread) return
+    const to = spread.getBoundingClientRect()
+    const moved = `translate(${from.left - to.left}px, ${from.top - to.top}px)`
+    const scaled = `scale(${from.width / to.width}, ${from.height / to.height})`
+    zoomRun.current = spread.animate(
+      [
+        { transformOrigin: '0 0', transform: `${moved} ${scaled}` },
+        { transformOrigin: '0 0', transform: 'none' },
+      ],
+      zoomTiming
+    )
+  }, [zoom])
+  // The sharp copy (R-669) may take over while the page is still travelling: it carries on from the same moment.
+  useLayoutEffect(() => {
+    const run = zoomRun.current
+    if (!active?.upgrade || run?.playState !== 'running') return
+    const spread = activeSpread()
+    if (!spread) return
+    const next = spread.animate((run.effect as KeyframeEffect).getKeyframes(), zoomTiming)
+    next.currentTime = run.currentTime
+    zoomRun.current = next
+  }, [activeKey])
   useEffect(
     () => () => {
       sequence.current++
@@ -720,13 +762,14 @@ export function Reader({
     },
     []
   )
-  const changeZoom = (value: number, x?: number, y?: number) => {
+  const changeZoom = (value: number, x?: number, y?: number, travel = false) => {
     const element = viewport.current
     const state = latest.current
     if (!element || !state.active) return
     const next = Math.min(10, Math.max(manga ? 1 : 0.1, value))
     if (next === state.zoom) return
     glide.reset()
+    zoomFromHere(travel)
     const pointX = x ?? element.clientWidth / 2
     const pointY = y ?? element.clientHeight / 2
     // Several wheel events can be batched before React commits the next geometry.
@@ -747,9 +790,18 @@ export function Reader({
   // A webtoon has a column width in place of the zoom.
   const zoomBy = (more: boolean) =>
     webtoon
-      ? setWebtoonWidth(webtoonWidth + (more ? 5 : -5))
-      : changeZoom(more ? zoom * 1.25 : zoom / 1.25)
-  const resetZoom = () => (webtoon ? setWebtoonWidth(WEBTOON_MAX) : setFitMode(fit))
+      ? travelWidth(webtoonWidth + (more ? 5 : -5))
+      : changeZoom(more ? zoom * 1.25 : zoom / 1.25, undefined, undefined, true)
+  const travelWidth = (value: number) => {
+    if (clampWidth(value) !== webtoonWidth) strip.current?.travel()
+    setWebtoonWidth(value)
+  }
+  const resetZoom = () => {
+    if (webtoon) return travelWidth(WEBTOON_MAX)
+    // Before setFitMode scrolls back to the start, with the old size still on screen.
+    if (zoom !== 1) zoomFromHere(true)
+    setFitMode(fit)
+  }
   const setFitMode = (value: typeof fit) => {
     anchor.current = undefined
     glide.reset()
@@ -1415,80 +1467,87 @@ export function Reader({
         )}
         {edges}
         {immersive && zoomShown && <div className="reader-zoom-note">{sizePercent}%</div>}
-        {immersive && hint && !suggest && offerAt === undefined && !ending && (
-          <div className="reader-notice reader-hint" role="status">
-            <span>{tr('按滑鼠右鍵可以顯示工具列')}</span>
-          </div>
-        )}
-        {suggest && (
-          <div className="reader-notice" role="status">
-            <span>{tr('這本看起來是條漫')}</span>
-            <Button
-              size="compact-xs"
-              variant="default"
-              onClick={() => {
-                setSuggest(false)
-                setAsked(true)
-                setWebtoon(true)
-              }}
-            >
-              {tr('切換到條漫')}
-            </Button>
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              onClick={() => {
-                setSuggest(false)
-                setAsked(true)
-                focusStage()
-              }}
-            >
-              {tr('不用')}
-            </Button>
-          </div>
-        )}
-        {offerAt !== undefined && (
-          <div className="reader-notice" role="status">
-            <span>{tr('上次讀到第 {0} 頁', String(offerAt + 1))}</span>
-            <Button
-              size="compact-xs"
-              variant="default"
-              onClick={() => {
-                setOfferAt(undefined)
-                const index = groups.findIndex((group) => group.includes(offerAt))
-                goToGroup(index >= 0 ? index : 0)
-                focusStage()
-              }}
-            >
-              {tr('跳到第 {0} 頁', String(offerAt + 1))}
-            </Button>
-          </div>
-        )}
-        {ending && (
-          <div className="reader-notice reader-end" role="status">
-            <strong>{tr('已是最後一頁')}</strong>
-            {nextBook && (
-              <span>
-                {tr('下一本：{0}', nextBook.name)} · {tr('再按一次下一頁開啟')}
-              </span>
-            )}
-            {webtoon && nextBook && (
-              <Button size="compact-xs" variant="default" onClick={pastEnd}>
-                {tr('前往下一本')}
+        <ReaderNotice
+          open={immersive && hint && !suggest && offerAt === undefined && !ending}
+          className="reader-hint"
+        >
+          {() => <span>{tr('按滑鼠右鍵可以顯示工具列')}</span>}
+        </ReaderNotice>
+        <ReaderNotice open={suggest}>
+          {() => (
+            <>
+              <span>{tr('這本看起來是條漫')}</span>
+              <Button
+                size="compact-xs"
+                variant="default"
+                onClick={() => {
+                  setSuggest(false)
+                  setAsked(true)
+                  setWebtoon(true)
+                }}
+              >
+                {tr('切換到條漫')}
               </Button>
-            )}
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              onClick={() => {
-                setEnding(false)
-                focusStage()
-              }}
-            >
-              {tr('留在這裡')}
-            </Button>
-          </div>
-        )}
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                onClick={() => {
+                  setSuggest(false)
+                  setAsked(true)
+                  focusStage()
+                }}
+              >
+                {tr('不用')}
+              </Button>
+            </>
+          )}
+        </ReaderNotice>
+        <ReaderNotice open={offerAt !== undefined}>
+          {() => (
+            <>
+              <span>{tr('上次讀到第 {0} 頁', String(offerAt! + 1))}</span>
+              <Button
+                size="compact-xs"
+                variant="default"
+                onClick={() => {
+                  setOfferAt(undefined)
+                  const index = groups.findIndex((group) => group.includes(offerAt!))
+                  goToGroup(index >= 0 ? index : 0)
+                  focusStage()
+                }}
+              >
+                {tr('跳到第 {0} 頁', String(offerAt! + 1))}
+              </Button>
+            </>
+          )}
+        </ReaderNotice>
+        <ReaderNotice open={ending} className="reader-end">
+          {() => (
+            <>
+              <strong>{tr('已是最後一頁')}</strong>
+              {nextBook && (
+                <span>
+                  {tr('下一本：{0}', nextBook.name)} · {tr('再按一次下一頁開啟')}
+                </span>
+              )}
+              {webtoon && nextBook && (
+                <Button size="compact-xs" variant="default" onClick={pastEnd}>
+                  {tr('前往下一本')}
+                </Button>
+              )}
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                onClick={() => {
+                  setEnding(false)
+                  focusStage()
+                }}
+              >
+                {tr('留在這裡')}
+              </Button>
+            </>
+          )}
+        </ReaderNotice>
         <ReaderInfo
           toolbar={toolbar}
           webtoon={webtoon}

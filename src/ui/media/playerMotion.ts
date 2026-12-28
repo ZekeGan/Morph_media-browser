@@ -1,5 +1,5 @@
-// How the player moves (R-763, R-768): between its three sizes, when its queue opens, and when the small window is
-// dropped. The page is laid out once, at the new place; a transform then carries things there from where they were.
+// How the players move (R-763, R-768): between their three sizes, when the queue opens, when the small window is
+// dropped, from one song to the next (R-793), and when the other player takes the bar (R-780). The page is laid out once, at the new place; a transform then carries things there from where they were.
 // Each part has one movement at a time: a new one starts where the last one is now.
 import { type RefObject, useLayoutEffect, useRef } from 'react'
 
@@ -103,6 +103,119 @@ function changeSize(shell: Element, from: DOMRect | undefined) {
         : ':scope > header, :scope > footer'
     )
     .forEach(fadeIn)
+}
+
+// How far a song slides while it fades in or out.
+const SONG_WAY = 40
+
+// The cover and the name, wherever this size has them.
+const songParts = (shell: Element) => [
+  pictureOf(shell),
+  shell.querySelector(
+    isBar(shell)
+      ? '.playback-bg-meta'
+      : shell.matches('.playback-mini')
+        ? '.playback-names'
+        : '.audio-names'
+  ),
+]
+
+const slides = new WeakMap<Element, Animation[]>()
+
+// Added to the place a part has anyway, which its own styles may move.
+function slideSong(part: Element, from: number, to: number) {
+  slides.get(part)?.forEach((animation) => animation.cancel())
+  const isLeaving = part.hasAttribute('data-song-leaving')
+  const timing = { duration: MOTION, easing: EASE, fill: isLeaving ? 'forwards' : 'none' } as const
+  const animations = [
+    part.animate(
+      { transform: [`translateX(${from}px)`, `translateX(${to}px)`] },
+      { ...timing, composite: 'add' }
+    ),
+  ]
+  // A cover that is hidden stays hidden.
+  if (isLeaving || getComputedStyle(part).opacity === '1') {
+    animations.push(part.animate({ opacity: isLeaving ? [1, 0] : [0, 1] }, timing))
+  }
+  slides.set(part, animations)
+}
+
+// R-793: the next song comes in from the right, one before it from the left. `way` is 1 or -1, or 0 where the two have
+// no order: then they only fade. A copy of the old one leaves; the new one is there and works at once.
+export function useSongMotion(
+  inside: RefObject<HTMLElement | null>,
+  song: string | undefined,
+  way: RefObject<number>
+) {
+  const last = useRef<{ song?: string; parts: (Element | undefined)[] }>({ song, parts: [] })
+  const shellOf = () => inside.current?.closest('.global-playback')
+  // Copied while drawing, because the page still shows the last song now.
+  if (last.current.song !== song) {
+    const shell = shellOf()
+    last.current.parts =
+      shell && song && !isReduced()
+        ? songParts(shell).map((part) => part?.cloneNode(true) as Element | undefined)
+        : []
+  }
+
+  useLayoutEffect(() => {
+    if (last.current.song === song) return
+    const { parts } = last.current
+    last.current = { song, parts: [] }
+    const shell = shellOf()
+    if (!shell) return
+    shell.querySelectorAll('[data-song-leaving]').forEach((part) => part.remove())
+    if (!parts.length) return
+    const by = way.current * SONG_WAY
+    songParts(shell).forEach((part, index) => {
+      if (!(part instanceof HTMLElement)) return
+      slideSong(part, by, 0)
+      const old = parts[index]
+      if (!(old instanceof HTMLElement) || getComputedStyle(part).opacity === '0') return
+      old.inert = true
+      old.setAttribute('aria-hidden', 'true')
+      old.dataset.songLeaving = 'true'
+      Object.assign(old.style, {
+        position: 'absolute',
+        margin: '0',
+        left: part.offsetLeft + 'px',
+        top: part.offsetTop + 'px',
+        width: part.offsetWidth + 'px',
+        height: part.offsetHeight + 'px',
+        pointerEvents: 'none',
+      })
+      part.parentElement!.append(old)
+      slideSong(old, 0, -by)
+      setTimeout(() => old.remove(), MOTION)
+    })
+  }, [song])
+}
+
+// R-780: like changing the front one of two cards. The bar from behind rises out from under the other, then comes down in
+// front of it. Two movements one after the other, so it takes twice the time of one.
+export function swapBars(front: Element, back: Element) {
+  stay(front)
+  stay(back)
+  if (isReduced()) return
+  const layer = Number(getComputedStyle(front).zIndex)
+  const up = `translateY(-${front.getBoundingClientRect().height}px)`
+  const timing = { duration: 2 * MOTION } // fixed: two movements, one after the other
+  running.set(
+    front,
+    front.animate(
+      [
+        { transform: 'none', zIndex: layer - 1, easing: EASE },
+        { transform: up, zIndex: layer - 1, offset: 0.5 },
+        { transform: up, zIndex: layer + 1, offset: 0.5, easing: EASE },
+        { transform: 'none', zIndex: layer + 1 },
+      ],
+      timing
+    )
+  )
+  running.set(
+    back,
+    back.animate({ visibility: ['visible', 'visible'], zIndex: [layer, layer] }, timing)
+  )
 }
 
 // `inside` is any part of the player that stays while its size changes.

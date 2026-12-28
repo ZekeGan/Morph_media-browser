@@ -73,7 +73,10 @@ const grouped = async () => {
   await closeOptions()
 }
 const layout = async (name: string) => {
-  await page.locator('.media-view-select label').filter({ hasText: name }).click()
+  await page
+    .getByRole('radiogroup', { name: '檔案展示方式', exact: true })
+    .getByText(name, { exact: true })
+    .click()
 }
 try {
   await resizeApp(app, { width: 1500, height: 950 })

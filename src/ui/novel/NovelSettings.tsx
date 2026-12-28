@@ -1,9 +1,10 @@
-import { Popover, SegmentedControl, Slider, Stack, Text, Tooltip } from '@mantine/core'
+import { Popover, Slider, Stack, Text, Tooltip } from '@mantine/core'
 import type { Dispatch, SetStateAction } from 'react'
 
 import type { NovelBook } from '../../shared/explorer'
 
 import { Icon } from '../common/icons'
+import { Segments } from '../common/Segments'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import type { Settings } from './readingSettings'
@@ -52,12 +53,11 @@ export function NovelSettings({
         <Stack gap="sm" className="novel-settings">
           <div className="novel-setting-row">
             <Text size="xs">{tr('排版')}</Text>
-            <SegmentedControl
-              size="xs"
-              aria-label={tr('排版')}
+            <Segments
+              label={tr('排版')}
               value={vertical ? 'vertical' : 'horizontal'}
               onChange={(value) => setSettings({ vertical: value === 'vertical' })}
-              data={[
+              options={[
                 { value: 'horizontal', label: tr('橫排') },
                 { value: 'vertical', label: tr('直排') },
               ]}
@@ -65,12 +65,11 @@ export function NovelSettings({
           </div>
           <div className="novel-setting-row">
             <Text size="xs">{tr('翻頁')}</Text>
-            <SegmentedControl
-              size="xs"
-              aria-label={tr('翻頁')}
+            <Segments
+              label={tr('翻頁')}
               value={paged ? 'paged' : 'scrolled'}
               onChange={(value) => setSettings({ paged: value === 'paged' })}
-              data={[
+              options={[
                 { value: 'paged', label: tr('分頁') },
                 { value: 'scrolled', label: tr('捲動') },
               ]}
@@ -78,12 +77,11 @@ export function NovelSettings({
           </div>
           <div className="novel-setting-row">
             <Text size="xs">{tr('字型')}</Text>
-            <SegmentedControl
-              size="xs"
-              aria-label={tr('字型')}
+            <Segments
+              label={tr('字型')}
               value={settings.font}
-              onChange={(value) => setSettings({ font: value as Settings['font'] })}
-              data={[
+              onChange={(font) => setSettings({ font })}
+              options={[
                 { value: 'serif', label: tr('明體') },
                 { value: 'sans', label: tr('黑體') },
               ]}

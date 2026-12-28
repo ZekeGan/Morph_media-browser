@@ -77,13 +77,11 @@ try {
     switched.every((s) => s.endsWith('|第二章 無核的門|false')),
     'the chapter name stays from the first frame: ' + switched.join(', ')
   )
-  // R-776: choosing another file closes the contents; opened again, it marks that file.
-  assert.equal(await reader().locator('.novel-panel').count(), 0, 'the contents closes')
-  await reader().getByRole('button', { name: '目錄、書籤與搜尋', exact: true }).click()
-  await reader()
-    .getByRole('navigation', { name: '目錄', exact: true })
-    .locator('[aria-current="true"]', { hasText: '第二章 無核的門' })
-    .waitFor()
+  // R-784: the contents stay open in the next file's reader, there at once, with that file marked and the keys on
+  // the text.
+  await contents.locator('[aria-current="true"]', { hasText: '第二章 無核的門' }).waitFor()
+  assert.equal(await reader().locator('.novel-panel.open.restored').count(), 1)
+  await page.waitForFunction(() => document.activeElement?.matches('.novel-page'))
   assert.deepEqual(errors, [])
   passed = true
   console.log(

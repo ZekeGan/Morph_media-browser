@@ -196,7 +196,7 @@ try {
     await button('常用搜尋').click()
   }
   assert.ok(
-    await page.locator('.saved-search-row button,.search-footer button').evaluateAll((elements) =>
+    await page.locator('.saved-search-row button').evaluateAll((elements) =>
       elements.every((element) => {
         const box = element.getBoundingClientRect()
         return box.left >= 0 && box.right <= innerWidth

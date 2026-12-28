@@ -114,9 +114,9 @@ try {
     await setLanguage(next)
     // R-567: settings tabs stay on a single horizontal row in every locale (including en/es).
     const tabsLayout = await settings()
-      .locator('.mantine-Tabs-list')
+      .locator('.ui-tabs-list')
       .evaluate((list) => {
-        const tabs = [...list.querySelectorAll<HTMLElement>('.mantine-Tabs-tab')]
+        const tabs = [...list.querySelectorAll<HTMLElement>('.ui-tab')]
         const tops = tabs.map((el) => Math.round(el.getBoundingClientRect().top))
         return {
           count: tabs.length,

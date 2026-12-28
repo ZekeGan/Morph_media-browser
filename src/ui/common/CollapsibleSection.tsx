@@ -1,7 +1,8 @@
-import { Button, Collapse, Stack, Text, UnstyledButton } from '@mantine/core'
+import { Button, Stack, Text, UnstyledButton } from '@mantine/core'
 import type { ReactNode } from 'react'
 
 import { t as tr } from '../i18n'
+import { Fold, FoldArrow } from './Fold'
 import { Icon } from './icons'
 import { TipIconButton } from './TipIconButton'
 
@@ -42,12 +43,14 @@ export function CollapsibleSection({
             aria-controls={panelId}
             onClick={toggle}
           >
-            <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
+            <FoldArrow open={open} />
             <h4>{title}</h4>
           </UnstyledButton>
           {action}
         </div>
-        {open && <div id={panelId}>{children}</div>}
+        <Fold open={open} id={panelId}>
+          {children}
+        </Fold>
       </section>
     )
   }
@@ -61,7 +64,7 @@ export function CollapsibleSection({
           color="gray"
           className="style-section-toggle"
           aria-expanded={open}
-          leftSection={<Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />}
+          leftSection={<FoldArrow open={open} />}
           onClick={toggle}
         >
           {title}
@@ -94,11 +97,11 @@ export function CollapsibleSection({
           </TipIconButton>
         )}
       </div>
-      <Collapse in={open}>
+      <Fold open={open} keepMounted>
         <Stack gap="sm" pt={4}>
           {children}
         </Stack>
-      </Collapse>
+      </Fold>
     </section>
   )
 }

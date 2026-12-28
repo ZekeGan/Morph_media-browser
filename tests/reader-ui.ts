@@ -282,6 +282,25 @@ try {
     .getByRole('button', { name: '縮小', exact: true })
     .click({ position: { x: 30, y: 30 } })
   await fit()
+  // R-794: a key travels to the new size over several frames.
+  const travel = page.evaluate(
+    () =>
+      new Promise<number[]>((resolve) => {
+        const seen: number[] = []
+        const next = () => {
+          const spread = document.querySelector('.is-active .reader-spread')!
+          seen.push(Math.round(spread.getBoundingClientRect().height))
+          if (seen.length < 40) requestAnimationFrame(next)
+          else resolve(seen)
+        }
+        requestAnimationFrame(next)
+      })
+  )
+  await page.keyboard.press('+')
+  const heights = [...new Set(await travel)]
+  assert.ok(heights.length >= 3, 'the size changes smoothly: ' + heights)
+  await page.keyboard.press('r')
+  await fit()
   for (const reset of ['r', 'Control+0']) {
     await page.keyboard.press('+')
     await page.waitForFunction(

@@ -30,7 +30,7 @@
 
 1. **雙密度標準**
    - **彈窗與獨立設定頁（Modal）**：主要輸入框與主按鈕用 `size="sm"`；次要按鈕、列內動作與輔助控制用 `size="xs"` 或 `size="compact-sm"`。
-   - **側欄與檢視器（專案側欄、右側詳情面板、版面編輯右側欄）**：全面緊湊密度——所有 `TextInput`、`Select`、`NumberInput`、`ColorInput`、`SegmentedControl` 一律 `size="xs"`，列內動作一律 `size="compact-xs"`；同一個側欄或檢視器內禁止混用預設 `sm`（36px）與 `xs`。
+   - **側欄與檢視器（專案側欄、右側詳情面板、版面編輯右側欄）**：全面緊湊密度——所有 `TextInput`、`Select`、`NumberInput`、`ColorInput` 一律 `size="xs"`，列內動作一律 `size="compact-xs"`；同一個側欄或檢視器內禁止混用預設 `sm`（36px）與 `xs`。
    - 只管設定與表單；播放器與閱讀器的控制鍵另見 [播放器](UI_STYLE.md#播放器)。
 2. **排版角色**
    - 視窗標題由 Modal／Drawer 標題持有；區塊標題用 `Text size="sm" fw={600}`；欄位標籤與正文用 `size="sm"`（緊湊檢視器用 `size="xs"`）；輔助說明用 `size="xs" c="dimmed"`。
@@ -107,7 +107,7 @@
 
 Drawer／Modal 的背景由容器與全域主題統一持有，header、body、footer 不各自設定異色；玻璃主題避免半透明背景重疊加深。透明標頭採一般文件流，長內容不從標題背後穿過；維持 ESC、關閉及焦點操作。
 
-分段切換（Mantine SegmentedControl）的選中項直接以自己的底色標示，不使用量位置後滑動的指示框（R-446）：放在 Modal、Popover 這類開啟時有動畫的容器裡，第一次出現時指示框會量錯位置。這由全域樣式統一處理，個別元件不需另外避開。
+分段按鈕與分頁一律用共用的 `Segments`、`SlidingTabs`（R-787、R-789）：選中的底色直接畫在選中的那一項裡，切換時才從上一項的位置滑過來，所以放在開啟時有動畫的對話框或選單裡也不會量錯位置（R-446）。
 
 ## 資料夾類型
 

@@ -5,6 +5,7 @@ import type { MediaEntry, NovelBook } from '../../shared/explorer'
 import type { FolderRow } from '../../shared/model'
 import { bookFinished, sortVolumes } from '../../shared/reader'
 
+import { Details } from '../common/Fold'
 import { Icon, type IconName } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
 import { currentLocale, t as tr, useLocale } from '../i18n'
@@ -129,8 +130,7 @@ export function FilePage({
           <Button onClick={open}>{action}</Button>
         </Group>
       )}
-      <details className="file-page-details">
-        <summary>{tr('詳細資料')}</summary>
+      <Details className="file-page-details" summary={tr('詳細資料')}>
         <dl>
           <dt>{tr('檔名')}</dt>
           <dd>{file.name}</dd>
@@ -149,7 +149,7 @@ export function FilePage({
           <dt>{tr('位置')}</dt>
           <dd className="path">{row.path}</dd>
         </dl>
-      </details>
+      </Details>
       {children}
     </div>
   )

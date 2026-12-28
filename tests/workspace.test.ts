@@ -133,6 +133,33 @@ test('play order is kept locally and only the four known orders are accepted', a
   }
 })
 
+test('R-781: the size of each player is kept locally, a video never in the bar', async (t) => {
+  const { root, store } = await fixture(t)
+  const ids = ['p1']
+  await store.read(ids)
+  await store.update({ action: 'playerSize', player: 'audio', value: 'bar' }, ids)
+  await store.update({ action: 'playerSize', player: 'video', value: 'mini' }, ids)
+  const reopened = new WorkspaceStore(root)
+  await reopened.init()
+  assert.deepEqual((await reopened.read(ids)).prefs.playerSizes, { audio: 'bar', video: 'mini' })
+  for (const command of [
+    { player: 'video', value: 'bar' },
+    { player: 'audio', value: 'huge' },
+    { player: 'picture', value: 'mini' },
+  ]) {
+    await assert.rejects(
+      reopened.update({ action: 'playerSize', ...command } as WorkspaceCommand, ids)
+    )
+  }
+  // Written by another version: it stops nothing, and the next choice puts it right.
+  const saved = JSON.parse(await fs.readFile(store.file, 'utf8'))
+  await fs.writeFile(store.file, JSON.stringify({ ...saved, playerSizes: 'odd' }))
+  const odd = new WorkspaceStore(root)
+  await odd.init()
+  await odd.update({ action: 'playerSize', player: 'audio', value: 'mini' }, ids)
+  assert.deepEqual((await odd.read(ids)).prefs.playerSizes, { audio: 'mini' })
+})
+
 test('video audio is local, survives other preferences, and invalid or failed saves preserve the last value', async (t) => {
   const { root, store } = await fixture(t)
   const ids = ['p1']

@@ -11,7 +11,7 @@ import type { FolderRow } from '../../shared/model'
 // song that starts never show the file name first.
 const MAX_TAGS = 2000
 // The backend takes no more files than this at a time.
-const FILES_AT_ONCE = 24
+export const FILES_AT_ONCE = 24
 const known = new Map<string, AudioTags>()
 
 const keyOf = (rowId: string, file: MediaEntry) =>
@@ -19,7 +19,7 @@ const keyOf = (rowId: string, file: MediaEntry) =>
 
 export const cachedTags = (rowId: string, file: MediaEntry) => known.get(keyOf(rowId, file))
 
-export function rememberTags(rowId: string, file: MediaEntry, tags: AudioTags) {
+function rememberTags(rowId: string, file: MediaEntry, tags: AudioTags) {
   const key = keyOf(rowId, file)
   known.delete(key)
   known.set(key, tags)

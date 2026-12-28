@@ -1,15 +1,5 @@
-import {
-  Button,
-  Group,
-  Menu,
-  Modal,
-  NativeSelect,
-  SegmentedControl,
-  Text,
-  TextInput,
-  Tooltip,
-} from '@mantine/core'
-import { type MouseEvent, useContext, useEffect, useMemo, useState } from 'react'
+import { Button, Group, Menu, Modal, NativeSelect, Text, TextInput, Tooltip } from '@mantine/core'
+import { type MouseEvent, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 import { pathKey, treeStructure } from '../../shared/browse'
 import { builtinPanel, panelEditorStart } from '../../shared/explorer'
@@ -28,8 +18,11 @@ import { sortRows } from '../../shared/search'
 
 import { Card } from '../cells/Card'
 import { EmptyState } from '../common/EmptyState'
+import { Fold, FoldArrow } from '../common/Fold'
 import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
+import { ItemMoves } from '../common/moveItems'
+import { Segments } from '../common/Segments'
 import { TipIconButton } from '../common/TipIconButton'
 import { layoutName } from '../editor/layoutName'
 import { t as tr, useLocale } from '../i18n'
@@ -179,7 +172,7 @@ export function LayoutConfig({
           })
         }
       >
-        <Icon name={open ? 'chevron-down' : 'chevron-right'} size={14} />
+        <FoldArrow open={open} size={14} />
         <span className="layout-config-heading">{label}</span>
       </button>
     )
@@ -345,6 +338,8 @@ export function LayoutConfig({
     walk(structure.roots)
     return out
   }, [scope, structure, closed, query, only, draft, target, project])
+  const list = useRef<HTMLDivElement>(null)
+  const listedIds = useMemo(() => listed.map((row) => row.rowId), [listed])
   const top = useMemo(() => scope.reduce((min, r) => Math.min(min, r.depth), Infinity), [scope])
   const savedFolders = savedRules()[target].folders ?? {}
   // Unsaved changes of both card and panel.
@@ -517,7 +512,7 @@ export function LayoutConfig({
       aria-expanded={previewOpen}
       onClick={togglePreview}
     >
-      <Icon name={previewOpen ? 'chevron-down' : 'chevron-right'} size={14} />
+      <FoldArrow open={previewOpen} size={14} />
     </TipIconButton>
   )
   // R-444: a kind or level rule says how many folders it could apply to and how many use it now, so "0" no longer
@@ -534,17 +529,15 @@ export function LayoutConfig({
       size="min(1400px, 96vw)"
       classNames={{ body: 'layout-config-body' }}
     >
-      <SegmentedControl
+      <Segments
         className="layout-config-target"
-        size="xs"
-        aria-label={tr('設定哪一種版面')}
+        label={tr('設定哪一種版面')}
         value={target}
-        onChange={(value) => {
-          const next = value as Target
+        onChange={(next) => {
           setTarget(next)
           foldLevelsIfEmpty(drafts[next])
         }}
-        data={[
+        options={[
           { value: 'card', label: tr('卡片') },
           { value: 'panel', label: tr('詳情') },
         ]}
@@ -563,8 +556,8 @@ export function LayoutConfig({
           <section>
             {ruleHead('types', panel ? tr('依類型') : tr('作品依類型'))}
             {/* R-444: only the kinds the project has folders of. */}
-            {!folded.includes('types') &&
-              kinds
+            <Fold open={!folded.includes('types')}>
+              {kinds
                 .filter(({ kind }) => reach.kindTotals[kind])
                 .map(({ kind, label }) => (
                   <div className={'layout-config-rule'} key={kind}>
@@ -590,82 +583,79 @@ export function LayoutConfig({
                     </span>
                   </div>
                 ))}
+            </Fold>
           </section>
           {/* R-444, R-608: root folder shortcut (maps directly to folders[rootFolderId]) + levels that hold folders. */}
           {(!!rootFolderId || levelsShown.length > 0) && (
             <section>
               {ruleHead('levels', tr('依層級'))}
-              {!folded.includes('levels') && (
-                <>
-                  {rootFolderId && (
-                    <div className={'layout-config-rule'} key="root">
-                      <span>{tr('根目錄')}</span>
-                      <NativeSelect
-                        size="xs"
-                        aria-label={tr('根目錄的版面')}
-                        className={draft.folders?.[rootFolderId] ? 'set from-own' : 'inherited'}
-                        value={draft.folders?.[rootFolderId] ?? ''}
-                        data={inherit(followDefault)}
-                        onChange={(e) => {
-                          const id = e.currentTarget.value
-                          setRule((rule) => {
-                            const folders = { ...rule.folders }
-                            if (id) folders[rootFolderId] = id
-                            else delete folders[rootFolderId]
-                            rule.folders = folders
-                          })
-                        }}
-                      />
-                      <span className="layout-config-reach">
-                        {draft.folders?.[rootFolderId] ? tr('專屬') : tr('預設')}
-                      </span>
-                    </div>
-                  )}
-                  {levelsShown.map((i) => (
-                    <div className={'layout-config-rule'} key={i}>
-                      <span>{tr('第 {0} 層', i + 1)}</span>
-                      <NativeSelect
-                        size="xs"
-                        aria-label={tr('第 {0} 層的版面', i + 1)}
-                        className={draft.levels?.[i] ? 'set from-level' : 'inherited'}
-                        value={draft.levels?.[i] ?? ''}
-                        data={inherit(followDefault)}
-                        onChange={(e) => {
-                          const id = e.currentTarget.value
-                          setRule((rule) => {
-                            const levels = [...(rule.levels ?? [])]
-                            while (levels.length <= i) levels.push('')
-                            levels[i] = id
-                            rule.levels = levels
-                          })
-                        }}
-                      />
-                      <span className="layout-config-reach">
-                        {ruleReach(reach.levels[i], reach.levelTotals[i])}
-                      </span>
-                    </div>
-                  ))}
-                </>
-              )}
+              <Fold open={!folded.includes('levels')}>
+                {rootFolderId && (
+                  <div className={'layout-config-rule'} key="root">
+                    <span>{tr('根目錄')}</span>
+                    <NativeSelect
+                      size="xs"
+                      aria-label={tr('根目錄的版面')}
+                      className={draft.folders?.[rootFolderId] ? 'set from-own' : 'inherited'}
+                      value={draft.folders?.[rootFolderId] ?? ''}
+                      data={inherit(followDefault)}
+                      onChange={(e) => {
+                        const id = e.currentTarget.value
+                        setRule((rule) => {
+                          const folders = { ...rule.folders }
+                          if (id) folders[rootFolderId] = id
+                          else delete folders[rootFolderId]
+                          rule.folders = folders
+                        })
+                      }}
+                    />
+                    <span className="layout-config-reach">
+                      {draft.folders?.[rootFolderId] ? tr('專屬') : tr('預設')}
+                    </span>
+                  </div>
+                )}
+                {levelsShown.map((i) => (
+                  <div className={'layout-config-rule'} key={i}>
+                    <span>{tr('第 {0} 層', i + 1)}</span>
+                    <NativeSelect
+                      size="xs"
+                      aria-label={tr('第 {0} 層的版面', i + 1)}
+                      className={draft.levels?.[i] ? 'set from-level' : 'inherited'}
+                      value={draft.levels?.[i] ?? ''}
+                      data={inherit(followDefault)}
+                      onChange={(e) => {
+                        const id = e.currentTarget.value
+                        setRule((rule) => {
+                          const levels = [...(rule.levels ?? [])]
+                          while (levels.length <= i) levels.push('')
+                          levels[i] = id
+                          rule.levels = levels
+                        })
+                      }}
+                    />
+                    <span className="layout-config-reach">
+                      {ruleReach(reach.levels[i], reach.levelTotals[i])}
+                    </span>
+                  </div>
+                ))}
+              </Fold>
             </section>
           )}
           <section className="layout-config-fallback">
             {ruleHead('default', tr('預設'))}
-            {!folded.includes('default') && (
-              <>
-                <NativeSelect
-                  size="xs"
-                  aria-label={tr('預設版面')}
-                  className="set from-default"
-                  value={base}
-                  data={panel ? [{ value: '', label: tr('內建詳情') }, ...choices] : choices}
-                  onChange={(e) => setBase(e.currentTarget.value)}
-                />
-                <Text className="layout-config-reach">
-                  {tr('預設版面 · {0}', reachText(reach.default))}
-                </Text>
-              </>
-            )}
+            <Fold open={!folded.includes('default')}>
+              <NativeSelect
+                size="xs"
+                aria-label={tr('預設版面')}
+                className="set from-default"
+                value={base}
+                data={panel ? [{ value: '', label: tr('內建詳情') }, ...choices] : choices}
+                onChange={(e) => setBase(e.currentTarget.value)}
+              />
+              <Text className="layout-config-reach">
+                {tr('預設版面 · {0}', reachText(reach.default))}
+              </Text>
+            </Fold>
           </section>
         </aside>
         <section className="layout-config-main" aria-label={tr('資料夾')}>
@@ -702,12 +692,11 @@ export function LayoutConfig({
             <Button size="xs" variant="subtle" onClick={() => setClosed([])}>
               {tr('全部展開')}
             </Button>
-            <SegmentedControl
-              size="xs"
-              aria-label={tr('顯示哪些資料夾')}
+            <Segments
+              label={tr('顯示哪些資料夾')}
               value={only}
-              onChange={(value) => setOnly(value as typeof only)}
-              data={[
+              onChange={setOnly}
+              options={[
                 { value: 'all', label: tr('全部') },
                 { value: 'own', label: tr('只看專屬') },
                 { value: 'dirty', label: tr('只看未保存') },
@@ -762,7 +751,15 @@ export function LayoutConfig({
               </Button>
             </div>
           )}
-          <div className="layout-config-list" role="list">
+          {/* R-790: a branch opens and closes while the rows under it move; another search or filter is just there. */}
+          <ItemMoves
+            list={list}
+            order={listedIds}
+            of={[target, only, anchor?.rowId, query].join('/')}
+            selector="[data-move]"
+            fades
+          />
+          <div className="layout-config-list" role="list" ref={list}>
             {listed.map((row) => {
               const { id, source } = choice(row)
               const folderId = row.record?.folderId
@@ -773,6 +770,7 @@ export function LayoutConfig({
               return (
                 <div
                   key={row.rowId}
+                  data-move={row.rowId}
                   role="listitem"
                   className={
                     'layout-config-item from-' +
@@ -801,7 +799,7 @@ export function LayoutConfig({
                           )
                         }}
                       >
-                        <Icon name={isClosed ? 'chevron-right' : 'chevron-down'} size={14} />
+                        <FoldArrow open={!isClosed} size={14} />
                       </button>
                     ) : (
                       <span className="layout-config-twist" />

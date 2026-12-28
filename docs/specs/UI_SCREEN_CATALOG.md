@@ -24,4 +24,4 @@ S 編號包含區域／彈窗／覆蓋層，不是獨立頁面數量，也不是
 | S-18 | 共用媒體瀏覽／來源分組 | MediaBrowser、Gallery | [檔案](FILES.md#詳情面板的檔案列表) |
 | S-19 | 跨專案影音佇列／迷你播放器 | Playback、AudioViewer、VideoViewer | [媒體檢視與播放](MEDIA_PLAYBACK.md#跨專案影音佇列與迷你播放器) |
 
-實際檔案連結見 [架構](../architecture/ARCHITECTURE.md)。原 ASCII 線框與當時狀態見 [封存原稿](../history/agent-docs-before-cleanup.md#ui-screen-catalog)，不是現行規格。
+實際檔案連結見 [模組與入口](../architecture/MODULES.md)。原 ASCII 線框與當時狀態見 [封存原稿](../history/agent-docs-before-cleanup.md#ui-screen-catalog)，不是現行規格。

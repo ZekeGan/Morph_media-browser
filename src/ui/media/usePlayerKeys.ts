@@ -30,14 +30,15 @@ const held: ShortcutId[] = [
 
 // The keys of the music and the video player. They work anywhere in the big player and the media viewer, and in a
 // small player or one on a folder page while it has the focus. What the queue plays also answers play / pause from
-// everywhere else (R-709): a button that was only clicked does not keep Space, one reached with Tab does.
+// everywhere else (R-709): a button that was only clicked does not keep Space, one reached with Tab does. Of the music
+// and the video player in their small sizes, that is the one that sounded last (`isLast`, R-780).
 export function usePlayerKeys(
   root: RefObject<HTMLElement | null>,
   actions: Partial<Record<ShortcutId, (() => unknown) | undefined>>,
-  paused = false
+  { paused = false, isLast }: { paused?: boolean; isLast?: () => boolean } = {}
 ) {
-  const latest = useRef({ actions, paused })
-  latest.current = { actions, paused }
+  const latest = useRef({ actions, paused, isLast })
+  latest.current = { actions, paused, isLast }
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       const own = root.current
@@ -48,10 +49,17 @@ export function usePlayerKeys(
       const target = event.target as HTMLElement
       const shell = own.closest<HTMLElement>('.global-playback,.media-viewer-shell')
       const big = !!shell?.matches('.media-viewer-shell')
+      const queue = !!shell?.matches('.global-playback')
+      if (id === 'play.toggle' && queue && !big) {
+        if (!latest.current.isLast?.() || document.querySelector('.playback-full')) return
+      }
       const inside = (shell ?? own).contains(target) || (big && target === document.body)
       if (!inside) {
-        const queue = !!shell?.matches('.global-playback')
-        if (id !== 'play.toggle' || !queue || target.closest('.video-viewer,.audio-viewer')) return
+        if (id !== 'play.toggle' || !queue) return
+        // A player on a folder page answers for itself.
+        if (target.closest('.video-viewer,.audio-viewer') && !target.closest('.global-playback')) {
+          return
+        }
         if (overlayShown(pagesOver)) return
       }
       if (overlayShown(menus)) return

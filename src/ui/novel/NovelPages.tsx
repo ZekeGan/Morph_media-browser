@@ -17,8 +17,10 @@ export function NovelPages({
   paged,
   track,
   immersive,
-  showBars,
-  bars,
+  toggleBars,
+  onPress,
+  takeClick,
+  autoFocus,
   turn,
   error,
   book,
@@ -44,8 +46,12 @@ export function NovelPages({
   paged: boolean
   track: () => void
   immersive: boolean
-  showBars: (value: boolean) => void
-  bars: boolean
+  toggleBars: () => void
+  onPress: () => void
+  // True when the click only closed the list or the settings.
+  takeClick: () => boolean
+  // R-784: a reader that opens with the list already out gives the keys to the text.
+  autoFocus: boolean
   turn: (direction: 1 | -1) => void
   error: string
   book: NovelBook | undefined
@@ -70,6 +76,7 @@ export function NovelPages({
     <div
       ref={scroller}
       tabIndex={0}
+      data-autofocus={autoFocus || undefined}
       className={
         'novel-page reader-stage novel-theme-' +
         settings.theme +
@@ -77,6 +84,13 @@ export function NovelPages({
         (paged ? ' paged' : ' scrolled')
       }
       onScroll={track}
+      onPointerDownCapture={onPress}
+      // R-784, R-785: before anything in the text, so a click that closes the list or settings does nothing else.
+      onClickCapture={(event) => {
+        if (!takeClick()) return
+        event.preventDefault()
+        event.stopPropagation()
+      }}
       onClick={(event) => {
         if ((event.target as HTMLElement).closest('a,button')) return
         const bounds = event.currentTarget.getBoundingClientRect()
@@ -86,7 +100,7 @@ export function NovelPages({
         // R-351: in immersive reading a click in the middle third (anywhere in scroll mode, but not the end of a
         // text selection) shows or hides the bars.
         if (immersive && (middle || !paged)) {
-          if (!getSelection()?.toString()) showBars(!bars)
+          if (!getSelection()?.toString()) toggleBars()
           return
         }
         if (!paged) return

@@ -60,7 +60,7 @@ function usedAt(root, key) {
     }
   )
     .split('\n')
-    .filter((file) => /\.(ts|tsx|rs)$/.test(file))
+    .filter((file) => /\.(ts|tsx|rs)$/.test(file) && fs.existsSync(path.join(root, file)))
   for (const file of files) {
     const lines = fs.readFileSync(path.join(root, file), 'utf8').split('\n')
     const index = lines.findIndex((line) => line.includes(needle))

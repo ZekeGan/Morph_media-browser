@@ -10169,12 +10169,6 @@
     "ja": "文字コード：{0}",
     "es": "Codificación: {0}"
   },
-  "關閉目錄": {
-    "zh-CN": "关闭目录",
-    "en": "Close contents",
-    "ja": "目次を閉じる",
-    "es": "Cerrar índice"
-  },
   "{0} 完": {
     "zh-CN": "{0} 完",
     "en": "End of {0}",
@@ -14392,5 +14386,47 @@
     "en": "Back to large player",
     "ja": "大きいプレーヤーに戻る",
     "es": "Volver al reproductor grande"
+  },
+  "只聽聲音": {
+    "zh-CN": "只听声音",
+    "en": "Sound only",
+    "ja": "音声のみ",
+    "es": "Solo sonido"
+  },
+  "切換到音樂：{0}": {
+    "zh-CN": "切换到音乐：{0}",
+    "en": "Switch to music: {0}",
+    "ja": "音楽に切り替え：{0}",
+    "es": "Cambiar a la música: {0}"
+  },
+  "切換到影片：{0}": {
+    "zh-CN": "切换到视频：{0}",
+    "en": "Switch to video: {0}",
+    "ja": "動画に切り替え：{0}",
+    "es": "Cambiar al vídeo: {0}"
+  },
+  "佇列 · {0} 首": {
+    "zh-CN": "队列 · {0} 首",
+    "en": "Queue · {0} songs",
+    "ja": "キュー · {0} 曲",
+    "es": "Cola · {0} canciones"
+  },
+  "佇列 · {0} 部": {
+    "zh-CN": "队列 · {0} 部",
+    "en": "Queue · {0} videos",
+    "ja": "キュー · {0} 本",
+    "es": "Cola · {0} vídeos"
+  },
+  "收起佇列": {
+    "zh-CN": "收起队列",
+    "en": "Fold the queue",
+    "ja": "キューを閉じる",
+    "es": "Plegar la cola"
+  },
+  "播放器大小設定不合法": {
+    "zh-CN": "播放器大小设置不合法",
+    "en": "Invalid player size setting",
+    "ja": "プレーヤーのサイズ設定が正しくありません",
+    "es": "Ajuste de tamaño del reproductor no válido"
   }
 }

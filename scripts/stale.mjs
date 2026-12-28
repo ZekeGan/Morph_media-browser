@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { areas, problems, root } from './areas.mjs'
+import { areas, problems, root, sourceFiles, toRegExp } from './areas.mjs'
 
 export function parseIgnoredRevs(text) {
   return new Set(
@@ -84,19 +84,8 @@ function main() {
       unconfirmed++
       continue
     }
-    const code = git('ls-files', 'src', 'src-tauri/core/src').filter((file) =>
-      owners.some((area) =>
-        area.code.some((pattern) =>
-          new RegExp(
-            '^' +
-              pattern
-                .split('*')
-                .map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-                .join('[^/]*') +
-              '$'
-          ).test(file)
-        )
-      )
+    const code = sourceFiles().filter((file) =>
+      owners.some((area) => area.code.some((pattern) => toRegExp(pattern).test(file)))
     )
     const changed = code.some((file) => dirty.has(file)) ? today : lastCodeChange(code)
     if (changed && changed > confirmed) {
@@ -128,8 +117,10 @@ function main() {
   const knownOutside = new Set([
     'autoOpenContent', // old workspace setting, documented as ignored
   ])
-  const codeText = git('ls-files', 'src', 'src-tauri/core/src', 'scripts', 'tests')
-    .filter((file) => /\.(ts|tsx|mjs|cjs|js|rs)$/.test(file))
+  const codeText = [...sourceFiles(), ...git('ls-files', 'scripts', 'tests')]
+    .filter(
+      (file) => /\.(ts|tsx|mjs|cjs|js|rs)$/.test(file) && fs.existsSync(path.join(root, file))
+    )
     .map(read)
     .join('\n')
   for (const file of [...docs.filter((f) => f !== 'docs/DECISIONS.md'), 'docs/WORK_ITEMS.md']) {
@@ -165,21 +156,10 @@ function main() {
 
   // 3d. Known limitations carry their areas and the date they were last confirmed, like spec cards (R-279).
   const areaCode = (ids) =>
-    git('ls-files', 'src', 'src-tauri/core/src').filter((file) =>
+    sourceFiles().filter((file) =>
       areas
         .filter((area) => ids.includes(area.id))
-        .some((area) =>
-          area.code.some((pattern) =>
-            new RegExp(
-              '^' +
-                pattern
-                  .split('*')
-                  .map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-                  .join('[^/]*') +
-                '$'
-            ).test(file)
-          )
-        )
+        .some((area) => area.code.some((pattern) => toRegExp(pattern).test(file)))
     )
   const limits = /## 已知限制[^\n]*\n([\s\S]*?)(?=\n## |\n<a id|$)/.exec(
     read('docs/WORK_ITEMS.md')
@@ -200,16 +180,7 @@ function main() {
   }
 
   // 4. Translations no source text uses any more.
-  const source = git(
-    'ls-files',
-    '--cached',
-    '--others',
-    '--exclude-standard',
-    'src',
-    'src-tauri/core/src',
-    'src-tauri/src',
-    'src-tauri/adapter.js'
-  )
+  const source = sourceFiles()
     .filter((file) => /\.(ts|tsx|js|rs)$/.test(file))
     .map((file) => read(file).replace(/\s+/g, ' '))
     .join('\n')
@@ -239,7 +210,8 @@ function main() {
         `${spec}：${pending.length} 處提到「尚未實作／待實作」，確認需求清單是否還有這些項目`
       )
     }
-    if (text.length > 15000) {
+    // A user guide is read from one page, however long.
+    if (text.length > 15000 && !spec.startsWith('docs/guides/')) {
       note('規格卡過大（>15,000 字）', `${spec}：${text.length.toLocaleString()} 字，可依領域拆開`)
     }
   }

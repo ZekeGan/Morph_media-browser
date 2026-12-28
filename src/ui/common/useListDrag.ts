@@ -1,10 +1,21 @@
-import { type DragEvent, useState } from 'react'
+import { type DragEvent, useRef, useState } from 'react'
+
+import { dropFrom } from './moveItems'
 
 // R-480: drag a row by its grip to reorder a list. The row under the pointer shows a line on its top or bottom edge
 // (whichever half the pointer is in) where the dragged row will land; nothing shows where dropping changes nothing.
 // Used by the sort menu, the source language list and the play queue; the keyboard moves rows with Alt+↑／↓ on the
 // grip instead (in the play queue on the row itself).
-export function useListDrag(onMove: (from: number, to: number) => void, disabled = false) {
+// R-788: while dragging nothing else moves. After the drop the rows travel to their new places, the dropped one from the
+// pointer: the list spreads `list` (or takes `ref`), holds an <ItemMoves selector="[data-move]">, and every row has a
+// `data-move` of its own.
+export function useListDrag<List extends HTMLElement = HTMLOListElement>(
+  onMove: (from: number, to: number) => void,
+  disabled = false
+) {
+  const ref = useRef<List>(null)
+  // How far below the top of its row the pointer picked it up.
+  const grabbedAt = useRef(0)
   const [drag, setDrag] = useState<number>()
   const [over, setOver] = useState<{ index: number; after: boolean }>()
   const reset = () => {
@@ -21,9 +32,12 @@ export function useListDrag(onMove: (from: number, to: number) => void, disabled
         ? ' drop-after'
         : ' drop-before'
       : ''
+  const rowAt = (index: number) => ref.current?.querySelectorAll<HTMLElement>('[data-move]')[index]
   return {
+    ref,
     // Spread on the <ol>: leaving the list clears the line.
     list: {
+      ref,
       onDragLeave: (e: DragEvent<HTMLElement>) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(undefined)
       },
@@ -41,7 +55,11 @@ export function useListDrag(onMove: (from: number, to: number) => void, disabled
       },
       onDrop: (e: DragEvent<HTMLElement>) => {
         e.preventDefault()
-        if (drag !== undefined && target !== undefined) onMove(drag, target)
+        if (drag !== undefined && target !== undefined && target !== drag) {
+          const key = rowAt(drag)?.dataset.move
+          if (key) dropFrom(key, e.clientY, grabbedAt.current)
+          onMove(drag, target)
+        }
         reset()
       },
     }),
@@ -51,6 +69,7 @@ export function useListDrag(onMove: (from: number, to: number) => void, disabled
       onDragStart: (e: DragEvent<HTMLElement>) => {
         e.dataTransfer.setData('text/plain', String(index))
         e.dataTransfer.effectAllowed = 'move'
+        grabbedAt.current = e.clientY - (rowAt(index)?.getBoundingClientRect().top ?? e.clientY)
         setDrag(index)
       },
       onDragEnd: reset,

@@ -341,6 +341,15 @@ try {
   const savebar = page.getByRole('region', { name: '未保存的變更', exact: true })
   await savebar.waitFor()
   await savebar.getByText('有 1 項未保存').waitFor()
+  // R-786: staying with the unsaved values, the panel does not move.
+  await page.evaluate(() => void (window.confirm = () => false))
+  await page.getByRole('tab', { name: '內容', exact: true }).click()
+  assert.equal(
+    await page.getByRole('tab', { name: '設定', exact: true }).getAttribute('aria-selected'),
+    'true'
+  )
+  assert.equal(await page.locator('.panel-views[data-sliding]').count(), 0)
+  await page.evaluate(() => void (window.confirm = () => true))
   // One mark on the tab, one on the row.
   assert.equal(await page.getByRole('img', { name: '未保存', exact: true }).count(), 2)
   // R-768: the bar goes down out of sight and cannot be used on its way; the panel never gets longer by it.
@@ -375,6 +384,17 @@ try {
   assert.ok(leaving.isInert)
   assert.ok(leaving.longest <= leaving.length, `${leaving.length} → ${leaving.longest}`)
   await status.getByText('未填', { exact: true }).waitFor()
+  // R-795: what is still missing leads to the box to fill in, which is in view and takes the keys.
+  const todo = page.locator('.folder-todo-bar')
+  await todo.locator('summary').click()
+  await todo.getByRole('button', { name: '從網址取得資料', exact: true }).click()
+  await page.waitForFunction(() => {
+    const input = document.activeElement!
+    if (input.id !== 'folder-source-search') return false
+    const box = input.getBoundingClientRect()
+    const view = input.closest('.folder-panel-body')!.getBoundingClientRect()
+    return box.top >= view.top && box.bottom <= view.bottom
+  })
   assert.equal(await page.locator('label').filter({ hasText: '僅此專案' }).count(), 0)
   await page.getByRole('tab', { name: '類型與版面', exact: true }).click()
   const kind = page.getByRole('textbox', { name: '資料夾類型', exact: true })

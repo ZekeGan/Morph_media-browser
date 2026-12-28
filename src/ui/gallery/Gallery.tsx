@@ -1,4 +1,4 @@
-import { Button, Group, Modal, SegmentedControl, Stack, Tooltip } from '@mantine/core'
+import { Button, Group, Modal, Stack, Tooltip } from '@mantine/core'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type { MediaEntry, OverviewEntry, ReadingPrefs } from '../../shared/explorer'
@@ -13,10 +13,12 @@ import { canPreviewMedia, mediaIdentity } from '../../shared/media'
 import { viewerImageUrl } from '../../shared/mediaUrl'
 
 import { EmptyState } from '../common/EmptyState'
+import { FoldArrow } from '../common/Fold'
 import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
 import { ItemMoves, useMeasureOnMove } from '../common/moveItems'
+import { Segments } from '../common/Segments'
 import { fadeInPicture, pressThumb } from '../common/thumbMotion'
 import { TipIconButton } from '../common/TipIconButton'
 import { currentLocale, t as tr, useLocale } from '../i18n'
@@ -351,7 +353,7 @@ export function Gallery({
   }, [hasImages])
   // R-600: all items flow in one continuous virtualized stream without a page split.
   const items = images
-  const order = useMemo(() => images.map(mediaIdentity), [images])
+  const ids = useMemo(() => images.map(mediaIdentity), [images])
   const kind: GalleryMode =
     manga || presentation === 'tiles'
       ? 'manga'
@@ -374,6 +376,14 @@ export function Gallery({
     [items, version]
   )
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  // R-790: the files the list holds, without those of a folded group: those fade out and what follows moves up.
+  const order = useMemo(
+    () =>
+      groupBySource && collapsed.size
+        ? ids.filter((_, index) => !collapsed.has((images[index] as OverviewEntry).rowId))
+        : ids,
+    [ids, images, collapsed, groupBySource]
+  )
   const sourceGroups = useMemo(() => {
     const groups = new Map<
       string,
@@ -569,13 +579,21 @@ export function Gallery({
     onReader(reader !== undefined)
     return () => onReader(false)
   }, [reader, onReader])
+  // R-801: the same functions on every render, so the tiles are not all drawn again with the page around them.
+  const openActions = useRef({ onOpen, onOpenFolder })
+  openActions.current = { onOpen, onOpenFolder }
   const open = useCallback(
     (index: number) => {
       if (!images[index] || !canPreviewMedia(images[index])) return
+      const { onOpen } = openActions.current
       if (onOpen) onOpen(images[index], images)
       else setReader(index)
     },
-    [onOpen, images]
+    [images]
+  )
+  const openFolder = useCallback(
+    (entry: MediaEntry) => openActions.current.onOpenFolder?.(entry),
+    []
   )
   const select = useCallback((index: number) => {
     pickAnchor.current = index
@@ -695,8 +713,8 @@ export function Gallery({
           </strong>
           {!manga && !mixed && (
             <>
-              <SegmentedControl
-                size="xs"
+              <Segments
+                label={tr('顯示方式')}
                 value={mode}
                 onChange={(value) => {
                   const tile = layout.tiles
@@ -710,7 +728,7 @@ export function Gallery({
                   }
                   setMode(value)
                 }}
-                data={[
+                options={[
                   { value: 'masonry', label: tr('瀑布流') },
                   { value: 'list', label: tr('列表') },
                 ]}
@@ -790,7 +808,7 @@ export function Gallery({
         }}
       >
         {/* While the list is still arriving, files find their places without travelling. */}
-        <ItemMoves list={grid} order={order} of={loading ? String(entries.length) : ''} />
+        <ItemMoves list={grid} order={order} of={loading ? String(entries.length) : ''} fades />
         {layout.headers
           .filter(
             (header) =>
@@ -819,10 +837,7 @@ export function Gallery({
                       })
                     }
                   >
-                    <Icon
-                      name={collapsed.has(group.id) ? 'chevron-right' : 'chevron-down'}
-                      size={14}
-                    />
+                    <FoldArrow open={!collapsed.has(group.id)} size={14} />
                     <span>
                       <strong>{group.name}</strong>
                       <small>{relative || group.name}</small>
@@ -862,7 +877,7 @@ export function Gallery({
               picked={picked.has(mediaIdentity(items[tile.index]))}
               pick={pick}
               menu={openMenu}
-              openFolder={onOpenFolder}
+              openFolder={onOpenFolder && openFolder}
               progress={progress?.(items[tile.index])}
               suspended={viewerActive}
               onHover={hoverPrewarm}

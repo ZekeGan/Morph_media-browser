@@ -22,7 +22,11 @@ export const retired = [
   { term: '滾輪翻頁', use: '滾輪縮放，點左右翻頁（R-742）' },
   { term: 'Dagre', use: '左對齊遞迴樹佈局（R-607）' },
   { term: '返回播放佇列', use: '回到大視窗；佇列在各種大小都能打開（R-763）' },
+  { term: 'SegmentedControl', use: '`Segments`（R-787）', except: /不直接用 Mantine/ },
+  { term: 'iconLabel', use: '`Segments` 的 `show="icon"`（R-787）' },
+  { term: '關閉目錄', use: '點內文收起目錄（R-784）', except: /目錄不關閉/ },
   { term: 'search.sqlite', use: '搜尋索引只在記憶體（R-698）' },
+  { term: '全域混合佇列', use: '音樂與影片各有自己的播放器與佇列（R-780）' },
 ]
 
 // Every retired term in a document: [{ line, term, use }], line numbers from 1.

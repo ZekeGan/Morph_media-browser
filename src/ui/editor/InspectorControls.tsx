@@ -1,5 +1,5 @@
-import { Button, NumberInput, SegmentedControl, Stack, Text, TextInput } from '@mantine/core'
-import { type ReactNode, useEffect, useState } from 'react'
+import { Button, NumberInput, Stack, Text, TextInput } from '@mantine/core'
+import { type ReactNode, useState } from 'react'
 
 import { MAX_GROW_ROWS } from '../../shared/cardGrid'
 import { isFieldKind } from '../../shared/explorer'
@@ -14,6 +14,7 @@ import { cellCapabilities, type OverflowMode } from '../cells/cellRegistry'
 import { CollapsibleSection } from '../common/CollapsibleSection'
 import { HelpLabel } from '../common/HelpTip'
 import { Icon } from '../common/icons'
+import { Segments } from '../common/Segments'
 import { t as tr } from '../i18n'
 import { ConditionEditor } from './ConditionEditor'
 import { yesNo } from './fieldTypes'
@@ -50,11 +51,10 @@ export function ButtonContentSettings({
   return (
     <Stack gap={6}>
       <SettingRow label={tr('按鈕顯示')}>
-        <SegmentedControl
-          size="xs"
-          aria-label={tr('按鈕顯示')}
+        <Segments
+          label={tr('按鈕顯示')}
           value={cell.iconOnly ? 'icon' : 'both'}
-          data={[
+          options={[
             { value: 'both', label: tr('圖示＋文字') },
             { value: 'icon', label: tr('只顯示圖示') },
           ]}
@@ -104,13 +104,11 @@ export function OverflowModeControl({
   return (
     <Stack gap={6}>
       <SettingRow label={tr('內容溢出')}>
-        <SegmentedControl
-          size="xs"
-          aria-label={tr('內容溢出')}
+        <Segments
+          label={tr('內容溢出')}
           value={modes.includes(current) ? current : 'truncate'}
-          data={modes.map((value) => ({ value, label: labels[value] }))}
-          onChange={(value) => {
-            const next = value as OverflowMode
+          options={modes.map((value) => ({ value, label: labels[value] }))}
+          onChange={(next) => {
             updateCell({
               wrap: next === 'wrap' ? true : undefined,
               growMax: next === 'grow' ? (cell.growMax ?? 3) : undefined,
@@ -151,10 +149,6 @@ export function VisibilityControl({
 }) {
   const [open, setOpen] = useState(false)
   const [editingCustom, setEditingCustom] = useState(false)
-  useEffect(() => {
-    setOpen(false)
-    setEditingCustom(false)
-  }, [cell.cellId])
 
   const binding = draft.fieldBindings.find((f) => f.attributeId === cell.attributeId)
   const condition = cell.condition
@@ -236,13 +230,12 @@ export function VisibilityControl({
     >
       <Stack gap="sm">
         {modeOptions.length > 2 && (
-          <SegmentedControl
-            size="xs"
+          <Segments
             fullWidth
-            aria-label={tr('顯示時機')}
+            label={tr('顯示時機')}
             value={mode}
-            data={modeOptions}
-            onChange={(value) => switchMode(value as VisibilityMode)}
+            options={modeOptions}
+            onChange={switchMode}
           />
         )}
         {(mode === 'custom' || modeOptions.length <= 2) && (
@@ -278,12 +271,11 @@ export function VisibilityControl({
               </div>
             ))}
             {conditionRows.length > 1 && (
-              <SegmentedControl
-                size="xs"
+              <Segments
                 fullWidth
-                aria-label={tr('條件要')}
+                label={tr('條件要')}
                 value={cell.conditionMode ?? 'all'}
-                data={[
+                options={[
                   { value: 'all', label: tr('全部符合') },
                   { value: 'any', label: tr('任一符合') },
                 ]}

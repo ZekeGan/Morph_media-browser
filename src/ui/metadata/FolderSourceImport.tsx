@@ -33,6 +33,7 @@ import {
 } from '../../shared/sources'
 
 import { Banner } from '../common/Banner'
+import { Details, Fold, FoldArrow, FoldIn } from '../common/Fold'
 import { Icon } from '../common/icons'
 import { useSteadyLoading } from '../common/loadingFeedback'
 import { importedFieldLabels } from '../editor/importedFieldLabels'
@@ -388,7 +389,7 @@ export function FolderSourceImport({
             size="xs"
             variant={shown ? 'light' : 'default'}
             leftSection={<Icon name="search" size={14} />}
-            rightSection={<Icon name={shown ? 'chevron-down' : 'chevron-right'} size={12} />}
+            rightSection={<FoldArrow open={shown} />}
             aria-expanded={shown}
             onClick={() => setExpanded((value) => !value)}
           >
@@ -402,8 +403,8 @@ export function FolderSourceImport({
         </div>
         {rightSlot && <div className="source-import-bar-right">{rightSlot}</div>}
       </div>
-      {shown && (
-        <>
+      <Fold open={shown}>
+        <Stack gap="xs">
           <section className="ui-card source-import-panel">
             <div className="ui-card-body">
               <Stack gap="xs">
@@ -672,23 +673,25 @@ export function FolderSourceImport({
             </div>
           </section>
 
-          {keyed &&
-            (missingKey ||
-              (keyed.need === 'optional' && keyStatus && !keyStatus[keyed.id]?.set)) && (
-              <Banner
-                kind={missingKey ? 'warning' : undefined}
-                action={
-                  <Button size="compact-xs" variant="light" onClick={openKeys}>
-                    {tr('前往設定')}
-                  </Button>
-                }
-              >
-                {missingKey
-                  ? tr('{0} 需要你自己的金鑰才能查資料。', keyed.name)
-                  : tr('{0} 可以加上你的金鑰：{1}', keyed.name, tr(keyed.purpose))}
-              </Banner>
-            )}
-          {importer.result && <Banner kind="safe">{importer.result}</Banner>}
+          <FoldIn>
+            {keyed &&
+              (missingKey ||
+                (keyed.need === 'optional' && keyStatus && !keyStatus[keyed.id]?.set)) && (
+                <Banner
+                  kind={missingKey ? 'warning' : undefined}
+                  action={
+                    <Button size="compact-xs" variant="light" onClick={openKeys}>
+                      {tr('前往設定')}
+                    </Button>
+                  }
+                >
+                  {missingKey
+                    ? tr('{0} 需要你自己的金鑰才能查資料。', keyed.name)
+                    : tr('{0} 可以加上你的金鑰：{1}', keyed.name, tr(keyed.purpose))}
+                </Banner>
+              )}
+          </FoldIn>
+          <FoldIn>{importer.result && <Banner kind="safe">{importer.result}</Banner>}</FoldIn>
           {preview && (
             <section className="ui-card source-preview">
               <div className="ui-card-body">
@@ -883,15 +886,19 @@ export function FolderSourceImport({
                   </Banner>
                 )}
                 {!!preview.images?.length && (
-                  <details className="source-images-fold">
-                    <summary>
-                      <span>{tr('更多圖片 ({0})', preview.images.length)}</span>
-                      {images.length > 0 && (
-                        <Badge size="xs" variant="light" color="blue">
-                          {tr('已選 {0}', images.length)}
-                        </Badge>
-                      )}
-                    </summary>
+                  <Details
+                    className="source-images-fold"
+                    summary={
+                      <>
+                        <span>{tr('更多圖片 ({0})', preview.images.length)}</span>
+                        {images.length > 0 && (
+                          <Badge size="xs" variant="light" color="blue">
+                            {tr('已選 {0}', images.length)}
+                          </Badge>
+                        )}
+                      </>
+                    }
+                  >
                     <div className="source-images-grid">
                       {preview.images.map((image, index) => {
                         const picked = images.includes(index)
@@ -920,7 +927,7 @@ export function FolderSourceImport({
                         )
                       })}
                     </div>
-                  </details>
+                  </Details>
                 )}
                 <Text size="xs" c="dimmed" mt="xs">
                   {tr('日期依網站標示；你手動改過的欄位不會被覆蓋。')}
@@ -986,8 +993,8 @@ export function FolderSourceImport({
               </div>
             </section>
           )}
-        </>
-      )}
+        </Stack>
+      </Fold>
     </Stack>
   )
 }

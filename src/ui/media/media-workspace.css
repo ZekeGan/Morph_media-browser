@@ -113,10 +113,6 @@
     white-space: nowrap;
 }
 
-.media-view-select {
-    height: 28px;
-}
-
 .media-options-button {
     position: relative;
 }
@@ -282,7 +278,7 @@
     outline-offset: 2px;
 }
 
-.media-subfolders>div {
+.media-subfolders .ui-fold-body>div {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2xs);
@@ -423,12 +419,6 @@
 
 .media-queue>header strong {
     font-size: var(--font-compact);
-}
-
-.media-queue>header>div {
-    display: flex;
-    flex-shrink: 0;
-    gap: 2px;
 }
 
 .media-queue-scroll {
@@ -672,7 +662,7 @@
     width: min(520px, 100%);
     margin: 0 auto;
     padding: var(--space-lg) var(--space-lg) var(--space-sm);
-    overflow: auto;
+    overflow: hidden auto;
     display: flex;
     flex-direction: column;
     justify-content: safe center;
@@ -1165,80 +1155,27 @@
 }
 
 .playback-tabs,
-.playback-tabs>.mantine-Tabs-panel {
+.playback-tabs>.ui-slide-views {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
 }
 
-/* R-674: soft capsule segmented switch for queue / folder tabs. */
-.playback-tabs-list {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-3xs);
-    padding: var(--space-3xs);
-    border-radius: calc(var(--radius) + var(--space-3xs));
-    background: var(--soft);
-    border: 1px solid var(--line);
+/* The list in it scrolls, not the panel. */
+.playback-tabs .ui-slide-view:not([hidden]) {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
 }
 
-.playback-tabs-list::before {
-    display: none;
-}
-
-.playback-tabs-list .mantine-Tabs-tab {
-    height: 30px;
-    padding: 0 var(--space-xs);
-    border: 0;
-    border-radius: var(--radius);
-    color: var(--muted);
-    font-size: var(--font-compact);
-    font-weight: var(--weight-medium);
-    min-width: 0;
-    transition: background var(--motion) var(--ease), color var(--motion) var(--ease);
-}
-
-.playback-tabs-list .mantine-Tabs-tab:hover {
-    background: var(--hover);
-    color: var(--text);
-}
-
-.playback-tabs-list .mantine-Tabs-tab[data-active] {
-    background: var(--selected);
-    color: var(--selected-text);
-    font-weight: var(--weight-strong);
-}
-
-.playback-tabs-list .mantine-Tabs-tab[data-active]:focus-visible {
-    outline-color: var(--selected-text);
-    outline-offset: -2px;
-}
-
-.playback-tabs-list .mantine-Tabs-tab[data-active] .playback-tab-sub {
-    color: inherit;
-}
-
-.playback-tabs-list .mantine-Tabs-tab[data-active] .playback-tab-badge {
-    background: color-mix(in srgb, var(--selected-text) 16%, transparent);
-    color: inherit;
-}
-
-.playback-tabs-list .mantine-Tabs-tabLabel {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+.playback-tabs .ui-tab-name {
     gap: var(--space-2xs);
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
-}
-
-.playback-tab-label {
-    flex-shrink: 0;
 }
 
 .playback-tab-sub {
+    max-width: 110px; /* fixed: both tabs fit the narrowest panel */
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1263,6 +1200,7 @@
 }
 
 .playback-items {
+    position: relative;
     flex: 1;
     min-height: 0;
     overflow: auto;
@@ -1313,6 +1251,19 @@
 
 .playback-mini>header {
     border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+}
+
+/* R-780: with both players small the second starts beside the first, as far as the window is wide enough. */
+.playback-mini[data-beside] {
+    right: min(calc(var(--space-sm) * 2 + 380px), max(0px, calc(100vw - 380px)));
+}
+
+.playback-mini[data-front] {
+    z-index: calc(var(--layer-viewer) + 1);
+}
+
+.playback-full {
+    z-index: calc(var(--layer-viewer) + 2);
 }
 
 .playback-mini:has(>.playback-tray) {
@@ -1391,6 +1342,12 @@ html.has-bg-playback .desktop-shell {
     z-index: var(--layer-player);
     display: flex;
     align-items: center;
+}
+
+/* R-780: the one the bar does not show lies behind the other. */
+.playback-background[data-behind] {
+    z-index: calc(var(--layer-player) - 1);
+    visibility: hidden;
 }
 
 /* Keep audio/video elements mounted and decoding while visually hidden in background mode. */
@@ -1547,7 +1504,7 @@ html.has-bg-playback .desktop-shell {
 
 .playback-background .playback-tray-sheet {
     display: grid;
-    grid-template-columns: 296px minmax(0, 1fr);
+    grid-template-columns: calc(296px + 32px) minmax(0, 1fr); /* fixed: the cover is as high as the title and the list */
     gap: var(--space-md);
     margin-bottom: -80px;
     padding-bottom: calc(80px + var(--space-xs));
@@ -1581,9 +1538,51 @@ html.has-bg-playback .desktop-shell {
     cursor: pointer;
 }
 
+/* R-779: the title row, whose arrow only folds the queue away. HEAD in PlaybackTray.tsx is its height. */
+.playback-tray-body {
+    min-width: 0;
+}
+
+.playback-tray-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 32px;
+    padding: 0 var(--space-3xs) var(--space-3xs);
+    color: var(--muted);
+    font-size: var(--font-compact);
+}
+
+.playback-tray-head strong {
+    font-weight: var(--weight-medium);
+    font-variant-numeric: tabular-nums;
+}
+
+.playback-tray-arrow {
+    display: inline-flex;
+}
+
+.playback-tray-arrow[data-up] {
+    transform: rotate(180deg);
+}
+
+/* R-796: both pictures in one place, the one that does not count faded out. */
+.swap-icon {
+    display: inline-grid;
+}
+
+.swap-icon>.app-icon {
+    grid-area: 1 / 1;
+    transition: opacity var(--motion-fast) var(--ease);
+}
+
+.swap-icon>.is-away {
+    opacity: 0;
+}
+
 .playback-tray-list {
     position: relative;
-    height: var(--queue-list);
+    height: calc(var(--queue-list) - 32px);
     overflow: hidden auto;
 }
 
@@ -1683,6 +1682,7 @@ html.has-bg-playback .desktop-shell {
     .playback-undo-timer i {
         animation: none;
     }
+    .swap-icon>.app-icon,
     .playback-full .playback-media,
     .playback-layout>aside,
     .playback-progress-track,
@@ -1736,42 +1736,10 @@ html.has-bg-playback .desktop-shell {
     outline: none;
 }
 
-.playback-toggle {
-    position: relative;
-    display: inline-flex;
-    flex-shrink: 0;
-    overflow: visible;
-}
-
-.playback-toggle-count {
-    position: absolute;
-    top: 0;
-    right: 0;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 var(--space-3xs);
-    box-sizing: border-box;
-    border: 2px solid var(--titlebar);
-    border-radius: var(--radius-round);
-    background: var(--accent);
-    color: var(--accent-contrast);
-    font-size: var(--font-note);
-    font-weight: var(--weight-strong);
-    line-height: 12px; /* fixed: inside the 16px dot */
-    text-align: center;
-    pointer-events: none;
-    transform: translate(35%, -25%);
-}
-
 .playback-tools {
     display: flex;
     align-items: center;
     gap: var(--space-3xs);
-}
-
-.playback-tools>div {
-    display: flex;
-    gap: 2px;
 }
 
 .playback-queue-head {
@@ -2215,14 +2183,6 @@ html.has-bg-playback .desktop-shell {
 }
 
 
-.folder-panel-dock-tabs {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3xs);
-    padding: var(--space-2xs) var(--space-sm);
-    border-bottom: 1px solid var(--line);
-}
-
 .folder-panel-dock-settings {
     padding: var(--space-3xs) 2px var(--space-md);
 }
@@ -2289,17 +2249,8 @@ html.has-bg-playback .desktop-shell {
     }
 }
 
-.folder-panel-dock-tabs [role='tab'] {
-    color: var(--text);
-}
-
-.folder-panel-dock-tabs [role='tab'][aria-selected='true'] {
-    background: var(--selected);
-    color: var(--selected-text, var(--text));
-    font-weight: var(--weight-strong);
-}
-
-.kind-batch-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-sm); background: var(--surface); border-bottom: 1px solid var(--line); }
+.kind-batch-slot { position: sticky; top: 0; z-index: 2; }
+.kind-batch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-sm); background: var(--surface); border-bottom: 1px solid var(--line); }
 .kind-batch-bar .mantine-Select-root { width: 150px; }
 .folder-card.marked, .folder-table tr.marked { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--selected); }
 .folder-table tr { user-select: none; }
@@ -2311,7 +2262,6 @@ html.has-bg-playback .desktop-shell {
 .panel-switch-alert { margin-bottom: var(--space-xs); }
 @media (hover: none) { .row-info { opacity: 1; } }
 
-.content-switch-label { display: inline-flex; align-items: center; gap: var(--space-2xs); }
 .file-overview-group { grid-column: 1 / -1; align-self: end; margin-bottom: var(--space-xs); text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font-size: var(--font-compact); font-weight: var(--weight-strong); padding: var(--space-3xs) 0 var(--space-2xs); cursor: pointer; }
 .file-overview-group:disabled { cursor: default; color: var(--muted); }
 .file-overview-group:not(:disabled):hover { text-decoration: underline; }
@@ -2323,7 +2273,6 @@ html.has-bg-playback .desktop-shell {
 .workspace-file-tools { padding: var(--space-xs); border-bottom: 1px solid var(--line); }
 .workspace-file-tools, .workspace-file-scope { display: flex; align-items: center; gap: var(--space-2xs) var(--space-xs); min-width: 0; }
 .workspace-toolbar .mantine-Input-input { height: 30px; min-height: 30px; font-size: var(--font-compact); }
-.workspace-toolbar .mantine-SegmentedControl-label { display: flex; align-items: center; justify-content: center; font-size: var(--font-compact); font-weight: var(--weight-medium); }
 .workspace-toolbar .mantine-Button-root { height: 30px; font-size: var(--font-compact); font-weight: var(--weight-medium); }
 .workspace-toolbar .mantine-ActionIcon-root { width: 30px; height: 30px; }
 .workspace-toolbar .mantine-Select-root { min-width: 96px; }
@@ -2331,8 +2280,6 @@ html.has-bg-playback .desktop-shell {
 .workspace-toolbar .workspace-file-tools, .workspace-toolbar .workspace-file-scope { padding: 0; border: 0; }
 
 /* Icon-only segments: the name is a tooltip and a visually hidden label. */
-.icon-seg { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-width: 22px; line-height: 0; }
-.icon-seg .seg-text { position: absolute; inset: 0; overflow: hidden; opacity: 0; font-size: 1px; /* fixed: hidden name */ white-space: nowrap; }
 
 /* The game page lists every stored value in its details (R-390): long text is shown whole. */
 .folder-details-full .folder-details-row { align-items: start; }
@@ -2410,6 +2357,7 @@ html.has-bg-playback .desktop-shell {
 }
 
 .sort-keys {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--space-3xs);

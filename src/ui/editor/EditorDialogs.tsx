@@ -1,10 +1,17 @@
 import { Alert, Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core'
-import type { Dispatch, SetStateAction } from 'react'
+import { type Dispatch, type SetStateAction, useRef } from 'react'
 
 import { presetDraft, selectPreset, syncPresetDraft } from '../../shared/layouts'
 import type { FieldDeletionPreview, Project, Request, Response } from '../../shared/model'
 
 import { t as tr } from '../i18n'
+
+// R-798: what a dialog shows stays as it was while it closes.
+export function useLast<T>(value: T | undefined) {
+  const last = useRef(value)
+  if (value !== undefined) last.current = value
+  return last.current
+}
 
 // The editor's questions: deleting a field, naming a layout, leaving one with unsaved changes, renaming a cell.
 export function EditorDialogs({
@@ -70,6 +77,9 @@ export function EditorDialogs({
   applyRename: () => void
   renameError: (name: string, id: string) => string
 }) {
+  const deletion = useLast(fieldDeletion)
+  const scheme = useLast(schemeAction)
+  const renamed = useLast(renaming)
   return (
     <>
       <Modal
@@ -79,49 +89,49 @@ export function EditorDialogs({
         zIndex="var(--layer-viewer)"
       >
         <Stack>
-          {fieldDeletion && (
+          {deletion && (
             <>
-              <Text>{tr('刪除欄位「{0}」及其資料', fieldDeletion.name)}</Text>
+              <Text>{tr('刪除欄位「{0}」及其資料', deletion.name)}</Text>
               <Text size="sm" c="dimmed">
                 {tr('用到這個欄位的組件和常用搜尋會一起刪掉；其他欄位不受影響。')}
               </Text>
               <Text size="sm">
                 {tr(
                   '會刪掉 {0} 個欄位，{1} 個資料夾裡共 {2} 個值',
-                  fieldDeletion.fields,
-                  fieldDeletion.folders,
-                  fieldDeletion.values
+                  deletion.fields,
+                  deletion.folders,
+                  deletion.values
                 )}
               </Text>
               <Text size="sm">
                 {tr(
                   '用到它的：版面 {0} 個、表格 {1} 個、常用搜尋 {2} 個',
-                  fieldDeletion.layouts,
-                  fieldDeletion.tables,
-                  fieldDeletion.searches
+                  deletion.layouts,
+                  deletion.tables,
+                  deletion.searches
                 )}
               </Text>
-              {!!fieldDeletion.groups?.length && (
-                <Text size="sm">{tr('會從群組移出：{0}', fieldDeletion.groups.join('、'))}</Text>
+              {!!deletion.groups?.length && (
+                <Text size="sm">{tr('會從群組移出：{0}', deletion.groups.join('、'))}</Text>
               )}
-              <Text size="sm">{tr('已驗證備份：{0}', fieldDeletion.backups)}</Text>
+              <Text size="sm">{tr('已驗證備份：{0}', deletion.backups)}</Text>
               <Alert color="orange">
                 {tr('下列專案會受影響；你的檔案不會被刪。')}
-                {fieldDeletion.projects.map((ref) => (
+                {deletion.projects.map((ref) => (
                   <Text size="sm" key={ref.projectId}>
                     {ref.name}
                     <small className="path"> · {ref.root}</small>
                   </Text>
                 ))}
               </Alert>
-              {fieldDeletion.skipped.map((text) => (
+              {deletion.skipped.map((text) => (
                 <Text key={text} size="xs" c="dimmed">
                   {tr(text)}
                 </Text>
               ))}
               <Text size="xs" className="path">
                 {tr('復原位置：')}
-                {fieldDeletion.recoveryPath}
+                {deletion.recoveryPath}
               </Text>
               <Group justify="flex-end">
                 <Button
@@ -139,7 +149,7 @@ export function EditorDialogs({
                     void runPending('deleteField', async () => {
                       const result = await act({
                         action: 'deleteField',
-                        token: fieldDeletion.token,
+                        token: deletion.token,
                       })
                       if (result?.recoveryPath) {
                         const saved = result.snapshot.projects.find(
@@ -175,11 +185,7 @@ export function EditorDialogs({
         opened={!!schemeAction}
         onClose={() => setSchemeAction(undefined)}
         title={
-          schemeAction === 'new'
-            ? tr('新增外觀')
-            : schemeAction === 'copy'
-              ? tr('複製外觀')
-              : tr('重新命名')
+          scheme === 'new' ? tr('新增外觀') : scheme === 'copy' ? tr('複製外觀') : tr('重新命名')
         }
       >
         <Stack>
@@ -253,7 +259,7 @@ export function EditorDialogs({
         size="sm"
         zIndex="var(--layer-viewer)"
       >
-        {renaming && (
+        {renamed && (
           <form
             onSubmit={(event) => {
               event.preventDefault()
@@ -264,14 +270,14 @@ export function EditorDialogs({
               <TextInput
                 data-autofocus
                 label={tr('欄位名稱')}
-                value={renaming.name}
+                value={renamed.name}
                 maxLength={100}
                 error={
-                  renaming.name === ''
+                  renamed.name === ''
                     ? undefined
-                    : renameError(renaming.name, renaming.id) || undefined
+                    : renameError(renamed.name, renamed.id) || undefined
                 }
-                onChange={(event) => setRenaming({ ...renaming, name: event.currentTarget.value })}
+                onChange={(event) => setRenaming({ ...renamed, name: event.currentTarget.value })}
               />
               <Text size="xs" c="dimmed">
                 {tr('只改名字，資料夾裡的資料不變；搜尋時也改用新名字。')}
@@ -280,7 +286,7 @@ export function EditorDialogs({
                 <Button variant="default" onClick={() => setRenaming(undefined)}>
                   {tr('取消')}
                 </Button>
-                <Button type="submit" disabled={!!renameError(renaming.name, renaming.id)}>
+                <Button type="submit" disabled={!!renameError(renamed.name, renamed.id)}>
                   {tr('確認')}
                 </Button>
               </Group>

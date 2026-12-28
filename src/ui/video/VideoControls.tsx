@@ -1,10 +1,18 @@
 import { Popover, Select } from '@mantine/core'
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+import {
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { Icon, type IconName } from '../common/icons'
 import { type ShortcutId, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
+import { SwapIcon } from '../media/SwapIcon'
 
 export const videoTime = (value: number) => {
   const seconds = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0
@@ -88,7 +96,7 @@ export function VideoControls(p: Props) {
 
   const tool = (
     label: string,
-    icon: IconName,
+    icon: IconName | ReactElement,
     action: () => void,
     disabled = false,
     shortcut?: ShortcutId,
@@ -103,7 +111,7 @@ export function VideoControls(p: Props) {
       disabled={disabled}
       onClick={action}
     >
-      <Icon name={icon} size={18} />
+      {typeof icon === 'string' ? <Icon name={icon} size={18} /> : icon}
     </TipIconButton>
   )
   const close = () => {
@@ -182,7 +190,7 @@ export function VideoControls(p: Props) {
             {listed && tool(tr('上一部'), 'previous', p.previous, !p.canPrevious, 'play.previous')}
             {tool(
               p.paused ? tr('播放') : tr('暫停'),
-              p.paused ? 'play' : 'pause',
+              <SwapIcon isOn={p.paused} on="play" off="pause" size={18} />,
               p.play,
               false,
               'play.toggle',
@@ -192,7 +200,7 @@ export function VideoControls(p: Props) {
             <span className="player-audio" data-dragging={dragging === 'volume'}>
               {tool(
                 p.muted || p.volume === 0 ? tr('取消靜音') : tr('靜音'),
-                p.muted || p.volume === 0 ? 'muted' : 'volume',
+                <SwapIcon isOn={p.muted || p.volume === 0} on="muted" off="volume" size={18} />,
                 () => p.audio(p.volume || 0.5, p.volume === 0 ? false : !p.muted),
                 !p.audioReady,
                 'play.mute'

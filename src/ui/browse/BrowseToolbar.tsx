@@ -4,7 +4,6 @@ import {
   Menu,
   NumberInput,
   Popover,
-  SegmentedControl,
   Select,
   Stack,
   Switch,
@@ -19,8 +18,8 @@ import type { FolderKind } from '../../shared/kind'
 import { cardPresets } from '../../shared/layouts'
 import { type FolderRow, type Project } from '../../shared/model'
 
-import { iconLabel } from '../common/IconLabel'
 import { Icon, type IconName } from '../common/icons'
+import { Segments } from '../common/Segments'
 import { type ShortcutId, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { layoutName } from '../editor/layoutName'
@@ -65,18 +64,6 @@ type Props = {
   setOverviewScope: (element: HTMLDivElement | null) => void
   state: { current: BrowseState }
   switchMode: (mode: BrowseMode) => Promise<void>
-}
-
-// R-578: on a narrow pane the content switch shows only its icons (the name stays as tooltip and hidden label).
-function contentLabel(icon: IconName, text: string, tip: string) {
-  return (
-    <Tooltip label={tip} withArrow>
-      <span className="content-switch-label">
-        <Icon name={icon} size={14} />
-        <span className="content-switch-text">{text}</span>
-      </span>
-    </Tooltip>
-  )
 }
 
 const kindLabels: Record<FolderKind, string> = {
@@ -148,34 +135,35 @@ export function BrowseToolbar(props: Props) {
     <div className={'workspace-toolbar' + (folderMode ? '' : ' file-mode-toolbar')}>
       {nav}
       <div className="toolbar-left">
-        <SegmentedControl
+        {/* R-578: on a narrow pane the content switch shows only its icons. */}
+        <Segments
           className="content-switch"
-          aria-label={tr('展示內容')}
-          size="xs"
+          label={tr('展示內容')}
+          show="icon-wide-text"
           value={viewAxis}
           disabled={busy || !ready}
-          data={axes.map((a) => ({
-            value: a.value,
-            label: contentLabel(
-              a.icon,
-              a.label,
-              a.value === 'files' ? withKey(a.label, 'browse.files') : a.label
-            ),
+          options={axes.map(({ value, icon, label }) => ({
+            value,
+            icon,
+            label,
+            tip: value === 'files' ? withKey(label, 'browse.files') : label,
           }))}
-          onChange={(value) => switchView(value as ViewAxis)}
+          onChange={switchView}
         />
         {folderMode && (
-          <SegmentedControl
+          <Segments
             className="center-mode"
-            aria-label={tr('瀏覽模式')}
-            size="xs"
+            label={tr('瀏覽模式')}
+            show="icon"
             value={browse.mode}
-            data={modes.map((m) => ({
-              value: m.value,
-              label: iconLabel(m.icon, m.label, 16, withKey(m.label, m.key)),
+            options={modes.map(({ value, icon, label, key }) => ({
+              value,
+              icon,
+              label,
+              tip: withKey(label, key),
             }))}
             disabled={busy || !ready}
-            onChange={(mode) => void switchMode(mode as BrowseMode)}
+            onChange={(mode) => void switchMode(mode)}
           />
         )}
         {/* R-578: on the narrowest pane the two switches above fold into this one menu. */}

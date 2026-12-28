@@ -97,6 +97,13 @@ const filter = async (name: string) => {
     .getByRole('button', { name: new RegExp('^' + name) })
     .click()
 }
+const queueView = (name: string) =>
+  page.getByRole('radiogroup', { name: '影片佇列展示', exact: true }).getByText(name)
+// R-789: the list of the other tab is gone once it has slid out.
+const folderTab = async () => {
+  await page.getByRole('tab', { name: /目前資料夾/ }).click()
+  await page.locator('.ui-slide-view[data-leaving]').waitFor({ state: 'detached' })
+}
 const open = async (name: string) => {
   await page
     .locator('.mixed-media-browser .media-thumbnail')
@@ -127,7 +134,9 @@ try {
     const img = document.querySelector('.album-cover img') as HTMLImageElement
     return !!img && img.complete && img.naturalWidth > 0
   })
-  assert.equal(await page.locator('.playback-item').count(), 3)
+  // R-780: the music player lists only the songs of the folder.
+  await folderTab()
+  assert.equal(await page.locator('.playback-item').count(), 1)
   await cover.focus()
   await page.keyboard.press('Shift+F10')
   await coverItem('broken.png').waitFor()
@@ -153,12 +162,11 @@ try {
   await page.evaluate(() => {
     ;(window as any).feedbackVideo = document.querySelector('video')
   })
-  await button('圖片模式').click()
+  await queueView('圖片模式').click()
   assert.equal(
     await page.evaluate(() => document.querySelector('video') === (window as any).feedbackVideo),
     true
   )
-  assert.equal(await page.locator('.playback-items-images .playback-item').count(), 3)
   const listFillsPanel = () =>
     page.evaluate(() => {
       const list = [...document.querySelectorAll('.playback-queue-open .playback-items')].find(
@@ -170,7 +178,8 @@ try {
     })
   assert.ok(Math.abs(await listFillsPanel()) <= 2, 'queue list reaches the panel bottom')
   // A trial play is not queued: the folder tab lists the siblings to switch to.
-  await page.getByRole('tab', { name: /目前資料夾/ }).click()
+  await folderTab()
+  assert.equal(await page.locator('.playback-items-images .playback-item').count(), 2)
   assert.ok(Math.abs(await listFillsPanel()) <= 2, 'folder list reaches the panel bottom')
   const second = page
     .locator('.playback-item')
@@ -184,8 +193,8 @@ try {
   await page.evaluate(() => {
     ;(window as any).feedbackVideo = document.querySelector('video')
   })
-  await button('清單模式').click()
-  await button('圖片模式').click()
+  await queueView('清單模式').click()
+  await queueView('圖片模式').click()
   assert.equal(
     await page.evaluate(() => document.querySelector('video') === (window as any).feedbackVideo),
     true
@@ -194,7 +203,7 @@ try {
   await button('關閉媒體檢視器').click()
   await open('first.mp4')
   // The chosen queue view is remembered while the app runs.
-  assert.equal(await button('圖片模式').getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.getByRole('radio', { name: '圖片模式', exact: true }).isChecked(), true)
   await button('關閉媒體檢視器').click()
   await page.locator('.media-subfolders button').filter({ hasText: 'Single' }).click()
   // R-390: a folder of one track and its cover is a music album; its header shows the single cover image. The type

@@ -2,7 +2,7 @@
 
 > 最後確認：2026-12-24（R-707）。模組責任、資料流與安全邊界；改動模組責任或資料流時同批更新本頁的圖。
 
-依目前程式整理；版本與依賴查 package.json。此頁只持有模組責任，功能規格由 [任務索引](../README.md) 導向。各規格裡的「main」「主程序」都是指 Rust 後端（`src-tauri/`）。
+依目前程式整理；版本與依賴查 package.json。此頁持有名稱、資料流、安全邊界與儲存位置；各模組的檔案與責任在 [模組與入口](MODULES.md)，功能規格由 [任務索引](../README.md) 導向。各規格裡的「main」「主程序」都是指 Rust 後端（`src-tauri/`）。
 
 ## 名稱與識別字
 
@@ -27,7 +27,7 @@ flowchart LR
 
 資料夾（C-154、R-664）：所有前端 TypeScript 在 `src/`——`src/ui/` 畫面、`src/shared/` 共用型別與純邏輯；`src-tauri/` 是 Tauri 外殼與 Rust 後端（`src-tauri/core/`）。畫面建置到 `src-tauri/dist`，安裝檔在 `.output/`。
 
-行程邊界與模組：只有 Rust 後端（`src-tauri/`）碰檔案系統，每個模組的責任見下方「按問題找入口」。`src/shared/`（型別與純邏輯）由 renderer 與測試共用。兩層之間的引用方向由 `scripts/check-layers.mjs` 在提交前檢查（`src/ui/` 不引用 Node 內建模組，`src/shared/` 不引用 `src/ui/`、Node、React、Mantine）。renderer 的 `src/ui/` 依功能分資料夾，名稱對應 [領域登錄表](../areas.json)（`browse/`、`panel/`、`editor/`、`media/`、`video/` 等；共用元件在 `common/`，全域樣式在 `styles/`，主題與語系在 `themes/`、`i18n/`）；功能專屬的 css 與元件放在同一資料夾，`App.tsx`、`main.tsx` 留在 `src/ui/` 根目錄。
+行程邊界與模組：只有 Rust 後端（`src-tauri/`）碰檔案系統，每個模組的責任見 [按問題找入口](MODULES.md#按問題找入口)。`src/shared/`（型別與純邏輯）由 renderer 與測試共用。兩層之間的引用方向由 `scripts/check-layers.mjs` 在提交前檢查（`src/ui/` 不引用 Node 內建模組，`src/shared/` 不引用 `src/ui/`、Node、React、Mantine）。renderer 的 `src/ui/` 依功能分資料夾，名稱對應 [領域登錄表](../areas.json)（`browse/`、`panel/`、`editor/`、`media/`、`video/` 等；共用元件在 `common/`，全域樣式在 `styles/`，主題與語系在 `themes/`、`i18n/`）；功能專屬的 css 與元件放在同一資料夾，`App.tsx`、`main.tsx` 留在 `src/ui/` 根目錄。
 
 ```mermaid
 flowchart TB
@@ -86,36 +86,7 @@ flowchart LR
 
 ## 按問題找入口
 
-| 範圍 | 主要檔案／符號 | 責任 |
-| --- | --- | --- |
-| 啟動／IPC／協定／系統操作 | [lib](../../src-tauri/src/lib.rs)、[commands](../../src-tauri/src/commands.rs)、[startup](../../src-tauri/src/startup.rs)、[window](../../src-tauri/src/window.rs)、[native](../../src-tauri/src/native.rs)、[media_panel](../../src-tauri/src/media_panel.rs)、[adapter](../../src-tauri/adapter.js)、[app_data](../../src-tauri/core/src/app_data.rs)（R-663、R-664：全數由 Rust 外殼執行，已移除 Node 側車） | 視窗、userData 啟動遷移與互斥鎖、來源驗證、原生對話框、受控媒體串流 |
-| IPC 請求檢查與 library 分派 | [requests](../../src-tauri/core/src/requests.rs)、[library_dispatch](../../src-tauri/core/src/library_dispatch.rs)（R-660） | 每個 IPC 入口先驗證呼叫來源（主視窗與受信任來源），再把請求讀成 `requests.rs` 的型別（動作、欄位、型別與筆數上限只寫在這裡；`pnpm types:rust` 由它產生畫面用的 `src/shared/requests.ts`，兩邊不同時 Rust 測試失敗），分派以窮舉的 `match` 處理，新增動作漏了處理就編譯不過；巢狀內容由寫入端驗證。`library:request` 的 34 種請求由 Rust 外殼直接轉成 `library`、`backup` 與原生對話框呼叫，資料夾選擇以短期代號交給 renderer；`tests/support/` 的測試輔助程式亦直接呼叫 `morph-core` |
-| 專案與可攜記錄 | [library](../../src-tauri/core/src/library/mod.rs) | 已連結的專案、記錄與狀態；一次只做一個修改，讀取與取消不必等它。同層模組：[狀態](../../src-tauri/core/src/library/state.rs)、[掃描](../../src-tauri/core/src/library/scan.rs)、[磁碟有沒有變](../../src-tauri/core/src/library/stamps.rs)、[專案設定](../../src-tauri/core/src/library/project.rs)、[單一資料夾](../../src-tauri/core/src/library/row.rs)、[畫面的記錄修改](../../src-tauri/core/src/library/edits.rs)、[遊戲按鈕與外部程式](../../src-tauri/core/src/library/targets.rs)、[外來資料](../../src-tauri/core/src/library/imports.rs)、[可開啟的檔案](../../src-tauri/core/src/library/served.rs)（以上 R-646）、[清理與復原](../../src-tauri/core/src/library/cleanup.rs)、[移除](../../src-tauri/core/src/library/removal.rs)、[欄位維護](../../src-tauri/core/src/library/fields.rs)、[匯出匯入](../../src-tauri/core/src/library/export.rs)；移除與欄位維護共用 [maintenance](../../src-tauri/core/src/library/maintenance.rs) 的副本、回滾與中斷復原 |
-| 讀寫單一記錄／路徑 | [record_files](../../src-tauri/core/src/library/record_files.rs)、[folder](../../src-tauri/core/src/folder.rs) | 資料目錄的位置與改名、讀取即升級、檢查版本後原子替換並留 `.bak`、路徑範圍與連結檢查、隱藏目錄 |
-| 媒體／縮圖／字幕／遊戲動作 | [explorer_dispatch](../../src-tauri/core/src/explorer_dispatch/mod.rs)、[media_server](../../src-tauri/core/src/media_server/mod.rs)、[embedded_subtitles](../../src-tauri/core/src/embedded_subtitles.rs)、[subtitles_text](../../src-tauri/core/src/subtitles_text.rs)（R-661～R-663：全部 `explorer:request`、`explorer:subtitleDrop`、7 條本機媒體 HTTP 路由與閒置預產縮圖皆由 Rust 外殼直接提供） | 內容列表、檔案總覽、搜尋索引同步與查詢、專輯標籤與統計、小說／漫畫壓縮檔讀取、Range 媒體串流／縮圖佇列／閒置預產／雙埠解碼、外掛與內嵌字幕快取與讀取、遊戲動作啟動、網站金鑰與外部資料預覽套用 |
-| 遊戲辨識 | [game](../../src-tauri/core/src/game.rs)、[scan](../../src-tauri/core/src/scan.rs) | 有限探測、證據與 ROOT 邊界 |
-| 遊戲附加功能 | [game_extras](../../src-tauri/core/src/game_extras.rs)、[renpy](../../src-tauri/core/src/renpy.rs)、[targets](../../src-tauri/core/src/library/targets.rs)（R-646） | Steam App ID、商店網址、依引擎推算存檔資料夾、附帶程式與說明書建議（R-305～R-310），全部唯讀；由 `explorer_dispatch` 的 gameExtras／gameAvailability（R-409，卡片上多個遊戲的附加按鈕可用性，一次最多 60 筆、不偵測引擎）／runExtra 等請求呼叫。直接啟動的 EXE 結束時，Rust 把遊玩時間寫進本機設定（不進可攜記錄） |
-| 搜尋索引 | [search](../../src-tauri/core/src/search.rs)、[query](../../src-tauri/core/src/query.rs) | 記憶體裡的 SQLite、子字串比對、查詢語法、分頁；每次啟動重建，不寫檔案。每個資料夾有哪些可搜尋的值由 [library/index](../../src-tauri/core/src/library/index.rs) 從收藏的狀態決定，只寫有變的資料夾 |
-| 卡片的專輯與影片資料 | [facts](../../src-tauri/core/src/facts.rs)、[audio](../../src-tauri/core/src/audio.rs) | 音訊與影片數、標籤、總長度；可重建的 SQLite |
-| 本機 UI 設定 | [settings](../../src-tauri/core/src/settings/mod.rs) | 群組／排序／窗格／偏好；`valid` 驗證、`package` 管設定包的允許清單與合併、`format` 管版本；寫檔在 [files](../../src-tauri/core/src/files.rs)（先寫暫存檔再換名，前一份留成 `.bak`） |
-| 備份 | [backup](../../src-tauri/core/src/backup.rs) | 建立、列出、複製、刪除備份資料夾、讀 `backup.json`、協調各專案匯出匯入與設定包還原（[library/export](../../src-tauri/core/src/library/export.rs)） |
-| 網站金鑰 | [keys](../../src-tauri/core/src/keys.rs) | 以 Windows 帳號的 DPAPI 與 AES-GCM 加密，格式與舊版相同；只有向該網站送請求時才取出 |
-| 外部來源 | [sources](../../src-tauri/core/src/sources/mod.rs) | [分類註冊](../../src/shared/sources.ts)決定網址屬於哪個網站；[net](../../src-tauri/core/src/sources/net.rs) 是唯一的對外連線（時間、大小、重試、私有位址檢查 R-334），[site](../../src-tauri/core/src/sources/site.rs) 限制每站的固定主機，其餘檔案是各網站、名稱搜尋與網頁讀取。測試用 [network](../../tests/support/network.ts) 代替網路 |
-| 契約與驗證 | [model](../../src/shared/model.ts)（R-369／R-667：重新匯出 [modelTypes](../../src/shared/modelTypes.ts) 型別與上限、[modelCells](../../src/shared/modelCells.ts) 組件輔助）、[explorer](../../src/shared/explorer.ts)、[workspace](../../src/shared/workspace.ts) | 型別定義；記錄與 IPC 寫入前驗證已全部移交 Rust（`src-tauri/core/src/records/check.rs`、`requests.rs`），測試經 [records](../../tests/support/records.ts) 直接問 Rust |
-| 操作通知契約 | [notifications](../../src/shared/notifications.ts)、[Toasts](../../src/ui/notices/Toasts.tsx) | main／Explorer 以完成數與問題數建立通知等級；App 接收 notice，例外明確標為 error；Toasts 負責標題、角色及收起時機。專案匯出、清理等操作的顯示文字由 main 組合；均屬瞬時回應，不改可攜 schema |
-| 共用純邏輯 | [browse](../../src/shared/browse.ts)、[layouts](../../src/shared/layouts.ts)、[fieldGroups](../../src/shared/fieldGroups.ts)、[cellLists](../../src/shared/cellLists.ts)、[query](../../src/shared/query.ts)、[subtitles](../../src/shared/subtitles.ts)、[reader](../../src/shared/reader.ts)、[gallery](../../src/shared/gallery.ts) | 模式／樹分支、方案、欄位群組、版面清單走訪（R-368：唯一列舉專案所有元件清單的地方，刪欄位、群組、型別轉換、驗證、搜尋索引都經它）、格式、查詢、字幕解析、閱讀分頁及適應尺寸、圖庫尺寸與可見範圍模型 |
-| 應用狀態／外框 | [App](../../src/ui/App.tsx)、[DesktopShell](../../src/ui/shell/DesktopShell.tsx)、[ProjectSettings](../../src/ui/settings/ProjectSettings.tsx) | snapshot／草稿／保存、側欄、搜尋入口與視窗控制 |
-| 全域外觀／語言／圖示 | [ApplicationSettings](../../src/ui/settings/ApplicationSettings.tsx)、[themes](../../src/ui/themes/ThemeProvider.tsx)、[i18n](../../src/ui/i18n/index.ts)、[icons](../../src/ui/common/icons.tsx) | 主題／語言預覽與本機保存、共用 CSS 變數、介面翻譯；不改寫使用者資料 |
-| 瀏覽與設定 | [BrowseWorkspace](../../src/ui/browse/BrowseWorkspace.tsx)（狀態與導覽）、[BrowseToolbar](../../src/ui/browse/BrowseToolbar.tsx)（工具列）、[BrowsePanel](../../src/ui/browse/BrowsePanel.tsx)（詳情面板）、[BrowseNav](../../src/ui/browse/BrowseNav.tsx)（返回／前進與路徑）、[FolderCards](../../src/ui/browse/FolderCards.tsx)（卡片格）、`useCardSettings`／`useTableColumns`（CARD 顯示設定保存、TABLE 欄位順序）、`panelMotion`（右區滑動）、[TreeView](../../src/ui/browse/TreeView.tsx)、[FolderPanel](../../src/ui/panel/FolderPanel.tsx)（資料夾設定；網站匯入、欄位輸入、圖片分頁分別在 FolderSourceImport、FolderFieldInput、FolderImages） | 三模式、歷史、獨立右區、設定分頁；TREE 用 React Flow，佈局自行計算；排序在 `src/shared/browse.ts` 的 `sortRows` |
-| CELL／內容 | [Card](../../src/ui/cells/Card.tsx)、[Editor](../../src/ui/editor/Editor.tsx)（狀態與操作）、`EditorToolbar`（上方列）、`EditorCanvas`（畫布）、`EditorDialogs`（確認與命名視窗）、[EditorPalette](../../src/ui/editor/EditorPalette.tsx)（左側組件與欄位）、[EditorInspector](../../src/ui/editor/EditorInspector.tsx)（右側組件設定）、[FolderContent](../../src/ui/panel/FolderContent.tsx)（讀取資料夾內容、選頁）、[FolderPage](../../src/ui/panel/FolderPage.tsx)（資料夾頁骨架與各頁的區塊表）、[GamePage](../../src/ui/game/GamePage.tsx)（遊戲頁） | 共用編輯引擎、分開版面、各屬性內容；資料夾頁（遊戲、書籍、媒體）共用同一骨架，各頁只填區塊 |
-| 統一媒體／音訊 | [MediaBrowser](../../src/ui/media/MediaBrowser.tsx)、[MediaViewer](../../src/ui/media/MediaViewer.tsx)、[MediaQueue](../../src/ui/media/MediaQueue.tsx)、[AudioViewer](../../src/ui/media/AudioViewer.tsx) | 跨層 `overview`、來源身分、來源分組與圖片／文件單來源清單；`audio-cover` 經 Explorer 核對檔案後由 Rust（`audio.rs`）讀取封面，播放器仍用 Video.js；影音由 [PlaybackProvider](../../src/ui/media/Playback.tsx) 在 App 外持有唯一工作階段、跨專案佇列與大小視窗呈現。|
-| 媒體／搜尋／通知 | [Gallery](../../src/ui/gallery/Gallery.tsx)、[Reader](../../src/ui/reader/Reader.tsx)、[VideoViewer](../../src/ui/video/VideoViewer.tsx)、[SearchDialog](../../src/ui/search/SearchDialog.tsx)、[Toasts](../../src/ui/notices/Toasts.tsx) | 相簿／閱讀器、Video.js、查詢 UI、右下通知；閱讀器與播放器的主檔只留狀態與操作，畫面各區是同資料夾的 `Reader*`、`Novel*`、`Video*`；漫畫與小說閱讀器共用的按鍵／滾輪掛載在 [readerInput](../../src/ui/common/readerInput.ts) |
-| 影片控制與本機音量 | [VideoControls](../../src/ui/video/VideoControls.tsx)、[useVideoAudio](../../src/ui/media/useVideoAudio.ts) | native video 操作、控制列、可選接續；本機音量存在本機 UI 設定。外殼的 `window:state` 另發布可見／最小化狀態，供播放器暫停與取消倒數 |
-| 影片字幕設定畫面 | [VideoSubtitleSettings](../../src/ui/video/VideoSubtitleSettings.tsx) | 控制列內受控字幕群組、來源選擇、外觀／時間／編碼欄位；狀態、讀取／解析／保存由 VideoViewer 管理，選單留在播放器容器內 |
-| 檔案總覽／文件 | [FileOverview](../../src/ui/files/FileOverview.tsx)、[DocumentViewer](../../src/ui/documents/DocumentViewer.tsx)、[zip](../../src-tauri/core/src/zip.rs)、[foreign](../../src-tauri/core/src/foreign.rs) | 已納管來源分頁／虛擬列、來源身分與生命週期；ZIP 受限直接讀取、RAR／7z 以編進程式的 libarchive（`src-tauri/core/libarchive/`）在另一個低權限程序的記憶體內唯讀解出單張圖片、PDF 內建 viewer，原文件唯讀 |
-| 影片／字幕樣式 | [video-player.css](../../src/ui/video/video-player.css) | 播放區、字幕、檔案列、控制列、設定與響應式規則集中於此；main.tsx 在共用 style.css 後、themes.css 前固定載入，主題仍持有色票及共用圓角覆蓋。播放器 JS 維持延遲載入 |
-
-先 `rg -n "符號" 相關目錄`，再讀函式及呼叫端；不為定位一個問題全讀以上檔案。
+各模組的主要檔案、符號與責任在 [模組與入口](MODULES.md#按問題找入口)。
 
 ## 儲存位置
 

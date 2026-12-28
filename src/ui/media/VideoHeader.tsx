@@ -42,9 +42,7 @@ export function VideoPlayButton({
       leftSection={<Icon name="play" size={14} />}
       title={resume?.video.name}
       style={{ maxWidth: '100%' }}
-      onClick={() =>
-        playback.replace({ row, project, entries }, videos, resume?.index ?? 0, { big: true })
-      }
+      onClick={() => playback.replace({ row, project, entries }, videos, resume?.index ?? 0)}
     >
       {resume
         ? tr('繼續觀看：{0}（{1}）', resume.video.name, clockText(resume.place.time))

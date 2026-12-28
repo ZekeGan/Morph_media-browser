@@ -14,6 +14,7 @@ use crate::sources::SEARCH_SOURCES;
 const LOCALES: [&str; 5] = ["zh-TW", "ja", "zh-CN", "en", "es"];
 const THEMES: [&str; 3] = ["dark", "glass", "paper"];
 const PLAY_ORDERS: [&str; 4] = ["stop", "next", "all", "one"];
+const PLAYER_SIZES: [&str; 3] = ["full", "mini", "bar"];
 const VIEWS: [&str; 3] = ["CARD", "TABLE", "TREE"];
 const SCOPES: [&str; 2] = ["current", "descendants"];
 const MAX_PROJECTS: usize = 50_000;
@@ -32,6 +33,15 @@ pub fn theme(value: &Value) -> bool {
 
 pub fn play_order(value: &Value) -> bool {
     one_of(value, &PLAY_ORDERS)
+}
+
+/// R-781: the size a player opens in. A video is never remembered in the bar.
+pub fn player_size(player: &Value, value: &Value) -> bool {
+    match player.as_str() {
+        Some("audio") => one_of(value, &PLAYER_SIZES),
+        Some("video") => one_of(value, &PLAYER_SIZES[..2]),
+        _ => false,
+    }
 }
 
 fn known_list(value: &Value, known: &[&str], most: usize) -> bool {

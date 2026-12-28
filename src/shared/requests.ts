@@ -35,6 +35,8 @@ export type PackageMode = "merge" | "replace";
 
 export type PlayOrderChoice = "stop" | "next" | "all" | "one";
 
+export type PlayerSizeChoice = "full" | "mini" | "bar";
+
 export type SidebarSection = "favorites" | "unclassified";
 
 export type PanelKind = "audio" | "video";
@@ -160,6 +162,7 @@ export type WorkspaceCommand =
   | { "action": "listBackups" }
   | { "action": "videoAudio", value: { volume: number; muted: boolean }, }
   | { "action": "playOrder", value: PlayOrderChoice, }
+  | { "action": "playerSize", player: PanelKind, value: PlayerSizeChoice, }
   | { "action": "appearance", theme: ThemeId, locale: LocaleId, }
   | { "action": "sourceLanguages", value: LocaleId[], }
   | { "action": "searchSources", kind: SearchFolderKind, value: Array<SearchSource>, }

@@ -124,7 +124,7 @@ try {
   await dialog.getByRole('button', { name: '展開預覽', exact: true }).click()
   await dialog.locator('.layout-config-cards').waitFor()
   await dialog.getByRole('button', { name: '作品依類型', exact: true }).click()
-  assert.equal(await dialog.getByRole('combobox', { name: '音樂的版面' }).count(), 0)
+  await dialog.locator('[aria-label="音樂的版面"]').waitFor({ state: 'detached' })
   await dialog.getByRole('button', { name: '作品依類型', exact: true }).click()
   await dialog.getByRole('combobox', { name: '音樂的版面' }).waitFor()
   await dialog.getByRole('button', { name: '收合規則', exact: true }).click()

@@ -16,7 +16,7 @@ import type { FolderRow, Project } from '../../shared/model'
 import { Icon } from '../common/icons'
 import { t as tr } from '../i18n'
 import { usePlayback } from './Playback'
-import { cachedTags, rememberTags } from './PlaybackTags'
+import { cachedTags, FILES_AT_ONCE, readTags } from './PlaybackTags'
 import { listenState, podcastFolder, setPodcast, usePodcasts } from './podcast'
 
 const cachedTagsFor = (rowId: string, files: MediaEntry[]) => {
@@ -76,18 +76,14 @@ export function useAlbum(
       }
     }
     void (async () => {
-      for (let at = 0; at < missing.length && active; at += 24) {
-        const part = missing.slice(at, at + 24)
-        const response = await window.explorer
-          .request({ action: 'audioTags', rowId: row.rowId, fileIds: part.map((f) => f.id) })
-          .catch(() => undefined)
+      for (let at = 0; at < missing.length && active; at += FILES_AT_ONCE) {
+        const part = missing.slice(at, at + FILES_AT_ONCE)
+        await readTags(row.rowId, part)
         if (!active) return
-        const read = response?.audioTags ?? {}
+        // R-801: songs that could not be read show their file names now, and are read again the next time.
         const batch: Record<string, AudioTags> = {}
         for (const file of part) {
-          const entry = read[file.id] ?? {}
-          rememberTags(row.rowId, file, entry)
-          batch[trackKey(row.rowId, file.id)] = entry
+          batch[trackKey(row.rowId, file.id)] = cachedTags(row.rowId, file) ?? {}
         }
         setFetched((previous) => ({
           rowId: row.rowId,

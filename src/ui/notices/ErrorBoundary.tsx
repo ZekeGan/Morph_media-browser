@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react'
 
+import { Details } from '../common/Fold'
 import { t as tr } from '../i18n'
 import { describeError } from './errors'
 
@@ -25,10 +26,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error?: 
         <button type="button" onClick={() => window.location.reload()}>
           {tr('重新載入')}
         </button>
-        <details>
-          <summary>{tr('技術細節')}</summary>
+        <Details summary={tr('技術細節')}>
           <code>{detail ?? message}</code>
-        </details>
+        </Details>
       </div>
     )
   }

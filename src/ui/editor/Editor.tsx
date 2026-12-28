@@ -163,7 +163,7 @@ export function Editor({
   }
   // The browser's own drag picture is positioned by the OS and can land away from the cursor, so it is replaced by
   // a transparent one and a copy of the item that follows the cursor with its middle under the pointer.
-  const dragImage = (event: React.DragEvent<HTMLDivElement>) => {
+  const dragImage = (event: React.DragEvent<HTMLElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
     dragGrab.current = { x: rect.width / 2, y: rect.height / 2 }
     const ghost = event.currentTarget.cloneNode(true) as HTMLElement

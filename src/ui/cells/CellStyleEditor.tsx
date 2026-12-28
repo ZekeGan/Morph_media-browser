@@ -4,19 +4,18 @@ import {
   Group,
   Menu,
   Popover,
-  SegmentedControl,
   Select,
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from '@mantine/core'
 import { type ReactNode, useState } from 'react'
 
 import type { Cell, Project } from '../../shared/model'
 
 import { CollapsibleSection } from '../common/CollapsibleSection'
-import { Icon, type IconName } from '../common/icons'
+import { Icon } from '../common/icons'
+import { Segments } from '../common/Segments'
 import { TipIconButton } from '../common/TipIconButton'
 import { SettingRow } from '../editor/InspectorControls'
 import { t as tr } from '../i18n'
@@ -52,8 +51,8 @@ const presets: Record<string, Partial<Style>> = {
 
 // CollapsibleSection is shared in src/ui/common/CollapsibleSection.tsx (R-575).
 
-// Each option is a segmented control whose first entry means "default" (the field is then removed from the cell).
-function Segments<T extends string>({
+// A row of segments in which "default" means the field is removed from the cell.
+function StyleSegments<T extends string>({
   label,
   value,
   options,
@@ -68,12 +67,11 @@ function Segments<T extends string>({
 }) {
   return (
     <SettingRow label={label} isStacked={isStacked}>
-      <SegmentedControl
-        size="xs"
-        aria-label={label}
+      <Segments<T | 'default'>
+        label={label}
         value={value ?? 'default'}
-        data={options}
-        onChange={(next) => onChange(next === 'default' ? undefined : (next as T))}
+        options={options}
+        onChange={(next) => onChange(next === 'default' ? undefined : next)}
       />
     </SettingRow>
   )
@@ -101,18 +99,6 @@ function ColorRow({
     </SettingRow>
   )
 }
-
-// An option shown as a picture; its name is the tooltip and what a screen reader says (R-774).
-const pictured = (value: string, icon: IconName, label: string) => ({
-  value,
-  label: (
-    <Tooltip label={label} withArrow>
-      <span className="segment-icon" role="img" aria-label={label}>
-        <Icon name={icon} size={14} />
-      </span>
-    </Tooltip>
-  ),
-})
 
 // The Style tab: a preset menu, then Text (open) and Box (folded, its title naming what changed). Changed groups show a
 // dot and can be reset; position and size follow in the inspector (R-233).
@@ -325,7 +311,7 @@ export function CellStyleEditor({
         >
           {textMode === 'full' && (
             <>
-              <Segments
+              <StyleSegments
                 label={tr('字級')}
                 value={style.fontSize}
                 options={[
@@ -339,20 +325,15 @@ export function CellStyleEditor({
                 isStacked
               />
               <SettingRow label={tr('粗細')}>
-                <SegmentedControl
-                  size="xs"
-                  aria-label={tr('粗細')}
+                <Segments
+                  label={tr('粗細')}
                   value={style.weight ?? 'default'}
-                  data={[
+                  options={[
                     { value: 'light', label: tr('細') },
                     { value: 'default', label: tr('一般') },
                     { value: 'bold', label: tr('粗') },
                   ]}
-                  onChange={(value) =>
-                    patch({
-                      weight: value === 'default' ? undefined : (value as Style['weight']),
-                    })
-                  }
+                  onChange={(value) => patch({ weight: value === 'default' ? undefined : value })}
                 />
                 {toggles.map((toggle) => (
                   <TipIconButton
@@ -374,36 +355,32 @@ export function CellStyleEditor({
             onChange={(textColor) => patch({ textColor })}
           />
           <SettingRow label={tr('對齊')}>
-            <SegmentedControl
-              size="xs"
-              aria-label={tr('對齊')}
+            <Segments
+              label={tr('對齊')}
+              show="icon"
               value={style.align ?? 'default'}
-              data={[
-                pictured('default', 'align-left', tr('左')),
-                pictured('center', 'align-center', tr('中')),
-                pictured('right', 'align-right', tr('右')),
+              options={[
+                { value: 'default', label: tr('左'), icon: 'align-left' },
+                { value: 'center', label: tr('中'), icon: 'align-center' },
+                { value: 'right', label: tr('右'), icon: 'align-right' },
               ]}
-              onChange={(value) =>
-                patch({ align: value === 'default' ? undefined : (value as Style['align']) })
-              }
+              onChange={(value) => patch({ align: value === 'default' ? undefined : value })}
             />
-            <SegmentedControl
-              size="xs"
-              aria-label={tr('垂直對齊')}
+            <Segments
+              label={tr('垂直對齊')}
+              show="icon"
               value={style.valign ?? 'default'}
-              data={[
-                pictured('top', 'valign-top', tr('上')),
-                pictured('default', 'valign-middle', tr('中')),
-                pictured('bottom', 'valign-bottom', tr('下')),
+              options={[
+                { value: 'top', label: tr('上'), icon: 'valign-top' },
+                { value: 'default', label: tr('中'), icon: 'valign-middle' },
+                { value: 'bottom', label: tr('下'), icon: 'valign-bottom' },
               ]}
-              onChange={(value) =>
-                patch({ valign: value === 'default' ? undefined : (value as Style['valign']) })
-              }
+              onChange={(value) => patch({ valign: value === 'default' ? undefined : value })}
             />
           </SettingRow>
           {textMode === 'full' && (
             <>
-              <Segments
+              <StyleSegments
                 label={tr('行距')}
                 value={style.lineHeight}
                 options={[
@@ -413,7 +390,7 @@ export function CellStyleEditor({
                 ]}
                 onChange={(lineHeight) => patch({ lineHeight })}
               />
-              <Segments
+              <StyleSegments
                 label={tr('字距')}
                 value={style.letterSpacing}
                 options={[
@@ -454,7 +431,7 @@ export function CellStyleEditor({
             onChange={(v) => /^#[0-9a-f]{6}$/i.test(v) && patch({ backgroundColor: v })}
           />
         </SettingRow>
-        <Segments
+        <StyleSegments
           label={tr('邊框')}
           value={style.borderWidth}
           options={[
@@ -476,7 +453,7 @@ export function CellStyleEditor({
             onChange={(borderColor) => patch({ borderColor })}
           />
         )}
-        <Segments
+        <StyleSegments
           label={tr('圓角')}
           value={style.radius}
           options={[
@@ -486,7 +463,7 @@ export function CellStyleEditor({
           ]}
           onChange={(radius) => patch({ radius })}
         />
-        <Segments
+        <StyleSegments
           label={tr('內距')}
           value={style.padding}
           options={[
@@ -497,7 +474,7 @@ export function CellStyleEditor({
           ]}
           onChange={(padding) => patch({ padding })}
         />
-        <Segments
+        <StyleSegments
           label={tr('透明度')}
           value={style.opacity}
           options={[

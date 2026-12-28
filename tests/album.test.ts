@@ -11,6 +11,9 @@ import {
   trackClock,
   trackKey,
 } from '../src/shared/album'
+import type { MediaEntry } from '../src/shared/explorer'
+
+import { cachedTags, readTags } from '../src/ui/media/PlaybackTags'
 
 const track = (name: string, folderDisc?: number, rowId = 'r'): AlbumTrack => ({
   key: trackKey(rowId, name),
@@ -104,4 +107,36 @@ test('clock, shuffle and queue comparison', () => {
   const mixed = shuffled(list, () => 0)
   assert.deepEqual([...mixed].sort(), list, 'every item stays')
   assert.deepEqual(list, [1, 2, 3, 4], 'the original is not changed')
+})
+
+test('tags that could not be read are read again the next time, an answer without tags is kept (R-801)', async () => {
+  const song = { id: 'song.mp3', name: 'song.mp3', size: 1, modified: 1 } as MediaEntry
+  const plain = { ...song, id: 'plain.mp3', name: 'plain.mp3' }
+  const asked: string[][] = []
+  let isFailing = true
+  const request = async ({ fileIds }: { fileIds: string[] }) => {
+    asked.push(fileIds)
+    if (isFailing) throw new Error('busy')
+    return { audioTags: { [song.id]: { title: 'Song' } } }
+  }
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', {
+    value: { explorer: { request } },
+    configurable: true,
+  })
+  try {
+    await readTags('r', [song, plain])
+    assert.equal(cachedTags('r', song), undefined)
+
+    isFailing = false
+    await readTags('r', [song, plain])
+    assert.equal(cachedTags('r', song)?.title, 'Song')
+    assert.deepEqual(cachedTags('r', plain), {})
+
+    await readTags('r', [song, plain])
+    assert.equal(asked.length, 2)
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'window', before)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
 })

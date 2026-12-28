@@ -3,6 +3,7 @@ import { Button, Popover, Select, Stack, Switch, Text, Tooltip } from '@mantine/
 import { MAX_SORT_KEYS, sortChoices, type SortKey } from '../../shared/browse'
 
 import { Icon } from '../common/icons'
+import { ItemMoves } from '../common/moveItems'
 import { TipIconButton } from '../common/TipIconButton'
 import { useListDrag } from '../common/useListDrag'
 import { t as tr } from '../i18n'
@@ -74,10 +75,18 @@ export function SortMenu({
               {tr('依資料夾名稱排序')}
             </Text>
           )}
+          {/* R-788, R-792: the other keys make room once a key was moved, added or removed. */}
+          <ItemMoves
+            list={dnd.ref}
+            order={shown.map((key) => key.field)}
+            selector="[data-move]"
+            fades
+          />
           <ol className="sort-keys" aria-label={tr('排序條件')} {...dnd.list}>
             {shown.map((key, index) => (
               <li
                 key={key.field}
+                data-move={key.field}
                 {...dnd.row(index)}
                 className={'sort-key' + dnd.row(index).className}
               >

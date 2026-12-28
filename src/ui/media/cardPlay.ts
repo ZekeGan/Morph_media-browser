@@ -72,7 +72,7 @@ export async function playCardVideo(
     .sort((a, b) => names.compare(a.name, b.name))
   if (!videos.length) return
   const resume = continueTarget(places, podcastFolder(row), videos)
-  playback.replace({ row, project, entries }, videos, resume?.index ?? 0, { big: true })
+  playback.replace({ row, project, entries }, videos, resume?.index ?? 0)
 }
 
 // Quick check without listing the folder: whether any saved video place belongs to this folder.

@@ -514,6 +514,14 @@ impl Settings {
                 next.insert("playOrder".into(), command["value"].clone());
             }
             "playOrder" => return Err("播放順序設定不合法".into()),
+            "playerSize" if valid::player_size(&command["player"], &command["value"]) => {
+                let sizes = next.entry("playerSizes").or_insert_with(|| json!({}));
+                if !sizes.is_object() {
+                    *sizes = json!({});
+                }
+                sizes[text(command, "player")] = command["value"].clone();
+            }
+            "playerSize" => return Err("播放器大小設定不合法".into()),
             "sourceLanguages" => {
                 if !valid::languages(&command["value"]) {
                     return Err("來源語言設定不合法".into());

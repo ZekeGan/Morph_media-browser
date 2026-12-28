@@ -36,6 +36,22 @@ export function saveTimes() {
   writeFileSync(timesFile, JSON.stringify(times))
 }
 
+// How long a whole file took in its last good run, kept beside the times above under a name no file has.
+const lengthOf = (name) => 'length of ' + name
+
+export function rememberLength(name, seconds) {
+  times[lengthOf(name)] = [seconds]
+}
+
+// The longest first; a file without a good run yet comes before all, as it may be long.
+export function byLength(names, known = times) {
+  const length = (name) => known[lengthOf(name)]?.[0] ?? Infinity
+  return names
+    .map((name) => ({ name, length: length(name) }))
+    .sort((a, b) => (a.length === b.length ? 0 : b.length - a.length))
+    .map(({ name }) => name)
+}
+
 // Only this test's own process tree (node, its window and helpers); tests beside it go on (R-582).
 function killTree(pid) {
   if (process.platform === 'win32') {

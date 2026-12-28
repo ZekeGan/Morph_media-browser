@@ -14,6 +14,7 @@ import type { FolderRow } from '../../shared/model'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
 import { t as tr, useLocale } from '../i18n'
+import type { ReaderKept } from '../novel/NovelPanel'
 
 const Reader = loadable(async () => (await import('../reader/Reader')).Reader, LoadingMark)
 const NovelReader = loadable(
@@ -54,6 +55,8 @@ export function DocumentViewer({
   // R-430: the settings and immersive reading of the volume just finished, which the next volume starts with (the
   // folder's saved settings may not have come back from the save yet).
   const [carried, setCarried] = useState<{ settings: ReadingPrefs; immersive: boolean }>()
+  // R-784: the list stays open while one book's reader gives way to the next.
+  const kept = useRef<ReaderKept>({})
   const returnFocus = useRef(document.activeElement as HTMLElement)
   const onClose = useRef(close)
   onClose.current = close
@@ -105,6 +108,7 @@ export function DocumentViewer({
         close={close}
         next={next}
         books={books}
+        kept={kept}
         embedded={embedded}
       />
     )

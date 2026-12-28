@@ -1,14 +1,4 @@
-import {
-  Badge,
-  Button,
-  Group,
-  SegmentedControl,
-  Select,
-  Stack,
-  Tabs,
-  Text,
-  Tooltip,
-} from '@mantine/core'
+import { Badge, Button, Group, Select, Stack, Text } from '@mantine/core'
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 
 import { groupValue, isFilled } from '../../shared/cells'
@@ -51,11 +41,16 @@ import { metadataSources } from '../../shared/sources'
 import { useIsWork, useParentKind } from '../browse/folderKind'
 import { Banner } from '../common/Banner'
 import { ConfirmBar } from '../common/ConfirmBar'
+import { Details, Fold, FoldArrow, FoldIn } from '../common/Fold'
 import { HelpLabel } from '../common/HelpTip'
 import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
+import { EASE } from '../common/motion'
+import { isReducedMotion } from '../common/moveItems'
 import { SaveBar } from '../common/SaveBar'
+import { Segments } from '../common/Segments'
 import { isShortcut } from '../common/shortcuts'
+import { SlidingTabs } from '../common/SlidingTabs'
 import { TipIconButton } from '../common/TipIconButton'
 import { commonFieldNames } from '../editor/commonFields'
 import { fieldSource, fieldSourceGroups, rowFieldAttributes } from '../editor/fieldSources'
@@ -76,7 +71,21 @@ type Run = (request: ExplorerRequest) => Promise<ExplorerResponse | undefined>
 const EMPTY_SHOWN = 5
 
 // The tab you were on stays when you move to another folder.
-let lastTab: string | null = null
+let lastTab = 'fields'
+
+// Longer than any other motion: a hint where to look, which the eye may still be on its way to.
+const HINT = 900
+
+// R-795: goes to the box for a website's address, which can be typed in at once.
+function goToSourceSearch() {
+  const input = document.getElementById('folder-source-search')
+  if (!input) return
+  input.focus({ preventScroll: true })
+  const isDirect = isReducedMotion()
+  input.scrollIntoView({ block: 'center', behavior: isDirect ? 'instant' : 'smooth' })
+  if (isDirect) return
+  input.animate({ backgroundColor: 'var(--selected)', offset: 0 }, { duration: HINT, easing: EASE })
+}
 
 export function FolderPanel({
   row,
@@ -121,12 +130,8 @@ export function FolderPanel({
     setScopeAsked(false)
   }, [row.rowId, privateValues])
   useEffect(() => setAllEmpty(false), [row.rowId])
-  const [tab, setTab] = useState<string | null>(
-    initialTab === 'source'
-      ? 'fields'
-      : initialTab === 'fields'
-        ? (lastTab ?? 'fields')
-        : initialTab
+  const [tab, setTab] = useState(
+    initialTab === 'source' ? 'fields' : initialTab === 'fields' ? lastTab : initialTab
   )
   const [targetDirty, setTargetDirty] = useState(false)
   useEffect(() => {
@@ -138,7 +143,7 @@ export function FolderPanel({
   }, [row.rowId, initialTab])
   const importer = useSourceImport()
   useEffect(() => {
-    if (tab) lastTab = tab
+    lastTab = tab
   }, [tab])
   // A short look at the folder's files tells what it probably is; it is listed once per folder.
   const [sample, setSample] = useState<KindSample>()
@@ -506,10 +511,10 @@ export function FolderPanel({
               {members.some((f) => changedField(f.attributeId)) && (
                 <span className="tab-dirty-dot" role="img" aria-label={tr('未保存')} />
               )}
-              <Icon name={open ? 'chevron-down' : 'chevron-right'} size={13} />
+              <FoldArrow open={open} size={13} />
             </span>
           </button>
-          {open && (
+          <Fold open={open}>
             <div className="field-rows field-group-body">
               <div className="field-row">
                 <div className="field-row-main">
@@ -560,7 +565,7 @@ export function FolderPanel({
               </div>
               {members.map((f) => renderField(f))}
             </div>
-          )}
+          </Fold>
         </div>
       )
     })
@@ -578,11 +583,7 @@ export function FolderPanel({
       row.record?.attributes.find((a) => providerOf(a.attributeId) === provider)?.sourceRecord?.url
     if (typeof address === 'string') importer.setSource(address)
     setImportSignal((n) => n + 1)
-    requestAnimationFrame(() => {
-      const input = document.getElementById('folder-source-search')
-      input?.scrollIntoView({ block: 'center' })
-      input?.focus()
-    })
+    requestAnimationFrame(goToSourceSearch)
   }
   const removeSite = (provider: string) => {
     if (!row.record) return
@@ -623,7 +624,7 @@ export function FolderPanel({
             aria-expanded={open}
             onClick={() => toggleSection('site:' + source)}
           >
-            <Icon name={open ? 'chevron-down' : 'chevron-right'} size={13} />
+            <FoldArrow open={open} size={13} />
             <strong>{source}</strong>
             <small>{tr('{0} 項', items.length)}</small>
             {items.some((f) => changedField(f.attributeId)) && !open && (
@@ -657,15 +658,19 @@ export function FolderPanel({
           </Group>
         </>,
         <>
-          {removing === source &&
-            provider &&
-            confirmBar(
-              tr('移除「{0}」匯入的資料？你手動修改過的欄位會保留。', source),
-              tr('移除'),
-              () => setRemoving(undefined),
-              () => removeSite(provider)
-            )}
-          {open && <div className="field-rows">{items.map((f) => renderField(f, source))}</div>}
+          <FoldIn>
+            {removing === source &&
+              provider &&
+              confirmBar(
+                tr('移除「{0}」匯入的資料？你手動修改過的欄位會保留。', source),
+                tr('移除'),
+                () => setRemoving(undefined),
+                () => removeSite(provider)
+              )}
+          </FoldIn>
+          <Fold open={open}>
+            <div className="field-rows">{items.map((f) => renderField(f, source))}</div>
+          </Fold>
         </>,
         'site-fields'
       )
@@ -759,11 +764,7 @@ export function FolderPanel({
         go: () => {
           setTab('fields')
           setImportSignal((n) => n + 1)
-          requestAnimationFrame(() => {
-            const input = document.getElementById('folder-source-search')
-            input?.scrollIntoView({ block: 'center' })
-            input?.focus()
-          })
+          requestAnimationFrame(goToSourceSearch)
         },
       })
     }
@@ -836,11 +837,13 @@ export function FolderPanel({
         )}
       </div>
       {row.error && <Banner kind="warning">{tr(row.error)}</Banner>}
-      {error && (
-        <Banner kind="warning" onClose={() => setError('')}>
-          {error}
-        </Banner>
-      )}
+      <FoldIn>
+        {error && (
+          <Banner kind="warning" onClose={() => setError('')}>
+            {error}
+          </Banner>
+        )}
+      </FoldIn>
       {/* R-508 / R-595: only while it is still a question; a confirmed game or tool is settled. */}
       {!isGame && row.boundary && row.record?.details?.boundary?.state !== 'root' && (
         <Banner kind="info">
@@ -871,13 +874,20 @@ export function FolderPanel({
       )}
       {/* R-541: compact single-line collapsible "still to add" bar. */}
       {todo.length > 0 && (
-        <details className="folder-todo-bar" aria-label={tr('還可以補上')}>
-          <summary>
-            <Badge size="xs" variant="light" color="gray">
-              {tr('還缺 {0} 項', todo.length)}
-            </Badge>
-            <span className="folder-todo-summary">{todo.map((item) => item.text).join(' · ')}</span>
-          </summary>
+        <Details
+          className="folder-todo-bar"
+          aria-label={tr('還可以補上')}
+          summary={
+            <>
+              <Badge size="xs" variant="light" color="gray">
+                {tr('還缺 {0} 項', todo.length)}
+              </Badge>
+              <span className="folder-todo-summary">
+                {todo.map((item) => item.text).join(' · ')}
+              </span>
+            </>
+          }
+        >
           <Stack gap={6} mt={8}>
             {todo.map((item) => (
               <Group key={item.key} justify="space-between" wrap="nowrap" gap="xs">
@@ -888,335 +898,367 @@ export function FolderPanel({
               </Group>
             ))}
           </Stack>
-        </details>
+        </Details>
       )}
-      <Tabs value={tab} onChange={setTab} keepMounted={false}>
-        <Tabs.List>
-          <Tabs.Tab value="fields">
-            {tr('資料')}
-            {fieldDirty && <span className="tab-dirty-dot" role="img" aria-label={tr('未保存')} />}
-            {privateValues && (
-              <Badge ml={5} size="xs" variant="light" color="orange">
-                {tr('私有')}
-              </Badge>
-            )}
-          </Tabs.Tab>
-          {row.record && <Tabs.Tab value="appearance">{tr('類型與版面')}</Tabs.Tab>}
-          {showImages && <Tabs.Tab value="images">{tr('圖片')}</Tabs.Tab>}
-          {isGame && <Tabs.Tab value="game">{tr('遊戲操作')}</Tabs.Tab>}
-          <Tabs.Tab value="advanced">{tr('進階')}</Tabs.Tab>
-        </Tabs.List>
-        <Tabs.Panel value="fields" pt="sm">
-          <Stack gap="sm">
-            {/* R-561 / R-568: unified top bar puts the scope switch beside the import toggle while the expanded panel uses full width. */}
-            <FolderSourceImport
-              importer={importer}
-              row={row}
-              busy={busy}
-              disabled={disabled}
-              fieldDirty={fieldDirty}
-              openSignal={importSignal}
-              kind={folderKind}
-              run={run}
-              setError={setError}
-              rightSlot={
-                (shared ||
-                  privateValues ||
-                  !!row.record?.projectOverrides[row.projectId]?.length) && (
-                  <Tooltip
-                    label={
-                      privateValues ? tr('只有這個專案看得到。') : tr('其他專案也會看到這些修改。')
-                    }
-                  >
-                    <SegmentedControl
-                      size="xs"
-                      className="data-scope-switch"
-                      aria-label={tr('資料範圍')}
-                      value={privateValues ? 'private' : 'shared'}
-                      disabled={disabled}
-                      data={[
-                        { value: 'shared', label: tr('共用') },
-                        { value: 'private', label: tr('僅此專案') },
-                      ]}
-                      onChange={(value) => {
-                        if (fieldDirty) {
-                          setScopeAsked(value !== (privateValues ? 'private' : 'shared'))
-                        } else setPrivate(value === 'private')
-                      }}
-                    />
-                  </Tooltip>
-                )
-              }
-            />
-            {scopeAsked &&
-              confirmBar(
-                tr('切換後，還沒保存的修改會不見，確定嗎？'),
-                tr('切換'),
-                () => setScopeAsked(false),
-                () => {
-                  setValues({})
-                  setPrivate(!privateValues)
-                }
-              )}
-            {fieldDirty && (
-              <Text size="xs" c="dimmed">
-                {tr('先保存或放棄下方未保存的變更，才能套用網站資料。')}
-              </Text>
-            )}
-            {(!noFields || ownFields.length > 0) && renderOwnFields()}
-            {renderSites()}
-            {noFields && (
-              <Group justify="space-between" wrap="nowrap" gap="xs">
-                <Text c="dimmed" size="sm">
-                  {tr('這個專案還沒有欄位。')}
-                </Text>
-                <Group gap={6} wrap="nowrap">
-                  <Button
-                    size="compact-sm"
-                    variant="filled"
-                    loading={spinning === 'commonFields'}
-                    disabled={(busy && pending !== 'commonFields') || fieldDirty}
-                    onClick={() =>
-                      void runPending('commonFields', () =>
-                        act({
-                          action: 'saveProject',
-                          project: syncPresetDraft(
-                            addCommonFields(presetDraft(project), commonFieldNames())
-                          ),
-                        })
-                      )
-                    }
-                  >
-                    {tr('加入常用欄位')}
-                  </Button>
-                  {onEditLayout && (
-                    <Button size="compact-sm" variant="default" onClick={onEditLayout}>
-                      {tr('新增欄位')}
-                    </Button>
-                  )}
-                </Group>
-              </Group>
-            )}
-            <SaveBar isShown={fieldDirty} label={tr('未保存的變更')}>
-              <Text size="xs">{tr('有 {0} 項未保存', changedCount)}</Text>
-              <Group gap="xs" wrap="nowrap">
-                <Button
-                  size="xs"
-                  variant="default"
-                  disabled={busy}
-                  onClick={() => {
-                    setValues({})
-                    setEditing(undefined)
-                  }}
-                >
-                  {tr('放棄')}
-                </Button>
-                <Button
-                  size="xs"
-                  aria-label={tr('保存') + (privateValues ? tr('此專案資料') : tr('欄位資料'))}
-                  disabled={disabled && pending !== 'save'}
-                  loading={spinning === 'save'}
-                  onClick={() => void runPending('save', save)}
-                >
-                  {tr('保存')}
-                </Button>
-              </Group>
-            </SaveBar>
-          </Stack>
-        </Tabs.Panel>
-        {/* Folder type and card layout: how this folder looks, apart from its data (R-235, R-593). */}
-        <Tabs.Panel value="appearance" pt="sm">
-          <Stack gap="sm">
-            {row.record && (
-              <section className="ui-card">
-                <div className="ui-card-header">
-                  <Group gap={6} wrap="nowrap">
-                    <Icon
-                      name={
-                        (
+      <SlidingTabs
+        value={tab}
+        onChange={setTab}
+        // Its unsaved values live in the tab itself.
+        keep={['game']}
+        keepFromStart
+        tabs={[
+          {
+            value: 'fields',
+            label: (
+              <>
+                {tr('資料')}
+                {fieldDirty && (
+                  <span className="tab-dirty-dot" role="img" aria-label={tr('未保存')} />
+                )}
+                {privateValues && (
+                  <Badge ml={5} size="xs" variant="light" color="orange">
+                    {tr('私有')}
+                  </Badge>
+                )}
+              </>
+            ),
+            panel: () => (
+              <Stack gap="sm">
+                {/* R-561 / R-568: unified top bar puts the scope switch beside the import toggle while the expanded panel uses full width. */}
+                <FolderSourceImport
+                  importer={importer}
+                  row={row}
+                  busy={busy}
+                  disabled={disabled}
+                  fieldDirty={fieldDirty}
+                  openSignal={importSignal}
+                  kind={folderKind}
+                  run={run}
+                  setError={setError}
+                  rightSlot={
+                    (shared ||
+                      privateValues ||
+                      !!row.record?.projectOverrides[row.projectId]?.length) && (
+                      <Segments
+                        className="data-scope-switch"
+                        label={tr('資料範圍')}
+                        value={privateValues ? 'private' : 'shared'}
+                        disabled={disabled}
+                        options={[
                           {
-                            game: 'game',
-                            book: 'book',
-                            music: 'music',
-                            video: 'video',
-                            general: 'folder',
-                          } as const
-                        )[folderKind] ?? 'folder'
+                            value: 'shared',
+                            label: tr('共用'),
+                            tip: tr('其他專案也會看到這些修改。'),
+                          },
+                          {
+                            value: 'private',
+                            label: tr('僅此專案'),
+                            tip: tr('只有這個專案看得到。'),
+                          },
+                        ]}
+                        onChange={(value) => {
+                          if (fieldDirty) {
+                            setScopeAsked(value !== (privateValues ? 'private' : 'shared'))
+                          } else setPrivate(value === 'private')
+                        }}
+                      />
+                    )
+                  }
+                />
+                <FoldIn>
+                  {scopeAsked &&
+                    confirmBar(
+                      tr('切換後，還沒保存的修改會不見，確定嗎？'),
+                      tr('切換'),
+                      () => setScopeAsked(false),
+                      () => {
+                        setValues({})
+                        setPrivate(!privateValues)
                       }
-                      size={14}
-                    />
-                    <HelpLabel
-                      label={
-                        <Text size="sm" fw={600}>
-                          {tr('資料夾類型')}
-                        </Text>
-                      }
-                      help={tr('決定點開時的畫面，例如遊戲、漫畫、音樂。')}
-                    />
-                  </Group>
-                  {appliedPill('kind')}
-                </div>
-                <div className="ui-card-body">
-                  <Select
-                    size="xs"
-                    aria-label={tr('資料夾類型')}
-                    allowDeselect={false}
-                    value={row.record.details?.kind ?? 'auto'}
-                    data={[
-                      {
-                        value: 'auto',
-                        label: tr('自動（偵測為 {0}）', kindLabel[detectedKind.kind]),
-                      },
-                      ...folderKinds.map((kind) => ({ value: kind, label: kindLabel[kind] })),
-                    ]}
-                    disabled={disabled || fieldDirty}
-                    onChange={(value) =>
-                      value &&
-                      void run({
-                        action: 'folderKind',
-                        rowId: row.rowId,
-                        revision: row.record!.revision,
-                        kind: value === 'auto' ? null : (value as (typeof folderKinds)[number]),
-                      }).then((r) => r && flashApplied('kind'))
-                    }
-                  />
-                </div>
-              </section>
-            )}
-            {row.record && (
-              <section
-                className="ui-card folder-layouts"
-                role="group"
-                aria-label={tr('此資料夾的版面')}
-              >
-                <div className="ui-card-header">
-                  <Group gap={6} wrap="nowrap">
-                    <Icon name="layout" size={14} />
-                    <HelpLabel
-                      label={
-                        <Text size="sm" fw={600}>
-                          {tr('此資料夾的版面')}
-                        </Text>
-                      }
-                      help={tr('要換卡片或詳情的樣子，按下面的按鈕。')}
-                    />
-                  </Group>
-                  {appliedPill('layout')}
-                </div>
-                <div className="ui-list">
-                  <div className="ui-list-row">
-                    <div className="folder-layout-row-info">
-                      <Group gap={6} wrap="nowrap">
-                        <Text size="xs" c="dimmed">
-                          {tr('卡片')}
-                        </Text>
-                        <Text size="xs" fw={600}>
-                          {shownCard.name}
-                        </Text>
-                      </Group>
-                      <Text size="xs" c="dimmed">
-                        {shownCard.source}
-                      </Text>
-                    </div>
-                    {onLayoutConfig && (
-                      <Button
-                        size="compact-xs"
-                        variant="default"
-                        aria-label={tr('卡片版面配置…')}
-                        disabled={busy || fieldDirty}
-                        leftSection={<Icon name="layout" size={12} />}
-                        onClick={() => onLayoutConfig('card')}
-                      >
-                        {tr('配置…')}
-                      </Button>
                     )}
-                  </div>
-                  <div className="ui-list-row">
-                    <div className="folder-layout-row-info">
-                      <Group gap={6} wrap="nowrap">
-                        <Text size="xs" c="dimmed">
-                          {tr('詳情')}
-                        </Text>
-                        <Text size="xs" fw={600}>
-                          {shownPanel.name}
-                        </Text>
-                      </Group>
-                      <Text size="xs" c="dimmed">
-                        {shownPanel.source}
-                      </Text>
-                    </div>
-                    {onLayoutConfig && (
+                </FoldIn>
+                {fieldDirty && (
+                  <Text size="xs" c="dimmed">
+                    {tr('先保存或放棄下方未保存的變更，才能套用網站資料。')}
+                  </Text>
+                )}
+                {(!noFields || ownFields.length > 0) && renderOwnFields()}
+                {renderSites()}
+                {noFields && (
+                  <Group justify="space-between" wrap="nowrap" gap="xs">
+                    <Text c="dimmed" size="sm">
+                      {tr('這個專案還沒有欄位。')}
+                    </Text>
+                    <Group gap={6} wrap="nowrap">
                       <Button
-                        size="compact-xs"
-                        variant="default"
-                        aria-label={tr('詳情版面配置…')}
-                        disabled={busy || fieldDirty}
-                        leftSection={<Icon name="layout" size={12} />}
-                        onClick={() => onLayoutConfig('panel')}
+                        size="compact-sm"
+                        variant="filled"
+                        loading={spinning === 'commonFields'}
+                        disabled={(busy && pending !== 'commonFields') || fieldDirty}
+                        onClick={() =>
+                          void runPending('commonFields', () =>
+                            act({
+                              action: 'saveProject',
+                              project: syncPresetDraft(
+                                addCommonFields(presetDraft(project), commonFieldNames())
+                              ),
+                            })
+                          )
+                        }
                       >
-                        {tr('配置…')}
+                        {tr('加入常用欄位')}
                       </Button>
-                    )}
-                  </div>
-                </div>
-              </section>
-            )}
-          </Stack>
-        </Tabs.Panel>
-        <Tabs.Panel value="images" pt="sm">
-          <FolderImages
-            row={row}
-            assets={assets}
-            imageCells={imageCells}
-            disabled={disabled}
-            locked={fieldDirty}
-            act={act}
-            run={run}
-            applied={appliedMark === 'cover'}
-            onApplied={() => flashApplied('cover')}
-          />
-        </Tabs.Panel>
-        <Tabs.Panel value="game" pt="md" keepMounted>
-          <Stack gap="sm">
-            <GameActionTargets
-              key={row.rowId}
-              row={row}
-              project={project}
-              disabled={disabled || fieldDirty}
-              run={run}
-              onDirty={setTargetDirty}
-              canAddAction={
-                !disabled && !fieldDirty && !targetDirty && gameActionTemplates(project).length < 30
-              }
-              onAddAction={(template) => {
-                const next = [...gameActionTemplates(project), template]
-                void act({
-                  action: 'saveProject',
-                  project: { ...project, actionTemplates: next },
-                })
-              }}
-            />
-            <GameExtraSettings
-              row={row}
-              disabled={disabled || fieldDirty || targetDirty}
-              run={run}
-            />
-            <FolderBoundary row={row} disabled={disabled} boundary={boundary} />
-          </Stack>
-        </Tabs.Panel>
-        <FolderAdvanced
-          row={row}
-          disabled={disabled}
-          busy={busy}
-          fieldDirty={fieldDirty}
-          showBoundary={showBoundary}
-          showToolMark={!isGame && !gameDetected && !!row.record && !row.readonly}
-          boundary={boundary}
-          act={act}
-          error={error}
-          setError={setError}
-        />
-      </Tabs>
+                      {onEditLayout && (
+                        <Button size="compact-sm" variant="default" onClick={onEditLayout}>
+                          {tr('新增欄位')}
+                        </Button>
+                      )}
+                    </Group>
+                  </Group>
+                )}
+                <SaveBar isShown={fieldDirty} label={tr('未保存的變更')}>
+                  <Text size="xs">{tr('有 {0} 項未保存', changedCount)}</Text>
+                  <Group gap="xs" wrap="nowrap">
+                    <Button
+                      size="xs"
+                      variant="default"
+                      disabled={busy}
+                      onClick={() => {
+                        setValues({})
+                        setEditing(undefined)
+                      }}
+                    >
+                      {tr('放棄')}
+                    </Button>
+                    <Button
+                      size="xs"
+                      aria-label={tr('保存') + (privateValues ? tr('此專案資料') : tr('欄位資料'))}
+                      disabled={disabled && pending !== 'save'}
+                      loading={spinning === 'save'}
+                      onClick={() => void runPending('save', save)}
+                    >
+                      {tr('保存')}
+                    </Button>
+                  </Group>
+                </SaveBar>
+              </Stack>
+            ),
+          },
+          // Folder type and card layout: how this folder looks, apart from its data (R-235, R-593).
+          !!row.record && {
+            value: 'appearance',
+            label: tr('類型與版面'),
+            panel: () => (
+              <Stack gap="sm">
+                {row.record && (
+                  <section className="ui-card">
+                    <div className="ui-card-header">
+                      <Group gap={6} wrap="nowrap">
+                        <Icon
+                          name={
+                            (
+                              {
+                                game: 'game',
+                                book: 'book',
+                                music: 'music',
+                                video: 'video',
+                                general: 'folder',
+                              } as const
+                            )[folderKind] ?? 'folder'
+                          }
+                          size={14}
+                        />
+                        <HelpLabel
+                          label={
+                            <Text size="sm" fw={600}>
+                              {tr('資料夾類型')}
+                            </Text>
+                          }
+                          help={tr('決定點開時的畫面，例如遊戲、漫畫、音樂。')}
+                        />
+                      </Group>
+                      {appliedPill('kind')}
+                    </div>
+                    <div className="ui-card-body">
+                      <Select
+                        size="xs"
+                        aria-label={tr('資料夾類型')}
+                        allowDeselect={false}
+                        value={row.record.details?.kind ?? 'auto'}
+                        data={[
+                          {
+                            value: 'auto',
+                            label: tr('自動（偵測為 {0}）', kindLabel[detectedKind.kind]),
+                          },
+                          ...folderKinds.map((kind) => ({ value: kind, label: kindLabel[kind] })),
+                        ]}
+                        disabled={disabled || fieldDirty}
+                        onChange={(value) =>
+                          value &&
+                          void run({
+                            action: 'folderKind',
+                            rowId: row.rowId,
+                            revision: row.record!.revision,
+                            kind: value === 'auto' ? null : (value as (typeof folderKinds)[number]),
+                          }).then((r) => r && flashApplied('kind'))
+                        }
+                      />
+                    </div>
+                  </section>
+                )}
+                {row.record && (
+                  <section
+                    className="ui-card folder-layouts"
+                    role="group"
+                    aria-label={tr('此資料夾的版面')}
+                  >
+                    <div className="ui-card-header">
+                      <Group gap={6} wrap="nowrap">
+                        <Icon name="layout" size={14} />
+                        <HelpLabel
+                          label={
+                            <Text size="sm" fw={600}>
+                              {tr('此資料夾的版面')}
+                            </Text>
+                          }
+                          help={tr('要換卡片或詳情的樣子，按下面的按鈕。')}
+                        />
+                      </Group>
+                      {appliedPill('layout')}
+                    </div>
+                    <div className="ui-list">
+                      <div className="ui-list-row">
+                        <div className="folder-layout-row-info">
+                          <Group gap={6} wrap="nowrap">
+                            <Text size="xs" c="dimmed">
+                              {tr('卡片')}
+                            </Text>
+                            <Text size="xs" fw={600}>
+                              {shownCard.name}
+                            </Text>
+                          </Group>
+                          <Text size="xs" c="dimmed">
+                            {shownCard.source}
+                          </Text>
+                        </div>
+                        {onLayoutConfig && (
+                          <Button
+                            size="compact-xs"
+                            variant="default"
+                            aria-label={tr('卡片版面配置…')}
+                            disabled={busy || fieldDirty}
+                            leftSection={<Icon name="layout" size={12} />}
+                            onClick={() => onLayoutConfig('card')}
+                          >
+                            {tr('配置…')}
+                          </Button>
+                        )}
+                      </div>
+                      <div className="ui-list-row">
+                        <div className="folder-layout-row-info">
+                          <Group gap={6} wrap="nowrap">
+                            <Text size="xs" c="dimmed">
+                              {tr('詳情')}
+                            </Text>
+                            <Text size="xs" fw={600}>
+                              {shownPanel.name}
+                            </Text>
+                          </Group>
+                          <Text size="xs" c="dimmed">
+                            {shownPanel.source}
+                          </Text>
+                        </div>
+                        {onLayoutConfig && (
+                          <Button
+                            size="compact-xs"
+                            variant="default"
+                            aria-label={tr('詳情版面配置…')}
+                            disabled={busy || fieldDirty}
+                            leftSection={<Icon name="layout" size={12} />}
+                            onClick={() => onLayoutConfig('panel')}
+                          >
+                            {tr('配置…')}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                )}
+              </Stack>
+            ),
+          },
+          showImages && {
+            value: 'images',
+            label: tr('圖片'),
+            panel: () => (
+              <FolderImages
+                row={row}
+                assets={assets}
+                imageCells={imageCells}
+                disabled={disabled}
+                locked={fieldDirty}
+                act={act}
+                run={run}
+                applied={appliedMark === 'cover'}
+                onApplied={() => flashApplied('cover')}
+              />
+            ),
+          },
+          isGame && {
+            value: 'game',
+            label: tr('遊戲操作'),
+            panel: () => (
+              <Stack gap="sm">
+                <GameActionTargets
+                  key={row.rowId}
+                  row={row}
+                  project={project}
+                  disabled={disabled || fieldDirty}
+                  run={run}
+                  onDirty={setTargetDirty}
+                  canAddAction={
+                    !disabled &&
+                    !fieldDirty &&
+                    !targetDirty &&
+                    gameActionTemplates(project).length < 30
+                  }
+                  onAddAction={(template) => {
+                    const next = [...gameActionTemplates(project), template]
+                    void act({
+                      action: 'saveProject',
+                      project: { ...project, actionTemplates: next },
+                    })
+                  }}
+                />
+                <GameExtraSettings
+                  row={row}
+                  disabled={disabled || fieldDirty || targetDirty}
+                  run={run}
+                />
+                <FolderBoundary row={row} disabled={disabled} boundary={boundary} />
+              </Stack>
+            ),
+          },
+          {
+            value: 'advanced',
+            label: tr('進階'),
+            panel: () => (
+              <FolderAdvanced
+                row={row}
+                disabled={disabled}
+                busy={busy}
+                fieldDirty={fieldDirty}
+                showBoundary={showBoundary}
+                showToolMark={!isGame && !gameDetected && !!row.record && !row.readonly}
+                boundary={boundary}
+                act={act}
+                error={error}
+                setError={setError}
+              />
+            ),
+          },
+        ]}
+      />
     </Stack>
   )
 }

@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react'
 import { type LocaleId, localeIds, localeOptions } from '../../shared/locales'
 
 import { Banner } from '../common/Banner'
+import { FoldIn } from '../common/Fold'
 import { HelpTip } from '../common/HelpTip'
 import { Icon } from '../common/icons'
+import { ItemMoves } from '../common/moveItems'
 import { useListDrag } from '../common/useListDrag'
 import { t as tr } from '../i18n'
 import { describeError } from '../notices/errors'
@@ -71,10 +73,16 @@ export function SourceLanguageSetting({ opened, locale }: { opened: boolean; loc
             )
           }
         />
+        <ItemMoves list={dnd.ref} order={order} selector="[data-move]" />
         {custom && (
           <ol className="sort-keys source-language-list" aria-label={tr('語言順序')} {...dnd.list}>
             {order.map((id, index) => (
-              <li key={id} {...dnd.row(index)} className={'sort-key' + dnd.row(index).className}>
+              <li
+                key={id}
+                {...dnd.row(index)}
+                className={'sort-key' + dnd.row(index).className}
+                data-move={id}
+              >
                 <Tooltip
                   label={tr('拖曳或 Alt+↑／↓ 調整順序')}
                   events={{ hover: true, focus: false, touch: false }}
@@ -104,11 +112,13 @@ export function SourceLanguageSetting({ opened, locale }: { opened: boolean; loc
             ))}
           </ol>
         )}
-        {error && (
-          <Banner kind="warning" mt="xs">
-            {error}
-          </Banner>
-        )}
+        <FoldIn>
+          {error && (
+            <Banner kind="warning" mt="xs">
+              {error}
+            </Banner>
+          )}
+        </FoldIn>
       </div>
     </section>
   )

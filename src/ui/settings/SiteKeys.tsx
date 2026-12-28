@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { type KeySite, keySites, type KeyStatus } from '../../shared/keys'
 
 import { Banner } from '../common/Banner'
+import { Fold, FoldIn } from '../common/Fold'
 import { t as tr } from '../i18n'
 import { describeError } from '../notices/errors'
 
@@ -21,7 +22,7 @@ export function SiteKeys({ opened, focus }: { opened: boolean; focus?: string })
   }, [opened])
   return (
     <Stack gap="sm">
-      {error && <Banner kind="warning">{error}</Banner>}
+      <FoldIn>{error && <Banner kind="warning">{error}</Banner>}</FoldIn>
       {keySites.map((site) => (
         <KeyRow
           key={site.id}
@@ -149,16 +150,18 @@ function KeyRow({
             {tr('怎麼申請')}
           </Button>
         </Group>
-        {help && (
+        <Fold open={help}>
           <Text size="xs" c="dimmed" mt="xs">
             {tr(site.steps)}
           </Text>
-        )}
-        {message && (
-          <Banner kind="warning" mt="xs">
-            {message}
-          </Banner>
-        )}
+        </Fold>
+        <FoldIn>
+          {message && (
+            <Banner kind="warning" mt="xs">
+              {message}
+            </Banner>
+          )}
+        </FoldIn>
       </div>
     </section>
   )

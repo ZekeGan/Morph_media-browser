@@ -26,7 +26,9 @@ import type {
 
 import { EnumColors } from '../cells/EnumColors'
 import { EmptyState } from '../common/EmptyState'
+import { Details, FoldArrow, FoldIn } from '../common/Fold'
 import { Icon } from '../common/icons'
+import { ItemMoves } from '../common/moveItems'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import {
@@ -649,7 +651,7 @@ function GroupDetail({
   openField: (attributeId: string) => void
 }) {
   const binding = (id: string) => draft.fieldBindings.find((field) => field.attributeId === id)
-  const { over, move, row } = useMemberOrder(group, actions)
+  const { ref, list, move, row } = useMemberOrder(group, actions)
   const shown = rows.map((row) => groupValue(draft, group, row))
   const count = (id?: string) => shown.filter((value) => value.attributeId === id).length
   const chosen = Object.values(draft.groupSources ?? {}).filter(
@@ -687,22 +689,17 @@ function GroupDetail({
         <Text size="sm" fw={600}>
           {tr('成員與顯示來源')}
         </Text>
-        <ol className="field-group-members">
+        <ol className="field-group-members" {...list}>
           {group.memberIds.map((id, index) => {
             const field = binding(id)
             const name = field?.alias ?? id
+            const dragRow = row(id, index)
             return (
               <li
                 key={id}
-                className={'palette-row field-manager-member' + (over === id ? ' is-drop-ok' : '')}
                 data-attribute-id={id}
-                draggable
-                onDragStart={(event) => {
-                  event.dataTransfer.setData('application/x-media-viewer-field', id)
-                  event.dataTransfer.effectAllowed = 'move'
-                  fieldDrag.start({ attributeId: id, member: group.groupId })
-                }}
-                {...row(id, index)}
+                {...dragRow}
+                className={'palette-row field-manager-member' + dragRow.className}
               >
                 <UnstyledButton className="field-manager-row" onClick={() => openField(id)}>
                   <span className="palette-row-icon is-glyph" aria-hidden>
@@ -753,6 +750,13 @@ function GroupDetail({
             )
           })}
         </ol>
+        <ItemMoves
+          list={ref}
+          order={group.memberIds}
+          of={group.groupId}
+          selector="[data-move]"
+          fades
+        />
         {(count(undefined) > 0 || chosen > 0) && (
           <Text size="xs" c="dimmed">
             {[
@@ -785,6 +789,7 @@ function GroupDetail({
 // details beside them. Everything here edits the layout draft, so it can be undone and only counts after saving.
 // Field groups (R-226) come first; a field in a group is listed inside it, and the same drags make and fill groups.
 export function FieldManager({
+  opened,
   focusId,
   onClose,
   draft,
@@ -806,6 +811,7 @@ export function FieldManager({
 }: {
   // R-364: main-process requests (unifying a field's text values to dates).
   act: (request: Request) => Promise<Response | undefined>
+  opened: boolean
   // The field (or "group:" and a group ID) to show first, also after creating one from this window.
   focusId?: string
   rows: FolderRow[]
@@ -874,6 +880,12 @@ export function FieldManager({
   // The group that lists its members below its row: the selected one, or the selected member's.
   const openGroupId = (currentGroup ?? ownGroup)?.groupId
   const currentRow = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  // Every row the list can show, whether or not its group is open: a row travels when fields change places (R-792).
+  const listOrder = [
+    ...groups.flatMap((group) => ['group:' + group.groupId, ...group.memberIds]),
+    ...shown.map((binding) => binding.attributeId),
+  ]
   useEffect(() => {
     currentRow.current?.scrollIntoView({ block: 'nearest' })
   }, [selected])
@@ -894,6 +906,7 @@ export function FieldManager({
           (dropOver?.id === id ? ' is-drop-' + dropOver.state : '')
         }
         data-attribute-id={id}
+        data-move={id}
         aria-current={id === selected ? 'true' : undefined}
         onClick={() => setSelected(id)}
         draggable={!grouped}
@@ -919,7 +932,7 @@ export function FieldManager({
     )
   }
   return (
-    <Modal opened onClose={onClose} title={tr('管理欄位')} size="min(1000px, 92vw)">
+    <Modal opened={opened} onClose={onClose} title={tr('管理欄位')} size="min(1000px, 92vw)">
       <div className="field-manager" data-view={current || currentGroup ? 'detail' : 'list'}>
         <Group gap="xs" wrap="nowrap" className="field-manager-tools">
           <TextInput
@@ -941,7 +954,8 @@ export function FieldManager({
           </Button>
         </Group>
         <div className="field-manager-body">
-          <div className="field-manager-list">
+          <div className="field-manager-list" ref={listRef}>
+            <ItemMoves list={listRef} order={listOrder} of={query} selector="[data-move]" fades />
             {groups.length > 0 && (
               <div className="field-manager-groups">
                 {groups.map((group) => {
@@ -961,6 +975,7 @@ export function FieldManager({
                           'field-manager-row field-manager-group' +
                           (dropOver?.id === key ? ' is-drop-' + dropOver.state : '')
                         }
+                        data-move={key}
                         aria-current={key === selected ? 'true' : undefined}
                         onClick={() => setSelected(key)}
                         {...dropHandlers(actions, { groupId: group.groupId }, fieldOf, (state) =>
@@ -976,15 +991,17 @@ export function FieldManager({
                           <UseCount uses={groupUseList(draft, group.groupId, cardEditor)} />
                         </span>
                       </UnstyledButton>
-                      {listed.length > 0 && (
-                        <div
-                          className="field-manager-members"
-                          role="group"
-                          aria-label={tr('群組 {0}', group.name)}
-                        >
-                          {listed.map(row)}
-                        </div>
-                      )}
+                      <FoldIn>
+                        {listed.length > 0 && (
+                          <div
+                            className="field-manager-members"
+                            role="group"
+                            aria-label={tr('群組 {0}', group.name)}
+                          >
+                            {listed.map(row)}
+                          </div>
+                        )}
+                      </FoldIn>
                     </Fragment>
                   )
                 })}
@@ -994,22 +1011,23 @@ export function FieldManager({
               const added = fields.filter((f) => bound(f.attributeId))
               const unadded = fields.filter((f) => !bound(f.attributeId))
               return (
-                <details
+                <Details
                   key={source}
                   className="field-source-group"
                   open={folding.isOpen(source, added.length > 0)}
+                  onToggle={() => folding.toggle(source, added.length > 0)}
+                  summary={
+                    <>
+                      <FoldArrow open={folding.isOpen(source, added.length > 0)} />
+                      <span>
+                        {source}{' '}
+                        <Text component="span" size="xs" c="dimmed" className="field-source-count">
+                          {tr('{0} 個欄位 · 已加入 {1}', fields.length, added.length)}
+                        </Text>
+                      </span>
+                    </>
+                  }
                 >
-                  <summary
-                    onClick={(event) => {
-                      event.preventDefault()
-                      folding.toggle(source, added.length > 0)
-                    }}
-                  >
-                    {source}{' '}
-                    <Text component="span" size="xs" c="dimmed">
-                      {tr('{0} 個欄位 · 已加入 {1}', fields.length, added.length)}
-                    </Text>
-                  </summary>
                   {added.map(row)}
                   {unadded.length > 0 && !folding.showsUnadded(source) ? (
                     <Button
@@ -1023,7 +1041,7 @@ export function FieldManager({
                   ) : (
                     unadded.map(row)
                   )}
-                </details>
+                </Details>
               )
             })}
             {!shown.length && !groups.length && (

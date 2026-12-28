@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 
 import { ConfirmBar } from '../common/ConfirmBar'
 import { EmptyState } from '../common/EmptyState'
+import { FoldIn } from '../common/Fold'
 import { Icon, type IconName } from '../common/icons'
 import {
   giveKey,
@@ -195,22 +196,24 @@ export function ShortcutsWindow({
           {tr('全部恢復預設')}
         </Button>
       </div>
-      {confirmReset && (
-        <ConfirmBar
-          role="region"
-          aria-label={tr('全部恢復預設')}
-          mb="sm"
-          size="xs"
-          question={tr('你改過的按鍵都會變回原本的，要繼續嗎？')}
-          action={tr('恢復預設')}
-          onCancel={() => setConfirmReset(false)}
-          onConfirm={() => {
-            saveChanged({})
-            setConfirmReset(false)
-            ask()
-          }}
-        />
-      )}
+      <FoldIn>
+        {confirmReset && (
+          <ConfirmBar
+            role="region"
+            aria-label={tr('全部恢復預設')}
+            mb="sm"
+            size="xs"
+            question={tr('你改過的按鍵都會變回原本的，要繼續嗎？')}
+            action={tr('恢復預設')}
+            onCancel={() => setConfirmReset(false)}
+            onConfirm={() => {
+              saveChanged({})
+              setConfirmReset(false)
+              ask()
+            }}
+          />
+        )}
+      </FoldIn>
       <div className="shortcuts-body">
         <nav className="shortcuts-chapters" aria-label={tr('快捷鍵分類')}>
           {chapters.map((item) => (
@@ -289,23 +292,25 @@ export function ShortcutsWindow({
                     </>
                   )}
                 </span>
-                {taken?.id === id && owner && (
-                  <ConfirmBar
-                    className="shortcuts-taken"
-                    role="alert"
-                    size="xs"
-                    question={
-                      <>
-                        {tr('「{0}」正在用這個按鍵。', tr(owner.name))}
-                        {keysOf(owner.id, changed).length === 1 && tr('改用後，它就沒有按鍵了。')}
-                      </>
-                    }
-                    cancel={tr('換一個')}
-                    action={tr('改用在這裡')}
-                    onCancel={() => ask(id)}
-                    onConfirm={() => finish(id, taken.key)}
-                  />
-                )}
+                <FoldIn className="shortcuts-taken-fold">
+                  {taken?.id === id && owner && (
+                    <ConfirmBar
+                      className="shortcuts-taken"
+                      role="alert"
+                      size="xs"
+                      question={
+                        <>
+                          {tr('「{0}」正在用這個按鍵。', tr(owner.name))}
+                          {keysOf(owner.id, changed).length === 1 && tr('改用後，它就沒有按鍵了。')}
+                        </>
+                      }
+                      cancel={tr('換一個')}
+                      action={tr('改用在這裡')}
+                      onCancel={() => ask(id)}
+                      onConfirm={() => finish(id, taken.key)}
+                    />
+                  )}
+                </FoldIn>
               </div>
             )
           })}

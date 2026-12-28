@@ -371,7 +371,7 @@ try {
   const before = await shown()
   await rightClick()
   await bars(1)
-  assert.equal(await page.locator('.reader-hint').count(), 0)
+  await page.locator('.reader-hint').waitFor({ state: 'detached' })
   await rightClick()
   await bars(0)
   // For a finger it is a tap in the middle of the screen.

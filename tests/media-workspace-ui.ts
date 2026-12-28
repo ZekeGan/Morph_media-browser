@@ -133,6 +133,11 @@ const close = async () => {
   else await button('關閉媒體檢視器').click()
   await page.locator('.media-viewer-shell').waitFor({ state: 'detached' })
 }
+const segment = (label: string, name: string) =>
+  page
+    .getByRole('radiogroup', { name: label, exact: true })
+    .getByText(name, { exact: true })
+    .click()
 const toggleQueue = async (open: boolean) => {
   await button('切換媒體佇列').click()
   await page.waitForFunction((value) => {
@@ -169,7 +174,7 @@ try {
   await page.screenshot({ path: path.join(root, 'browser.png') })
   await filter('其他')
   for (const presentation of ['瀑布流', '縮圖', '列表']) {
-    await page.locator('.media-view-select label').filter({ hasText: presentation }).click()
+    await segment('檔案展示方式', presentation)
     for (const name of ['normal.ini', 'launch.exe', 'notes.srt']) {
       const tile = page
         .locator('.gallery-tile')
@@ -219,12 +224,12 @@ try {
       .allInnerTexts(),
     ['1', '2']
   )
-  await page.locator('.media-queue').getByRole('button', { name: '清單模式', exact: true }).click()
+  await segment('影片佇列展示', '清單模式')
   const line = page.locator('.media-queue-pages .media-queue-row').first()
   assert.equal(await line.evaluate((node) => node.clientHeight), 30)
   assert.equal(await line.locator('small').innerText(), '1')
   assert.equal(await line.locator('span').innerText(), 'image-001.png')
-  await page.locator('.media-queue').getByRole('button', { name: '圖片模式', exact: true }).click()
+  await segment('影片佇列展示', '圖片模式')
   assert.equal(await page.evaluate(() => !!document.fullscreenElement), false)
   await page.keyboard.press('ArrowRight')
   await page.waitForFunction(() =>
@@ -260,13 +265,17 @@ try {
     .filter({ has: page.getByText('track-2.wav', { exact: true }) })
     .click({ button: 'right' })
   await page.getByRole('menuitem', { name: '加入播放佇列', exact: true }).click()
+  // R-799: without a player the bar shows the queue; adding does not start playback.
+  const bar = page.locator('.playback-bg-bar')
+  await bar.getByRole('button', { name: '切換媒體佇列', exact: true }).waitFor()
+  await bar.getByRole('button', { name: '播放', exact: true }).waitFor()
   assert.equal(
-    await page.locator('audio').count(),
-    0,
+    await page.locator('audio').evaluate((node: HTMLAudioElement) => node.paused),
+    true,
     'adding to the queue does not start playback'
   )
-  await button('播放佇列 · 1').click()
-  await page.locator('.media-viewer-shell').waitFor()
+  // Opening the queued file plays that entry of the queue.
+  await openFile('track-2.wav')
   await page.waitForFunction(() => {
     const audio = document.querySelector('audio')
     return !!audio && !audio.paused && audio.currentTime > 0

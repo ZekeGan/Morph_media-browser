@@ -148,26 +148,61 @@ try {
   assert.ok((await headWidth()) > before + 40)
   await page.keyboard.press('Alt+Enter')
   await page.locator('.folder-panel-dock-settings').waitFor()
+  // R-783: the toolbar and the header of the panel end in one line, which goes on over the resizer between them.
+  const bars = () =>
+    page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+      const line = (selector: string, pseudo?: string) => {
+        const style = getComputedStyle(document.querySelector(selector)!, pseudo)
+        return [style.height, style.borderBottomWidth, style.borderBottomColor].join(' ')
+      }
+      const toolbar = box('.workspace-toolbar')
+      const header = box('.folder-panel-header')
+      return {
+        bottoms: [toolbar.bottom, header.bottom],
+        gap: header.left - toolbar.right - box('.panel-resizer').width,
+        lines: [
+          line('.workspace-toolbar'),
+          line('.folder-panel-header'),
+          line('.panel-resizer', '::before'),
+        ],
+      }
+    })
+  const ownTheme = await page.evaluate(() => document.documentElement.dataset.theme!)
+  for (const theme of ['dark', 'glass', 'paper']) {
+    await page.evaluate((name) => (document.documentElement.dataset.theme = name), theme)
+    const { bottoms, gap, lines } = await bars()
+    assert.equal(bottoms[0], bottoms[1], theme)
+    assert.ok(Math.abs(gap) < 0.5, theme + ', the line has no hole: ' + gap)
+    assert.equal(new Set(lines).size, 1, theme + ': ' + lines.join(' / '))
+  }
+  await page.evaluate((name) => (document.documentElement.dataset.theme = name), ownTheme)
+  await resizeApp(app, { width: 900, height: 900 })
+  await page.waitForFunction(() => innerWidth <= 900)
+  const narrow = (await bars()).bottoms
+  assert.equal(narrow[0], narrow[1], '900 px')
+  await resizeApp(app, { width: 1440, height: 900 })
+  await page.waitForFunction(() => innerWidth > 1100)
   await page
     .locator('.folder-panel-dock-tabs')
     .getByRole('tab', { name: '內容', exact: true })
     .click()
   await page.locator('.workspace-toolbar').getByText('檔案總覽', { exact: true }).click()
   await page.locator('.workspace-file-scope [aria-label="檔案總覽範圍設定"]').waitFor()
-  // R-402, R-446: the first time the scope switch opens (in a popover still appearing), the chosen item is marked by
-  // its own background; the sliding indicator, which was measured too early, is not drawn.
+  // R-402, R-446: the first time the scope switch opens (in a popover still appearing), the mark is in its place: it
+  // lies inside the chosen item and is not measured.
   await page.locator('.workspace-file-scope [aria-label="檔案總覽範圍設定"]').click()
   await page.getByRole('radiogroup', { name: '檔案總覽範圍' }).waitFor()
   const mark = await page.evaluate(() => {
-    const group = document.querySelector('[aria-label="檔案總覽範圍"]')!
-    const indicator = group.querySelector('.mantine-SegmentedControl-indicator')
-    const active = group.querySelector('.mantine-SegmentedControl-label[data-active]')!
-    return {
-      indicator: indicator ? getComputedStyle(indicator).display : 'none',
-      mark: getComputedStyle(active, '::before').display,
-    }
+    const active = document.querySelector('[aria-label="檔案總覽範圍"] .ui-segment[data-active]')!
+    const own = active.getBoundingClientRect()
+    const mark = active.querySelector('.ui-mark')!.getBoundingClientRect()
+    return [mark.left - own.left, mark.width - own.width]
   })
-  assert.deepEqual(mark, { indicator: 'none', mark: 'block' }, 'the chosen item is marked itself')
+  assert.ok(
+    mark.every((off) => Math.abs(off) < 1),
+    'the mark covers the chosen item: ' + mark
+  )
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.file-overview .file-overview-toolbar').count(), 0)
   assert.equal(await button('檢視選項').count(), 0)

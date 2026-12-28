@@ -1,13 +1,4 @@
-import {
-  Button,
-  Loader,
-  Menu,
-  Popover,
-  SegmentedControl,
-  Select,
-  Stack,
-  Switch,
-} from '@mantine/core'
+import { Button, Loader, Menu, Popover, Select, Stack, Switch } from '@mantine/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
@@ -34,9 +25,9 @@ import type { FolderRow, Project, Request, Response } from '../../shared/model'
 
 import { useRefreshNonce } from '../browse/refresh'
 import { PanelCard } from '../cells/PanelContent'
-import { iconLabel } from '../common/IconLabel'
 import { Icon } from '../common/icons'
 import { useSteadyLoading } from '../common/loadingFeedback'
+import { Segments } from '../common/Segments'
 import { TipIconButton } from '../common/TipIconButton'
 import { Gallery } from '../gallery/Gallery'
 import { t as tr, useLocale } from '../i18n'
@@ -340,9 +331,13 @@ export function MediaBrowser({
     const source = (owner && sourceRows.find((item) => item.rowId === owner)) || row
     return placeProgress(videoPlace(podcastFolder(source), entry.id))
   }
+  const own = useMemo(() => entries.filter((entry) => entry.kind !== 'folder'), [entries])
+  const shownSource = useMemo(() => ({ row, project, entries: own }), [row, project, own])
+  // Also after every request (`busy`): opening a file of a subfolder makes that folder the player's for a moment. The
+  // same object again draws nothing (R-801).
   useEffect(() => {
-    playback?.source({ row, project, entries: entries.filter((entry) => entry.kind !== 'folder') })
-  }, [row.rowId, entries, project])
+    playback?.source(shownSource)
+  }, [shownSource, busy])
   const open = async (entry: MediaEntry) => {
     if (!canPreviewMedia(entry) || busy || opening) return
     const sourceId = (entry as OverviewEntry).rowId ?? row.rowId
@@ -379,7 +374,6 @@ export function MediaBrowser({
       if (alive.current && token === operation.current) setOpening('')
     }
   }
-  const own = useMemo(() => entries.filter((entry) => entry.kind !== 'folder'), [entries])
   const albumData = useAlbum(row, album ? own : [], {
     hasMore,
     totalAudio: hasMore && sample ? sample.audio : undefined,
@@ -512,19 +506,16 @@ export function MediaBrowser({
               </Menu.Dropdown>
             </Menu>
             <div className="media-toolbar-view-group">
-              <SegmentedControl
-                className="media-view-select"
-                aria-label={tr('檔案展示方式')}
-                size="xs"
+              <Segments
+                label={tr('檔案展示方式')}
+                show="icon-wide-text"
                 value={view}
                 onChange={setView}
-                data={(
-                  [
-                    ['masonry', 'masonry', '瀑布流'],
-                    ['tiles', 'grid', '縮圖'],
-                    ['list', 'list', '列表'],
-                  ] as const
-                ).map(([value, icon, label]) => ({ value, label: iconLabel(icon, tr(label)) }))}
+                options={[
+                  { value: 'masonry', label: tr('瀑布流'), icon: 'masonry' },
+                  { value: 'tiles', label: tr('縮圖'), icon: 'grid' },
+                  { value: 'list', label: tr('列表'), icon: 'list' },
+                ]}
               />
               <Popover position="bottom-end" shadow="md" width={220}>
                 <Popover.Target>

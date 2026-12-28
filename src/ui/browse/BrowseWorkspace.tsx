@@ -40,6 +40,7 @@ import type { FolderNavigation } from '../../shared/workspace'
 
 import { Card } from '../cells/Card'
 import { EmptyState } from '../common/EmptyState'
+import { FoldIn } from '../common/Fold'
 import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
@@ -198,6 +199,7 @@ function BrowseWorkspaceBody({
   const [highlight, setHighlight] = useState<string>()
   const [configId, setConfigId] = useState<string>()
   const [configDirty, setConfigDirty] = useState(false)
+  const [configRound, setConfigRound] = useState(0)
   const configAsked = useRef<string | undefined>(undefined)
   const [expanded, setExpanded] = useState(false)
   const [filePreview, setFilePreview] = useState<OverviewEntry>()
@@ -246,10 +248,12 @@ function BrowseWorkspaceBody({
     )
   )
   const all = structure.length ? structure : rows
-  const rootRow = all.find((r) => pathKey(r.path) === pathKey(root))
+  // R-801: folders are looked up by path; going through all of them on every render took long in a large project.
+  const rowsByPath = useContext(KindRowsContext)!
+  const rootRow = rowsByPath.get(pathKey(root))
   const detail = all.find((r) => r.rowId === selected)
   const config = all.find((r) => r.rowId === configId)
-  const deepest = maxBrowseDepth(all)
+  const deepest = useMemo(() => maxBrowseDepth(all), [all])
   const { display, setDisplay, density, setDensity, liveList, cardSaveError, changedCard } =
     useCardSettings({ project, deepest, busy, act, mounted })
   const card = display
@@ -354,7 +358,7 @@ function BrowseWorkspaceBody({
       if (
         e.key === 'Escape' &&
         !e.defaultPrevented &&
-        !document.querySelector('.reader,.mantine-Drawer-content,.mantine-Modal-content') &&
+        !overlayShown('.reader,.mantine-Drawer-content,.mantine-Modal-content') &&
         expanded
       ) {
         e.preventDefault()
@@ -369,10 +373,8 @@ function BrowseWorkspaceBody({
     return () => window.removeEventListener('keydown', key)
   }, [expanded])
   const location =
-    browse.location && all.some((r) => pathKey(r.path) === pathKey(browse.location))
-      ? browse.location
-      : ''
-  const currentFolder = all.find((r) => pathKey(r.path) === pathKey(location || root))
+    browse.location && rowsByPath.has(pathKey(browse.location)) ? browse.location : ''
+  const currentFolder = rowsByPath.get(pathKey(location || root))
   // Opened while the startup scan still ran, the project had no folders to select. The folder shown is selected once
   // they arrive, as on any other opening, so a panel that is open (or was asked for meanwhile) has something to show.
   const awaitingFolders = useRef(false)
@@ -435,8 +437,22 @@ function BrowseWorkspaceBody({
         : undefined,
     [browse.treeCards, project, works]
   )
-  const valueOf = (row: FolderRow, id: string) =>
-    id.startsWith('@') ? playValue(row, id, plays) : columnValue(project, row, id)
+  const valueOf = useCallback(
+    (row: FolderRow, id: string) =>
+      id.startsWith('@') ? playValue(row, id, plays) : columnValue(project, row, id),
+    [project, plays]
+  )
+  const labelsOf = useCallback(
+    (id: string) =>
+      project.fieldBindings.find(
+        (field) =>
+          field.attributeId === id ||
+          project.fieldGroups?.some(
+            (group) => 'group:' + group.groupId === id && group.memberIds[0] === field.attributeId
+          )
+      ),
+    [project]
+  )
   // R-467: the sort keys and folders first are this project's saved browse choices (cards, table and, since
   // R-705, the tree share them).
   const sortKeys = useMemo(() => browse.sortKeys ?? [], [browse.sortKeys])
@@ -729,13 +745,8 @@ function BrowseWorkspaceBody({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || expanded || !(highlight || marked.length)) return
-      // Closed selects keep an invisible dropdown in the page, so only visible overlays count.
-      const overlayOpen = Array.from(
-        document.querySelectorAll(
-          '.reader,.mantine-Drawer-content,.mantine-Modal-content,[role="dialog"],.mantine-Menu-dropdown,.mantine-Popover-dropdown'
-        )
-      ).some(
-        (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden'
+      const overlayOpen = overlayShown(
+        '.reader,.mantine-Drawer-content,.mantine-Modal-content,[role="dialog"],.mantine-Menu-dropdown,.mantine-Popover-dropdown'
       )
       if (
         overlayOpen ||
@@ -769,12 +780,8 @@ function BrowseWorkspaceBody({
     if (
       !ready ||
       busy ||
-      Array.from(
-        document.querySelectorAll(
-          '.reader,.media-viewer-shell,.document-viewer,.mantine-Drawer-content,.mantine-Modal-content,.mantine-Menu-dropdown,.mantine-Select-dropdown,[role="dialog"]'
-        )
-      ).some(
-        (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden'
+      overlayShown(
+        '.reader,.media-viewer-shell,.document-viewer,.mantine-Drawer-content,.mantine-Modal-content,.mantine-Menu-dropdown,.mantine-Select-dropdown,[role="dialog"]'
       )
     ) {
       return
@@ -808,7 +815,12 @@ function BrowseWorkspaceBody({
     if (state.current.panelVisible === false) persist({ ...state.current, panelVisible: true })
   }
   const closeConfig = () => {
-    if (configDirty && !window.confirm(tr('放棄尚未保存的資料夾設定？'))) return
+    if (configDirty) {
+      if (!window.confirm(tr('放棄尚未保存的資料夾設定？'))) return
+      // R-786: the settings slide out for a moment; what was dropped must not come back with them.
+      reportDirty(false)
+      setConfigRound((round) => round + 1)
+    }
     setConfigId(undefined)
     configAsked.current = undefined
   }
@@ -829,6 +841,8 @@ function BrowseWorkspaceBody({
       )
     }
   }
+  const hasGames = useMemo(() => all.some(isGameFolder), [all])
+  const hasBooks = useMemo(() => all.some((row) => !!row.record?.details?.novels), [all])
   const {
     orderedColumns,
     columns,
@@ -845,16 +859,19 @@ function BrowseWorkspaceBody({
     browse,
     busy,
     saveOrder: (columnOrder) => persist({ ...state.current, columnOrder }),
-    games: all.some(isGameFolder),
-    books: all.some((row) => !!row.record?.details?.novels),
+    games: hasGames,
+    books: hasBooks,
   })
-  const crumbs = folderBreadcrumbs(all, root, currentFolder?.path ?? root)
+  const crumbs = useMemo(
+    () => folderBreadcrumbs(all, root, currentFolder?.path ?? root),
+    [all, root, currentFolder?.path]
+  )
   const overviewRoot = currentFolder ?? rootRow
   const folderMode = browse.contentMode !== 'files'
   const panelOpen = !!detail && browse.panelVisible !== false
   const settingsBody = config && (
     <FolderPanel
-      key={config.rowId}
+      key={config.rowId + '/' + configRound}
       initialTab={configTab}
       row={config}
       shared={!!config.record && sharedFolders.has(config.record.folderId)}
@@ -887,7 +904,8 @@ function BrowseWorkspaceBody({
     const resize = new ResizeObserver(update)
     const mutation = new MutationObserver(update)
     resize.observe(body)
-    mutation.observe(body, { childList: true, subtree: true, attributes: true })
+    // No attributes: they change all the time, and a move of the content they cause is a scroll event (R-801).
+    mutation.observe(body, { childList: true, subtree: true })
     body.addEventListener('scroll', update, { passive: true })
     update()
     return () => {
@@ -962,7 +980,8 @@ function BrowseWorkspaceBody({
     setHighlight(id)
     persist({ ...state.current, panelVisible: true, panelAuto: undefined })
   }
-  // R-778: the same functions on every render, so opening the panel or selecting a folder does not draw all cards.
+  // R-778: the same functions on every render, so opening the panel or selecting a folder does not draw all cards
+  // or table rows.
   const cardActions = useRef({ gestures, showPanelFor })
   cardActions.current = { gestures, showPanelFor }
   const cardGestures = useCallback<Gestures>(
@@ -1279,13 +1298,17 @@ function BrowseWorkspaceBody({
             timer.current = setTimeout(() => persist(state.current), 400)
           }}
         >
-          {folderMode && marked.length > 0 && (
-            <KindBatchBar
-              rows={all.filter((r) => marked.includes(r.rowId))}
-              busy={busy}
-              run={run}
-              clear={() => setMarked([])}
-            />
+          {folderMode && (
+            <FoldIn className="kind-batch-slot">
+              {marked.length > 0 && (
+                <KindBatchBar
+                  rows={all.filter((r) => marked.includes(r.rowId))}
+                  busy={busy}
+                  run={run}
+                  clear={() => setMarked([])}
+                />
+              )}
+            </FoldIn>
           )}
           {!viewReady ? (
             <CardsSkeleton since={openedAt} />
@@ -1334,16 +1357,7 @@ function BrowseWorkspaceBody({
               dragColumn={dragColumn}
               draggingColumn={draggingColumn}
               valueOf={valueOf}
-              labelsOf={(id) =>
-                project.fieldBindings.find(
-                  (field) =>
-                    field.attributeId === id ||
-                    project.fieldGroups?.some(
-                      (group) =>
-                        'group:' + group.groupId === id && group.memberIds[0] === field.attributeId
-                    )
-                )
-              }
+              labelsOf={labelsOf}
               setDragColumn={setDragColumn}
               columnDrop={columnDrop}
               setColumnDrop={setColumnDrop}
@@ -1357,9 +1371,9 @@ function BrowseWorkspaceBody({
               stopWidth={stopWidth}
               highlight={highlight}
               marked={marked}
-              gestures={gestures}
+              gestures={cardGestures}
               panelOpen={panelOpen}
-              showPanelFor={showPanelFor}
+              showPanelFor={showCardPanel}
             />
           ) : (
             <FolderCards

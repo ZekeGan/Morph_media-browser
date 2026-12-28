@@ -2,6 +2,7 @@ import { Button, Group, Text } from '@mantine/core'
 import { useEffect, useState } from 'react'
 
 import { Banner } from '../common/Banner'
+import { FoldIn } from '../common/Fold'
 import { HelpTip } from '../common/HelpTip'
 import { t as tr } from '../i18n'
 import { describeError } from '../notices/errors'
@@ -83,11 +84,13 @@ export function ExternalProgramSetting({
         <Text size="xs" c={file ? undefined : 'dimmed'} className="path" title={file}>
           {file ?? tr('尚未指定')}
         </Text>
-        {error && (
-          <Banner kind="warning" mt="xs">
-            {error}
-          </Banner>
-        )}
+        <FoldIn>
+          {error && (
+            <Banner kind="warning" mt="xs">
+              {error}
+            </Banner>
+          )}
+        </FoldIn>
       </div>
     </section>
   )

@@ -29,7 +29,7 @@ Windows 優先的本機資料夾檢視器。此頁維護產品邊界；互動細
 | 影片＋檔案列、續播、SRT／VTT 匯入與字幕設定 | [影片](specs/VIDEO_VIEWER_DESIGN.md) |
 | 手動預覽／套用的網站資料 | [來源匯入](specs/METADATA_ENRICHMENT.md) |
 
-目前實作入口見 [架構](architecture/ARCHITECTURE.md)，待查收與已知限制見 [工作清單](WORK_ITEMS.md)。本頁不複製交付清單或測試結果。
+目前實作入口見 [模組與入口](architecture/MODULES.md)，待查收與已知限制見 [工作清單](WORK_ITEMS.md)。本頁不複製交付清單或測試結果。
 
 ## 範圍之外／後續
 

@@ -7,6 +7,11 @@ type AudioPrefs = {
   muted: boolean
 }
 
+// The music and the video player can be open together (R-780): they have one volume.
+const players = new Set<(value: AudioPrefs) => void>()
+// Chosen but not saved yet: a player that opens meanwhile, such as the one of the next song, starts with it.
+let unsaved: AudioPrefs | undefined
+
 export function useVideoAudio() {
   const [value, setValue] = useState<AudioPrefs>({ volume: 1, muted: false })
   const [ready, setReady] = useState(false)
@@ -22,8 +27,12 @@ export function useVideoAudio() {
 
     if (blocked.current) return
 
+    const saved = current.current
     void window.desktop
-      .updateWorkspace({ action: 'videoAudio', value: current.current })
+      .updateWorkspace({ action: 'videoAudio', value: saved })
+      .then(() => {
+        if (unsaved === saved) unsaved = undefined
+      })
       .catch((reason) => {
         if (mounted.current) setError(tr('音量偏好尚未保存：') + String(reason))
       })
@@ -41,7 +50,7 @@ export function useVideoAudio() {
 
         blocked.current = !!state.error
 
-        current.current = state.prefs.videoAudio ?? { volume: 1, muted: false }
+        current.current = unsaved ?? state.prefs.videoAudio ?? { volume: 1, muted: false }
         setValue(current.current)
 
         if (state.error) setError(tr('音量偏好無法讀取，暫用本次設定。'))
@@ -66,9 +75,19 @@ export function useVideoAudio() {
     }
   }, [])
 
-  const change = (next: AudioPrefs) => {
+  const take = useRef((next: AudioPrefs) => {
     current.current = next
     setValue(next)
+  }).current
+  useEffect(() => {
+    players.add(take)
+    return () => void players.delete(take)
+  }, [])
+
+  const change = (next: AudioPrefs) => {
+    unsaved = next
+    take(next)
+    for (const tell of players) if (tell !== take) tell(next)
     setError('')
 
     if (timer.current) clearTimeout(timer.current)

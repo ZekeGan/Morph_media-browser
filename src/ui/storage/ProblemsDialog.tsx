@@ -6,6 +6,7 @@ import type { FolderRow, LinkedProject, Request, Response, Snapshot } from '../.
 
 import { ConfirmBar } from '../common/ConfirmBar'
 import { EmptyState } from '../common/EmptyState'
+import { Fold, FoldArrow, FoldIn } from '../common/Fold'
 import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
@@ -194,10 +195,10 @@ export function ProblemsDialog({
                   aria-expanded={detailOpen}
                   onClick={() => toggleDetail(key)}
                 >
-                  <Icon name={detailOpen ? 'chevron-down' : 'chevron-right'} size={13} />
+                  <FoldArrow open={detailOpen} size={13} />
                   <span>{tr('技術細節')}</span>
                 </button>
-                {detailOpen && (
+                <Fold open={detailOpen}>
                   <div className="problems-detail-box">
                     <div className="path problems-detail-text">{detailText}</div>
                     <TipIconButton
@@ -210,7 +211,7 @@ export function ProblemsDialog({
                       <Icon name={copiedKey === key ? 'check' : 'copy'} size={13} />
                     </TipIconButton>
                   </div>
-                )}
+                </Fold>
               </div>
             )}
             {!!evidence?.length && (
@@ -221,14 +222,14 @@ export function ProblemsDialog({
                   aria-expanded={evidenceOpen}
                   onClick={() => toggleDetail(evidenceKey)}
                 >
-                  <Icon name={evidenceOpen ? 'chevron-down' : 'chevron-right'} size={13} />
+                  <FoldArrow open={evidenceOpen} size={13} />
                   <span>{tr('偵測依據（{0}）', evidence.length)}</span>
                 </button>
-                {evidenceOpen && (
+                <Fold open={evidenceOpen}>
                   <div className="problems-detail-box">
                     <div className="path problems-detail-text">{evidence.join('\n')}</div>
                   </div>
-                )}
+                </Fold>
               </div>
             )}
           </div>
@@ -238,19 +239,21 @@ export function ProblemsDialog({
             </Group>
           )}
         </div>
-        {confirming && confirm && (
-          <ConfirmBar
-            question={confirm.prompt}
-            action={confirm.confirmLabel}
-            color={confirm.color}
-            isBusy={busy}
-            onCancel={() => setConfirmKey(null)}
-            onConfirm={() => {
-              setConfirmKey(null)
-              confirm.onConfirm()
-            }}
-          />
-        )}
+        <FoldIn>
+          {confirming && confirm && (
+            <ConfirmBar
+              question={confirm.prompt}
+              action={confirm.confirmLabel}
+              color={confirm.color}
+              isBusy={busy}
+              onCancel={() => setConfirmKey(null)}
+              onConfirm={() => {
+                setConfirmKey(null)
+                confirm.onConfirm()
+              }}
+            />
+          )}
+        </FoldIn>
       </div>
     )
   }
@@ -328,7 +331,7 @@ export function ProblemsDialog({
           onClick={() => setOpenNotes((current) => ({ ...current, [id]: !current[id] }))}
         >
           <Group gap={8} align="center">
-            <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={14} />
+            <FoldArrow open={isOpen} size={14} />
             <span className={`problems-dot is-${tone}`} aria-hidden="true" />
             <Text fw={600} size="sm">
               {title}
@@ -338,7 +341,9 @@ export function ProblemsDialog({
             </Badge>
           </Group>
         </button>
-        {isOpen && <div className="problems-collapsible-body">{content}</div>}
+        <Fold open={isOpen}>
+          <div className="problems-collapsible-body">{content}</div>
+        </Fold>
       </section>
     )
   }

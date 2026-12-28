@@ -8,6 +8,7 @@ import { testBase } from './support/test-base'
 import { videoFixture } from './support/video-fixture'
 
 // R-763: the queue opens inside the bar and the small window. R-768: the sizes of the player move into each other.
+// R-779: the arrow of the queue only folds it away. R-797: a dialog does not stop its wheel.
 await fs.mkdir(testBase, { recursive: true })
 const root = await fs.mkdtemp(path.join(testBase, 'playback-queue-ui-'))
 const place = path.join(root, 'Queue')
@@ -49,7 +50,8 @@ const button = (name: string) => page.getByRole('button', { name, exact: true })
 const folder = (name: string) => page.locator('[data-row-id]').filter({ hasText: name }).first()
 const player = page.locator('.global-playback')
 const tray = page.locator('.playback-tray')
-const rows = tray.locator('.playback-item')
+// Without the rows that are still fading out (R-788).
+const rows = tray.locator('.playback-item:not([inert])')
 const song = (name: string) => tray.getByRole('button', { name: name + '.wav', exact: true })
 const order = () =>
   rows.evaluateAll((nodes) =>
@@ -83,6 +85,16 @@ const closeQueue = async () => {
   await tray.waitFor({ state: 'detached' })
   await settle()
 }
+// R-779: the player stays, and the focus goes to the button that opens the queue again.
+const foldQueue = async () => {
+  await tray.getByRole('button', { name: '收起佇列', exact: true }).click()
+  await tray.waitFor({ state: 'detached' })
+  await settle()
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.getAttribute('aria-label')),
+    '切換媒體佇列'
+  )
+}
 const plays = (name: string) =>
   page.waitForFunction((want) => {
     const audio = document.querySelector('audio')
@@ -110,6 +122,22 @@ try {
   await page.waitForFunction(() => document.querySelector('audio')?.paused === false)
   await keepMedia('audio')
 
+  // R-797: with a dialog open the wheel still scrolls the queue of the small window.
+  await settle()
+  await openQueue()
+  await tray.getByText('佇列 · 9 首', { exact: true }).waitFor()
+  await button('應用程式設定').click()
+  const settings = page.getByRole('dialog', { name: '應用程式設定', exact: true })
+  await settings.waitFor()
+  const smallList = await boxOf('.playback-tray-list')
+  await page.mouse.move(smallList.x + 120, smallList.y + smallList.height / 2)
+  await page.mouse.wheel(0, 120)
+  await page.waitForFunction(() => document.querySelector('.playback-tray-list')!.scrollTop > 0)
+  await page.keyboard.press('Escape')
+  await settings.waitFor({ state: 'detached' })
+  await foldQueue()
+  await isSameMedia('the queue folded in the small window')
+
   // The bar: from the small window its cover flies to its place in the bar.
   await button('背景播放').click()
   await settle()
@@ -121,7 +149,7 @@ try {
   assert.equal((await boxOf('.playback-background')).height, 44)
   assert.equal(await rows.count(), 9)
   const full = await boxOf('.playback-tray')
-  assert.ok(full.height > 200 && full.height < 340, 'about five rows: ' + full.height)
+  assert.ok(full.height > 200 && full.height < 372, 'about five rows: ' + full.height)
   assert.ok(Math.abs(full.y + full.height - (height - 43)) <= 1, 'the queue stands on the bar')
   const line = await boxOf('.playback-bg-bar .playback-progress-track')
   assert.ok(Math.abs(line.y - full.y) <= 3, 'the progress line is its top edge')
@@ -152,7 +180,7 @@ try {
   await song('s9').focus()
   await page.keyboard.press('Alt+ArrowUp')
   await page.waitForFunction(
-    () => document.querySelectorAll('.playback-tray strong')[7]?.textContent === 's9'
+    () => document.querySelectorAll('.playback-tray .playback-item strong')[7]?.textContent === 's9'
   )
   assert.equal(await order(), 's1 s2 s3 s4 s5 s6 s7 s9 s8')
   await page.keyboard.press('Alt+ArrowDown')
@@ -181,7 +209,9 @@ try {
   assert.equal(await tray.locator('.playback-item.drop-after').count(), 1)
   await page.mouse.up()
   await page.waitForFunction(
-    () => [...document.querySelectorAll('.playback-tray strong')].at(-1)?.textContent === 's1'
+    () =>
+      [...document.querySelectorAll('.playback-tray .playback-item strong')].at(-1)?.textContent ===
+      's1'
   )
   assert.equal(await order(), 's2 s3 s4 s5 s6 s7 s8 s9 s1')
 
@@ -211,6 +241,9 @@ try {
     await page.evaluate(() => document.activeElement?.getAttribute('aria-label')),
     '切換媒體佇列'
   )
+  await openQueue()
+  await foldQueue()
+  assert.equal(await page.locator('.playback-background').count(), 1, 'the bar stays')
 
   // The small window: pushed up so that the queue below its controls stays on screen, and back again.
   await keepMedia('audio')
@@ -319,7 +352,7 @@ try {
   assert.deepEqual([beside.width, beside.height], [picture.width, picture.height])
   await isSameMedia('video in the small window')
   await page.screenshot({ path: path.join(testBase, 'shot', 'r763-video-queue.png') })
-  await button('背景播放').click()
+  await button('只聽聲音').click()
   await settle()
   await isSameMedia('video in the bar')
   await player.getByRole('button', { name: '關閉媒體檢視器', exact: true }).click()

@@ -127,6 +127,11 @@ export function FolderContent({
     () => (content ? (content.sample ?? sampleOf(content.entries)) : undefined),
     [content?.entries, content?.sample]
   )
+  // R-801: the same list until the content changes; a new one would draw the whole file list again on every render.
+  const visibleEntries = useMemo(
+    () => (content?.entries ?? []).filter((entry) => visibleFile(entry)),
+    [content?.entries]
+  )
   // R-492: the file list asks for its batches in the order it shows; the other pages read files by name.
   const listOrder = useRef({ parentKind, sort: mediaPrefs?.sort })
   listOrder.current = { parentKind, sort: mediaPrefs?.sort }
@@ -348,7 +353,6 @@ export function FolderContent({
   }, [content, autoRead])
   if (readerOnly) {
     if (!content) return null
-    const visibleEntries = content.entries.filter((entry) => visibleFile(entry))
     const kind = templateKind(
       effectiveKind(row, content.sample ?? sampleOf(content.entries), parentKind)
     )
@@ -404,7 +408,6 @@ export function FolderContent({
     )
   }
   if (!content) return <PanelSkeleton />
-  const visibleEntries = content.entries.filter((entry) => visibleFile(entry))
   const selectedFile = visibleEntries.find((entry) => entry.id === selectedFileId) ?? selectedEntry
   // Music and video folders share one page and one content template (R-387).
   const folderKind = effectiveKind(row, sample, parentKind)

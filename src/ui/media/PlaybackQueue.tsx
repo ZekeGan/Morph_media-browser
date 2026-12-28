@@ -1,7 +1,7 @@
 // The rows of the play queue, the same in the large player, the small window and the bar (R-763): play, drag to
 // reorder and remove. What the queue holds belongs to Playback.tsx.
 import { Button } from '@mantine/core'
-import { type KeyboardEvent, type MouseEvent } from 'react'
+import { type KeyboardEvent, type MouseEvent, useMemo } from 'react'
 
 import type { MediaEntry } from '../../shared/explorer'
 import { mediaUrl } from '../../shared/mediaUrl'
@@ -9,6 +9,7 @@ import type { FolderRow, Project } from '../../shared/model'
 
 import { folderCoverAsset } from '../cells/folderCover'
 import { Icon } from '../common/icons'
+import { ItemMoves } from '../common/moveItems'
 import { TipIconButton } from '../common/TipIconButton'
 import { useListDrag } from '../common/useListDrag'
 import { t as tr } from '../i18n'
@@ -57,7 +58,8 @@ export function PlaybackQueue({
   move,
   remove,
 }: PlaybackQueueProps) {
-  const dnd = useListDrag(move)
+  const dnd = useListDrag<HTMLDivElement>(move)
+  const ids = useMemo(() => items.map((item) => item.id), [items])
 
   const moveByKey = (event: KeyboardEvent<HTMLElement>, position: number) => {
     if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return
@@ -72,7 +74,10 @@ export function PlaybackQueue({
     // Pressed with the keyboard: the focus goes on to the row beside it instead of getting lost.
     if (!event.detail) {
       const row = event.currentTarget.closest('.playback-item')!
-      const near = row.nextElementSibling ?? row.previousElementSibling
+      // Not a row that is still fading out.
+      const near = [row.nextElementSibling, row.previousElementSibling].find((other) =>
+        other?.matches('[data-move]')
+      )
       near?.querySelector<HTMLElement>('.playback-item-remove')?.focus()
     }
     remove(position)
@@ -80,6 +85,7 @@ export function PlaybackQueue({
 
   return (
     <div className={'playback-items' + (isGrid ? ' playback-items-images' : '')} {...dnd.list}>
+      <ItemMoves list={dnd.ref} order={ids} selector="[data-move]" fades />
       {items.map((item, position) => {
         const isPlaying = item.id === currentId
         const num = String(position + 1).padStart(2, '0')
@@ -90,6 +96,7 @@ export function PlaybackQueue({
             key={item.id}
             className={'playback-item' + (isPlaying ? ' playing' : '') + dropMark}
             data-alt-arrows
+            data-move={item.id}
             {...dropPlace}
             {...dnd.grip(position)}
           >

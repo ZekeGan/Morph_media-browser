@@ -15,7 +15,13 @@ import {
 import { Library } from './support/library'
 import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
-import { auditPage, type Finding, overflowPage, queueOverlap } from './support/visual-audit'
+import {
+  auditPage,
+  type Finding,
+  iconCentres,
+  overflowPage,
+  queueOverlap,
+} from './support/visual-audit'
 
 // R-753, R-754, R-757: the bottom line of the visual standard (docs/specs/UI_STYLE.md, UI_RULES.md), on every main
 // screen in the three themes: readable text and icons, named controls, visible keyboard focus, tooltips that wait and
@@ -71,7 +77,7 @@ const themes = { dark: '深色經典', glass: '霧白玻璃', paper: '暖紙墨�
 type Theme = keyof typeof themes
 
 const findings: (Finding & { theme: Theme; screen: string })[] = []
-const checked = { screens: 0, texts: 0, icons: 0, names: 0, focus: 0 }
+const checked = { screens: 0, texts: 0, icons: 0, centres: 0, names: 0, focus: 0 }
 let theme: Theme = 'dark'
 
 const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -87,6 +93,11 @@ const settle = async () => {
     undefined,
     { timeout: 3000 }
   )
+}
+const centres = async () => {
+  const result = await page.evaluate(iconCentres)
+  checked.centres += result.checked
+  return result.findings
 }
 const add = async (screen: string, found: Finding[]) => {
   if (!found.length && !keptScreens) return
@@ -107,6 +118,7 @@ const audit = async (screen: string, needs: ('selectedCard' | 'treeNode' | 'segm
   const unseen = needs.filter((need) => !result.focused[need])
   await add(screen, [
     ...result.findings,
+    ...(await centres()),
     ...unseen.map((need) => ({
       kind: 'missing' as const,
       selector: need,
@@ -118,7 +130,11 @@ const audit = async (screen: string, needs: ('selectedCard' | 'treeNode' | 'segm
 const narrow = async (screen: string, more: () => Promise<Finding[]> = async () => []) => {
   await resizeApp(app, NARROW)
   await settle()
-  await add(screen + ' 900px', [...(await page.evaluate(overflowPage)), ...(await more())])
+  await add(screen + ' 900px', [
+    ...(await page.evaluate(overflowPage)),
+    ...(await centres()),
+    ...(await more()),
+  ])
   await resizeApp(app, WIDE)
 }
 
@@ -138,6 +154,15 @@ const screens = async () => {
   await page.locator('.folder-card.selected').waitFor()
   await page.locator('.folder-panel-header').getByText(folders.game).first().waitFor()
   await audit('卡片與詳情', ['selectedCard', 'segmented'])
+  // R-787: an icon 2 px too high, as it was, is found.
+  const off = await page.evaluate(`(() => {
+    const icon = document.querySelector('.center-mode svg')
+    icon.style.translate = '0 -2px'
+    const found = (${iconCentres})().findings.length
+    icon.style.translate = ''
+    return found
+  })()`)
+  assert.equal(off, 1, 'the check of centred icons notices one that is 2 px off')
   await narrow('卡片與詳情')
 
   await mode('表格')
@@ -211,8 +236,10 @@ const screens = async () => {
   await button('全部播放').click()
   await page.locator('audio').waitFor({ state: 'attached' })
   const player = dialog('播放佇列')
-  // 全部播放 starts in the small window; the title bar opens the big one with its queue.
-  await page.getByRole('button', { name: /^播放佇列 · / }).click()
+  // 全部播放 starts in the small window, or in the size chosen last.
+  const enlarge = button('回到大視窗')
+  await enlarge.or(player).first().waitFor()
+  if (await enlarge.isVisible()) await enlarge.click()
   await player.waitFor()
   const queueTab = player.getByRole('tab', { name: '播放佇列', exact: true })
   if (!(await queueTab.isVisible())) await button('切換媒體佇列').click()
@@ -349,7 +376,7 @@ try {
   assert.deepEqual(errors, [])
   const lines = report()
   console.log(
-    `Checked ${checked.screens} screens: ${checked.texts} texts, ${checked.icons} icons, ${checked.names} names, ` +
+    `Checked ${checked.screens} screens: ${checked.texts} texts, ${checked.icons} icons (${checked.centres} centred), ${checked.names} names, ` +
       `${checked.focus} focus rings in ${((Date.now() - started) / 1000).toFixed(1)}s`
   )
   if (lines.length) {

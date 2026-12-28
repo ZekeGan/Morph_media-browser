@@ -4,6 +4,8 @@ import type { MediaEntry } from '../../shared/explorer'
 import { viewerImageUrl } from '../../shared/mediaUrl'
 
 import { releaseImageNode } from '../common/memoryTrim'
+import { EASE, MOTION } from '../common/motion'
+import { isReducedMotion } from '../common/moveItems'
 import { useWheel } from '../common/readerInput'
 import { t as tr } from '../i18n'
 import { useGlide, webtoonStride } from './ReaderGlide'
@@ -18,6 +20,8 @@ export interface WebtoonHandle {
   // Slides most of a window down (1) or up (-1); false once it has rested at that end and the key is pressed again.
   screen(direction: 1 | -1, held: boolean): boolean
   edge(end: boolean): void
+  // R-794: the next change of width (from a button or a key) travels instead of jumping.
+  travel(): void
 }
 
 export const WEBTOON_MIN = 10
@@ -79,8 +83,15 @@ export const Webtoon = forwardRef<
     current.current = index
     onPage(index)
   }
+  const travelling = useRef(false)
+  // How wide a page looked before the new width was laid out, while a travel is wanted.
+  const seen = useRef<number | undefined>(undefined)
+  const travels = useRef<Animation[]>([])
   useImperativeHandle(handle, () => ({
     toPage,
+    travel() {
+      travelling.current = !isReducedMotion()
+    },
     screen(direction, held) {
       const element = scroller.current
       if (!element) return false
@@ -125,7 +136,44 @@ export const Webtoon = forwardRef<
   const shownWidth = useRef(width)
   if (shownWidth.current !== width) {
     shownWidth.current = width
-    if (scroller.current) anchor.current = middleOf(scroller.current)
+    if (scroller.current) {
+      anchor.current = middleOf(scroller.current)
+      seen.current = travelling.current
+        ? pages.current[anchor.current.index]?.getBoundingClientRect().width
+        : undefined
+      travelling.current = false
+    }
+  }
+  // R-794: the pages in view grow or shrink about the middle of the window, which shows the same place throughout.
+  // Only they move; the column is laid out once.
+  const playWidth = (element: HTMLDivElement, index: number) => {
+    const from = seen.current
+    seen.current = undefined
+    for (const animation of travels.current) animation.cancel()
+    travels.current = []
+    const width = pages.current[index]?.getBoundingClientRect().width
+    if (!from || !width) return
+    const scale = from / width
+    const frame = element.getBoundingClientRect()
+    const x = frame.left + element.clientWidth / 2
+    const y = frame.top + element.clientHeight / 2
+    // Smaller at the start, more of the column is in the window than at the end.
+    const reach = element.clientHeight / 2 / Math.min(1, scale)
+    for (const page of pages.current) {
+      if (!page) continue
+      const box = page.getBoundingClientRect()
+      if (box.bottom < y - reach || box.top > y + reach) continue
+      const transformOrigin = `${x - box.left}px ${y - box.top}px`
+      travels.current.push(
+        page.animate(
+          [
+            { transformOrigin, transform: `scale(${scale})` },
+            { transformOrigin, transform: 'none' },
+          ],
+          { duration: MOTION, easing: EASE }
+        )
+      )
+    }
   }
   useLayoutEffect(() => {
     const element = scroller.current
@@ -137,6 +185,7 @@ export const Webtoon = forwardRef<
     if (page) {
       element.scrollTop = page.offsetTop + held.ratio * page.offsetHeight - element.clientHeight / 2
     }
+    playWidth(element, held.index)
   }, [width])
   // The page under the middle of the window is the current page.
   const track = () => {

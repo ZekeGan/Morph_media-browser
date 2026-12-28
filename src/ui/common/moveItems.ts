@@ -1,7 +1,7 @@
 import { Component, type RefObject, useLayoutEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
-import { EASE, MOTION } from './motion'
+import { EASE, MOTION, MOTION_FAST } from './motion'
 
 export const isReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -54,7 +54,60 @@ function stopMoves(root: HTMLElement) {
   }
 }
 
+// R-788: where the pointer let go of a row, until the new order is on the page (it may come back from the backend).
+let dropped: { key: string; top: (height: number) => number; at: number } | undefined
+
+// Right before the change a drop makes: the row (its `data-move`) then travels from the pointer to its new place.
+// `grabbedAt` is how far below the top of the row it was picked up; without it, its middle.
+export function dropFrom(key: string, clientY: number, grabbedAt?: number) {
+  const top = (height: number) => clientY - (grabbedAt ?? height / 2)
+  dropped = { key, top, at: performance.now() }
+}
+
+function takeDrop(places: Places) {
+  if (!dropped || !places.items.has(dropped.key)) return
+  const { key, top, at } = dropped
+  dropped = undefined
+  const place = places.items.get(key)!
+  const { left, width, height } = place.box
+  if (performance.now() - at < 1000) place.box = new DOMRect(left, top(height), width, height)
+}
+
+// R-792: a row that was taken out fades away in its old place, over the ones moving up.
+function fadeOut(root: HTMLElement, { item, box }: { item: HTMLElement; box: DOMRect }) {
+  if (item.isConnected || getComputedStyle(root).position === 'static') return
+  const frame = root.getBoundingClientRect()
+  const ghost = item.cloneNode(true) as HTMLElement
+  ghost.inert = true
+  ghost.setAttribute('aria-hidden', 'true')
+  ghost.removeAttribute('data-move')
+  Object.assign(ghost.style, {
+    position: 'absolute',
+    margin: '0',
+    pointerEvents: 'none',
+    top: `${box.top - frame.top - root.clientTop + root.scrollTop}px`,
+    left: `${box.left - frame.left - root.clientLeft + root.scrollLeft}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+  })
+  root.append(ghost)
+  ghost.animate({ opacity: [1, 0] }, { duration: MOTION_FAST, easing: EASE, fill: 'forwards' })
+  setTimeout(() => ghost.remove(), MOTION_FAST)
+}
+
+function fadeChanges(root: HTMLElement, before: Places, after: Places) {
+  const added = [...after.items].filter(([key]) => !before.items.has(key))
+  const removed = [...before.items].filter(([key]) => !after.items.has(key))
+  // Another list altogether.
+  if (added.length + removed.length > LIMIT || added.length === after.items.size) return
+  for (const [, { item }] of added) {
+    item.animate({ opacity: [0, 1] }, { duration: MOTION, easing: EASE })
+  }
+  for (const [, place] of removed) if (isIn(before.view, place.box)) fadeOut(root, place)
+}
+
 function play(root: HTMLElement, before: Places, after: Places) {
+  takeDrop(before)
   const moves: { item: HTMLElement; from: string }[] = []
   const screen = Math.min(innerHeight, after.view.height)
   let shown = 0
@@ -141,6 +194,8 @@ interface ItemMovesProps {
   // What the list is of; the items of another folder do not travel.
   of?: string
   selector?: string
+  // R-792: rows that are added fade in, rows taken out fade away. The list must be positioned (not `static`).
+  fades?: boolean
 }
 
 // R-768: put inside a list, moves its items to their new places when one is added or removed or the order changes.
@@ -156,10 +211,12 @@ export class ItemMoves extends Component<ItemMovesProps> {
   }
 
   override componentDidUpdate(_props: ItemMovesProps, _state: unknown, before?: Places | null) {
-    const { list, selector = ITEMS } = this.props
+    const { list, selector = ITEMS, fades } = this.props
     if (!before || !list.current) return
     stopMoves(list.current)
-    play(list.current, before, readPlaces(list.current, selector))
+    const after = readPlaces(list.current, selector)
+    if (fades) fadeChanges(list.current, before, after)
+    play(list.current, before, after)
   }
 
   override render() {

@@ -1,5 +1,7 @@
 import { type PointerEvent, useRef } from 'react'
 
+import { moveItems } from '../common/moveItems'
+
 // A width being dragged: the right panel ('panel') or a table column (its id). R-500: while dragging, the width is
 // written straight to the page once per frame (the panel's --panel-drag, the table's --col-<id>); nothing renders
 // again until the drag ends, when `keep` gets the final width once.
@@ -80,16 +82,21 @@ export function useWidthDrag(keep: (id: string, width: number) => void) {
     resize.current = undefined
     if (!r) return
     if (r.frame !== undefined) cancelAnimationFrame(r.frame)
-    if (r.target) {
-      if (r.id === 'panel') {
+    const slot = r.id === 'panel' ? r.target : undefined
+    const finish = () => {
+      if (slot) {
         // The slot takes the new width at once, while its width transition is still off (reading offsetWidth applies
         // it now); otherwise the slot would animate from the old width and cut the panel back to it meanwhile.
-        if (r.live !== undefined) r.target.style.setProperty('--panel-width', r.live + 'px')
-        void r.target.offsetWidth
-        r.target.dataset.resizing = 'false'
-      } else r.target.style.removeProperty('--col-' + r.id)
+        if (r.live !== undefined) slot.style.setProperty('--panel-width', r.live + 'px')
+        void slot.offsetWidth
+        slot.dataset.resizing = 'false'
+      } else r.target?.style.removeProperty('--col-' + r.id)
+      if (r.live !== undefined) keep(r.id, r.live)
     }
-    if (r.live !== undefined) keep(r.id, r.live)
+    // R-782: the center is laid out once, here, and its items travel to their new places.
+    const middle = slot?.parentElement?.querySelector<HTMLElement>(':scope > .center-pane')
+    if (middle) moveItems(middle, finish)
+    else finish()
   }
   return { resize, moveWidth, stopWidth }
 }

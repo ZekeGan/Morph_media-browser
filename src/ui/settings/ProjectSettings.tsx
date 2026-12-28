@@ -11,6 +11,7 @@ import type {
 } from '../../shared/model'
 
 import { Banner } from '../common/Banner'
+import { Details } from '../common/Fold'
 import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
@@ -403,8 +404,10 @@ export function ProjectSettings({
                   )}
                 </div>
               </div>
-              <details className="project-settings-files">
-                <summary>{tr('查看檔案清單（{0}）', activePaths.length)}</summary>
+              <Details
+                className="project-settings-files"
+                summary={tr('查看檔案清單（{0}）', activePaths.length)}
+              >
                 <div className="file-list">
                   {activePaths.map((file) => (
                     <div key={file} title={file}>
@@ -427,7 +430,7 @@ export function ProjectSettings({
                     {activeRecoveryPath}
                   </Text>
                 )}
-              </details>
+              </Details>
               <Group justify="flex-end" gap="xs">
                 <Button size="xs" variant="default" disabled={busy} onClick={resetDelete}>
                   {tr('取消')}

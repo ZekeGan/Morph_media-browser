@@ -130,7 +130,7 @@ try {
   for (const name of ['左', '中', '右']) {
     assert.equal(await align.getByRole('radio', { name, exact: true }).count(), 1, name)
   }
-  await align.getByRole('img', { name: '中', exact: true }).click()
+  await align.locator('[data-value="center"]').click()
   assert.equal(await textCell.evaluate((node) => getComputedStyle(node).justifyContent), 'center')
   // R-774: short options stand beside their title; the five sizes go below it.
   const isBeside = (name: string) =>
@@ -214,6 +214,31 @@ try {
   await page.getByLabel('文字顏色').waitFor()
   await page.getByRole('tab', { name: '內容', exact: true }).click()
   await page.getByLabel('文字顏色').waitFor({ state: 'hidden' })
+  // R-789: the content comes from the side of its tab, quick clicks end on the last one chosen, and with less motion
+  // it is simply there.
+  const tabs = page.locator('.editor-inspector .inspector-tabs')
+  const cameFrom = (value: string) =>
+    tabs.evaluate(async (root, value) => {
+      root.querySelector<HTMLElement>(`[role="tab"][data-value="${value}"]`)!.click()
+      await new Promise(requestAnimationFrame)
+      const view = root.querySelector(`.ui-slide-view[data-view="${value}"]`)!
+      const effect = view.getAnimations()[0]?.effect as KeyframeEffect | undefined
+      return effect?.getKeyframes()[0].transform
+    }, value)
+  const leftBehind = (value: string) => tabs.locator(`.ui-slide-view[data-view="${value}"]`)
+  assert.equal(await cameFrom('style'), 'translateX(100%)')
+  await leftBehind('content').waitFor({ state: 'detached' })
+  assert.equal(await cameFrom('content'), 'translateX(-100%)')
+  for (const name of ['樣式', '內容', '樣式', '內容']) {
+    await tabs.getByRole('tab', { name, exact: true }).click()
+  }
+  await leftBehind('style').waitFor({ state: 'detached' })
+  assert.equal(await tabs.locator('.ui-slide-view').count(), 1)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(await cameFrom('style'), undefined)
+  assert.equal(await leftBehind('content').count(), 0)
+  await tabs.getByRole('tab', { name: '內容', exact: true }).click()
+  await page.emulateMedia({ reducedMotion: null })
   // R-774: no setting of the content tab has a frame of its own.
   await page.getByRole('radiogroup', { name: '顯示方式', exact: true }).waitFor()
   assert.equal(await page.locator('.editor-inspector .ui-card').count(), 0)

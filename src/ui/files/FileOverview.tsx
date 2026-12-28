@@ -1,14 +1,4 @@
-import {
-  Alert,
-  Button,
-  Group,
-  Loader,
-  Popover,
-  SegmentedControl,
-  Select,
-  Text,
-  Tooltip,
-} from '@mantine/core'
+import { Alert, Button, Group, Loader, Popover, Select, Text, Tooltip } from '@mantine/core'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -18,15 +8,22 @@ import type { FolderRow, Project } from '../../shared/model'
 
 import { useRefreshNonce } from '../browse/refresh'
 import { EmptyState } from '../common/EmptyState'
-import { iconLabel } from '../common/IconLabel'
+import { Details } from '../common/Fold'
 import { Icon } from '../common/icons'
 import { useSteadyLoading } from '../common/loadingFeedback'
 import { ItemMoves, useMeasureOnMove } from '../common/moveItems'
+import { Segments } from '../common/Segments'
 import { t as tr, useLocale } from '../i18n'
 import { FileMenu } from '../media/FileMenu'
 import { usePlayback } from '../media/Playback'
 
 type Presentation = 'tiles' | 'groups' | 'list'
+
+// The first files are on screen soon; the rest come in larger parts (the backend gives no more than 200 at a time) and
+// are added to the list together, as every change lays the whole list out again (R-801).
+const FIRST_FILES = 96
+const MORE_FILES = 200
+const ADD_EVERY_MS = 250
 
 const fileKey = (entry: OverviewEntry) => entry.rowId + '/' + entry.id
 
@@ -78,6 +75,21 @@ export function FileOverview({
     setNotices([])
     setLoading(true)
     viewport.current?.scrollTo(0, 0)
+    let waiting: OverviewEntry[] = []
+    let waitingNotices: string[] = []
+    let timer: number | undefined
+    const showWaiting = () => {
+      window.clearTimeout(timer)
+      timer = undefined
+      const added = waiting
+      const addedNotices = waitingNotices
+      waiting = []
+      waitingNotices = []
+      if (added.length) setEntries((previous) => [...previous, ...added])
+      if (addedNotices.length) {
+        setNotices((previous) => [...new Set([...previous, ...addedNotices])].slice(0, 100))
+      }
+    }
     void (async () => {
       let cursor: string | undefined
       do {
@@ -85,25 +97,32 @@ export function FileOverview({
           action: 'overview',
           rowId: root.rowId,
           scope,
-          limit: 96,
+          limit: cursor ? MORE_FILES : FIRST_FILES,
           cursor,
         })
         if (!alive) return
         if (!response.overview) throw new Error(tr('無法取得檔案總覽'))
         const result = response.overview
-        setEntries((previous) => [...previous, ...result.entries])
-        setNotices((previous) => [...new Set([...previous, ...result.notices])].slice(0, 100))
+        waiting.push(...result.entries)
+        waitingNotices.push(...result.notices)
+        if (cursor) timer ??= window.setTimeout(showWaiting, ADD_EVERY_MS)
+        else showWaiting()
         cursor = result.nextCursor
       } while (alive && cursor)
     })()
       .catch((reason) => {
-        if (alive) setNotices((previous) => [...previous, String(reason)])
+        if (!alive) return
+        showWaiting()
+        setNotices((previous) => [...previous, String(reason)])
       })
       .finally(() => {
-        if (alive) setLoading(false)
+        if (!alive) return
+        showWaiting()
+        setLoading(false)
       })
     return () => {
       alive = false
+      window.clearTimeout(timer)
     }
   }, [root.rowId, root.path, scope, reload])
   const measure = () => {
@@ -256,15 +275,16 @@ export function FileOverview({
       {toolbarTarget &&
         createPortal(
           <>
-            <SegmentedControl
-              size="xs"
-              aria-label={tr('檔案總覽展示方式')}
+            <Segments
+              label={tr('檔案總覽展示方式')}
+              show="icon"
               value={presentation}
               disabled={busy}
-              onChange={(value) => change(scope, value as Presentation)}
-              data={presentations.map(({ value, icon, label }) => ({
+              onChange={(value) => change(scope, value)}
+              options={presentations.map(({ value, icon, label }) => ({
                 value,
-                label: iconLabel(icon, tr(label)),
+                icon,
+                label: tr(label),
               }))}
             />
             <Select
@@ -305,14 +325,13 @@ export function FileOverview({
               <Text size="xs" c="dimmed" mb={4}>
                 {tr('列出哪些資料夾的檔案')}
               </Text>
-              <SegmentedControl
-                size="xs"
+              <Segments
                 fullWidth
-                aria-label={tr('檔案總覽範圍')}
+                label={tr('檔案總覽範圍')}
                 value={scope}
                 disabled={busy}
-                onChange={(value) => change(value as typeof scope, presentation)}
-                data={[
+                onChange={(value) => change(value, presentation)}
+                options={[
                   { value: 'current', label: tr('目前資料夾') },
                   { value: 'descendants', label: tr('包含子資料夾') },
                 ]}
@@ -329,12 +348,11 @@ export function FileOverview({
       </Group>
       {!!notices.length && (
         <Alert color="orange" className="file-overview-notices">
-          <details>
-            <summary>{tr('部分內容未能列出')}</summary>
+          <Details summary={tr('部分內容未能列出')}>
             {notices.map((notice, index) => (
               <div key={index}>{tr(notice)}</div>
             ))}
-          </details>
+          </Details>
         </Alert>
       )}
       <div

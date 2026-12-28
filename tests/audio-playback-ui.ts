@@ -192,6 +192,23 @@ const backToQueue = async () => {
   await page.getByRole('button', { name: '切換媒體佇列', exact: true }).click()
   await page.locator('.playback-queue-open').waitFor()
 }
+// R-789: the list of the other tab is gone once it has slid out.
+const showTab = async (name: string | RegExp) => {
+  await page.getByRole('tab', { name, exact: true }).click()
+  await page.locator('.ui-slide-view[data-leaving]').waitFor({ state: 'detached' })
+}
+// Without the rows that are still fading out (R-788).
+const rows = page.locator('.playback-items:visible>div:not([inert])')
+const hasRows = (count: number) =>
+  page.waitForFunction(
+    (count) =>
+      [...document.querySelectorAll<HTMLElement>('.playback-items>div:not([inert])')].filter(
+        (row) => row.offsetParent
+      ).length === count,
+    count
+  )
+const queueView = (name: string) =>
+  page.getByRole('radiogroup', { name: '影片佇列展示', exact: true }).getByText(name).click()
 const consoleErrors: string[] = []
 page.on('console', (message) => {
   if (message.type() === 'error') consoleErrors.push(message.text())
@@ -367,7 +384,7 @@ try {
     await page.screenshot({ path: path.join(root, name + '.png') })
     if (name === 'Audio media') {
       await page.getByRole('button', { name: '切換媒體佇列', exact: true }).click()
-      await page.getByRole('tab', { name: /目前資料夾/ }).click()
+      await showTab(/目前資料夾/)
       // R-674 Order A: a track without an embedded cover falls back to the album's shared folder cover.
       await page
         .locator('.playback-items:visible')
@@ -408,10 +425,10 @@ try {
         await page.getByRole('menuitem', { name: '加入播放佇列', exact: true }).click()
       }
       await queueFile('embedded.mp3')
-      await queueFile('fixture.mp4')
-      await page.getByRole('tab', { name: '播放佇列', exact: true }).click()
-      // The 12 s clip repeats during these steps: on a busy computer it would end first, and the video next in the queue
-      // would take the place of the audio element compared below.
+      await queueFile('Blue Song')
+      await showTab('播放佇列')
+      // The 12 s clip repeats during these steps: on a busy computer it would end first, and the next song would take the
+      // place of the audio element compared below.
       await page.evaluate(() => {
         const audio = document.querySelector('audio')!
         audio.loop = true
@@ -517,23 +534,22 @@ try {
       )
       await restoreApp(app)
       await backToQueue()
-      await page.getByRole('tab', { name: /目前資料夾/ }).click()
+      await showTab(/目前資料夾/)
+      // R-780: the music player lists the songs of the folder, not its video.
+      await hasRows(1)
       await queueFile('embedded.mp3')
       await queueFile('embedded.mp3')
-      await page.getByRole('tab', { name: '播放佇列', exact: true }).click()
-      assert.equal(await page.locator('.playback-items:visible>div').count(), 4)
-      await page.getByRole('tab', { name: /目前資料夾/ }).click()
+      await showTab('播放佇列')
+      await hasRows(4)
+      await showTab(/目前資料夾/)
       await page
         .locator('.playback-items:visible')
         .getByRole('button', { name: 'embedded.mp3', exact: true })
         .click()
-      await page.getByRole('tab', { name: '播放佇列', exact: true }).click()
-      assert.equal(
-        await page.locator('.playback-items:visible>div').count(),
-        4,
-        'single click plays without changing the queue'
-      )
-      // R-257/R-258: list rows carry a preview (video frame, embedded music cover) beside the name.
+      await showTab('播放佇列')
+      // A single click plays without changing the queue.
+      await hasRows(4)
+      // R-257/R-258: list rows carry a preview (the embedded cover) beside the name.
       const queueRows = page.locator('.playback-items:visible .playback-item')
       await page.waitForFunction(
         () =>
@@ -554,7 +570,7 @@ try {
       )
       assert.equal(await queueRows.first().locator('.playback-item-text').isVisible(), true)
       await page.screenshot({ path: path.join(root, 'queue-list.png') })
-      await page.getByRole('button', { name: '圖片模式', exact: true }).click()
+      await queueView('圖片模式')
       assert.equal(
         await queueRows.first().locator('.playback-item-text').isVisible(),
         true,
@@ -576,14 +592,14 @@ try {
       assert.ok(gridBox.cardH >= 120, 'grid card is not compressed: ' + gridBox.cardH)
       assert.equal(gridBox.textInside, true, 'grid title is not clipped outside card')
       await page.screenshot({ path: path.join(root, 'queue-images.png') })
-      await page.getByRole('button', { name: '清單模式', exact: true }).click()
-      await page.getByRole('button', { name: 'fixture.mp4', exact: true }).click()
-      await page.waitForFunction(() => {
-        const video = document.querySelector('video')
-        return !!video && !video.paused && video.currentTime > 0.1
-      })
+      await queueView('清單模式')
+      await rows.getByRole('button', { name: 'Blue Song', exact: true }).click() // ui-names: ignore (from the tags)
+      await panelShows('Blue Song', 'audio', false)
       await page.getByRole('button', { name: '縮小播放', exact: true }).click()
-      await page.getByRole('button', { name: '下一部', exact: true }).click()
+      await page
+        .locator('.playback-mini footer')
+        .getByRole('button', { name: '下一首', exact: true })
+        .click()
       await page.waitForFunction(() => {
         const audio = document.querySelector('audio')
         return !!audio && !audio.paused && audio.currentTime > 0.1
@@ -632,12 +648,11 @@ try {
       await mediaKey('previous')
       await backAtStart()
       await mediaKey('previous')
-      await sounding('video', true)
-      await panelShows('fixture', 'video', false)
-      // A video always goes to the one before it. The first song has none, and still goes back to its start.
-      await page.locator('video').evaluate((node: HTMLVideoElement) => (node.currentTime = 4))
+      await panelShows('Blue Song', 'audio', false)
+      // The first song has none before it, and still goes back to its start.
+      await songAt(0)
       await mediaKey('previous')
-      await sounding('audio', true)
+      await panelShows('embedded', 'audio', false)
       await mediaKey('pause')
       await sounding('audio', false)
       await songAt(5)
@@ -648,25 +663,23 @@ try {
       await back.click()
       await backAtStart()
       await mediaKey('next')
-      await sounding('video', true)
+      await panelShows('Blue Song', 'audio', false)
       await mediaKey('next')
-      await sounding('audio', true)
       await panelShows('embedded', 'audio', false)
       await page.waitForFunction(() => {
         const a = document.querySelector('audio')
         return !!a && !a.paused && a.currentTime > 0.1
       })
       await backToQueue()
-      const rows = page.locator('.playback-items:visible>div')
       // On the upper half of a row: before it.
       await rows.nth(3).dragTo(rows.nth(1), { targetPosition: { x: 80, y: 8 } })
-      assert.equal(await rows.count(), 4)
+      await hasRows(4)
       assert.equal(
         await rows.nth(1).getByRole('button', { name: 'embedded.mp3', exact: true }).count(),
         1
       )
       await rows.nth(0).getByRole('button', { name: '移除 embedded.mp3', exact: true }).click()
-      assert.equal(await rows.count(), 3)
+      await hasRows(3)
       // R-268: one play-order button cycles stop → next → loop all → loop one.
       // R-755: only one of them is on screen, among the controls of music and in the queue for a video.
       const auto = page.locator('.play-order:visible')
@@ -737,12 +750,10 @@ try {
         const a = node as HTMLAudioElement
         a.currentTime = a.duration - 0.15
       })
-      await page.waitForFunction(() => {
-        const v = document.querySelector('video')
-        return !!v && !v.paused && v.currentTime > 0.1
-      })
+      await panelShows('Blue Song', 'audio', false)
       await playOrder('播放順序：播完停止')
       await rows.last().getByRole('button', { name: 'embedded.mp3', exact: true }).click()
+      await panelShows('embedded', 'audio', false)
       await page.waitForFunction(() => {
         const a = document.querySelector('audio')
         return !!a && !a.paused && a.currentTime > 0.1
@@ -811,11 +822,11 @@ try {
       const clearBar = page.locator('.playback-clear-confirm')
       await clearBar.waitFor({ state: 'visible' })
       await clearBar.getByRole('button', { name: '清空', exact: true }).click()
-      assert.equal(await page.locator('.playback-items:visible>div').count(), 0)
+      await hasRows(0)
       const trialBanner = page.locator('.playback-trial')
       await trialBanner.waitFor({ state: 'visible' })
       await trialBanner.getByRole('button', { name: '加入', exact: true }).click()
-      assert.equal(await page.locator('.playback-items:visible>div').count(), 1)
+      await hasRows(1)
     }
     await page.evaluate(() => {
       ;(window as any).releasedAudio = document.querySelector('audio')

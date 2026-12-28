@@ -93,6 +93,8 @@ try {
   }
   assert.equal(await row('TITLE').count(), 0, 'folded until asked')
   await unfold('DLsite')
+  // R-790: the arrow of an open source is turned down.
+  await source('DLsite').locator('summary .ui-fold-arrow[data-open]').waitFor()
   await row('TITLE').getByText('尚未加入', { exact: true }).waitFor()
   assert.match((await row('Note').getAttribute('class'))!, /palette-field(?! is-unbound)/)
 
@@ -282,7 +284,14 @@ try {
   assert.equal(await manager.getByText(/個資料夾都沒有值/).count(), 0)
   // Members are reordered by dragging, or from their menu, which keeps the focus on the moved member.
   assert.deepEqual(await memberNames(), ['Genre', 'NAME'])
-  await member('NAME').dragTo(member('Genre'))
+  // R-788: while dragging only a line says where the row will land; the rows move after the drop.
+  await member('NAME').hover()
+  await page.mouse.down()
+  const target = (await member('Genre').boundingBox())!
+  await page.mouse.move(target.x + 40, target.y + 4, { steps: 5 })
+  await manager.locator('.field-group-members li.drop-before').waitFor({ timeout: 5000 })
+  assert.deepEqual(await memberNames(), ['Genre', 'NAME'])
+  await page.mouse.up()
   await members.first().getByText('NAME', { exact: true }).waitFor()
   assert.deepEqual(await memberNames(), ['NAME', 'Genre'])
   const more = member('NAME').getByRole('button', { name: '成員操作 NAME', exact: true })
@@ -379,7 +388,8 @@ try {
   await toGroup.click()
   await toList.click()
   await list.waitFor()
-  assert.equal(await managed('NAME').count(), 0, 'members fold away with no selection')
+  // Members fold away with no selection (R-790).
+  await managed('NAME').waitFor({ state: 'detached' })
   // A search lists the members it matches under their group.
   await search2.fill('Genre')
   await managed('Genre').waitFor()

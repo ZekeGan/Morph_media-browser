@@ -2,6 +2,7 @@ import { Button, FocusTrap, Menu } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import {
   type ReactElement,
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -26,10 +27,11 @@ import { consume, focusNextFrame, useCapturedKeys, useWheel } from '../common/re
 import { type ShortcutId, shortcutIn, useChangedKeys, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
+import { ReaderNotice } from '../reader/ReaderNotice'
 import { bookCacheKey, markdownHeadings, prefetchedBooks, useNovelBook } from './novelBooks'
 import { chapterText } from './NovelContent'
 import { NovelPages } from './NovelPages'
-import { NovelPanel, type Tab } from './NovelPanel'
+import { NovelPanel, type ReaderKept, type Tab } from './NovelPanel'
 import { NovelProgressBar } from './NovelProgressBar'
 import { NovelSettings } from './NovelSettings'
 import { loadSettings, type Settings, settingsKey } from './readingSettings'
@@ -50,6 +52,7 @@ export function NovelReader({
   close,
   next,
   books,
+  kept,
   embedded = false,
 }: {
   row: FolderRow
@@ -61,6 +64,8 @@ export function NovelReader({
   // R-624: the folder's text books in shelf order, this one among them; the contents list shows them around this
   // book's chapters.
   books?: { id: string; name: string; size?: number; modified?: number; open: () => void }[]
+  // R-784: outlives this reader, so the list stays open in the next book's.
+  kept?: RefObject<ReaderKept>
   embedded?: boolean
 }) {
   useLocale()
@@ -85,13 +90,17 @@ export function NovelReader({
   }))
   const [position, setPosition] = useState(saved?.position ?? 0)
   const [bookmarks, setBookmarks] = useState(saved?.bookmarks ?? [])
-  const [panel, setPanel] = useState<Tab>()
+  // What the reader before this one left.
+  const [restored] = useState<ReaderKept>(() => ({ ...kept?.current }))
+  const [panel, setPanel] = useState<Tab | undefined>(restored.panel)
+  const [isRestoredList, setRestoredList] = useState(!!restored.panel)
+  if (isRestoredList && !panel) setRestoredList(false)
   // R-766: `panel` changes at once; the list stays on screen as `shownTab` until it has slid out.
   const [lingering, setLingering] = useState<Tab>()
   if (panel && lingering !== panel) setLingering(panel)
   const shownTab = panel ?? lingering
   // R-775: how far each tab's list is scrolled.
-  const listPlaces = useRef<Partial<Record<Tab, number>>>({})
+  const listPlaces = useRef<Partial<Record<Tab, number>>>({ ...restored.places })
   // R-768: counts the bookmarks added in a row; back to 0 once the short note has been shown.
   const [justMarked, setJustMarked] = useState(0)
   useEffect(() => {
@@ -109,6 +118,13 @@ export function NovelReader({
   const [immersive, setImmersive] = useState(() => !!document.fullscreenElement)
   // R-351: in immersive reading the toolbar and the progress bar come and go together.
   const [bars, setBars] = useState(false)
+  // R-785: bars brought by a click in the middle or kept by a press on them stay until the next such click.
+  const [pinned, setPinned] = useState(!!restored.pinned)
+  if (kept) Object.assign(kept.current, { panel, pinned, places: listPlaces.current })
+  useEffect(() => {
+    if (kept) kept.current.chosenAt = undefined
+    if (restored.panel) focusNextFrame(scroller)
+  }, [])
   const [ending, setEnding] = useState(false)
   const [box, setBox] = useState(() => lastScrollerBox)
   const scroller = useRef<HTMLDivElement>(null)
@@ -148,7 +164,14 @@ export function NovelReader({
   // R-624: a Markdown book is one chapter per file, so the contents names the other files by their first heading
   // (R-623) as a TXT book names its chapters. Read one at a time while the contents is open, and kept for the next
   // reader; a file without a heading keeps its file name.
-  const [headings, setHeadings] = useState<Record<string, string>>({})
+  const [headings, setHeadings] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      (books ?? []).flatMap((other) => {
+        const known = markdownHeadings.get(row.rowId + '/' + other.id)
+        return known === undefined ? [] : [[other.id, known]]
+      })
+    )
+  )
   useEffect(() => {
     if (panel !== 'toc' || !books || books.length < 2) return
     let alive = true
@@ -520,9 +543,21 @@ export function NovelReader({
     close()
   }
   // R-776: the keys go back to the text, also when the focus was inside the list.
+  const focusText = () => scroller.current?.focus({ preventScroll: true })
   const closePanel = () => {
     setPanel(undefined)
-    scroller.current?.focus({ preventScroll: true })
+    focusText()
+  }
+  // R-785: whether the settings were open when the mouse went down; they are closed before the click arrives.
+  const openAtPress = useRef(false)
+  const takeClick = () => {
+    const hadSettings = openAtPress.current
+    openAtPress.current = false
+    if (!panel && !(immersive && hadSettings)) return false
+    setSettingsOpen(false)
+    closePanel()
+    if (immersive) setPinned(true)
+    return true
   }
   const toggleImmersive = async () => {
     try {
@@ -534,13 +569,18 @@ export function NovelReader({
         setImmersive(true)
         setPanel(undefined)
       }
+      setPinned(false)
     } catch (reason) {
       setError(String(reason))
     }
     focusNextFrame(scroller)
   }
   useEffect(() => {
-    const changed = () => !document.fullscreenElement && setImmersive(false)
+    const changed = () => {
+      if (document.fullscreenElement) return
+      setImmersive(false)
+      setPinned(false)
+    }
     document.addEventListener('fullscreenchange', changed)
     return () => document.removeEventListener('fullscreenchange', changed)
   }, [])
@@ -702,8 +742,8 @@ export function NovelReader({
   }
   const [dragging, setDragging] = useState<number>()
   const narrow = useMediaQuery('(max-width: 900px)')
-  // R-351: the bars show while the mouse is at the top or bottom edge or over them, or after a click in the middle of
-  // the page; they leave about 2 seconds after the mouse moves away, on a second click, or when the panel closes.
+  // R-351: the bars show while the mouse is at the top or bottom edge or over them, and leave about 2 seconds after
+  // it moves away. Brought by a click in the middle of the page, they stay (R-785).
   const hideBars = useRef<ReturnType<typeof setTimeout>>(undefined)
   const showBars = (value: boolean) => {
     clearTimeout(hideBars.current)
@@ -717,7 +757,11 @@ export function NovelReader({
     if (immersive) scroller.current?.focus({ preventScroll: true })
   }, [panel, settingsOpen])
   useEffect(() => () => clearTimeout(hideBars.current), [])
-  const barsShown = immersive && (bars || !!panel || settingsOpen)
+  const barsShown = immersive && (bars || pinned || !!panel || settingsOpen)
+  const toggleBars = () => {
+    setPinned(!barsShown)
+    showBars(false)
+  }
   // R-353: in immersive reading the bars float over the page, so the side panel sits between them.
   const toolbar = useRef<HTMLDivElement>(null)
   const progress = useRef<HTMLDivElement>(null)
@@ -803,6 +847,10 @@ export function NovelReader({
           (barsShown ? ' bars-shown' : '')
         }
         onMouseMove={followMouse}
+        onClickCapture={(event) => {
+          const button = (event.target as Element).closest('button')
+          if (immersive && button?.closest('.novel-toolbar,.novel-progress')) setPinned(true)
+        }}
         role="dialog"
         aria-modal="true"
         aria-label={tr('小說閱讀器')}
@@ -894,16 +942,6 @@ export function NovelReader({
           {tool(tr('退出 · ESC'), 'close', exit)}
         </div>
         <div className="novel-body">
-          {panel && (
-            <button
-              type="button"
-              className="novel-panel-backdrop"
-              aria-label={tr('關閉目錄')}
-              onClick={closePanel}
-              // R-776: turning the wheel over the text closes the list, and the next turn moves the text.
-              onWheel={closePanel}
-            />
-          )}
           {shownTab && (
             <NovelPanel
               tab={shownTab}
@@ -912,7 +950,10 @@ export function NovelReader({
               immersive={immersive}
               barSpace={barSpace}
               setPanel={setPanel}
-              closePanel={closePanel}
+              focusText={focusText}
+              isRestored={isRestoredList}
+              chosenAt={restored.chosenAt}
+              onChooseBook={(at) => kept && (kept.current.chosenAt = at)}
               listPlaces={listPlaces}
               shelf={shelf}
               books={books}
@@ -940,8 +981,10 @@ export function NovelReader({
             paged={paged}
             track={track}
             immersive={immersive}
-            showBars={showBars}
-            bars={bars}
+            toggleBars={toggleBars}
+            onPress={() => (openAtPress.current = settingsOpen)}
+            takeClick={takeClick}
+            autoFocus={!!restored.panel}
             turn={turn}
             error={error}
             book={book}
@@ -962,25 +1005,24 @@ export function NovelReader({
             nextName={nextName}
           />
         </div>
-        {!!justMarked && (
-          <div className="reader-notice reader-hint" role="status">
-            <span>{tr('已加入書籤')}</span>
-          </div>
-        )}
-        {ending && !justMarked && (
-          <div className="reader-notice reader-end" role="status">
-            <strong>{tr('已讀完')}</strong>
-            {next && (
-              <span>
-                {tr('下一本：{0}', next.name.replace(/\.(txt|epub|md)$/i, ''))} ·{' '}
-                {tr('再按一次下一頁開啟')}
-              </span>
-            )}
-            <Button size="compact-xs" variant="subtle" onClick={() => setEnding(false)}>
-              {tr('留在這裡')}
-            </Button>
-          </div>
-        )}
+        <ReaderNotice open={!!justMarked} className="reader-hint">
+          {() => <span>{tr('已加入書籤')}</span>}
+        </ReaderNotice>
+        <ReaderNotice open={ending && !justMarked} className="reader-end">
+          {() => (
+            <>
+              <strong>{tr('已讀完')}</strong>
+              {next && (
+                <span>
+                  {tr('下一本：{0}', nextName ?? '')} · {tr('再按一次下一頁開啟')}
+                </span>
+              )}
+              <Button size="compact-xs" variant="subtle" onClick={() => setEnding(false)}>
+                {tr('留在這裡')}
+              </Button>
+            </>
+          )}
+        </ReaderNotice>
         <NovelProgressBar
           vertical={vertical}
           progress={progress}

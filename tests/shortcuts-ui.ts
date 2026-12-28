@@ -302,16 +302,20 @@ try {
   await line('重新整理').getByText('請加上 Ctrl 或 Alt').waitFor()
   await page.keyboard.press('Control+k')
   await line('重新整理').getByText('「搜尋資料夾」正在用這個按鍵。').waitFor()
-  const overlaps = await page.evaluate(() => {
-    const boxes = [...document.querySelectorAll('.shortcuts-row')].map((node) => ({
-      top: node.getBoundingClientRect().top,
-      bottom: Math.max(
-        ...[node, ...node.children].map((part) => part.getBoundingClientRect().bottom)
-      ),
-    }))
-    return boxes.filter((box, i) => i && box.top < boxes[i - 1].bottom - 1).length
-  })
-  assert.equal(overlaps, 0, 'the question pushes the rows below it down')
+  // The question pushes the rows below it down; they are on their way for a moment (R-791).
+  await page.waitForFunction(
+    () => {
+      const boxes = [...document.querySelectorAll('.shortcuts-row')].map((node) => ({
+        top: node.getBoundingClientRect().top,
+        bottom: Math.max(
+          ...[node, ...node.children].map((part) => part.getBoundingClientRect().bottom)
+        ),
+      }))
+      return !boxes.some((box, i) => i && box.top < boxes[i - 1].bottom - 1)
+    },
+    undefined,
+    { timeout: 3000 }
+  )
   await button('改用在這裡').click()
   assert.deepEqual(await caps('重新整理'), ['Ctrl', 'K'])
   await line('搜尋資料夾').getByText('沒有按鍵').waitFor()

@@ -29,6 +29,7 @@ import { BrowseEntry, loadBrowseWorkspace } from './browse/BrowseEntry'
 import type { CardLayoutTarget } from './browse/BrowseToolbar'
 import { RefreshContext } from './browse/refresh'
 import { ConfirmBar } from './common/ConfirmBar'
+import { KeepLast, loadableDialog } from './common/DialogSlot'
 import { loadable } from './common/loadable'
 import { isGlobalTask, useSteadyLoading } from './common/loadingFeedback'
 import { useIdleTrim } from './common/memoryTrim'
@@ -46,19 +47,19 @@ import { useSnapshot } from './useSnapshot'
 
 // R-503 / R-665: load heavy editors, workspace browser, settings, and dialogs on first open, not at startup.
 const Editor = loadable(async () => (await import('./editor/Editor')).Editor)
-const ApplicationSettings = loadable(
+const ApplicationSettings = loadableDialog(
   async () => (await import('./settings/ApplicationSettings')).ApplicationSettings
 )
-const ShortcutsWindow = loadable(
+const ShortcutsWindow = loadableDialog(
   async () => (await import('./shell/ShortcutsWindow')).ShortcutsWindow
 )
 const ProjectSettings = loadable(
   async () => (await import('./settings/ProjectSettings')).ProjectSettings
 )
-const CreateProjectDialog = loadable(
+const CreateProjectDialog = loadableDialog(
   async () => (await import('./shell/CreateProjectDialog')).CreateProjectDialog
 )
-const ProblemsDialog = loadable(
+const ProblemsDialog = loadableDialog(
   async () => (await import('./storage/ProblemsDialog')).ProblemsDialog
 )
 
@@ -806,67 +807,63 @@ export function App() {
           )}
         </DesktopShell>
       </RefreshContext.Provider>
-      {isCreateDialogOpen && (
-        <CreateProjectDialog
-          opened={isCreateDialogOpen}
-          busy={isBusy}
-          {...createProject.fields}
-          act={requestLibrary}
-          link={async (rootToken) => {
-            const existingIds = new Set(snapshot.projects.map((link) => link.projectId))
-            const result = await requestLibrary({ action: 'link', rootToken })
-            if (!result || result.cancelled) return
+      <CreateProjectDialog
+        opened={isCreateDialogOpen}
+        busy={isBusy}
+        {...createProject.fields}
+        act={requestLibrary}
+        link={async (rootToken) => {
+          const existingIds = new Set(snapshot.projects.map((link) => link.projectId))
+          const result = await requestLibrary({ action: 'link', rootToken })
+          if (!result || result.cancelled) return
+          setIsCreateDialogOpen(false)
+          const addedLink =
+            result.snapshot.projects.find((link) => !existingIds.has(link.projectId)) ??
+            result.snapshot.projects.at(-1)
+          if (addedLink) openProject(addedLink.projectId, undefined, true)
+        }}
+        close={() => {
+          if (
+            !isBusy &&
+            (createProject.empty || window.confirm(tr('取消新增專案？目前還沒建立任何東西。')))
+          ) {
             setIsCreateDialogOpen(false)
-            const addedLink =
-              result.snapshot.projects.find((link) => !existingIds.has(link.projectId)) ??
-              result.snapshot.projects.at(-1)
-            if (addedLink) openProject(addedLink.projectId, undefined, true)
-          }}
-          close={() => {
-            if (
-              !isBusy &&
-              (createProject.empty || window.confirm(tr('取消新增專案？目前還沒建立任何東西。')))
-            ) {
-              setIsCreateDialogOpen(false)
-            }
-          }}
-          create={async () => {
-            const { input, rootChoice, group } = createProject.fields
-            const result = await requestLibrary({
-              action: 'create',
-              input,
-              rootToken: rootChoice!.token,
-            })
-            if (result && !result.cancelled) {
-              const createdProjectId = result.snapshot.projects.at(-1)?.projectId
-              if (createdProjectId) {
-                if (group) {
-                  try {
-                    await window.desktop.updateWorkspace({
-                      action: 'moveProject',
-                      projectId: createdProjectId,
-                      groupId: group,
-                    })
-                  } catch (error) {
-                    notifyError(tr('專案已建立，但群組保存失敗：') + String(error))
-                  }
+          }
+        }}
+        create={async () => {
+          const { input, rootChoice, group } = createProject.fields
+          const result = await requestLibrary({
+            action: 'create',
+            input,
+            rootToken: rootChoice!.token,
+          })
+          if (result && !result.cancelled) {
+            const createdProjectId = result.snapshot.projects.at(-1)?.projectId
+            if (createdProjectId) {
+              if (group) {
+                try {
+                  await window.desktop.updateWorkspace({
+                    action: 'moveProject',
+                    projectId: createdProjectId,
+                    groupId: group,
+                  })
+                } catch (error) {
+                  notifyError(tr('專案已建立，但群組保存失敗：') + String(error))
                 }
-                openProject(createdProjectId, undefined, true)
               }
+              openProject(createdProjectId, undefined, true)
             }
-          }}
-        />
-      )}
-      {isAppSettingsOpen && (
-        <ApplicationSettings
-          opened={isAppSettingsOpen}
-          close={() => setIsAppSettingsOpen(false)}
-          onDirty={setAppearanceDirty}
-          act={requestLibrary}
-          busy={isBusy}
-          start={appSettingsStart}
-        />
-      )}
+          }
+        }}
+      />
+      <ApplicationSettings
+        opened={isAppSettingsOpen}
+        close={() => setIsAppSettingsOpen(false)}
+        onDirty={setAppearanceDirty}
+        act={requestLibrary}
+        busy={isBusy}
+        start={appSettingsStart}
+      />
       {shortcutsStart && (
         <ShortcutsWindow
           opened={shortcutsOpen}
@@ -887,105 +884,107 @@ export function App() {
         title={tr('專案設定 · ') + (savedProjectForDraft?.project?.name ?? '')}
         size="md"
       >
-        {projectSettingsDraft && (
-          <ProjectSettings
-            key={projectSettingsDraft.projectId}
-            project={projectSettingsDraft}
-            root={savedProjectForDraft?.root ?? ''}
-            stats={{
-              rootRowId: (snapshot.structure ?? snapshot.rows).find(
-                (r) => r.projectId === projectSettingsDraft.projectId && r.depth === 1
-              )?.rowId,
-              folders: snapshot.rows.filter(
-                (r) => r.projectId === projectSettingsDraft.projectId && !r.stopped && !!r.record
-              ).length,
-              excluded: projectSettingsDraft.excludedRelativePaths.length,
-              fields: projectSettingsDraft.fieldBindings.length,
-            }}
-            busy={isBusy}
-            dirty={isProjectSettingsDirty}
-            change={setProjectSettingsDraft}
-            act={requestLibrary}
-            close={() => setProjectSettingsDraft(undefined)}
-            saved={savedProjectForDraft?.project ?? projectSettingsDraft}
-          />
-        )}
+        <KeepLast>
+          {projectSettingsDraft && (
+            <ProjectSettings
+              key={projectSettingsDraft.projectId}
+              project={projectSettingsDraft}
+              root={savedProjectForDraft?.root ?? ''}
+              stats={{
+                rootRowId: (snapshot.structure ?? snapshot.rows).find(
+                  (r) => r.projectId === projectSettingsDraft.projectId && r.depth === 1
+                )?.rowId,
+                folders: snapshot.rows.filter(
+                  (r) => r.projectId === projectSettingsDraft.projectId && !r.stopped && !!r.record
+                ).length,
+                excluded: projectSettingsDraft.excludedRelativePaths.length,
+                fields: projectSettingsDraft.fieldBindings.length,
+              }}
+              busy={isBusy}
+              dirty={isProjectSettingsDirty}
+              change={setProjectSettingsDraft}
+              act={requestLibrary}
+              close={() => setProjectSettingsDraft(undefined)}
+              saved={savedProjectForDraft?.project ?? projectSettingsDraft}
+            />
+          )}
+        </KeepLast>
       </Modal>
-      {isProblemsOpen && (
-        <ProblemsDialog
-          opened={isProblemsOpen}
-          initialFilter={problemsView ?? 'all'}
-          close={() => setProblemsView(null)}
-          snapshot={snapshot}
-          busy={isBusy}
-          act={requestLibrary}
-          run={requestExplorer}
-          relink={() => {
-            setProblemsView(null)
-            void beginCreateProject()
-          }}
-          openFolder={(row) => {
-            setProblemsView(null)
-            openProject(row.projectId, row.rowId)
-          }}
-        />
-      )}
+      <ProblemsDialog
+        opened={isProblemsOpen}
+        initialFilter={problemsView ?? 'all'}
+        close={() => setProblemsView(null)}
+        snapshot={snapshot}
+        busy={isBusy}
+        act={requestLibrary}
+        run={requestExplorer}
+        relink={() => {
+          setProblemsView(null)
+          void beginCreateProject()
+        }}
+        openFolder={(row) => {
+          setProblemsView(null)
+          openProject(row.projectId, row.rowId)
+        }}
+      />
       <Modal
         opened={!!cleanupPreview}
         onClose={() => setCleanupPreview(undefined)}
         title={tr('預覽：你的檔案不會被刪')}
         size="xl"
       >
-        {cleanupPreview && (
-          <Stack>
-            <p>
-              {tr('範圍：')}
-              {cleanupPreview.scope === 'all'
-                ? tr('全部已連結可存取資料；完成後退出連結')
-                : cleanupPreview.scope === 'private'
-                  ? tr('只在這個專案的資訊')
-                  : tr('此資料夾所有 M:orph 建立的資訊')}
-              {tr('。找到')}
-              {cleanupPreview.count} {tr('個資料夾的資訊。')}
-            </p>
-            <div className="file-list">
-              {cleanupPreview.paths.map((itemPath) => (
-                <div key={itemPath}>{itemPath}</div>
-              ))}
-            </div>
-            <Alert color="orange">
-              {tr('沒接上的磁碟、不在清單裡的副本不會處理；認不得的檔案一律保留。')}
-              {cleanupPreview.skipped.map((skippedMessage, index) => (
-                <div key={index}>{tr(skippedMessage)}</div>
-              ))}
-            </Alert>
-            {cleanupPreview.scope === 'folder' && (
-              <Checkbox
-                label={tr('清除後繼續記錄這個資料夾')}
-                checked={shouldRestartAfterCleanup}
-                onChange={(event) => setShouldRestartAfterCleanup(event.currentTarget.checked)}
-              />
-            )}
-            <Button
-              color="red"
-              disabled={isBusy}
-              onClick={async () => {
-                if (
-                  await requestLibrary({
-                    action: 'cleanup',
-                    token: cleanupPreview.token,
-                    restart: shouldRestartAfterCleanup,
-                  })
-                ) {
-                  setCleanupPreview(undefined)
-                  setSelectedRowId(undefined)
-                }
-              }}
-            >
-              {tr('確認清除')}
-            </Button>
-          </Stack>
-        )}
+        <KeepLast>
+          {cleanupPreview && (
+            <Stack>
+              <p>
+                {tr('範圍：')}
+                {cleanupPreview.scope === 'all'
+                  ? tr('全部已連結可存取資料；完成後退出連結')
+                  : cleanupPreview.scope === 'private'
+                    ? tr('只在這個專案的資訊')
+                    : tr('此資料夾所有 M:orph 建立的資訊')}
+                {tr('。找到')}
+                {cleanupPreview.count} {tr('個資料夾的資訊。')}
+              </p>
+              <div className="file-list">
+                {cleanupPreview.paths.map((itemPath) => (
+                  <div key={itemPath}>{itemPath}</div>
+                ))}
+              </div>
+              <Alert color="orange">
+                {tr('沒接上的磁碟、不在清單裡的副本不會處理；認不得的檔案一律保留。')}
+                {cleanupPreview.skipped.map((skippedMessage, index) => (
+                  <div key={index}>{tr(skippedMessage)}</div>
+                ))}
+              </Alert>
+              {cleanupPreview.scope === 'folder' && (
+                <Checkbox
+                  label={tr('清除後繼續記錄這個資料夾')}
+                  checked={shouldRestartAfterCleanup}
+                  onChange={(event) => setShouldRestartAfterCleanup(event.currentTarget.checked)}
+                />
+              )}
+              <Button
+                color="red"
+                disabled={isBusy}
+                onClick={async () => {
+                  if (
+                    await requestLibrary({
+                      action: 'cleanup',
+                      token: cleanupPreview.token,
+                      restart: shouldRestartAfterCleanup,
+                    })
+                  ) {
+                    setCleanupPreview(undefined)
+                    setSelectedRowId(undefined)
+                  }
+                }}
+              >
+                {tr('確認清除')}
+              </Button>
+            </Stack>
+          )}
+        </KeepLast>
       </Modal>
     </>
   )

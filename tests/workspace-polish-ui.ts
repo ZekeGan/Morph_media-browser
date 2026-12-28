@@ -380,7 +380,7 @@ try {
       const subfolders = page.locator('.media-subfolder')
       assert.equal(await subfolders.count(), 60)
       await page.waitForFunction(() => {
-        const list = document.querySelector('.media-subfolders > div')!
+        const list = document.querySelector('.media-subfolders .ui-fold-body > div')!
         list.scrollTop = list.scrollHeight
         return document.querySelectorAll('.media-subfolder').length === 140
       })

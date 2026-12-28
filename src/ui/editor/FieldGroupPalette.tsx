@@ -23,7 +23,9 @@ import {
 } from '../../shared/model'
 
 import { Icon } from '../common/icons'
+import { ItemMoves } from '../common/moveItems'
 import { TipIconButton } from '../common/TipIconButton'
+import { useListDrag } from '../common/useListDrag'
 import { t as tr } from '../i18n'
 import { fieldSource } from './fieldSources'
 import { type FieldUse, purposeGlyph, usesSummary, yesNo } from './fieldTypes'
@@ -233,7 +235,7 @@ export function GroupRow({
   open: () => void
   rename: () => void
   manage: () => void
-  dragImage: (event: React.DragEvent<HTMLDivElement>) => void
+  dragImage: (event: React.DragEvent<HTMLElement>) => void
   kind?: string
 }) {
   const drop = useDropTarget(actions, { groupId: group.groupId }, fieldOf)
@@ -314,35 +316,42 @@ export function GroupRow({
   )
 }
 
-// The members of one group put in a new order by dragging (also in the field window, R-771): the row dropped on
-// gives its place. The row being dragged starts it with fieldDrag, marked as this group's member.
+// The members of one group put in a new order by dragging (also in the field window, R-771): a line shows where the
+// row will land, and the rows move after the drop (R-788). The row is marked as this group's member with fieldDrag, so
+// no other group or field takes it.
 export function useMemberOrder(group: FieldGroup, actions: GroupActions) {
-  const [over, setOver] = useState<string>()
   const move = (from: string, to: number) => {
     const ids = group.memberIds.filter((id) => id !== from)
     ids.splice(Math.max(0, Math.min(ids.length, to)), 0, from)
     actions.reorder(group.groupId, ids)
   }
-  const row = (id: string, index: number) => ({
-    onDragEnd: () => fieldDrag.end(),
-    onDragOver: (event: React.DragEvent) => {
-      const now = fieldDrag.current()
-      if (now.member !== group.groupId || now.attributeId === id) return
-      event.preventDefault()
-      setOver(id)
-    },
-    onDragLeave: () => setOver(undefined),
-    onDrop: (event: React.DragEvent) => {
-      const now = fieldDrag.current()
-      setOver(undefined)
-      if (now.member !== group.groupId || !now.attributeId) return
-      event.preventDefault()
-      event.stopPropagation()
-      fieldDrag.end()
-      move(now.attributeId, index)
-    },
-  })
-  return { over, move, row }
+  const drag = useListDrag((from, to) => move(group.memberIds[from], to))
+  // Spread on each row. `start` adds what else the drag carries (a component for the card, its picture).
+  const row = (
+    id: string,
+    index: number,
+    start?: (event: React.DragEvent<HTMLElement>) => void
+  ) => {
+    const grip = drag.grip(index)
+    return {
+      ...drag.row(index),
+      'data-move': id,
+      draggable: grip.draggable,
+      onDragStart: (event: React.DragEvent<HTMLElement>) => {
+        grip.onDragStart(event)
+        // The list's own plain text is the row number; dropped on the card it would read as a kind of component.
+        event.dataTransfer.clearData('text/plain')
+        event.dataTransfer.setData('application/x-media-viewer-field', id)
+        fieldDrag.start({ attributeId: id, member: group.groupId })
+        start?.(event)
+      },
+      onDragEnd: () => {
+        grip.onDragEnd()
+        fieldDrag.end()
+      },
+    }
+  }
+  return { ref: drag.ref, list: drag.list, move, row }
 }
 
 // An opened group: its name, its members in order (drag or the menu to reorder), which one the previewed folder
@@ -366,12 +375,12 @@ export function GroupView({
   actions: GroupActions
   back: () => void
   addToCard?: () => void
-  dragImage?: (event: React.DragEvent<HTMLDivElement>) => void
+  dragImage?: (event: React.DragEvent<HTMLElement>) => void
   memberKind?: (binding: Binding) => string | undefined
   focusName?: boolean
 }) {
   const [name, setName] = useState(group.name)
-  const { over, move, row } = useMemberOrder(group, actions)
+  const { ref, list, move, row } = useMemberOrder(group, actions)
   useEffect(() => setName(group.name), [group.name])
   const shown = preview ? groupValue(project, group, preview) : undefined
   const commitName = () => {
@@ -414,30 +423,25 @@ export function GroupView({
           {tr('加到卡片')}
         </Button>
       )}
-      <div className="palette-rows" role="list" aria-label={tr('群組成員')}>
+      <ol className="palette-rows" aria-label={tr('群組成員')} {...list}>
         {group.memberIds.map((id, index) => {
           const binding = project.fieldBindings.find((f) => f.attributeId === id)
           if (!binding) return null
           const kind = memberKind?.(binding)
           const isShown = shown?.attributeId === id
+          const dragRow = row(id, index, (e) => {
+            if (kind) e.dataTransfer.setData('text/plain', kind)
+            e.dataTransfer.effectAllowed = 'copyMove'
+            dragImage?.(e)
+          })
           return (
-            <div
+            <li
               key={id}
-              role="listitem"
-              className={
-                'palette-item palette-row palette-field palette-member' +
-                (over === id ? ' is-drop-ok' : '')
-              }
               data-attribute-id={id}
-              draggable
-              onDragStart={(e) => {
-                if (kind) e.dataTransfer.setData('text/plain', kind)
-                e.dataTransfer.setData('application/x-media-viewer-field', id)
-                e.dataTransfer.effectAllowed = 'copyMove'
-                fieldDrag.start({ attributeId: id, member: group.groupId })
-                dragImage?.(e)
-              }}
-              {...row(id, index)}
+              {...dragRow}
+              className={
+                'palette-item palette-row palette-field palette-member' + dragRow.className
+              }
             >
               <div
                 className="palette-row-main"
@@ -495,10 +499,17 @@ export function GroupView({
                   </Menu.Item>
                 </Menu.Dropdown>
               </Menu>
-            </div>
+            </li>
           )
         })}
-      </div>
+      </ol>
+      <ItemMoves
+        list={ref}
+        order={group.memberIds}
+        of={group.groupId}
+        selector="[data-move]"
+        fades
+      />
     </div>
   )
 }

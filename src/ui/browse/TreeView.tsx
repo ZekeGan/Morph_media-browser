@@ -111,6 +111,7 @@ export default function Tree({
   const lastFocus = useRef<string | undefined>(undefined)
   const prevLayoutMode = useRef<TreeLayoutMode>('tree')
   const { nodes, edges } = useMemo(() => {
+    const closedIds = new Set(closed)
     const cellW = cards ? TREE_CARD_WIDTH : 240
     // R-608: in card-node mode, keep the project root (depth === 1) as a clean compact node unless it has an explicit own card layout.
     const useCardNode = (row: FolderRow) =>
@@ -152,7 +153,7 @@ export default function Tree({
       const position = laid.positions.get(r.rowId) ?? { x: 0, y: 0 }
       const packed = laid.packedIds.has(r.rowId)
       const count = structure.children.get(r.rowId)?.length ?? 0
-      const isClosed = closed.includes(r.rowId)
+      const isClosed = closedIds.has(r.rowId)
       // The branch toggle, on the label and (R-466) on a card node.
       const toggle = count > 0 && (
         <button
@@ -243,6 +244,11 @@ export default function Tree({
     }
     return { nodes: [...groupNodes, ...rowNodes], edges: laid.edges }
   }, [visible, structure, closed, locale, cards, layoutMode])
+  // R-801: React Flow draws a node again when it gets a new object for it, so only the selected one is new.
+  const shownNodes = useMemo(
+    () => nodes.map((node) => (node.id === selected ? { ...node, selected: true } : node)),
+    [nodes, selected]
+  )
 
   // R-714: right opens a folder and goes into it, left goes back to the folder around it; both also cross a block of
   // folders packed side by side. Up and down go to the nearest folder above or below.
@@ -462,7 +468,7 @@ export default function Tree({
       {initialView && (
         <ReactFlow
           onInit={setFlow}
-          nodes={nodes.map((n) => ({ ...n, selected: n.id === selected }))}
+          nodes={shownNodes}
           edges={edges}
           nodeTypes={nodeTypes}
           nodesDraggable={false}

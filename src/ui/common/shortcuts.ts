@@ -508,8 +508,6 @@ export function saveChanged(next: ChangedKeys) {
   for (const listener of listeners) listener()
 }
 
-export const changedKeys = load
-
 export const keysOf = (id: ShortcutId, keys: ChangedKeys = load()): readonly ShortcutKey[] =>
   keys[id] ?? byId.get(id)!.keys
 

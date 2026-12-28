@@ -9,6 +9,8 @@
 //   node scripts/run-ui-tests.mjs game --repeat 8 run each chosen test 8 times (no retry) to measure flakiness;
 //                                                 always use this instead of looping `tsx tests/x-ui.ts` by hand,
 //                                                 so every run keeps the timeout and the cleanup of left-over windows
+//   node scripts/run-ui-tests.mjs --as-built      the program as it was last built, although its sources have changed since;
+//                                                 records nothing as passed
 //   node scripts/run-ui-tests.mjs novel --verbose also show everything the tests print (console.log while debugging)
 // The output stays short: the build says only that it ran (its full output only when it fails), and a failed test
 // shows its error, the line of the test it stopped at and where its screenshots are, not the whole log.
@@ -25,8 +27,15 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { areasOf, isSource, smoke, uiTestsOf } from './areas.mjs'
-import { limitFor, remember, runTest, saveTimes } from './test-process.mjs'
+import { areasOf, isGround, isSource, smoke, uiTestsOf } from './areas.mjs'
+import {
+  byLength,
+  limitFor,
+  remember,
+  rememberLength,
+  runTest,
+  saveTimes,
+} from './test-process.mjs'
 import { failureSummary, plain } from './test-report.mjs'
 import { changedSince, settle, snapshot } from './ui-passed.mjs'
 
@@ -98,7 +107,9 @@ const inputs = [
   'tsconfig.json',
   'package.json',
 ]
-if (inputs.some((path) => newestMtime(path) > exeMtime)) {
+// --as-built: the program as it is, while its sources are already being changed again; nothing is recorded as passed.
+const asBuilt = process.argv.includes('--as-built')
+if (!asBuilt && inputs.some((path) => newestMtime(path) > exeMtime)) {
   console.log('The build is missing or older than the sources; building it first.')
   const started = Date.now()
   const build = spawnSync('pnpm tauri:build', { encoding: 'utf8', shell: true })
@@ -122,7 +133,7 @@ const coreReady = Math.max(
   newestMtime(join(targetDir, 'release-fast', 'morph-core.exe')),
   newestMtime(join(targetDir, 'release', 'morph-core.exe'))
 )
-if (coreInputs.some((input) => newestMtime(input) > coreReady)) {
+if (!asBuilt && coreInputs.some((input) => newestMtime(input) > coreReady)) {
   const coreBuild = spawnSync(
     'cargo',
     [
@@ -177,7 +188,8 @@ else if (args.includes('--failed')) {
   const mapped = uiTestsOf(files)
   // A new source file not yet in docs/areas.json still gets the smoke set, and is named so it can be added.
   const unmapped = files.filter((file) => isSource(file) && !areasOf(file).length)
-  chosen = [...new Set([...direct, ...mapped, ...(unmapped.length ? smoke : [])])]
+  const ground = files.filter(isGround)
+  chosen = [...new Set([...direct, ...mapped, ...(unmapped.length || ground.length ? smoke : [])])]
   if (unmapped.length) {
     console.log(
       'Not in any area of docs/areas.json (running smoke; add them there):\n  ' +
@@ -192,7 +204,8 @@ else chosen = all
 // after a failure they stay, because they hold the screenshots and data needed to see what went wrong.
 const outputDir = '.test-output'
 const existing = new Set(existsSync(outputDir) ? readdirSync(outputDir) : [])
-const files = all.filter((name) => chosen.includes(name))
+// The longest first: one of them started last would leave the other workers waiting for it.
+const files = byLength(all.filter((name) => chosen.includes(name)))
 const jobs =
   repeat > 1 || files.length <= 1
     ? 1
@@ -269,6 +282,7 @@ if (repeat === 1 && files.length) {
         }
       }
       const seconds = Math.round((Date.now() - started) / 1000)
+      if (run.status === 0 && !flaky) rememberLength(name, seconds)
       results.push({ name, ok: run.status === 0, seconds, flaky })
       const verdict = run.status === 0 ? (flaky ? 'FLAKY' : 'PASS') : run.stuck ? 'STUCK' : 'FAIL'
       console.log(`${verdict} ${name} (${seconds}s)`)
@@ -285,7 +299,7 @@ const failed = results.filter((r) => !r.ok)
 mkdirSync('.test-output', { recursive: true })
 writeFileSync(lastFailed, JSON.stringify(failed.map((r) => r.name)))
 saveTimes()
-if (repeat === 1) {
+if (repeat === 1 && !asBuilt) {
   const kind = args.includes('--changed')
     ? 'changed'
     : files.length === all.length

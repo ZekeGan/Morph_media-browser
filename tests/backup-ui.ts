@@ -90,7 +90,10 @@ try {
   const projectSettings = page.getByRole('dialog', { name: '專案設定 · Portable', exact: true })
   await projectSettings.getByRole('button', { name: '從清單移除', exact: true }).click()
   await projectSettings.waitFor({ state: 'hidden' })
-  assert.equal(await page.locator('.sidebar-project').filter({ hasText: 'Portable' }).count(), 0)
+  await page
+    .locator('.sidebar-project')
+    .filter({ hasText: 'Portable' })
+    .waitFor({ state: 'detached' })
   await answer(media)
   await page.getByRole('button', { name: '新增專案', exact: true }).first().click()
   const create = page.getByRole('dialog', { name: '新增專案', exact: true })

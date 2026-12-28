@@ -253,9 +253,20 @@ You can also open PDF and Markdown files. If a folder's Markdown files are numbe
 
 A music folder opens as an album page. Clicking **Play all**, **Shuffle**, or any track puts the whole album in the play queue and replaces what was there. If you didn't mean to replace the queue, click **Undo** within 8 seconds.
 
-To keep the current queue, right-click a file and choose **Add to play queue**. The queue can mix music and videos, and they can come from different projects.
+To keep the current queue, right-click a file and choose **Add to play queue**. A queue can hold files from different projects.
 
-The player can be full size, a mini player, or a bar at the bottom of the window. Switching between them doesn't interrupt playback. The media keys on your keyboard or headphones also work. The queue isn't kept after you close M:orph.
+Music and videos each have their own player and queue, and only one of them plays at a time. If you open a video while music is playing, the music pauses and moves to the bar at the bottom. It picks up again when you close the video.
+
+The player can be full size, a mini player, or a bar at the bottom of the window. Switching between them doesn't interrupt playback, and M:orph remembers the size you used last. The media keys on your keyboard or headphones also work. The queue isn't kept after you close M:orph.
+
+### Play order and the queue
+
+Two buttons sit beside the playback controls. When a video is in the full-size player, they are above the play queue instead.
+
+- **Shuffle order**: mixes what has not played yet. Click it again to go back to the original order.
+- **When it ends**: chooses what happens next. Each click moves to the next choice: stop, play next, repeat all, repeat this one. It starts on play next.
+
+The queue button on the player shows the play queue. Click an item to play it, drag items to reorder them, or remove one. This works in all three player sizes. To empty the whole queue, use **Clear queue** in the full-size player.
 
 ### Podcast mode
 

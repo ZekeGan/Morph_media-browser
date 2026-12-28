@@ -13,19 +13,37 @@ import {
 import { matchCenterGap } from '../browse/useWidthDrag'
 import { BrandMark } from '../common/BrandMark'
 import { ConfirmBar } from '../common/ConfirmBar'
+import { loadableDialog } from '../common/DialogSlot'
 import { EmptyState } from '../common/EmptyState'
+import { Fold, FoldArrow, FoldIn } from '../common/Fold'
 import { Icon } from '../common/icons'
-import { loadable } from '../common/loadable'
 import { useSteadyLoading } from '../common/loadingFeedback'
-import { endSlide, isReducedMotion, ItemMoves, slidePane } from '../common/moveItems'
-import { keyName, openHelp, useChangedKeys, usePageShortcuts, withKey } from '../common/shortcuts'
+import {
+  dropFrom,
+  endSlide,
+  isReducedMotion,
+  ItemMoves,
+  moveItems,
+  slidePane,
+} from '../common/moveItems'
+import {
+  keyName,
+  openHelp,
+  overlayShown,
+  useChangedKeys,
+  usePageShortcuts,
+  withKey,
+} from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
-import { usePlayback } from '../media/Playback'
 import { describeError } from '../notices/errors'
 import { WindowControls } from './WindowControls'
 
-const SearchDialog = loadable(async () => (await import('../search/SearchDialog')).SearchDialog)
+// Stays once opened, so it remembers the last search.
+const SearchDialog = loadableDialog(
+  async () => (await import('../search/SearchDialog')).SearchDialog,
+  { keep: true }
+)
 
 interface Props {
   projects: LinkedProject[]
@@ -53,10 +71,16 @@ interface Props {
 
 const title = (p: LinkedProject) => p.project?.name ?? tr('待重新連結')
 
+// What is being dragged in the sidebar: `from` is the section of a project's row, `grabbedAt` how far below its top.
+type Dragged = { kind: 'project' | 'group'; id: string; from?: string; grabbedAt?: number }
+
+// R-788: the row of a project by its `data-move`. It keeps it between groups, so it travels there; the row under the
+// favorites is another one.
+const rowKey = (sectionId: string, projectId: string) =>
+  sectionId === 'favorites' ? 'favorites:' + projectId : projectId
+
 export function DesktopShell(props: Props) {
   useLocale()
-  const playback = usePlayback()
-
   const { projects, selected, onOverlay, onDirty } = props
   const [workspace, setWorkspace] = useState<WorkspaceState>({ prefs: defaultWorkspace() })
   const [ready, setReady] = useState(false)
@@ -70,15 +94,11 @@ export function DesktopShell(props: Props) {
   const [form, setForm] = useState<{ id?: string; original: string }>()
   const [name, setName] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
-  const [hasOpenedSearch, setHasOpenedSearch] = useState(false)
-  useEffect(() => {
-    if (searchOpen) setHasOpenedSearch(true)
-  }, [searchOpen])
-  const [dragging, setDragging] = useState<{ kind: 'project' | 'group'; id: string }>()
+  const [dragging, setDragging] = useState<Dragged>()
   // dragover can arrive before React re-renders with the new state; the ref is set at once, so a quick drag is
   // never refused (which would silently cancel the drop).
-  const dragNow = useRef<{ kind: 'project' | 'group'; id: string }>(undefined)
-  const startDrag = (value: { kind: 'project' | 'group'; id: string }) => {
+  const dragNow = useRef<Dragged>(undefined)
+  const startDrag = (value: Dragged) => {
     dragNow.current = value
     setDragging(value)
   }
@@ -89,6 +109,7 @@ export function DesktopShell(props: Props) {
   const [groupToDelete, setGroupToDelete] = useState('')
   const resizing = useRef(false)
   const sidebarSlot = useRef<HTMLDivElement>(null)
+  const sidebarGroups = useRef<HTMLDivElement>(null)
   const sidebarToggle = useRef<HTMLButtonElement>(null)
   const middle = useRef<HTMLElement>(null)
   const idsKey = projects.map((p) => p.projectId).join('|')
@@ -171,11 +192,9 @@ export function DesktopShell(props: Props) {
     clearTimeout(peekTimer.current)
     peekTimer.current = setTimeout(function check() {
       // A menu or dialog opened from the sidebar keeps it in place until it is closed.
-      const open = Array.from(
-        document.querySelectorAll(
-          '.mantine-Menu-dropdown,.mantine-Modal-content,.mantine-Popover-dropdown'
-        )
-      ).some((node) => node.getClientRects().length > 0)
+      const open = overlayShown(
+        '.mantine-Menu-dropdown,.mantine-Modal-content,.mantine-Popover-dropdown'
+      )
       if (open) peekTimer.current = setTimeout(check, 400)
       else setPeek(false)
     }, 300)
@@ -183,10 +202,7 @@ export function DesktopShell(props: Props) {
   useEffect(() => {
     if (!peeking) return
     const key = (e: KeyboardEvent) => {
-      if (
-        e.key === 'Escape' &&
-        !document.querySelector('.mantine-Menu-dropdown,.mantine-Modal-content')
-      ) {
+      if (e.key === 'Escape' && !overlayShown('.mantine-Menu-dropdown,.mantine-Modal-content')) {
         closePeekNow()
       }
     }
@@ -291,10 +307,19 @@ export function DesktopShell(props: Props) {
       e.preventDefault()
       const ids = sections.filter((v) => v !== groupId)
       ids.splice(ids.indexOf(sectionId) + (groupAfter(e) ? 1 : 0), 0, groupId)
-      if (ids.some((id, i) => id !== sections[i])) void mutate({ action: 'reorderSections', ids })
+      if (ids.some((id, i) => id !== sections[i])) {
+        // A heading with no rows under it falls from the pointer; with rows the group travels as one from its place.
+        const rows = sidebarGroups.current?.querySelector(
+          `[data-group-id="${CSS.escape(groupId)}"] .sidebar-project`
+        )
+        if (!rows) dropFrom('section:' + groupId, e.clientY, dragNow.current?.grabbedAt)
+        void mutate({ action: 'reorderSections', ids })
+      }
     }
     if (!locked && projects.some((p) => p.projectId === id) && id !== beforeId) {
       e.preventDefault()
+      // R-788: the row travels from the pointer once the new order is back.
+      dropFrom(rowKey(sectionId, id), e.clientY, dragNow.current?.grabbedAt)
       if (sectionId === 'favorites') {
         void (async () => {
           if (
@@ -327,7 +352,8 @@ export function DesktopShell(props: Props) {
   const projectRow = (p: LinkedProject, sectionId: string) => (
     <div
       key={p.projectId}
-      className={`sidebar-project ${selected === p.projectId ? 'selected' : ''} ${dropTarget === sectionId + ':' + p.projectId ? 'insert-before' : ''}`}
+      className={`sidebar-project ${selected === p.projectId ? 'selected' : ''} ${dropTarget === sectionId + ':' + p.projectId ? 'insert-before' : ''} ${dragging?.id === p.projectId && dragging.from === sectionId ? 'dragging' : ''}`}
+      data-move={rowKey(sectionId, p.projectId)}
       draggable={!locked}
       onDragOver={(e) => {
         if (!locked && dragNow.current?.kind === 'project') {
@@ -344,7 +370,8 @@ export function DesktopShell(props: Props) {
         e.stopPropagation()
         e.dataTransfer.setData('application/x-media-viewer-project', p.projectId)
         e.dataTransfer.effectAllowed = 'move'
-        startDrag({ kind: 'project', id: p.projectId })
+        const grabbedAt = e.clientY - e.currentTarget.getBoundingClientRect().top
+        startDrag({ kind: 'project', id: p.projectId, from: sectionId, grabbedAt })
       }}
       onDragEnd={endDrag}
     >
@@ -434,7 +461,7 @@ export function DesktopShell(props: Props) {
   ) => (
     <section
       key={id}
-      className={`sidebar-section ${dragging?.kind === 'project' ? 'drop-ready' : ''} ${dropTarget === id + ':end' ? 'insert-end' : ''} ${groupDrop?.id === id ? (groupDrop.after ? 'group-insert-after' : 'group-insert-before') : ''}`}
+      className={`sidebar-section ${dragging?.kind === 'project' ? 'drop-ready' : ''} ${dragging?.kind === 'group' && dragging.id === id ? 'dragging' : ''} ${dropTarget === id + ':end' ? 'insert-end' : ''} ${groupDrop?.id === id ? (groupDrop.after ? 'group-insert-after' : 'group-insert-before') : ''}`}
       data-group-id={id}
       onDragOver={(e) => {
         const dragging = dragNow.current
@@ -448,7 +475,7 @@ export function DesktopShell(props: Props) {
       }}
       onDrop={(e) => drop(e, id)}
     >
-      <div className="section-heading">
+      <div className="section-heading" data-move={'section:' + id}>
         <button
           className="section-toggle"
           disabled={locked}
@@ -458,7 +485,8 @@ export function DesktopShell(props: Props) {
             e.stopPropagation()
             e.dataTransfer.setData('application/x-media-viewer-group', id)
             e.dataTransfer.effectAllowed = 'move'
-            startDrag({ kind: 'group', id })
+            const grabbedAt = e.clientY - e.currentTarget.getBoundingClientRect().top
+            startDrag({ kind: 'group', id, grabbedAt })
             setOpenMenu('')
           }}
           onDragEnd={endDrag}
@@ -484,11 +512,7 @@ export function DesktopShell(props: Props) {
           }
         >
           <span className="section-label">{label}</span>
-          <Icon
-            name="chevron-right"
-            size={14}
-            className={`section-chevron ${collapsed ? '' : 'expanded'}`}
-          />
+          <FoldArrow open={!collapsed} size={14} />
           <span className="section-count">{items.length}</span>
         </button>
         <div className={`group-actions ${openMenu === 'group:' + id ? 'menu-open' : ''}`}>
@@ -530,31 +554,34 @@ export function DesktopShell(props: Props) {
           </Menu>
         </div>
       </div>
-      {groupToDelete === id && (
-        <ConfirmBar
-          role="alert"
-          question={tr(
-            '刪除「{0}」群組？其中 {1} 個專案會移至未分類，資料及收藏保留。',
-            label,
-            items.length
-          )}
-          action={tr('刪除群組')}
-          color="red"
-          disabled={locked}
-          onCancel={() => setGroupToDelete('')}
-          onConfirm={() => {
-            setGroupToDelete('')
-            void mutate({ action: 'removeGroup', id })
-          }}
-        />
-      )}
-      {!collapsed && (
+      <FoldIn>
+        {groupToDelete === id && (
+          <ConfirmBar
+            role="alert"
+            question={tr(
+              '刪除「{0}」群組？其中 {1} 個專案會移至未分類，資料及收藏保留。',
+              label,
+              items.length
+            )}
+            action={tr('刪除群組')}
+            color="red"
+            disabled={locked}
+            onCancel={() => setGroupToDelete('')}
+            onConfirm={() => {
+              setGroupToDelete('')
+              void mutate({ action: 'removeGroup', id })
+            }}
+          />
+        )}
+      </FoldIn>
+      <Fold open={!collapsed}>
         <div className="section-projects">
           {items.length ? (
             items.map((p) => projectRow(p, id))
           ) : (
             <p
               className="section-empty"
+              data-move={'empty:' + id}
               title={id === 'favorites' ? tr('點專案愛心加入最愛') : undefined}
             >
               {custom
@@ -565,7 +592,7 @@ export function DesktopShell(props: Props) {
             </p>
           )}
         </div>
-      )}
+      </Fold>
     </section>
   )
   return (
@@ -607,22 +634,6 @@ export function DesktopShell(props: Props) {
         {props.dirty && (
           <span className="dirty-indicator" title={tr('尚未保存')}>
             ●
-          </span>
-        )}
-        {!!playback?.count && (
-          <span className="playback-toggle">
-            <TipIconButton
-              label={tr('播放佇列')}
-              aria-label={tr('播放佇列') + ' · ' + playback.count}
-              variant="subtle"
-              color="gray"
-              onClick={playback.openQueue}
-            >
-              <Icon name="list" />
-            </TipIconButton>
-            <span className="playback-toggle-count" aria-hidden="true">
-              {playback.count > 99 ? '99+' : playback.count}
-            </span>
           </span>
         )}
         {selected && (
@@ -686,7 +697,7 @@ export function DesktopShell(props: Props) {
                 <Icon name="home" />
               </TipIconButton>
             </div>
-            <div className="sidebar-groups">
+            <div ref={sidebarGroups} className="sidebar-groups">
               <div className="groups-title">
                 <span>{tr('我的群組')}</span>
                 <TipIconButton
@@ -699,7 +710,17 @@ export function DesktopShell(props: Props) {
                   <Icon name="plus" />
                 </TipIconButton>
               </div>
-              <ItemMoves list={sidebarSlot} order={sections} selector="[data-group-id]" />
+              {/* R-788, R-792: headings and rows travel each on its own, so a moved group and a row in it never add up.
+                  Folding a group leaves the order as it is: the fold itself moves what follows. */}
+              <ItemMoves
+                list={sidebarGroups}
+                order={sections.flatMap((id) => [
+                  'section:' + id,
+                  ...members(id).map((p) => rowKey(id, p.projectId)),
+                ])}
+                selector="[data-move]"
+                fades
+              />
               {sections.map((id) => {
                 const group = prefs.groups.find((g) => g.id === id)
                 return section(
@@ -770,16 +791,21 @@ export function DesktopShell(props: Props) {
               // The slot takes the new width before the sidebar stops lying over the center; otherwise it is cut
               // back to the old width for a frame.
               const slot = e.currentTarget.closest<HTMLElement>('.sidebar-slot')
-              if (slot) {
-                slot.style.setProperty('--sidebar-width', width + 'px')
-                void slot.offsetWidth
-                delete slot.dataset.dragging
+              const finish = () => {
+                if (slot) {
+                  slot.style.setProperty('--sidebar-width', width + 'px')
+                  void slot.offsetWidth
+                  delete slot.dataset.dragging
+                }
+                // Held until the saved width comes back, so the sidebar does not jump to the old one meanwhile.
+                setLiveWidth(width)
+                void mutate({ action: 'layout', sidebarWidth: width }).finally(() =>
+                  setLiveWidth(undefined)
+                )
               }
-              // Held until the saved width comes back, so the sidebar does not jump to the old one meanwhile.
-              setLiveWidth(width)
-              void mutate({ action: 'layout', sidebarWidth: width }).finally(() =>
-                setLiveWidth(undefined)
-              )
+              // R-782: the page is laid out once, here, and its items travel to their new places.
+              if (middle.current) moveItems(middle.current, finish)
+              else finish()
             }}
             onPointerCancel={(e) => {
               resizing.current = false
@@ -999,17 +1025,15 @@ export function DesktopShell(props: Props) {
           </Stack>
         </form>
       </Modal>
-      {(searchOpen || hasOpenedSearch) && (
-        <SearchDialog
-          opened={searchOpen}
-          close={() => setSearchOpen(false)}
-          selected={selected}
-          projects={projects}
-          onSelect={props.onSelect}
-          onSnapshot={props.onSnapshot}
-          dirty={props.dirty}
-        />
-      )}
+      <SearchDialog
+        opened={searchOpen}
+        close={() => setSearchOpen(false)}
+        selected={selected}
+        projects={projects}
+        onSelect={props.onSelect}
+        onSnapshot={props.onSnapshot}
+        dirty={props.dirty}
+      />
     </div>
   )
 }

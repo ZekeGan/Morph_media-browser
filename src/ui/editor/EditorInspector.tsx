@@ -4,10 +4,8 @@ import {
   Checkbox,
   Group,
   NumberInput,
-  SegmentedControl,
   Select,
   Stack,
-  Tabs,
   Text,
   Textarea,
   TextInput,
@@ -33,6 +31,8 @@ import { Banner } from '../common/Banner'
 import { CollapsibleSection } from '../common/CollapsibleSection'
 import { HelpLabel } from '../common/HelpTip'
 import { Icon } from '../common/icons'
+import { Segments } from '../common/Segments'
+import { SlidingTabs } from '../common/SlidingTabs'
 import { NewGameAction } from '../game/GameActions'
 import { t as tr } from '../i18n'
 import { ConditionEditor } from './ConditionEditor'
@@ -126,15 +126,14 @@ export function EditorInspector(props: EditorInspectorProps) {
   const displayMode = selectedCell && modes && (
     <div className="inspector-display-mode">
       <SettingRow label={tr('顯示方式')}>
-        <SegmentedControl
-          size="xs"
-          aria-label={tr('顯示方式')}
+        <Segments
+          label={tr('顯示方式')}
           value={
             ['field-text', 'field-tags'].includes(selectedCell.kind)
               ? selectedCell.kind
               : (selectedCell.presentation ?? 'plain')
           }
-          data={modes}
+          options={modes}
           onChange={(value) =>
             ['field-text', 'field-tags'].includes(selectedCell.kind)
               ? updateCell({
@@ -196,11 +195,10 @@ export function EditorInspector(props: EditorInspectorProps) {
       {selectedCell.kind === 'field-tags' &&
         (hasNamespaces || !!selectedCell.tagColors || selectedCell.tagPrefix === false) && (
           <SettingRow label={tr('標籤顏色')}>
-            <SegmentedControl
-              size="xs"
-              aria-label={tr('標籤顏色')}
+            <Segments
+              label={tr('標籤顏色')}
               value={selectedCell.tagColors ?? 'default'}
-              data={[
+              options={[
                 { value: 'default', label: tr('一律灰色') },
                 { value: 'namespace', label: tr('依分類上色') },
               ]}
@@ -314,360 +312,376 @@ export function EditorInspector(props: EditorInspectorProps) {
           {!hasContent ? (
             <>
               {styleBody}
-              <VisibilityControl cell={selectedCell} draft={draft} updateCell={updateCell} />
+              <VisibilityControl
+                key={selectedCell.cellId}
+                cell={selectedCell}
+                draft={draft}
+                updateCell={updateCell}
+              />
             </>
           ) : (
-            <Tabs
+            <SlidingTabs
               value={tab}
-              onChange={(value) => value && setTab(value as InspectorTab)}
-              keepMounted={false}
+              onChange={setTab}
               className="inspector-tabs"
-            >
-              <Tabs.List grow>
-                <Tabs.Tab value="content">{tr('內容')}</Tabs.Tab>
-                <Tabs.Tab value="style">{tr('樣式')}</Tabs.Tab>
-              </Tabs.List>
-              <Tabs.Panel value="content" pt="sm">
-                <Stack gap="sm">
-                  {showSample && (
-                    <div className="display-source-empty">
-                      <Text size="xs" c="dimmed">
-                        {tr('這個欄位還沒有任何資料夾有值。')}
-                      </Text>
-                      <Button size="compact-xs" variant="light" onClick={showSample}>
-                        {tr('用範例資料預覽')}
-                      </Button>
-                    </div>
-                  )}
-                  {isFieldKind(selectedCell.kind) && (
-                    <DisplaySource
-                      cell={selectedCell}
-                      draft={draft}
-                      preview={preview}
-                      sources={fieldSources}
-                      attributes={attributes}
-                      setFieldIds={setFieldIds}
-                      setGroup={setGroup}
-                      convertToGroup={convertToGroup}
-                      openGroup={openGroup}
-                      setRenaming={setRenaming}
-                    />
-                  )}
-                  {displayMode}
-                  {selectedCell.kind === 'static-text' && (
-                    <div className="inspector-rules">
-                      <HelpLabel
-                        label={
-                          <Text size="xs" fw={500}>
-                            {tr('依條件顯示文字')}
+              grow
+              tabs={[
+                {
+                  value: 'content',
+                  label: tr('內容'),
+                  panel: () => (
+                    <Stack gap="sm">
+                      {showSample && (
+                        <div className="display-source-empty">
+                          <Text size="xs" c="dimmed">
+                            {tr('這個欄位還沒有任何資料夾有值。')}
                           </Text>
-                        }
-                        help={tr('用第一條符合的文字。')}
-                      />
-                      {rules.map((rule, index) => (
-                        <div key={index} className="inspector-rule">
-                          <ConditionEditor
-                            condition={rule.when}
-                            fields={draft.fieldBindings}
-                            labels={{
-                              field: tr('規則 {0} 的欄位', index + 1),
-                              operator: tr('規則 {0} 的條件', index + 1),
-                              value: tr('規則 {0} 的比較值', index + 1),
-                            }}
-                            onChange={(when) =>
-                              setRules(
-                                when
-                                  ? rules.map((r, i) => (i === index ? { ...r, when } : r))
-                                  : rules.filter((_, i) => i !== index)
-                              )
-                            }
-                          />
-                          <TextInput
-                            size="xs"
-                            label={tr('規則 {0} 顯示的文字', index + 1)}
-                            maxLength={1000}
-                            value={rule.text}
-                            placeholder={tr('留空就不顯示')}
-                            onChange={(event) => {
-                              const text = event.currentTarget.value
-                              setRules(rules.map((r, i) => (i === index ? { ...r, text } : r)))
-                            }}
-                          />
-                          <Button
-                            size="compact-xs"
-                            variant="subtle"
-                            color="red"
-                            onClick={() => setRules(rules.filter((_, i) => i !== index))}
-                          >
-                            {tr('移除規則 {0}', index + 1)}
+                          <Button size="compact-xs" variant="light" onClick={showSample}>
+                            {tr('用範例資料預覽')}
                           </Button>
                         </div>
-                      ))}
-                      {rules.length < MAX_TEXT_RULES && (
-                        <Button
-                          size="compact-xs"
-                          variant="subtle"
-                          leftSection={<Icon name="plus" size={12} />}
-                          disabled={!draft.fieldBindings.length}
-                          onClick={() =>
-                            setRules([
-                              ...rules,
-                              {
-                                when: {
-                                  attributeId: draft.fieldBindings[0].attributeId,
-                                  operator: 'set',
-                                },
-                                text: tr('文字'),
-                              },
-                            ])
-                          }
-                        >
-                          {tr('新增規則')}
-                        </Button>
                       )}
-                    </div>
-                  )}
-                  {selectedCell.kind === 'static-text' && (
-                    <Textarea
-                      size="xs"
-                      label={
-                        rules.length ? tr('其他情況顯示的文字（留空就不顯示）') : tr('版面文字內容')
-                      }
-                      value={selectedCell.text ?? ''}
-                      maxLength={10000}
-                      onChange={(event) => updateCell({ text: event.currentTarget.value })}
-                    />
-                  )}
-                  {selectedCell.kind === 'field-url' && (
-                    <TextInput
-                      size="xs"
-                      label={tr('連結顯示文字')}
-                      value={selectedCell.text ?? ''}
-                      maxLength={200}
-                      onChange={(event) => updateCell({ text: event.currentTarget.value })}
-                    />
-                  )}
-                  {selectedCell.kind === 'game-extra' && (
-                    <Select
-                      size="xs"
-                      label={tr('按鈕')}
-                      allowDeselect={false}
-                      value={selectedCell.gameExtra ?? 'save'}
-                      data={(['save', 'steam', 'store'] as const).map((value) => ({
-                        value,
-                        label: tr(gameExtraLabels[value]),
-                      }))}
-                      onChange={(value) => updateCell({ gameExtra: value as Cell['gameExtra'] })}
-                    />
-                  )}
-                  {selectedCell.kind === 'system-info' && (
-                    <Select
-                      size="xs"
-                      label={tr('系統資訊')}
-                      allowDeselect={false}
-                      value={selectedCell.systemInfo ?? 'category'}
-                      data={systemInfoGroups()}
-                      onChange={(value) => updateCell({ systemInfo: value as Cell['systemInfo'] })}
-                    />
-                  )}
-                  {selectedCell.kind === 'field-enum' && selectedCell.attributeId && (
-                    <div className="inspector-options-link">
-                      <Text size="xs" c="dimmed">
-                        {tr('選項到「管理欄位」修改')}
-                      </Text>
-                      <Button
-                        size="compact-xs"
-                        variant="subtle"
-                        onClick={() => openFieldSettings(selectedCell.attributeId!)}
-                      >
-                        {tr('編輯選項')}
-                      </Button>
-                    </div>
-                  )}
-                  {selectedCell.kind === 'game-launch' && (
-                    <>
-                      <NewGameAction
-                        disabled={gameActionTemplates(draft).length >= 30}
-                        onAdd={(template) =>
-                          change({
-                            ...draft,
-                            actionTemplates: [...gameActionTemplates(draft), template],
-                            cells: draft.cells.map((cell) =>
-                              cell.cellId === selectedCell.cellId
-                                ? { ...cell, actionId: template.id }
-                                : cell
-                            ),
-                          })
-                        }
-                      />
-                      {gameActionTemplates(draft).length ? (
-                        <>
-                          <Select
-                            size="xs"
+                      {isFieldKind(selectedCell.kind) && (
+                        <DisplaySource
+                          cell={selectedCell}
+                          draft={draft}
+                          preview={preview}
+                          sources={fieldSources}
+                          attributes={attributes}
+                          setFieldIds={setFieldIds}
+                          setGroup={setGroup}
+                          convertToGroup={convertToGroup}
+                          openGroup={openGroup}
+                          setRenaming={setRenaming}
+                        />
+                      )}
+                      {displayMode}
+                      {selectedCell.kind === 'static-text' && (
+                        <div className="inspector-rules">
+                          <HelpLabel
                             label={
-                              <HelpLabel
-                                label={tr('啟動動作')}
-                                help={tr('按下這顆按鈕要做的事。')}
-                              />
+                              <Text size="xs" fw={500}>
+                                {tr('依條件顯示文字')}
+                              </Text>
                             }
-                            placeholder={tr('自動（預設啟動遊戲）')}
-                            clearable
-                            value={selectedCell.actionId ?? null}
-                            data={gameActionTemplates(draft).map((t) => ({
-                              value: t.id,
-                              label: tr(t.label),
-                            }))}
-                            onChange={(value) => updateCell({ actionId: value ?? undefined })}
+                            help={tr('用第一條符合的文字。')}
                           />
-                          <FallbackActions
-                            cell={selectedCell}
-                            draft={draft}
-                            preview={preview}
-                            updateCell={updateCell}
-                          />
-                        </>
-                      ) : (
-                        <Text size="sm" c="orange">
-                          {tr('還沒有可用的動作，請先在版面編輯器的「啟動遊戲」新增。')}
-                        </Text>
+                          {rules.map((rule, index) => (
+                            <div key={index} className="inspector-rule">
+                              <ConditionEditor
+                                condition={rule.when}
+                                fields={draft.fieldBindings}
+                                labels={{
+                                  field: tr('規則 {0} 的欄位', index + 1),
+                                  operator: tr('規則 {0} 的條件', index + 1),
+                                  value: tr('規則 {0} 的比較值', index + 1),
+                                }}
+                                onChange={(when) =>
+                                  setRules(
+                                    when
+                                      ? rules.map((r, i) => (i === index ? { ...r, when } : r))
+                                      : rules.filter((_, i) => i !== index)
+                                  )
+                                }
+                              />
+                              <TextInput
+                                size="xs"
+                                label={tr('規則 {0} 顯示的文字', index + 1)}
+                                maxLength={1000}
+                                value={rule.text}
+                                placeholder={tr('留空就不顯示')}
+                                onChange={(event) => {
+                                  const text = event.currentTarget.value
+                                  setRules(rules.map((r, i) => (i === index ? { ...r, text } : r)))
+                                }}
+                              />
+                              <Button
+                                size="compact-xs"
+                                variant="subtle"
+                                color="red"
+                                onClick={() => setRules(rules.filter((_, i) => i !== index))}
+                              >
+                                {tr('移除規則 {0}', index + 1)}
+                              </Button>
+                            </div>
+                          ))}
+                          {rules.length < MAX_TEXT_RULES && (
+                            <Button
+                              size="compact-xs"
+                              variant="subtle"
+                              leftSection={<Icon name="plus" size={12} />}
+                              disabled={!draft.fieldBindings.length}
+                              onClick={() =>
+                                setRules([
+                                  ...rules,
+                                  {
+                                    when: {
+                                      attributeId: draft.fieldBindings[0].attributeId,
+                                      operator: 'set',
+                                    },
+                                    text: tr('文字'),
+                                  },
+                                ])
+                              }
+                            >
+                              {tr('新增規則')}
+                            </Button>
+                          )}
+                        </div>
                       )}
-                    </>
-                  )}
-                  {selectedCell.kind === 'image' && (
-                    <Stack gap="xs">
-                      <Text size="xs" fw={600}>
-                        {tr('選用圖片')}
-                      </Text>
-                      <Select
-                        size="xs"
-                        label={tr('沒有手動選圖時')}
-                        allowDeselect={false}
-                        value={
-                          selectedCell.imageCover || selectedCell.imageRole
-                            ? 'cover'
-                            : selectedCell.imageIndex
-                              ? 'nth'
-                              : 'none'
-                        }
-                        data={[
-                          { value: 'cover', label: tr('資料夾封面') },
-                          { value: 'nth', label: tr('顯示資料夾內第 N 張圖片') },
-                          { value: 'none', label: tr('留空') },
-                        ]}
-                        onChange={(value) =>
-                          updateCell({
-                            imageCover: value === 'cover' || undefined,
-                            imageRole: undefined,
-                            imageIndex: value === 'nth' ? 1 : undefined,
-                          })
-                        }
-                      />
-                      {(selectedCell.imageCover || selectedCell.imageRole) && (
-                        <Text size="xs" c="dimmed">
-                          {tr('顯示資料夾封面；要換到資料夾設定 › 圖片。')}
-                        </Text>
-                      )}
-                      {selectedCell.imageIndex && (
-                        <NumberInput
+                      {selectedCell.kind === 'static-text' && (
+                        <Textarea
                           size="xs"
                           label={
-                            <HelpLabel
-                              label={tr('第幾張圖片')}
-                              help={tr('依檔名順序，例如 3 = 資料夾裡第 3 張圖。')}
-                            />
+                            rules.length
+                              ? tr('其他情況顯示的文字（留空就不顯示）')
+                              : tr('版面文字內容')
                           }
-                          min={1}
-                          max={999}
-                          allowDecimal={false}
-                          clampBehavior="strict"
-                          value={selectedCell.imageIndex}
+                          value={selectedCell.text ?? ''}
+                          maxLength={10000}
+                          onChange={(event) => updateCell({ text: event.currentTarget.value })}
+                        />
+                      )}
+                      {selectedCell.kind === 'field-url' && (
+                        <TextInput
+                          size="xs"
+                          label={tr('連結顯示文字')}
+                          value={selectedCell.text ?? ''}
+                          maxLength={200}
+                          onChange={(event) => updateCell({ text: event.currentTarget.value })}
+                        />
+                      )}
+                      {selectedCell.kind === 'game-extra' && (
+                        <Select
+                          size="xs"
+                          label={tr('按鈕')}
+                          allowDeselect={false}
+                          value={selectedCell.gameExtra ?? 'save'}
+                          data={(['save', 'steam', 'store'] as const).map((value) => ({
+                            value,
+                            label: tr(gameExtraLabels[value]),
+                          }))}
                           onChange={(value) =>
-                            typeof value === 'number' && updateCell({ imageIndex: value })
+                            updateCell({ gameExtra: value as Cell['gameExtra'] })
                           }
                         />
                       )}
-                    </Stack>
-                  )}
-                  {selectedCell.kind === 'field-number' && selectedCell.presentation && (
-                    <NumberInput
-                      size="xs"
-                      label={tr('滿分／總量')}
-                      min={0.001}
-                      max={1e9}
-                      value={
-                        selectedCell.maximum ?? (selectedCell.presentation === 'rating' ? 5 : 100)
-                      }
-                      onChange={(value) =>
-                        typeof value === 'number' && value > 0 && updateCell({ maximum: value })
-                      }
-                    />
-                  )}
-                  {selectedCell.kind === 'field-number' && (
-                    <NumberInput
-                      size="xs"
-                      label={<HelpLabel label={tr('小數位數')} help={tr('例如填 1：3.14 → 3.1')} />}
-                      min={0}
-                      max={6}
-                      allowDecimal={false}
-                      value={selectedCell.decimals ?? ''}
-                      onChange={(value) =>
-                        updateCell({
-                          decimals: typeof value === 'number' ? value : undefined,
-                        })
-                      }
-                    />
-                  )}
-                  {selectedCell.kind === 'field-number' && !selectedCell.presentation && (
-                    <div>
-                      <TextInput
-                        size="xs"
-                        label={<HelpLabel label={tr('單位文字')} help={tr('例如：分、集')} />}
-                        maxLength={20}
-                        value={selectedCell.unit ?? ''}
-                        onChange={(event) =>
-                          updateCell({ unit: event.currentTarget.value || undefined })
-                        }
-                      />
-                      {selectedCell.unit && (
-                        <SegmentedControl
-                          mt="xs"
+                      {selectedCell.kind === 'system-info' && (
+                        <Select
                           size="xs"
-                          fullWidth
-                          aria-label={tr('單位位置')}
-                          value={selectedCell.unitPosition ?? 'suffix'}
-                          data={[
-                            { value: 'prefix', label: tr('數字前') },
-                            { value: 'suffix', label: tr('數字後') },
-                          ]}
+                          label={tr('系統資訊')}
+                          allowDeselect={false}
+                          value={selectedCell.systemInfo ?? 'category'}
+                          data={systemInfoGroups()}
+                          onChange={(value) =>
+                            updateCell({ systemInfo: value as Cell['systemInfo'] })
+                          }
+                        />
+                      )}
+                      {selectedCell.kind === 'field-enum' && selectedCell.attributeId && (
+                        <div className="inspector-options-link">
+                          <Text size="xs" c="dimmed">
+                            {tr('選項到「管理欄位」修改')}
+                          </Text>
+                          <Button
+                            size="compact-xs"
+                            variant="subtle"
+                            onClick={() => openFieldSettings(selectedCell.attributeId!)}
+                          >
+                            {tr('編輯選項')}
+                          </Button>
+                        </div>
+                      )}
+                      {selectedCell.kind === 'game-launch' && (
+                        <>
+                          <NewGameAction
+                            disabled={gameActionTemplates(draft).length >= 30}
+                            onAdd={(template) =>
+                              change({
+                                ...draft,
+                                actionTemplates: [...gameActionTemplates(draft), template],
+                                cells: draft.cells.map((cell) =>
+                                  cell.cellId === selectedCell.cellId
+                                    ? { ...cell, actionId: template.id }
+                                    : cell
+                                ),
+                              })
+                            }
+                          />
+                          {gameActionTemplates(draft).length ? (
+                            <>
+                              <Select
+                                size="xs"
+                                label={
+                                  <HelpLabel
+                                    label={tr('啟動動作')}
+                                    help={tr('按下這顆按鈕要做的事。')}
+                                  />
+                                }
+                                placeholder={tr('自動（預設啟動遊戲）')}
+                                clearable
+                                value={selectedCell.actionId ?? null}
+                                data={gameActionTemplates(draft).map((t) => ({
+                                  value: t.id,
+                                  label: tr(t.label),
+                                }))}
+                                onChange={(value) => updateCell({ actionId: value ?? undefined })}
+                              />
+                              <FallbackActions
+                                cell={selectedCell}
+                                draft={draft}
+                                preview={preview}
+                                updateCell={updateCell}
+                              />
+                            </>
+                          ) : (
+                            <Text size="sm" c="orange">
+                              {tr('還沒有可用的動作，請先在版面編輯器的「啟動遊戲」新增。')}
+                            </Text>
+                          )}
+                        </>
+                      )}
+                      {selectedCell.kind === 'image' && (
+                        <Stack gap="xs">
+                          <Text size="xs" fw={600}>
+                            {tr('選用圖片')}
+                          </Text>
+                          <Select
+                            size="xs"
+                            label={tr('沒有手動選圖時')}
+                            allowDeselect={false}
+                            value={
+                              selectedCell.imageCover || selectedCell.imageRole
+                                ? 'cover'
+                                : selectedCell.imageIndex
+                                  ? 'nth'
+                                  : 'none'
+                            }
+                            data={[
+                              { value: 'cover', label: tr('資料夾封面') },
+                              { value: 'nth', label: tr('顯示資料夾內第 N 張圖片') },
+                              { value: 'none', label: tr('留空') },
+                            ]}
+                            onChange={(value) =>
+                              updateCell({
+                                imageCover: value === 'cover' || undefined,
+                                imageRole: undefined,
+                                imageIndex: value === 'nth' ? 1 : undefined,
+                              })
+                            }
+                          />
+                          {(selectedCell.imageCover || selectedCell.imageRole) && (
+                            <Text size="xs" c="dimmed">
+                              {tr('顯示資料夾封面；要換到資料夾設定 › 圖片。')}
+                            </Text>
+                          )}
+                          {selectedCell.imageIndex && (
+                            <NumberInput
+                              size="xs"
+                              label={
+                                <HelpLabel
+                                  label={tr('第幾張圖片')}
+                                  help={tr('依檔名順序，例如 3 = 資料夾裡第 3 張圖。')}
+                                />
+                              }
+                              min={1}
+                              max={999}
+                              allowDecimal={false}
+                              clampBehavior="strict"
+                              value={selectedCell.imageIndex}
+                              onChange={(value) =>
+                                typeof value === 'number' && updateCell({ imageIndex: value })
+                              }
+                            />
+                          )}
+                        </Stack>
+                      )}
+                      {selectedCell.kind === 'field-number' && selectedCell.presentation && (
+                        <NumberInput
+                          size="xs"
+                          label={tr('滿分／總量')}
+                          min={0.001}
+                          max={1e9}
+                          value={
+                            selectedCell.maximum ??
+                            (selectedCell.presentation === 'rating' ? 5 : 100)
+                          }
+                          onChange={(value) =>
+                            typeof value === 'number' && value > 0 && updateCell({ maximum: value })
+                          }
+                        />
+                      )}
+                      {selectedCell.kind === 'field-number' && (
+                        <NumberInput
+                          size="xs"
+                          label={
+                            <HelpLabel label={tr('小數位數')} help={tr('例如填 1：3.14 → 3.1')} />
+                          }
+                          min={0}
+                          max={6}
+                          allowDecimal={false}
+                          value={selectedCell.decimals ?? ''}
                           onChange={(value) =>
                             updateCell({
-                              unitPosition: value === 'suffix' ? undefined : 'prefix',
+                              decimals: typeof value === 'number' ? value : undefined,
                             })
                           }
                         />
                       )}
-                    </div>
-                  )}
-                  {cap?.isButton && (
-                    <ButtonContentSettings cell={selectedCell} updateCell={updateCell} />
-                  )}
-                  {cap?.copyable && (
-                    <Checkbox
-                      size="xs"
-                      label={tr('顯示複製按鈕')}
-                      checked={selectedCell.copyValue ?? false}
-                      onChange={(event) =>
-                        updateCell({ copyValue: event.currentTarget.checked || undefined })
-                      }
-                    />
-                  )}
-                  <VisibilityControl cell={selectedCell} draft={draft} updateCell={updateCell} />
-                </Stack>
-              </Tabs.Panel>
-              <Tabs.Panel value="style" pt="sm">
-                {styleBody}
-              </Tabs.Panel>
-            </Tabs>
+                      {selectedCell.kind === 'field-number' && !selectedCell.presentation && (
+                        <Stack gap="xs">
+                          <TextInput
+                            size="xs"
+                            label={<HelpLabel label={tr('單位文字')} help={tr('例如：分、集')} />}
+                            maxLength={20}
+                            value={selectedCell.unit ?? ''}
+                            onChange={(event) =>
+                              updateCell({ unit: event.currentTarget.value || undefined })
+                            }
+                          />
+                          {selectedCell.unit && (
+                            <Segments
+                              fullWidth
+                              label={tr('單位位置')}
+                              value={selectedCell.unitPosition ?? 'suffix'}
+                              options={[
+                                { value: 'prefix', label: tr('數字前') },
+                                { value: 'suffix', label: tr('數字後') },
+                              ]}
+                              onChange={(value) =>
+                                updateCell({
+                                  unitPosition: value === 'suffix' ? undefined : 'prefix',
+                                })
+                              }
+                            />
+                          )}
+                        </Stack>
+                      )}
+                      {cap?.isButton && (
+                        <ButtonContentSettings cell={selectedCell} updateCell={updateCell} />
+                      )}
+                      {cap?.copyable && (
+                        <Checkbox
+                          size="xs"
+                          label={tr('顯示複製按鈕')}
+                          checked={selectedCell.copyValue ?? false}
+                          onChange={(event) =>
+                            updateCell({ copyValue: event.currentTarget.checked || undefined })
+                          }
+                        />
+                      )}
+                      <VisibilityControl
+                        key={selectedCell.cellId}
+                        cell={selectedCell}
+                        draft={draft}
+                        updateCell={updateCell}
+                      />
+                    </Stack>
+                  ),
+                },
+                { value: 'style', label: tr('樣式'), panel: () => styleBody },
+              ]}
+            />
           )}
         </Stack>
       ) : (

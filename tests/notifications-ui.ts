@@ -62,6 +62,15 @@ try {
   assert.equal(await create.getByLabel('專案名稱', { exact: true }).inputValue(), 'Keep draft')
   await page.screenshot({ path: path.join(screens, 'error.png'), animations: 'disabled' })
 
+  // R-791: a closed notice slides out before it goes.
+  await toast.evaluate((node) => {
+    new MutationObserver(() => {
+      if ((node as HTMLElement).dataset.leaving) document.body.dataset.noticeLeft = 'true'
+    }).observe(node, { attributes: true })
+  })
+  await toast.locator('button').click()
+  await toast.waitFor({ state: 'detached', timeout: 8000 })
+  assert.equal(await page.locator('body').getAttribute('data-notice-left'), 'true')
   for (const [file, bytes] of originals) assert.deepEqual(await fs.readFile(file), bytes)
   assert.deepEqual(errors, [])
   console.log(

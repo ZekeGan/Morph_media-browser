@@ -5,6 +5,7 @@ import { useChangedKeys, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { PlayOrderButton } from './playOrder'
+import { SwapIcon } from './SwapIcon'
 
 // Above the player, which covers the app.
 const tip = { zIndex: 'var(--layer-viewer-menu)' }
@@ -94,7 +95,7 @@ export function PlaybackControls({
         aria-label={playName}
         onClick={toggle}
       >
-        <Icon name={isPaused ? 'play' : 'pause'} size={iconSize} />
+        <SwapIcon isOn={isPaused} on="play" off="pause" size={iconSize} />
       </TipIconButton>
       <div>
         <TipIconButton

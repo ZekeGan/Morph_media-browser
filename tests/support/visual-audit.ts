@@ -2,7 +2,16 @@
 // inside the page (page.evaluate), so it uses nothing from outside its own body.
 
 export interface Finding {
-  kind: 'contrast' | 'icon' | 'name' | 'focus' | 'overflow' | 'overlap' | 'tooltip' | 'missing'
+  kind:
+    | 'contrast'
+    | 'icon'
+    | 'centre'
+    | 'name'
+    | 'focus'
+    | 'overflow'
+    | 'overlap'
+    | 'tooltip'
+    | 'missing'
   selector: string
   value: string
   text: string
@@ -104,7 +113,9 @@ export function auditPage(): Audit {
       const opacity = Number(style.opacity)
       if (opacity < 1) groups.push({ under: back, opacity })
       back = over(back, rgba(style.backgroundColor))
-      // A segmented control marks its chosen item with a pseudo-element the size of the label.
+      // The chosen segment or tab is marked by an element of its own under the text.
+      const mark = node.querySelector(':scope > .ui-mark')
+      if (mark) back = over(back, rgba(getComputedStyle(mark).backgroundColor))
       for (const pseudo of ['::before', '::after']) {
         const part = getComputedStyle(node, pseudo)
         if (part.content === 'none' || part.position !== 'absolute') continue
@@ -309,7 +320,7 @@ export function auditPage(): Audit {
     checked.focus++
     if (el.matches('.folder-card.selected')) focused.selectedCard = true
     if (el.closest('.react-flow__node')) focused.treeNode = true
-    if (el.closest('.mantine-SegmentedControl-root')) focused.segmented = true
+    if (el.closest('.ui-segments')) focused.segmented = true
     const changed = around.some((node, i) => look(node) !== before[i])
     const ring = el.matches(':focus-visible')
     el.blur()
@@ -324,6 +335,40 @@ export function auditPage(): Audit {
 
   still.remove()
   return { findings, checked, focused }
+}
+
+// R-787: an icon that is all its button or segment shows lies in the middle of it.
+export function iconCentres(): { checked: number; findings: Finding[] } {
+  const findings: Finding[] = []
+  let checked = 0
+  const shown = (el: Element) =>
+    el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+  const controls = 'button, [role=button], .ui-segment, .mantine-SegmentedControl-label'
+  for (const icon of document.querySelectorAll('svg')) {
+    const control = icon.closest<HTMLElement>(controls)
+    if (!control || !shown(icon) || icon.closest('[inert]')) continue
+    // A name that is only there for screen readers lies over the whole control or takes no place.
+    const showsText = [...control.querySelectorAll('span, small, strong')].some(
+      (part) => part.textContent?.trim() && !part.querySelector('svg') && shown(part)
+    )
+    const ownText = [...control.childNodes].some(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()
+    )
+    if (showsText || ownText || control.querySelectorAll('svg, img').length > 1) continue
+    checked++
+    const box = control.getBoundingClientRect()
+    const at = icon.getBoundingClientRect()
+    const x = at.left + at.width / 2 - (box.left + box.width / 2)
+    const y = at.top + at.height / 2 - (box.top + box.height / 2)
+    if (Math.max(Math.abs(x), Math.abs(y)) <= 1) continue
+    findings.push({
+      kind: 'centre',
+      selector: [control.tagName.toLowerCase(), ...control.classList].slice(0, 3).join('.'),
+      value: `icon ${x.toFixed(1)} px, ${y.toFixed(1)} px off the middle`,
+      text: (control.getAttribute('aria-label') ?? control.textContent ?? '').trim().slice(0, 40),
+    })
+  }
+  return { checked, findings }
 }
 
 // Sideways overflow of the page, the app and the topmost dialog.

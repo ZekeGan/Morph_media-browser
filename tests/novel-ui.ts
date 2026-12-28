@@ -95,14 +95,29 @@ const listStill = () =>
     { timeout: 3000 }
   )
 const listClosed = () => panel().waitFor({ state: 'detached', timeout: 3000 })
-// R-776: choosing a chapter closes the list, so every jump opens it again.
+const closeList = async () => {
+  await page.keyboard.press('Escape')
+  await listClosed()
+}
+// R-784: choosing an entry marks it and leaves the list open, with the keys back on the text.
+const stays = async (marked: string) => {
+  await reader()
+    .locator('.novel-list button[aria-current="true"]', { hasText: marked })
+    .waitFor({ timeout: 3000 })
+  assert.equal(await panel().and(reader().locator('.open')).count(), 1, 'the list stays open')
+  assert.ok(
+    await page.evaluate(() => document.activeElement?.matches('.novel-page')),
+    'the text has the focus after choosing'
+  )
+}
 const goToChapter = async (name: string) => {
   await openList()
   await reader()
     .getByRole('navigation', { name: '目錄' })
     .getByRole('button', { name, exact: true })
     .click()
-  await listClosed()
+  await stays(name)
+  await closeList()
 }
 const listTop = () => page.evaluate(() => document.querySelector('.novel-list')!.scrollTop)
 // Scrolls the list and waits until the reader has been told.
@@ -171,15 +186,11 @@ try {
     .getByRole('navigation', { name: '目錄' })
     .getByRole('button', { name: '第3章　章3', exact: true }) // ui-names: ignore
     .click()
-  // R-776: choosing a chapter closes the list and gives the keys back to the text.
-  await listClosed()
-  assert.ok(
-    await page.evaluate(() => document.activeElement?.matches('.novel-page')),
-    'the text has the focus after choosing'
-  )
+  await stays('第3章　章3')
   await page.waitForFunction(() =>
     /第 4 \/ 4 章/.test(document.querySelector('.novel-info strong')?.textContent ?? '')
   )
+  await closeList()
   // R-326: in vertical text a new chapter starts at its beginning, on the right, in view.
   await page.waitForTimeout(300)
   assert.ok(
@@ -361,7 +372,7 @@ try {
     'the end page is on screen'
   )
   await page.screenshot({ path: path.join(base, 'shot', 'r342-novel-end-page.png') })
-  // R-775, R-776: choosing a result closes the list; Ctrl+F brings back the words, the results and their place.
+  // R-775, R-784: choosing a result marks it where it is; Ctrl+F brings back the words, the results and their place.
   await page.keyboard.press('Control+f')
   await listStill()
   const box = reader().getByRole('textbox', { name: '搜尋全文', exact: true })
@@ -381,7 +392,9 @@ try {
     return { x: at.left + at.width / 2, y: at.top + at.height / 2 }
   })
   await page.mouse.click(result.x, result.y)
-  await listClosed()
+  await reader().locator('.novel-list > button[aria-current="true"]').waitFor({ timeout: 3000 })
+  assert.equal(await listTop(), resultsAt, 'the list stays where it was scrolled')
+  await closeList()
   await page.keyboard.press('Control+f')
   await listStill()
   assert.equal(await box.inputValue(), '名前')
@@ -403,8 +416,9 @@ try {
   await page.waitForFunction(() =>
     /第 3 \/ 4 章/.test(document.querySelector('.novel-info strong')?.textContent ?? '')
   )
-  await listClosed()
-  // R-776: a click on the text beside the open list closes it and turns no page; so does the wheel.
+  await stays('ペンギン')
+  await closeList()
+  // R-784: a click on the text beside the open list closes it and turns no page; the wheel turns pages under it.
   const textState = () =>
     page.evaluate(() => {
       const text = document.querySelector('.novel-page')!
@@ -415,21 +429,33 @@ try {
   const textBox = (await reader().locator('.novel-page').boundingBox())!
   const beside = { x: textBox.x + textBox.width * 0.85, y: textBox.y + textBox.height / 2 }
   await openList()
-  assert.equal(
-    await page.evaluate(
-      () => getComputedStyle(document.querySelector('.novel-panel-backdrop')!).backgroundColor
-    ),
-    'rgba(0, 0, 0, 0)',
-    'no veil over the text'
-  )
   await page.mouse.click(beside.x, beside.y)
   await listClosed()
   assert.equal(await textState(), beforeList, 'the click only closes the list')
   await openList()
   await page.mouse.move(beside.x, beside.y)
+  const scrolledTo = () =>
+    page.evaluate(() => {
+      const text = document.querySelector('.novel-page')!
+      return text.scrollLeft + '|' + text.scrollTop
+    })
+  const pageAt = await scrolledTo()
+  // Back a page (the found words are near the chapter's end) and on again.
+  // Waits, not longer than three seconds, until the text is or is no longer where it was.
+  const waitPage = async (same: boolean) => {
+    const until = Date.now() + 3000
+    while (((await scrolledTo()) === pageAt) !== same && Date.now() < until) {
+      await page.waitForTimeout(50)
+    }
+    assert.equal((await scrolledTo()) === pageAt, same, 'the wheel turns the page under the list')
+  }
+  await page.mouse.wheel(0, -100)
+  await waitPage(false)
+  await page.waitForTimeout(300)
   await page.mouse.wheel(0, 100)
-  await listClosed()
-  assert.equal(await textState(), beforeList, 'the wheel only closes the list')
+  await waitPage(true)
+  assert.equal(await panel().count(), 1, 'the wheel leaves the list open')
+  await closeList()
   // A bookmark at this place. R-776: a short note says so and the list stays closed; R-768: the icon is filled
   // wherever this place has a bookmark.
   const markButton = reader().getByRole('button', { name: '加入書籤', exact: true })
@@ -457,7 +483,8 @@ try {
     .boundingBox())!
   assert.ok(deleteBox.width < 40, 'delete button width ' + deleteBox.width)
   await reader().locator('.novel-mark > button').first().click()
-  await listClosed()
+  await reader().locator('.novel-mark > button[aria-current="true"]').waitFor({ timeout: 3000 })
+  await closeList()
   await markFill('currentColor')
   // R-347: the toolbar's last button sits at its right end.
   assert.ok(
@@ -503,7 +530,7 @@ try {
   await waitBars('1')
   await middle()
   await waitBars('0')
-  // The contents open from the toolbar, float over the page, and the bars leave with them.
+  // The contents open from the toolbar and float over the page; the bars stay after they close (R-785).
   await middle()
   await waitBars('1')
   await reader().getByRole('button', { name: '目錄、書籤與搜尋', exact: true }).click()
@@ -521,9 +548,33 @@ try {
     between.top >= -1 && between.bottom >= -1,
     'panel between the bars ' + JSON.stringify(between)
   )
-  await page.keyboard.press('Escape')
-  await reader().locator('.novel-panel').waitFor({ state: 'detached' })
+  await closeList()
+  await page.waitForTimeout(2300)
+  await waitBars('1')
+  await middle()
   await waitBars('0')
+  // With the settings open the first click on the text only closes them.
+  await middle()
+  await waitBars('1')
+  await reader().getByRole('button', { name: '閱讀設定', exact: true }).click()
+  await reader().locator('.novel-settings').waitFor()
+  const shownText = await textState()
+  const stage = (await reader().locator('.novel-page').boundingBox())!
+  await page.mouse.click(stage.x + stage.width * 0.15, stage.y + stage.height / 2)
+  await reader().locator('.novel-settings').waitFor({ state: 'hidden' })
+  await waitBars('1')
+  assert.equal(await textState(), shownText, 'the click only closes the settings')
+  await middle()
+  await waitBars('0')
+  // Bars that only came with the mouse at the edge still leave by themselves.
+  await page.mouse.move(stage.x + stage.width / 2, stage.y + 8)
+  await waitBars('1')
+  await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2)
+  await page.waitForFunction(
+    () => getComputedStyle(document.querySelector('.novel-toolbar')!).opacity === '0',
+    undefined,
+    { timeout: 6000 }
+  )
   await page.keyboard.press('f')
   await page.locator('.novel-reader.novel-immersive').waitFor({ state: 'detached' })
   await reader().getByRole('button', { name: '退出 · ESC', exact: true }).click()
@@ -598,9 +649,7 @@ try {
     .waitFor({ state: 'attached' })
   const panelLayout = await page.evaluate(() => {
     const panel = document.querySelector('.novel-panel')!.getBoundingClientRect()
-    const tabs = document
-      .querySelector('.novel-panel .mantine-SegmentedControl-root')!
-      .getBoundingClientRect()
+    const tabs = document.querySelector('.novel-panel .ui-segments')!.getBoundingClientRect()
     const list = document.querySelector<HTMLElement>('.novel-panel .novel-list')!
     return {
       tabs: tabs.height,
@@ -629,7 +678,7 @@ try {
     page.evaluate(async (name) => {
       const labels = [...document.querySelectorAll<HTMLElement>('.novel-panel label')]
       const lists = document.querySelector('.novel-lists')!
-      const tabs = document.querySelector('.novel-panel .mantine-SegmentedControl-root')!
+      const tabs = document.querySelector('.novel-panel .ui-segments')!
       const tabsAt = new Set<number>()
       let came = 0
       let went = 0
@@ -641,7 +690,7 @@ try {
         const start = lists.getBoundingClientRect().left
         for (const list of lists.children) {
           const offset = list.getBoundingClientRect().left - start
-          if (list.classList.contains('leaving')) went ||= Math.sign(Math.round(offset))
+          if (list.hasAttribute('data-leaving')) went ||= Math.sign(Math.round(offset))
           else came ||= Math.sign(Math.round(offset))
         }
         if (lists.children.length === 1) break
@@ -675,7 +724,7 @@ try {
   })
   assert.ok(mostLists <= 2, 'lists at once: ' + mostLists)
   await reader().getByText('還沒有書籤', { exact: true }).waitFor()
-  await reader().locator('.novel-list.leaving').waitFor({ state: 'detached', timeout: 3000 })
+  await reader().locator('.novel-list[data-leaving]').waitFor({ state: 'detached', timeout: 3000 })
   assert.equal(await reader().locator('.novel-list').count(), 1)
   assert.ok(await reader().getByRole('radio', { name: '書籤' }).isChecked())
   // R-776: closing and opening the list never changes the text's width or place, on any frame on the way.

@@ -4,8 +4,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import { EmptyState } from '../common/EmptyState'
+import { Icon } from '../common/icons'
 import { consume } from '../common/readerInput'
 import { isHelpOpen, isTyping, overlayShown } from '../common/shortcuts'
+import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { MediaThumb } from './MediaThumb'
 import {
@@ -14,12 +16,15 @@ import {
   type PlaybackQueueProps,
   rowFallbackCover,
   rowPriorityCover,
+  tip,
 } from './PlaybackQueue'
 import { glide } from './playerMotion'
 
-// Five rows and a hint of the next; the edges and the border of the tray in media-workspace.css; the cover in the bar.
+// Five rows and a hint of the next; the edges and the border of the tray, its title row (R-779) and the cover in the bar
+// are as high in media-workspace.css.
 const MOST = 296
 const EDGES = 17
+const HEAD = 32
 const THUMB = 28
 // What has to stay on screen beside the tray: the small window with a gap, or the bar and the title bar.
 const SMALL_WINDOW = 316
@@ -48,6 +53,7 @@ export function PlaybackTray({
   ...queue
 }: PlaybackTrayProps) {
   const tray = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
   // It stays until it has slid back in.
   const [isShown, setShown] = useState(isOpen)
@@ -86,9 +92,9 @@ export function PlaybackTray({
       )
     } else {
       glide(shell, { y: liftOf(shell) - wasLifted })
-      // Only the lower edge moves: the rows go the other way and so stand still.
+      // Only the lower edge moves: the title and the rows go the other way and so stand still.
       glide(sheet, { y: -grown }, isClosing ? { y: -away } : undefined, done)
-      glide(scroll.current!, { y: grown }, isClosing ? { y: away } : undefined)
+      glide(body.current!, { y: grown }, isClosing ? { y: away } : undefined)
     }
   }
 
@@ -111,9 +117,9 @@ export function PlaybackTray({
     const box = scroll.current!
     const content = box.firstElementChild as HTMLElement
     const measure = () => {
-      const room = window.innerHeight - (isBar ? BAR : SMALL_WINDOW) - EDGES
+      const room = window.innerHeight - (isBar ? BAR : SMALL_WINDOW) - EDGES - HEAD
       // One more, as the height is rounded and a part of a pixel would bring up a scrollbar.
-      fit(Math.min(content.offsetHeight + 1, MOST, room) + EDGES)
+      fit(Math.min(content.offsetHeight + 1, MOST, room) + EDGES + HEAD)
     }
     measure()
     const playing = box.querySelector<HTMLElement>('.playback-item.playing')
@@ -129,26 +135,35 @@ export function PlaybackTray({
     }
   }, [isOpen, isShown])
 
+  // Only the queue is folded away; what had the focus in it gives it back to the queue button.
+  const fold = () => {
+    if (tray.current?.contains(document.activeElement)) {
+      const shell = tray.current.closest('.global-playback')
+      shell?.querySelector<HTMLElement>('[data-queue-button]')?.focus({ preventScroll: true })
+    }
+    close()
+  }
+
   // Esc closes the queue before anything else on the page answers it, but not before what lies over the page.
-  const latestClose = useRef(close)
-  latestClose.current = close
+  const latestFold = useRef(fold)
+  latestFold.current = fold
   useLayoutEffect(() => {
     if (!isOpen) return
     const press = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if (isHelpOpen() || isTyping(event) || overlayShown()) return
+      // With both queues open the one of the player in front goes first (R-780).
+      const front = document.querySelector('[data-front] > .playback-tray:not([inert])')
+      if (front && front !== tray.current) return
       consume(event)
-      if (tray.current?.contains(document.activeElement)) {
-        const shell = tray.current.closest('.global-playback')
-        shell?.querySelector<HTMLElement>('[data-queue-button]')?.focus({ preventScroll: true })
-      }
-      latestClose.current()
+      latestFold.current()
     }
     window.addEventListener('keydown', press, true)
     return () => window.removeEventListener('keydown', press, true)
   }, [isOpen])
 
   if (!isShown) return null
+  const isVideo = current.file.kind === 'video'
   return (
     <div
       ref={tray}
@@ -175,13 +190,36 @@ export function PlaybackTray({
             />
           </button>
         )}
-        <div ref={scroll} className="playback-tray-list">
-          <div>
-            {queue.items.length ? (
-              <PlaybackQueue {...queue} />
-            ) : (
-              <EmptyState isCompact icon="music" text={tr('佇列是空的，在檔案上按右鍵可加入')} />
-            )}
+        <div ref={body} className="playback-tray-body">
+          <div className="playback-tray-head">
+            <strong>
+              {tr(isVideo ? '佇列 · {0} 部' : '佇列 · {0} 首', String(queue.items.length))}
+            </strong>
+            <TipIconButton
+              label={tr('收起佇列')}
+              tooltipProps={tip}
+              size="sm"
+              variant="subtle"
+              color="gray"
+              onClick={fold}
+            >
+              <span className="playback-tray-arrow" data-up={!isBar || undefined}>
+                <Icon name="chevron-down" size={14} />
+              </span>
+            </TipIconButton>
+          </div>
+          <div ref={scroll} className="playback-tray-list">
+            <div>
+              {queue.items.length ? (
+                <PlaybackQueue {...queue} />
+              ) : (
+                <EmptyState
+                  isCompact
+                  icon={isVideo ? 'video' : 'music'}
+                  text={tr('佇列是空的，在檔案上按右鍵可加入')}
+                />
+              )}
+            </div>
           </div>
         </div>
       </div>

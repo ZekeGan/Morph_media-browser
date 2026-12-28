@@ -24,6 +24,22 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- The company name of the program and the installer is Zekagon. (R-800)
+- Large projects and folders respond faster: the file list, folder table, tree and file overview draw only what changed, and folders are looked up instead of searched for. Song names of an album come back after a failed read, and Esc works right after a menu closes. (R-801)
+- The queue is no longer drawn again several times a second while something plays. (R-802)
+- For developers: UI tests start with the longest and use far less disk space, and three long documents are split. (R-804)
+- Tabs and segmented buttons share one component everywhere: the highlight slides, content slides left or right in the direction you go (folder settings, content / settings of the right panel, application settings, layout editor, novel list, queue), and icons are always centred, which a test now measures. (R-786, R-787, R-789)
+- Windows grow out of the button that opens them and shrink back into it; opened with a key they fade. (R-798)
+- Groups, details and other folding sections open and close smoothly; notices, warnings, confirmations and the bar for selected folders slide in and out; dropdowns, late content and a change of theme fade. (R-790, R-791, R-795, R-796)
+- While you drag to reorder, only a line shows the spot; the other rows make room after the drop. Rows added or removed fade while the others move up or down. (R-788, R-792)
+- After resizing a side panel, the items in the middle glide to their new places; the toolbar and the header of the right panel share one height and one continuous line. (R-782, R-783)
+- Novel reader: the side list stays open after choosing an entry, and toolbars called up with a click stay until the next click in the middle. (R-784, R-785)
+- Image reader: zooming with buttons or keys is smooth. (R-794)
+- "Still to add" scrolls to the address box, ready to type. (R-795)
+- The queue of the small player and the bottom bar scrolls while a window such as Application settings is open. (R-797)
+- The queue button in the title bar is gone; every player has its own. Adding to the queue without a player shows the bottom bar, paused. (R-799)
+- Music and videos have their own players and queues: a video pauses the music, which comes back softly when the video is closed. Each player opens in the size you last used. (R-780, R-781)
+- The queue of the small players has a title row with an arrow that folds it away; cover and song name slide with the next or previous song. (R-779, R-793)
 - The bottom bar and the small player open the queue inside themselves to choose, reorder and remove; going back to the large player no longer opens its queue. (R-763)
 - The side panels slide first; then the middle makes room once, and its cards, rows and files move to their new places while what you were looking at stays there. (R-778)
 - Thumbnails fade in the first time, cards and thumbnails answer the mouse, and comics, pictures and videos grow out of the thumbnail you press and shrink back into it. (R-767)

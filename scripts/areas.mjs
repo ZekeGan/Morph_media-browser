@@ -13,7 +13,7 @@ const registry = JSON.parse(fs.readFileSync(path.join(root, 'docs/areas.json'), 
 export const smoke = registry.smoke
 export const areas = registry.areas
 
-const toRegExp = (pattern) =>
+export const toRegExp = (pattern) =>
   new RegExp(
     '^' +
       pattern
@@ -22,13 +22,25 @@ const toRegExp = (pattern) =>
         .join('[^/]*') +
       '$'
   )
+
 const matchers = areas.map((area) => ({ area, patterns: area.code.map(toRegExp) }))
 const slash = (file) => file.replace(/\\/g, '/')
 
 export const areasOf = (file) =>
   matchers.filter(({ patterns }) => patterns.some((p) => p.test(slash(file)))).map((m) => m.area)
 
-export const isSource = (file) => /^(src|src-tauri\/core\/src)\//.test(slash(file))
+// Where the code of the program is: the window, the backend and the shell around both.
+export const sourceDirs = ['src', 'src-tauri/core/src', 'src-tauri/src', 'src-tauri/adapter.js']
+
+export const isSource = (file) =>
+  sourceDirs.some((dir) => slash(file) === dir || slash(file).startsWith(dir + '/'))
+
+// What every UI test runs on without belonging to an area: the shared test tools and the settings of the build.
+export const isGround = (file) =>
+  /^(tests\/support\/|src-tauri\/(tauri\.conf\.json|build\.rs|Cargo\.toml|capabilities\/)|vite\.config\.ts$)/.test(
+    slash(file)
+  )
+
 const expand = (tests) => tests.flatMap((name) => (name === '@smoke' ? smoke : [name]))
 
 export const uiTestsOf = (files) => [
@@ -36,16 +48,13 @@ export const uiTestsOf = (files) => [
 ]
 
 export const sourceFiles = () =>
-  spawnSync(
-    'git',
-    ['ls-files', '--cached', '--others', '--exclude-standard', 'src', 'src-tauri/core/src'],
-    {
-      cwd: root,
-      encoding: 'utf8',
-    }
-  )
+  spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', ...sourceDirs], {
+    cwd: root,
+    encoding: 'utf8',
+  })
     .stdout.split('\n')
-    .filter(Boolean)
+    // Git still lists a file that was just deleted.
+    .filter((file) => file && fs.existsSync(path.join(root, file)))
 
 export function problems() {
   const out = []

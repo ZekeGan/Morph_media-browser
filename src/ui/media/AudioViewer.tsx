@@ -1,18 +1,22 @@
 import { Menu, Slider } from '@mantine/core'
 import { Audio, AudioPlayer } from '@videojs/react/audio'
-import { useEffect, useRef, useState } from 'react'
+import { type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react'
 
 import type { MediaEntry } from '../../shared/explorer'
 import { audioCoverUrl } from '../../shared/mediaUrl'
 
 import { Icon } from '../common/icons'
 import { useChangedKeys, withKey } from '../common/shortcuts'
+import { fadeInPicture } from '../common/thumbMotion'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { PlaybackControls, type ShuffleSwitch } from './PlaybackControls'
 import { PlaybackProgress } from './PlaybackProgress'
 import { type PlayingNames, playingNames } from './PlaybackTags'
 import { usePlayOrder } from './playOrder'
+import type { MediaControl, SoundTurn } from './soundDesk'
+import { setVolume } from './soundFade'
+import { SwapIcon } from './SwapIcon'
 import { usePlayerKeys } from './usePlayerKeys'
 import { useVideoAudio } from './useVideoAudio'
 
@@ -28,6 +32,8 @@ export function AudioViewer({
   startAt,
   names = playingNames(file),
   shuffle,
+  turn,
+  control,
 }: {
   background?: boolean
   file: MediaEntry
@@ -43,6 +49,9 @@ export function AudioViewer({
   startAt?: number
   names?: PlayingNames
   shuffle?: ShuffleSwitch
+  // R-780: in the music player, which takes turns with the video player.
+  turn?: SoundTurn
+  control?: Ref<MediaControl>
 }) {
   const order = usePlayOrder()
   const root = useRef<HTMLDivElement>(null)
@@ -111,25 +120,26 @@ export function AudioViewer({
   live.current = audio
   const start = async () => {
     const current = node.current
-    if (
-      !current ||
+    const canStart = () =>
+      !!current &&
+      current === node.current &&
       // Paused while it was still starting: asked again, it starts anew.
-      (starting.current && !current.paused) ||
-      !current.isConnected ||
-      !allowed.current ||
-      (!background && document.hidden) ||
-      !live.current.ready
-    ) {
-      return
-    }
-    current.volume = live.current.volume
+      !(starting.current && !current.paused) &&
+      current.isConnected &&
+      allowed.current &&
+      (background || !document.hidden) &&
+      live.current.ready
+    if (!canStart() || !current) return
+    if (turn && !((await turn.ready()) && canStart() && intent.current)) return
+    setVolume(current, live.current.volume)
     current.muted = live.current.muted
     starting.current = true
     try {
-      await current.play()
+      await (turn ? turn.play(current) : current.play())
     } catch (reason) {
       // An abort only says that a pause or another song came in between.
       if ((reason as Error).name === 'AbortError') return
+      turn?.stop()
       if (current === node.current && allowed.current && intent.current) setError(String(reason))
     } finally {
       starting.current = false
@@ -193,22 +203,40 @@ export function AudioViewer({
   useEffect(() => {
     const current = node.current
     if (!current) return
-    current.volume = audio.volume
+    setVolume(current, audio.volume)
     current.muted = audio.muted
     if (audio.ready && intent.current && current.readyState >= 1) void start()
   }, [audio.ready, audio.volume, audio.muted])
+  const play = () => {
+    setError('')
+    intent.current = true
+    turn?.ask()
+    void start()
+  }
+  const pause = () => {
+    intent.current = false
+    node.current?.pause()
+  }
   const toggle = () => {
     const current = node.current
     if (!current) return
+    if (current.paused && !turn?.isWanted()) return play()
     setError('')
-    if (current.paused) {
-      intent.current = true
-      void start()
-    } else {
-      intent.current = false
-      current.pause()
-    }
+    turn?.stop()
+    pause()
   }
+  const acts = useRef({ play, pause, toggle })
+  acts.current = { play, pause, toggle }
+  useImperativeHandle(
+    control,
+    () => ({
+      node: () => node.current,
+      play: () => acts.current.play(),
+      pause: () => acts.current.pause(),
+      toggle: () => acts.current.toggle(),
+    }),
+    []
+  )
   const skip = (seconds: number) => () => {
     const current = node.current
     if (current) {
@@ -223,18 +251,22 @@ export function AudioViewer({
         ? { volume: 0.5, muted: false }
         : { volume: audio.volume, muted: !audio.muted }
     )
-  usePlayerKeys(root, {
-    'play.toggle': toggle,
-    'play.previous': previous,
-    'play.next': next,
-    'play.back5': skip(-5),
-    'play.forward5': skip(5),
-    'play.back10': skip(-10),
-    'play.forward10': skip(10),
-    'play.louder': louder(0.05),
-    'play.quieter': louder(-0.05),
-    'play.mute': toggleMute,
-  })
+  usePlayerKeys(
+    root,
+    {
+      'play.toggle': toggle,
+      'play.previous': previous,
+      'play.next': next,
+      'play.back5': skip(-5),
+      'play.forward5': skip(5),
+      'play.back10': skip(-10),
+      'play.forward10': skip(10),
+      'play.louder': louder(0.05),
+      'play.quieter': louder(-0.05),
+      'play.mute': toggleMute,
+    },
+    { isLast: turn?.isLast }
+  )
   useChangedKeys()
 
   // R-755: covers are changed from the cover itself: right click, or the keyboard while it has the focus.
@@ -260,12 +292,13 @@ export function AudioViewer({
         key={coverUrl}
         src={coverUrl}
         alt={tr('專輯封面')}
+        onLoad={(event) => fadeInPicture(event.currentTarget, coverUrl)}
         onError={() => {
           if (isAutoFallback) setFallbackFailed(true)
           else setCoverError(coverUrl)
         }}
       />
-    ) : (
+    ) : coverLoading ? undefined : (
       <Icon name="music" size={80} />
     )
 
@@ -300,17 +333,22 @@ export function AudioViewer({
           onPause={() => setPaused(true)}
           onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
           onEnded={() => {
+            const isGivingWay = !!turn && !turn.isWanted()
             intent.current = false
             setPaused(true)
+            // Its last moment, while a video takes the sound: the next song does not take it back.
+            if (isGivingWay) return
+            turn?.stop()
             if (order === 'next') next?.()
             else if (order === 'all') {
               const after = next ?? first
               if (after) after()
-              else toggle()
+              else play()
             }
           }}
           onError={() => {
             intent.current = false
+            turn?.stop()
             setError(tr('這首歌無法播放：格式不支援，或檔案壞了。'))
           }}
         />
@@ -414,7 +452,7 @@ export function AudioViewer({
           aria-pressed={audio.muted}
           onClick={toggleMute}
         >
-          <Icon name={audio.muted ? 'muted' : 'volume'} size={16} />
+          <SwapIcon isOn={audio.muted} on="muted" off="volume" size={16} />
         </TipIconButton>
         <Slider
           aria-label={tr('音量')}

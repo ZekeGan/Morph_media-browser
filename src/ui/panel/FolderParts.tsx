@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { isFilled } from '../../shared/cells'
 import { fieldValue, type FolderRow, type Project } from '../../shared/model'
 
+import { Details } from '../common/Fold'
 import { Icon } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
 import { fieldSourceGroups, rowFieldAttributes } from '../editor/fieldSources'
@@ -84,8 +85,10 @@ export function FolderDetails({
         ]
   })
   return (
-    <details className={'folder-details' + (all ? ' folder-details-full' : '')}>
-      <summary>{tr('資料夾詳情')}</summary>
+    <Details
+      className={'folder-details' + (all ? ' folder-details-full' : '')}
+      summary={tr('資料夾詳情')}
+    >
       <dl>
         <div className="folder-details-row">
           <dt>{tr('位置')}</dt>
@@ -175,7 +178,7 @@ export function FolderDetails({
         ))}
       </dl>
       {copyError && <small role="alert">{copyError}</small>}
-    </details>
+    </Details>
   )
 }
 
@@ -199,10 +202,15 @@ export function SubfolderList({
   const [count, setCount] = useState(SUBFOLDER_STEP)
   if (!folders.length) return null
   return (
-    <details className={'media-subfolders ' + className} open>
-      <summary>
-        {tr('子資料夾')} ({folders.length})
-      </summary>
+    <Details
+      className={'media-subfolders ' + className}
+      defaultOpen
+      summary={
+        <>
+          {tr('子資料夾')} ({folders.length})
+        </>
+      }
+    >
       <div
         onScroll={(event) => {
           const { scrollTop, clientHeight, scrollHeight } = event.currentTarget
@@ -226,6 +234,6 @@ export function SubfolderList({
           </div>
         ))}
       </div>
-    </details>
+    </Details>
   )
 }

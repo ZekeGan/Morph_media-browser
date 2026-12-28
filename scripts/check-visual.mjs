@@ -24,6 +24,8 @@ const useInstead = {
   layer: 'var(--layer-*); -1 to 20 is fine inside one component',
   'action-icon': 'TipIconButton',
   'system-confirm': 'ConfirmBar',
+  'own-switch':
+    'Segments, SlidingTabs, Fold or Details of src/ui/common, which slide and centre by themselves',
 }
 
 // Files whose job is to name such values, and which kinds they may name (all of them without a list).
@@ -39,6 +41,7 @@ const exempt = {
     why: 'the look the person gave a component',
     kinds: ['color', 'font-weight', 'radius'],
   },
+  'src/ui/common/Fold.tsx': { why: 'the shared fold itself', kinds: ['own-switch'] },
   'src/ui/common/TipIconButton.tsx': {
     why: 'the shared icon button itself',
     kinds: ['action-icon'],
@@ -150,6 +153,8 @@ const codeRules = [
   ],
   ['layer', given('zIndex'), (value) => /^-?\d/.test(value) && isLayer(value)],
   ['action-icon', /<ActionIcon(?=[\s>/])/g],
+  // R-787, R-789, R-790: a second kind of segments, tabs or folds is how icons got out of line again and again.
+  ['own-switch', /<(?:SegmentedControl|Tabs|Collapse|details)(?=[\s>/])/g],
   ['system-confirm', /(?<![\w.$])(?:(?:window|globalThis)\.)?confirm\(/g],
 ]
 

@@ -57,6 +57,8 @@
   --shadow-float: 0 8px 24px var(--shadow); --shadow-dialog: 0 12px 48px var(--shadow);
   /* Changes of colour, then movement. All of it stops under reduced motion. */
   --motion-fast: 120ms; --motion: 180ms; --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* R-783: the toolbar and the header of the details panel beside it. */
+  --bar-height: 48px;
   /* Bottom to top. The order inside one component needs no layer: small numbers up to 20 do. */
   --layer-player: 350; --layer-player-menu: 390;
   --layer-viewer: 400; --layer-viewer-menu: 450;
@@ -90,12 +92,6 @@ button, input, select, textarea { font-family: inherit; }
 .folder-card, .sidebar-project, .home-projects > button, .sidebar-section, .search-launcher,
 .media-thumbnail, .video-tile { border-radius: var(--radius); }
 .sidebar-project.selected:hover { background: var(--selected); }
-.center-mode .mantine-SegmentedControl-label { display: flex; gap: 6px; align-items: center; }
-/* R-446: the sliding indicator is measured when the control first shows; inside a window or popover that is still
-   opening it lands in the wrong place. Every segmented control marks its chosen item with the item's own background
-   instead (Mantine's own look before it measures), so nothing is measured. */
-.mantine-SegmentedControl-indicator { display: none !important; }
-.mantine-SegmentedControl-root[data-initialized] .mantine-SegmentedControl-label[data-active]::before { display: block; }
 .mantine-Modal-content, .mantine-Drawer-content, .mantine-Menu-dropdown, .mantine-Popover-dropdown,
 .mantine-Select-dropdown, .mantine-TagsInput-dropdown, .mantine-ColorInput-dropdown { background: var(--panel); color: var(--text); }
 /* R-614: theme-aware canvas background and dot pattern (replaces ReactFlow's default #141414 dark canvas and fixes the v12 pattern variable name). */
@@ -117,7 +113,8 @@ button, input, select, textarea { font-family: inherit; }
 [data-theme='paper'] .home-section h2, [data-theme='paper'] .cell-name { font-weight: 800; }
 [data-theme='paper'] .folder-card { border-color: var(--line); }
 [data-theme='paper'] .folder-card.selected { border-color: var(--accent); }
-[data-theme='paper'] .titlebar, [data-theme='paper'] .workspace-toolbar, [data-theme='paper'] .folder-panel-header { border-bottom-color: var(--text); }
+[data-theme='paper'] .titlebar { border-bottom-color: var(--text); }
+[data-theme='paper'] .desktop-shell { --bar-line: var(--text); }
 
 /* Theme cards are miniature, self-contained previews, including when unselected. */
 .theme-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
@@ -167,19 +164,19 @@ button, input, select, textarea { font-family: inherit; }
    so the thumb colour and the ring used to jump. */
 :root .mantine-Switch-track { transition: background-color var(--motion) ease-in-out, box-shadow var(--motion) ease-in-out; }
 :root .mantine-Switch-thumb { transition: inset-inline-start var(--motion) ease-in-out, background-color var(--motion) ease-in-out; }
+/* R-796: the window fades into the colours of a newly chosen theme (ThemeProvider); it can be used meanwhile. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--motion); animation-timing-function: var(--ease); }
 @media (prefers-reduced-motion: reduce) { :root :is(.mantine-Switch-track, .mantine-Switch-thumb) { transition: none; } }
 /* The empty part of a slider or a progress line. */
 :root .mantine-Slider-root { --slider-track-bg: color-mix(in srgb, var(--muted) 35%, transparent); }
 .mantine-Progress-root { background: color-mix(in srgb, var(--muted) 35%, transparent); }
 .mantine-Slider-thumb { border-color: var(--slider-color); background: var(--slider-color); }
-:root .mantine-Tabs-root[data-variant] { --tab-hover-color: var(--hover); --tab-border-color: var(--line); }
-.mantine-SegmentedControl-root { background: var(--inset); }
-.mantine-SegmentedControl-label { color: var(--muted); }
 
 /* R-754: disabled is only fainter; the control keeps its own look and gets no filled box. */
 .mantine-ActionIcon-root:where(:disabled, [data-disabled]):where(:not([data-loading])) { opacity: .45; border: var(--ai-bd, 1px solid transparent); background: var(--ai-bg, var(--accent)); color: var(--ai-color); }
 .mantine-Button-root:where(:disabled, [data-disabled]):where(:not([data-loading])) { opacity: .45; border: var(--button-bd, 1px solid transparent); background: var(--button-bg, var(--accent)); color: var(--button-color); }
-.mantine-Input-input:disabled, .mantine-Checkbox-input:disabled, .mantine-Switch-input:disabled + .mantine-Switch-track, .mantine-Tabs-tab:disabled, .mantine-Menu-item:is(:disabled, [data-disabled]) { opacity: .45; }
+.mantine-Input-input:disabled, .mantine-Checkbox-input:disabled, .mantine-Switch-input:disabled + .mantine-Switch-track, .mantine-Menu-item:is(:disabled, [data-disabled]) { opacity: .45; }
 /* Pressed: a little deeper than under the mouse. */
 :is(.mantine-ActionIcon-root, .mantine-Button-root):active:where(:not(:disabled, [data-disabled], [data-loading])) { background-image: linear-gradient(color-mix(in srgb, currentColor 10%, transparent) 0 100%); }
 
@@ -189,8 +186,9 @@ button, input, select, textarea { font-family: inherit; }
 .image-file-row.selected, .file-overview-item.picked, .layout-config-item.picked, .palette-row:is(.is-picked, .is-chosen),
 .field-manager-row[aria-current='true'], .shortcuts-chapters button[aria-current], .tree-layout-switch button.is-active,
 .novel-list button:not(.mantine-ActionIcon-root)[aria-current='true'], .purpose-card:has(input:checked),
-[data-combobox-option][data-combobox-selected], .mantine-Tabs-tab[data-active], .mantine-SegmentedControl-label[data-active]) {
-  background: var(--selected); color: var(--selected-text);
+[data-combobox-option][data-combobox-selected], :is(.ui-segment, .ui-tab)[data-active]) {
+  /* A segment or tab is marked by its sliding .ui-mark instead (common.css). */
+  background: var(--selected-bg, var(--selected)); color: var(--selected-text);
   /* Everything inside takes the text colour of the selection: paths, small text, icons, badges and focus frames. */
   & > * {
     --text: var(--selected-text); --muted: var(--selected-text); --accent: var(--selected-text); --accent-ink: var(--selected-text);
@@ -201,8 +199,6 @@ button, input, select, textarea { font-family: inherit; }
   & .mantine-Badge-root[data-variant='light'] { color: var(--selected-text); }
   :root:not([data-input='pointer']) &:focus-visible { outline-color: var(--selected-text); }
 }
-.mantine-SegmentedControl-label[data-active] { outline-color: var(--selected-text); }
-.mantine-SegmentedControl-label[data-active]::before { background: var(--selected); }
 
 /* R-754: the keyboard focus. Whole cards, rows and nodes ask data-input (inputModality.ts): any key pressed after a
    click would otherwise draw the frame. */

@@ -57,6 +57,74 @@ try {
   await page.locator('.folder-panel-dock-settings').waitFor({ state: 'detached' })
   await page.getByRole('tab', { name: /^設定/ }).click()
   await page.locator('.folder-panel-dock-settings').waitFor()
+  // R-786, R-789: the mark and the content slide the same way; the header stays.
+  const slide = (row: string, views: string, names: string[]) =>
+    page.evaluate(
+      async ({ row, views, names }) => {
+        for (const name of names) {
+          const tab = [...document.querySelectorAll<HTMLElement>(row + ' [role="tab"]')].find(
+            (one) => one.textContent === name
+          )!
+          tab.click()
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        }
+        const all = [...document.querySelectorAll<HTMLElement>(views + ' > .ui-slide-view')]
+        const coming = all.find((view) => !view.hidden && !view.dataset.leaving)!
+        const start = (node: Element) =>
+          (node.getAnimations()[0]?.effect as KeyframeEffect | undefined)?.getKeyframes()[0]
+            .transform
+        return {
+          shown: coming.dataset.view,
+          from: start(coming),
+          leaving: all.filter((view) => view.dataset.leaving).map((view) => view.dataset.view),
+          isMarkSliding: !!start(document.querySelector(row + ' .ui-mark')!),
+        }
+      },
+      { row, views, names }
+    )
+  const still = () =>
+    page.waitForFunction(() => !document.querySelector('.folder-panel [data-leaving]'))
+  const dock = (...names: string[]) => slide('.folder-panel-dock-tabs', '.panel-views', names)
+  const inner = (...names: string[]) =>
+    slide('.folder-settings .ui-tabs-list', '.folder-settings .ui-slide-views', names)
+  await still()
+  assert.deepEqual(await dock('內容'), {
+    shown: 'content',
+    from: 'translateX(-100%)',
+    leaving: ['settings'],
+    isMarkSliding: true,
+  })
+  await still()
+  assert.deepEqual(await dock('設定'), {
+    shown: 'settings',
+    from: 'translateX(100%)',
+    leaving: ['content'],
+    isMarkSliding: true,
+  })
+  await page.locator('.folder-settings').waitFor()
+  await still()
+  assert.deepEqual(await inner('進階'), {
+    shown: 'advanced',
+    from: 'translateX(100%)',
+    leaving: ['fields'],
+    isMarkSliding: true,
+  })
+  await still()
+  // Quick clicks go straight to the last one.
+  const quick = await inner('圖片', '類型與版面', '資料')
+  assert.equal(quick.shown, 'fields')
+  assert.equal(quick.from, 'translateX(-100%)')
+  assert.equal(quick.leaving.length, 1)
+  await still()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.deepEqual(await inner('進階'), {
+    shown: 'advanced',
+    from: undefined,
+    leaving: [],
+    isMarkSliding: false,
+  })
+  await inner('資料')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   // Narrow windows keep the same docked panel.
   await resizeApp(app, { width: 1000, height: 800 })
   await page.locator('.folder-panel-dock-settings').waitFor()

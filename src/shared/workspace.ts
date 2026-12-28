@@ -1,7 +1,7 @@
 import type { BrowseState } from './explorer'
 import type { FolderKind } from './kind'
 import type { LocaleId } from './locales'
-import type { NowPlaying, WorkspaceCommand } from './requests'
+import type { NowPlaying, PanelKind, WorkspaceCommand } from './requests'
 import type { SearchSourceId } from './sources'
 import type { ThemeId } from './themes'
 
@@ -43,6 +43,8 @@ export interface WorkspacePrefs {
   searchSources?: Partial<Record<FolderKind, SearchSourceId[]>>
   videoAudio?: { volume: number; muted: boolean }
   playOrder?: PlayOrder
+  // R-781: the size the music and the video player were last put in; anything unknown in it is ignored.
+  playerSizes?: Partial<Record<PanelKind, string>>
   // Locale Emulator's LEProc.exe (R-309), chosen in a main-process dialog; only main reads it to start a game.
   localeEmulator?: string
   // R-320: the program that plays .swf games (Flash Player projector or Ruffle), chosen like LEProc.exe.

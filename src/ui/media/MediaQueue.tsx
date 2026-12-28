@@ -5,9 +5,9 @@ import type { MediaEntry } from '../../shared/explorer'
 import { mediaIdentity } from '../../shared/media'
 import { queueRows, type ShownPages } from '../../shared/reader'
 
-import { ViewToggle } from '../browse/ViewToggle'
 import { t as tr } from '../i18n'
 import { MediaThumb } from './MediaThumb'
+import { QueueViewSwitch } from './QueueViewSwitch'
 
 // Row heights of the virtual list; media-workspace.css draws the rows to fit them.
 const GRID_ROW = 188
@@ -88,7 +88,7 @@ export function MediaQueue({
               : tr('第 {0} 個 / 共 {1} 個', place, entries.length)}
           {loading ? '…' : ''}
         </strong>
-        {pages && <ViewToggle view={view} change={changeView} />}
+        {pages && <QueueViewSwitch view={view} change={changeView} />}
       </header>
       <div
         ref={root}

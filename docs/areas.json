@@ -70,7 +70,6 @@
         "src/ui/browse/tree-card*",
         "src/ui/browse/FolderTable*",
         "src/ui/browse/SortMenu*",
-        "src/ui/browse/ViewToggle*",
         "src/ui/browse/KindBatchBar*",
         "src/ui/browse/folderStats*",
         "src/ui/browse/folderKind*",
@@ -165,6 +164,7 @@
       "name": "統一媒體頁、播放佇列、音樂",
       "docs": [
         "specs/MEDIA_PLAYBACK.md#大視窗與媒體清單",
+        "specs/MEDIA_PLAYBACK.md#音樂與影片兩個播放器",
         "specs/MEDIA_PLAYBACK.md#跨專案影音佇列與迷你播放器",
         "specs/MEDIA_PLAYBACK.md#音樂播放"
       ],
@@ -203,7 +203,15 @@
         "src-tauri/core/src/media_server/*",
         "src-tauri/core/src/thumb_cache*",
         "src/ui/media/usePlayerKeys*",
-        "src/ui/media/playerMotion*"
+        "src/ui/media/playerMotion*",
+        "src/ui/media/Player*",
+        "src/ui/media/playerSizes*",
+        "src/ui/media/playerClock*",
+        "src/ui/media/usePlayer.ts",
+        "src-tauri/src/media_panel.rs",
+        "src/ui/media/sound*",
+        "src/ui/media/SwapIcon*",
+        "src/ui/media/QueueViewSwitch*"
       ],
       "ui": [
         "media-scope-ui",
@@ -213,6 +221,7 @@
         "podcast-resume-ui",
         "shortcuts-ui",
         "playback-queue-ui",
+        "two-players-ui",
         "gallery-motion-ui"
       ],
       "tests": [
@@ -261,6 +270,7 @@
       "code": [
         "src/ui/reader/Reader*",
         "src/ui/reader/Webtoon*",
+        "src/ui/reader/ReaderNotice*",
         "src/ui/reader/turnMotion*",
         "src/ui/common/readerInput*",
         "src/shared/reader*"
@@ -559,6 +569,7 @@
       "id": "metadata",
       "name": "外部資料預覽與套用",
       "docs": [
+        "specs/METADATA_SEARCH.md#用名稱搜尋",
         "specs/METADATA_ENRICHMENT.md#分類來源",
         "specs/METADATA_ENRICHMENT.md#預覽套用與追溯",
         "specs/METADATA_DECLINED.md"
@@ -617,7 +628,6 @@
         "src/ui/styles/mantine.css",
         "src/ui/styles/style.css",
         "src/ui/common/icons*",
-        "src/ui/common/IconLabel*",
         "src/ui/common/BrandMark*",
         "src/ui/common/HelpTip*",
         "src/ui/common/TipIconButton*",
@@ -628,6 +638,13 @@
         "src/ui/common/motion*",
         "src/ui/common/AppTooltips*",
         "src/ui/common/CollapsibleSection*",
+        "src/ui/common/Segments*",
+        "src/ui/common/Slid*",
+        "src/ui/common/slidingMark*",
+        "src/ui/common/Fold*",
+        "src/ui/common/foldMotion*",
+        "src/ui/common/Dialog*",
+        "src/ui/common/dialogMotion*",
         "src/ui/common/useListDrag*",
         "src/ui/common/inputModality*",
         "src/ui/common/memoryTrim*",
@@ -639,6 +656,7 @@
       "ui": [
         "appearance-ui",
         "visual-standard-ui",
+        "motion-ui",
         "idle-memory-ui"
       ],
       "tests": [
@@ -732,7 +750,7 @@
       "id": "backup",
       "name": "備份與還原、設定包",
       "docs": [
-        "architecture/DATA_FORMAT.md#備份資料夾",
+        "architecture/BACKUP_FORMAT.md#備份資料夾",
         "specs/SHELL_AND_PROJECTS.md#設定包移轉"
       ],
       "code": [
@@ -780,7 +798,7 @@
       "name": "主程序、IPC、啟動",
       "docs": [
         "architecture/ARCHITECTURE.md#資料流與邊界",
-        "architecture/ARCHITECTURE.md#按問題找入口"
+        "architecture/MODULES.md#按問題找入口"
       ],
       "code": [
         "src/ui/main.tsx",
@@ -798,7 +816,15 @@
         "src-tauri/core/src/error_log.rs",
         "src-tauri/core/src/files.rs",
         "src-tauri/core/src/json.rs",
-        "src-tauri/core/src/shape.rs"
+        "src-tauri/core/src/shape.rs",
+        "src-tauri/src/commands.rs",
+        "src-tauri/src/lib.rs",
+        "src-tauri/src/main.rs",
+        "src-tauri/src/native.rs",
+        "src-tauri/src/sleep.rs",
+        "src-tauri/src/startup.rs",
+        "src-tauri/src/window.rs",
+        "src-tauri/adapter.js"
       ],
       "ui": [
         "@smoke",

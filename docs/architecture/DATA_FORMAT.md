@@ -4,7 +4,7 @@
 
 M:orph 的資料以**可攜的 JSON 記錄**為準，SQLite 搜尋索引只是可重建的副本。此頁列出各檔案的位置與欄位，讓其他工具或貢獻者能讀懂；設計理由見 [資料模型](FOLDER_PROJECT_MODEL.md) 與 [儲存安全](STORAGE_OPTIONS.md)，型別定義的原始碼是 [src/shared/model.ts](../../src/shared/model.ts)、[src/shared/explorer.ts](../../src/shared/explorer.ts)、[src/shared/workspace.ts](../../src/shared/workspace.ts)，驗證在 [records/check.rs](../../src-tauri/core/src/records/check.rs) 與 [requests.rs](../../src-tauri/core/src/requests.rs)。
 
-> 欄位以現行程式為準；`schemaVersion` 與應用程式版本號無關；資料夾記錄是 `2`、專案記錄是 `4`、專案匯出是 `2`，其餘都是 `1`。改格式時的自動升級規則見[格式升級與相容規則](#格式升級與相容規則)。
+> 欄位以現行程式為準；`schemaVersion` 與應用程式版本號無關；資料夾記錄是 `2`、專案記錄是 `4`、專案匯出是 `2`，其餘都是 `1`。改格式時的自動升級規則見[格式升級與相容規則](#格式升級與相容規則)。設定包、備份與匯出資料夾的格式見 [BACKUP_FORMAT](BACKUP_FORMAT.md)。
 
 ## 檔案位置
 
@@ -100,36 +100,6 @@ R-587 起隱藏目錄更名為 `.morph`、本機資料夾更名為 `%APPDATA%\mo
 **組件 `Cell`**：`cellId`、`kind`（`name`、`path`、`field-text`、`field-tags`、`field-number`、`field-date`、`field-boolean`、`field-enum`、`field-url`、`field-date-only`、`static-text`、`spacer`、`system-info`、`image`、`divider`、`open-folder`、`game-launch`，以及 R-409／R-437／R-438 暫定的右側專屬元件 `video-play`、`book-continue` 與遊戲附加按鈕 `game-extra`；舊的 `game-cover`、`album-info`、`video-info` 已在 v3 取消，`album-facts`、`video-facts`、`book-card` 已在 v4 取消，讀取時轉換）、`grid`（12 欄、最多 100 列，組件不能重疊）、`style`，以及依型別的選用欄位：`attributeId`、`fallbackIds`（備用欄位，最多 5 個、同型別或文字／標籤相容顯示；舊設定，新設定用群組）、`groupId`（顯示欄位群組，此時 `attributeId` 為其成員之一、不可同時有 `fallbackIds`）、`condition`（顯示條件）、`wrap`／`scroll`／`growMax`（R-398，**暫定**，不升 `schemaVersion`：整數 1～20，內容比組件高時最多多佔的列數；只限文字欄位、標籤、版面文字、名稱、路徑，不可與 `scroll` 並存，缺省維持原高度）、`unit`／`decimals`／`maximum`、`presentation`、`imageFit`、`imageIndex`、`gameExtra`（R-409，**暫定**：`game-extra` 的按鈕 `save`／`steam`／`store`）、`systemInfo` 新增 `engine`（R-409）與 R-438（**暫定**）的 `albumName`、`albumArtist`、`albumYear`、`trackCount`、`totalLength`、`videoCount`、`bookTitle`、`bookAuthor`、`pages`、`readPage`、`imageCover`（R-409，**暫定**：`true` 表示沒有手動選圖時顯示資料夾封面，不可與 `imageIndex` 並存）、`imageRole`（R-435，已停用，R-511：`hero`／`logo`／`icon`，舊版存的照資料夾封面顯示，不再寫入；仍不可與 `imageIndex`、`imageCover` 並存）、`actionId`／`fallbackActionIds`、`tagColors`／`tagPrefix`。完整樣式欄位見 [CELL 目錄](../specs/CELL_CATALOG.md#組件樣式2026-11-02-新增)。
 
 **顯示條件與依條件文字（R-239）**：`condition` 的 `operator` 另有 `within`／`older`（`value` 為 1～36500 的天數，只用於日期與日期時間欄位，依今天計算「距今 N 天內／超過 N 天」；只有日期的值以本機日曆日比較，含時間的值以當下時間比較，未來的日期算「N 天內」）。`moreConditions`（1～4 個，需先有 `condition`）與 `conditionMode: "any"`（只在有 `moreConditions` 時）讓組件有多個條件：預設全部符合才顯示，`any` 為任一符合。`textRules`（只限版面文字，1～10 條 `{ when, text }`，文字最多 1000 字，空白表示符合時不顯示）由上往下比對，第一個符合的顯示其文字，都不符合時顯示 `text`。刪除欄位時，讀它的額外條件與文字規則會被移除，主條件讀它時組件照舊一併移除。舊版程式讀到 `within`／`older` 會把專案視為不合法，Alpha 期間不另做相容。
-
-## 設定包
-
-`kind: "media-viewer.settings"`、`schemaVersion: 1`、`exportedAt`、`prefs`（群組、收藏與專案排序、主題、語言、偏好；不含媒體路徑與登入資料）。匯入前先預覽差異並備份目前設定。
-
-<a id="備份資料夾2026-11-04"></a>
-
-## 備份資料夾
-
-應用程式設定 › 備份的「建立備份」會在程式資料夾 `%APPDATA%\morph\backups\` 建立 `M-orph-backup-<時間>/`（同一秒重複時加 `-2` 之類的編號），不改動任何專案，也不含媒體檔。備份只在使用者按「建立備份」時產生，留到使用者刪除（舊版曾在還原前自動建立 `label: "auto"` 的備份，仍照常列出）。還原專案只補上缺少的檔案、不覆蓋現有資訊，所以不另做備份；還原設定會整份取代，取代前設定包機制會先把目前設定存到 `workspace-backups`，視窗用它提供「回到還原之前」（只退回最近一次的設定還原）。「匯出」把某一筆整個複製到使用者選的位置（不能在專案資料夾或程式備份資料夾裡）；「從檔案還原」讀取別處的備份資料夾。
-
-- `backup.json`：`kind: "morph.backup"`、`schemaVersion`（目前 `1`）、`createdAt`、`appVersion`、`label`（目前一律 `manual`；`auto` 是舊版還原前自動建立的；沒有時視為 `manual`）、`settings`（設定包的相對路徑）、`projects`（每個專案的 `projectId`、`name`、`root` 與匯出資料夾的相對路徑 `dir`）。
-- `settings.json`：上一節的設定包。
-- `projects/M-orph-export-<專案名>-<時間>/`：每個已連結、可讀取的專案各一份下一節的專案匯出資料夾；讀不到的專案列在建立結果裡，不中斷整份備份。
-
-「從備份還原」先預覽：設定列出會改變的項目數；`backup.json` 裡的 `root` 只當提示：只有在那個本機資料夾裡已經有同一個專案的定義（`.morph/projects/<projectId>.json` 或舊版 `.media-viewer/projects/<projectId>.json`）時才算「找到」，網路或裝置路徑一律不自動檢查（避免開啟備份就連線到別人的主機）；其他情況都標為找不到，要使用者用「選擇新位置」親自指定。找到或指定後才用專案匯入的預覽檢查（含遊戲邊界與同一專案連結在別處的阻擋）。設定步驟失敗（例如預覽後設定又變動）時列在未還原清單，不影響已還原的專案；設定檔損壞時只剩專案可還原。建立備份的位置不能在任何已連結專案的資料夾裡。只還原勾選的項目，專案先、設定後（設定以取代方式套用，套用前先另存目前設定，可回到還原之前）。`backup.json` 的 `dir` 必須是備份資料夾內的相對路徑，否則整份拒絕；`root` 來自備份檔，只在使用者看過預覽並勾選後才寫入，而且只寫 `.morph`（或既有 `.media-viewer`）內本程式會建立的檔案。
-
-## 專案匯出資料夾
-
-備份裡的每個專案用這個格式。資料夾名稱 `M-orph-export-<專案名>-<時間>/`（同名時加 `-2`、`-3`…），不改動專案本身，也不含媒體檔：
-
-- `manifest.json`：`kind: "media-viewer.project-export"`、`schemaVersion`（目前 `2`）、`exportedAt`、`appVersion`、`projectId`、`projectName`，以及 `files`（相對路徑、`sha256`、大小）。
-- `files/<相對根資料夾的路徑>`：專案定義、各資料夾的 `folder.json`、圖片資產與字幕。`.bak` 與已移除專案的封存不匯出，只匯出根層的這個專案定義。
-
-還原時每個專案依序預覽（逐檔驗證 `sha256`、列出新增／相同／內容不同）再套用：
-
-- 路徑只允許 `.morph`（以及相容匯入舊版 `.media-viewer`）內本程式會建立的檔案；目標資料夾不存在、或位於遊戲邊界內的項目會略過。
-- 預設保留目標已有的內容；勾選覆寫只會替換內容不同的專案定義與資產，覆寫前先備份到本機 `import-backups`（含 `.bak`）。已有記錄的資料夾一律保留現有身分與內容。
-- 專案的根資料夾身分會改成目標根的記錄；同一專案仍連結在另一個位置時不能匯入。任何一步失敗都會還原已寫入的檔案。
-- **升級掛鉤：** 匯入時每筆記錄先經 `src-tauri/core/src/records/export.rs` 的 `upgrade` 依 `schemaVersion` 逐版升級，再用目前的驗證函式檢查。日後資料模型改變（例如每個資料夾的類型），遞增同檔的 `VERSION` 並新增升級步驟，舊匯出就能匯入成新格式。
 
 ## 讀寫與相容規則
 

@@ -1,6 +1,14 @@
 import { Button } from '@mantine/core'
 import { Video, VideoPlayer } from '@videojs/react/video'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import type { ExplorerRequest, ExplorerResponse, MediaEntry } from '../../shared/explorer'
 import type { FolderRow } from '../../shared/model'
@@ -11,9 +19,12 @@ import { requestMemoryTrim, useActiveMedia } from '../common/memoryTrim'
 import { useChangedKeys } from '../common/shortcuts'
 import { t as tr, useLocale } from '../i18n'
 import { podcastFolder } from '../media/podcast'
+import type { MediaControl, SoundTurn } from '../media/soundDesk'
+import { setVolume } from '../media/soundFade'
 import { usePlayerKeys } from '../media/usePlayerKeys'
 import { useVideoAudio } from '../media/useVideoAudio'
 import { clockText, resumeAt, saveVideoPlace, videoPlace } from '../media/videoPlace'
+import { ReaderNotice } from '../reader/ReaderNotice'
 import { useVideoSubtitles } from './useVideoSubtitles'
 import { type SettingsPage, VideoControls } from './VideoControls'
 import { VideoPictureSubtitle } from './VideoPictureSubtitle'
@@ -45,6 +56,8 @@ export function VideoViewer({
   onSelected,
   previous,
   next,
+  turn,
+  control,
 }: {
   background?: boolean
   row: FolderRow
@@ -58,6 +71,9 @@ export function VideoViewer({
   // The files before and after in the play queue; without them, those of this folder.
   previous?: () => void
   next?: () => void
+  // R-780: in the video player, which takes turns with the music player.
+  turn?: SoundTurn
+  control?: Ref<MediaControl>
   initialFileId?: string
 
   busy: boolean
@@ -120,6 +136,8 @@ export function VideoViewer({
   const clickTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const endedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const dormant = useRef(false)
+  // Its source was released after the end: once it is back, it plays on from where the user went.
+  const released = useRef(false)
   const pendingSeek = useRef<number | undefined>(undefined)
   const nextRef = useRef<UpNext | undefined>(undefined)
 
@@ -196,7 +214,7 @@ export function VideoViewer({
       if (wantedUrl.current && !node.getAttribute('src')) node.src = wantedUrl.current
       node.muted = true
       if (audioLive.current.ready) {
-        node.volume = audioLive.current.volume
+        setVolume(node, audioLive.current.volume)
         node.muted = audioLive.current.muted
       }
       node.playbackRate = speed.current
@@ -224,6 +242,7 @@ export function VideoViewer({
   }, [])
 
   const playSelected = async (node: HTMLVideoElement) => {
+    if (turn && !(await turn.ready())) return
     if (node !== video.current || !node.isConnected) return
     wakeVideo(node)
 
@@ -235,7 +254,7 @@ export function VideoViewer({
     pendingStart.current = false
 
     try {
-      await node.play()
+      await (turn ? turn.play(node) : node.play())
       if (
         node !== video.current ||
         !node.isConnected ||
@@ -251,6 +270,7 @@ export function VideoViewer({
         node.isConnected &&
         (reason as Error).name !== 'AbortError'
       ) {
+        turn?.stop()
         if (node.error || (reason as Error).name === 'NotSupportedError') reportDecodeFailure()
         else setError(tr('無法自動播放，請按播放器的播放按鈕。'))
       }
@@ -259,6 +279,7 @@ export function VideoViewer({
 
   // The browser only says "cannot decode"; the file's first bytes usually say why.
   const reportDecodeFailure = () => {
+    turn?.stop()
     setError(
       tr(
         '這部影片無法播放，可能是格式不支援或檔案壞了。MP4、WebM 最穩；MKV、HEVC 可以改用外部播放器開。'
@@ -289,14 +310,34 @@ export function VideoViewer({
 
     countdown()
 
-    if (node.paused) {
-      wantsPlayback.current = true
-      void playSelected(node)
-    } else {
-      pendingStart.current = false
-      node.pause()
+    if (node.paused && !turn?.isWanted()) play()
+    else {
+      turn?.stop()
+      pause()
     }
   }
+  const play = () => {
+    wantsPlayback.current = true
+    turn?.ask()
+    if (video.current) void playSelected(video.current)
+  }
+  const pause = () => {
+    wantsPlayback.current = false
+    pendingStart.current = false
+    video.current?.pause()
+  }
+  const acts = useRef({ play, pause, toggle: togglePlay })
+  acts.current = { play, pause, toggle: togglePlay }
+  useImperativeHandle(
+    control,
+    () => ({
+      node: () => video.current,
+      play: () => acts.current.play(),
+      pause: () => acts.current.pause(),
+      toggle: () => acts.current.toggle(),
+    }),
+    []
+  )
 
   // R-764: a key does not bring up the controls, so it does not cover the subtitles in the picture.
   const togglePlayByKey = () => {
@@ -374,7 +415,7 @@ export function VideoViewer({
     audio.change({ volume, muted })
     const node = video.current
     if (node) {
-      node.volume = volume
+      setVolume(node, volume)
       node.muted = muted
     }
     showControls()
@@ -522,13 +563,21 @@ export function VideoViewer({
     }
     if (!audio.ready) return
 
-    node.volume = audio.volume
+    setVolume(node, audio.volume)
     node.muted = audio.muted
 
     if ((pendingStart.current || (wantsPlayback.current && node.paused)) && node.readyState >= 1) {
       void playSelected(node)
     }
   }, [audio.ready, file?.id])
+
+  // Changed in the other player.
+  useEffect(() => {
+    const node = video.current
+    if (!node || !audio.ready) return
+    setVolume(node, audio.volume)
+    node.muted = audio.muted
+  }, [audio.volume, audio.muted])
 
   useEffect(() => {
     const visibility = () => {
@@ -715,7 +764,7 @@ export function VideoViewer({
       'play.captions': shown(toggleCaptions),
       'play.fullscreen': shown(toggleFullscreen),
     },
-    menuOpen
+    { paused: menuOpen, isLast: turn?.isLast }
   )
   useChangedKeys()
 
@@ -854,7 +903,11 @@ export function VideoViewer({
                   setResumed(at)
                 }
               }
-              if (wantsPlayback.current) void playSelected(node)
+              if (wantsPlayback.current) {
+                if (released.current) turn?.ask()
+                void playSelected(node)
+              }
+              released.current = false
             }}
 
             onDurationChange={(event) => {
@@ -909,6 +962,7 @@ export function VideoViewer({
                     !nextRef.current
                   ) {
                     dormant.current = true
+                    released.current = true
                     release(finished)
                     requestMemoryTrim(300, true)
                   }
@@ -959,21 +1013,23 @@ export function VideoViewer({
           />
         )}
 
-        {resumed !== undefined && (
-          <div className="reader-notice" role="status">
-            <span>{tr('從 {0} 繼續', clockText(resumed))}</span>
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              onClick={() => {
-                setResumed(undefined)
-                seek(0)
-              }}
-            >
-              {tr('從頭開始')}
-            </Button>
-          </div>
-        )}
+        <ReaderNotice open={resumed !== undefined}>
+          {() => (
+            <>
+              <span>{tr('從 {0} 繼續', clockText(resumed!))}</span>
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                onClick={() => {
+                  setResumed(undefined)
+                  seek(0)
+                }}
+              >
+                {tr('從頭開始')}
+              </Button>
+            </>
+          )}
+        </ReaderNotice>
 
         {waiting && !paused && !error && (
           <div className="video-waiting" role="status">

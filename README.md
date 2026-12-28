@@ -47,7 +47,7 @@ M:orph detects each folder's type automatically. You can also set it yourself.
 ### Music
 
 - Music folders open as album pages, with titles, artists, and track order read from the files.
-- Music and videos from different folders can share one play queue, which keeps playing while you browse.
+- Queue up music or videos from different folders and keep playing while you browse. Music pauses for a video and picks up again afterwards.
 - Podcast mode remembers your position in every episode.
 
 ### Videos

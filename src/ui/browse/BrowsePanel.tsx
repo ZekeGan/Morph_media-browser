@@ -1,5 +1,5 @@
 import { Alert, Button, Group, Menu, Text } from '@mantine/core'
-import { type RefObject, useDeferredValue, useLayoutEffect, useState } from 'react'
+import { type RefObject, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { pathKey } from '../../shared/browse'
 import type {
@@ -14,6 +14,8 @@ import { type FolderRow, type Project, type Request, type Response } from '../..
 
 import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
+import { Segments } from '../common/Segments'
+import { SlideViews } from '../common/SlideViews'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { PanelSkeleton } from '../panel/PanelSkeleton'
@@ -27,6 +29,10 @@ const FolderContent = loadable(
   async () => (await import('../panel/FolderContent')).FolderContent,
   PanelSkeleton
 )
+
+type PanelTab = 'content' | 'settings'
+
+const panelTabs: readonly PanelTab[] = ['content', 'settings']
 
 type Props = {
   act: (request: Request) => Promise<Response | undefined>
@@ -125,9 +131,62 @@ export function BrowsePanel(props: Props) {
   useLayoutEffect(() => {
     panelGone.current = () => setPanelMounted(false)
   }, [])
+  // Goes through every folder of the project, so only while the panel is there and the folders changed (R-801).
+  const childNames = useMemo(() => {
+    if (!panelMounted || detail?.path === undefined) return []
+    const parentKey = pathKey(detail.path)
+    return all
+      .filter(
+        (row) =>
+          row.record &&
+          !row.error &&
+          !row.readonly &&
+          !row.stopped &&
+          pathKey(row.path).replace(/\/[^/]+$/, '') === parentKey
+      )
+      .map((row) => row.name)
+  }, [all, detail?.path, panelMounted])
   // R-778: the panel starts sliding with the shape of the page; its content is drawn right behind, without holding up
   // the first frame.
   const contentReady = useDeferredValue(panelMounted)
+  // R-786: content and settings slide. With another folder nothing does: a new key draws the views afresh.
+  const tab: PanelTab = config ? 'settings' : 'content'
+  const folder = config?.rowId ?? detail?.rowId
+  const [shown, setShown] = useState({ tab, folder, key: 0, scrolled: 0 })
+  if (shown.tab !== tab || shown.folder !== folder) {
+    setShown({
+      tab,
+      folder,
+      key: shown.tab !== tab && shown.folder !== folder ? shown.key + 1 : shown.key,
+      scrolled: panelBody.current?.scrollTop ?? 0,
+    })
+  }
+  // The slide does not wait for what comes in; it is drawn right behind.
+  const drawnTab = useDeferredValue(tab)
+  // The settings on their way out are still drawn once their folder is no longer open.
+  const settings = useRef<React.ReactNode>(null)
+  if (config) {
+    settings.current = (
+      <div
+        className="folder-panel-dock-settings"
+        role="region"
+        aria-label={tr('資料夾設定 · ') + config.name}
+      >
+        {settingsBody}
+      </div>
+    )
+  }
+  const wasTab = useRef(tab)
+  useLayoutEffect(() => {
+    const body = panelBody.current
+    if (wasTab.current === tab) return
+    wasTab.current = tab
+    if (!body) return
+    // What comes in starts at its top; what leaves stays where it was scrolled to.
+    const leaving = body.querySelector<HTMLElement>(':scope > .panel-views > [data-leaving]')
+    if (leaving) leaving.style.top = -shown.scrolled + 'px'
+    body.scrollTop = 0
+  }, [tab])
   return (
     <div
       ref={panelSlot}
@@ -177,32 +236,21 @@ export function BrowsePanel(props: Props) {
                 <KindIcon row={detail} size={16} />
                 <span>{detail.name}</span>
               </strong>
-              {/* R-548: Content / Settings pill lives in the single-row header; low-frequency actions go in ⋯. */}
-              <div
+              {/* R-548: content and settings share the single-row header; low-frequency actions go in ⋯. */}
+              <Segments
                 className="folder-panel-dock-tabs"
                 role="tablist"
-                aria-label={tr('詳情面板分頁')}
-              >
-                <Button
-                  size="compact-xs"
-                  variant={config ? 'subtle' : 'light'}
-                  role="tab"
-                  aria-selected={!config}
-                  onClick={closeConfig}
-                >
-                  {tr('內容')}
-                </Button>
-                <Button
-                  size="compact-xs"
-                  variant={config ? 'light' : 'subtle'}
-                  role="tab"
-                  aria-selected={!!config}
-                  disabled={busy}
-                  onClick={() => !config && openConfig(detail.rowId)}
-                >
-                  {tr('設定')}
-                </Button>
-              </div>
+                label={tr('詳情面板分頁')}
+                value={tab}
+                disabled={busy && !config}
+                onChange={(next) =>
+                  next === 'settings' ? openConfig(detail.rowId) : closeConfig()
+                }
+                options={[
+                  { value: 'content', label: tr('內容') },
+                  { value: 'settings', label: tr('設定') },
+                ]}
+              />
               <TipIconButton
                 label={expanded ? tr('還原內容區') : tr('放大內容區')}
                 variant="subtle"
@@ -315,19 +363,17 @@ export function BrowsePanel(props: Props) {
               </Group>
             </Alert>
           )}
-          {!contentReady ? (
-            <PanelSkeleton />
-          ) : config ? (
-            <div
-              className="folder-panel-dock-settings"
-              role="region"
-              aria-label={tr('資料夾設定 · ') + config.name}
-            >
-              {settingsBody}
-            </div>
-          ) : (
-            <>
-              {folderMode || filePreview ? (
+          <SlideViews
+            key={shown.key}
+            className="panel-views"
+            viewClassName="panel-view"
+            value={tab}
+            order={panelTabs}
+            view={(one) => {
+              if (!contentReady || (one === tab && drawnTab !== tab)) return <PanelSkeleton />
+              if (one === 'settings') return settings.current
+              if (!folderMode && !filePreview) return <p>{tr('選擇檔案以預覽')}</p>
+              return (
                 <FolderContent
                   key={detail.rowId + '/' + (filePreview?.id ?? 'folder')}
                   selectedFileId={folderMode ? undefined : filePreview?.id}
@@ -354,22 +400,11 @@ export function BrowsePanel(props: Props) {
                   }
                   autoReadSettings={readNext?.id === detail.rowId ? readNext.settings : undefined}
                   onAutoRead={readNextDone}
-                  childNames={all
-                    .filter(
-                      (row) =>
-                        row.record &&
-                        !row.error &&
-                        !row.readonly &&
-                        !row.stopped &&
-                        pathKey(row.path).replace(/\/[^/]+$/, '') === pathKey(detail.path)
-                    )
-                    .map((row) => row.name)}
+                  childNames={childNames}
                 />
-              ) : (
-                <p>{tr('選擇檔案以預覽')}</p>
-              )}
-            </>
-          )}
+              )
+            }}
+          />
         </RightPanel>
       )}
     </div>

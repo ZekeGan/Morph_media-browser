@@ -4,7 +4,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
-import { closeApp, launchApp } from './support/app'
+import { closeApp, launchApp, removeTestRoot } from './support/app'
 import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
@@ -174,3 +174,5 @@ try {
 } finally {
   await closeApp(app)
 }
+// Only reached when everything passed.
+if (!baseline) await removeTestRoot(root)

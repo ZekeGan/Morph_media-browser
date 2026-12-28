@@ -96,7 +96,6 @@ const current = async (name: string) => {
       )
       throw error
     })
-  await page.waitForFunction(() => !document.querySelector('.media-loading'))
   assert.equal((await right().locator('strong').innerText()).trim(), name)
 }
 const buttons = async (back: boolean, forward: boolean) => {

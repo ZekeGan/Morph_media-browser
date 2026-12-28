@@ -11,7 +11,7 @@ import { testBase } from './support/test-base'
 import { videoFixture } from './support/video-fixture'
 
 // R-767: thumbnails fade in once, cards and thumbnails answer the mouse without moving anything, and a viewer grows
-// out of the thumbnail that was pressed and shrinks back into it.
+// out of the thumbnail that was pressed and shrinks back into it. R-782: the center after a side was made wider.
 await fs.mkdir(testBase, { recursive: true })
 const root = await fs.mkdtemp(path.join(testBase, 'gallery-motion-'))
 const local = path.join(root, 'local')
@@ -254,8 +254,67 @@ try {
   assert.equal((await moves('thumb-flight')).length, hasPicture, 'and shrinks back into it')
   await settled()
 
-  // 8. With reduced motion everything is simply there and gone.
+  // 8. R-782: while the edge of a side is dragged the center stays as it is; let go, it is laid out once and the cards
+  // travel from their old places.
+  const still = () => page.waitForFunction(() => !document.querySelector('[data-moving]'))
+  const centerWidth = () =>
+    page.locator('.center-pane').evaluate((node) => (node as HTMLElement).offsetWidth)
+  const dragEdge = async (edge: string, by: number) => {
+    await still()
+    const wasAt = await places('.cards .folder-card')
+    const width = await centerWidth()
+    const box = (await page.locator(edge).boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + 300)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + by, box.y + 300, { steps: 4 })
+    assert.equal(await centerWidth(), width, edge + ': not laid out while dragging')
+    assert.deepEqual(await places('.cards .folder-card'), wasAt)
+    await forget()
+    await page.mouse.up()
+    await page.waitForFunction(
+      (old) => document.querySelector<HTMLElement>('.center-pane')!.offsetWidth !== old,
+      width
+    )
+    const travelled = await moves('folder-card')
+    await still()
+    return { wasAt, travelled }
+  }
+  for (const [edge, by] of [
+    ['.sidebar-resizer', 60],
+    ['.panel-resizer', -90],
+  ] as const) {
+    const { wasAt, travelled } = await dragEdge(edge, by)
+    assert.ok(travelled.length > 0, edge + ': the cards travel')
+    for (const { start } of travelled) {
+      assert.ok(
+        wasAt.some((old) => Math.hypot(old.left - start.left, old.top - start.top) < 2),
+        edge + ', from an old place: ' + JSON.stringify(start)
+      )
+    }
+  }
+
+  // 9. R-795: the bar for chosen folders comes and goes, and the cards make room.
+  const cardAt = page.locator('.cards .folder-card')
+  const top = (await places('.cards .folder-card'))[0].top
+  for (const index of [0, 1]) {
+    const box = (await cardAt.nth(index).boundingBox())!
+    await cardAt
+      .nth(index)
+      .click({ modifiers: ['Control'], position: { x: 20, y: box.height - 8 } })
+  }
+  const chosen = page.getByRole('region', { name: '批次指定資料夾類型', exact: true })
+  await chosen.getByText('已選 2 個資料夾', { exact: true }).waitFor()
+  await page.waitForFunction(
+    (old) => document.querySelector('.cards .folder-card')!.getBoundingClientRect().top > old,
+    top
+  )
+  await chosen.getByRole('button', { name: '取消選取', exact: true }).click()
+  await chosen.waitFor({ state: 'detached' })
+  assert.equal((await places('.cards .folder-card'))[0].top, top)
+
+  // 10. With reduced motion everything is simply there and gone.
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal((await dragEdge('.panel-resizer', 90)).travelled.length, 0)
   await forget()
   await tile('001.png').click()
   await viewer.waitFor()

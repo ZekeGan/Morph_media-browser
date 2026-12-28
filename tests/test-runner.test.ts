@@ -4,7 +4,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 // @ts-expect-error - a plain .mjs tooling module without type declarations
-import { limitFor, runTest } from '../scripts/test-process.mjs'
+import { byLength, limitFor, runTest } from '../scripts/test-process.mjs'
 // @ts-expect-error - a plain .mjs tooling module without type declarations
 import { stillLeft } from '../scripts/ui-passed.mjs'
 import { readDamaged } from './support/damage'
@@ -57,6 +57,11 @@ test('R-650: the limit follows how long a file usually takes', () => {
   assert.equal(limitFor('new', bounds, {}), 60)
   assert.equal(limitFor('quick', bounds, { quick: [1, 2] }), 30)
   assert.equal(limitFor('slow', bounds, { slow: [10, 25, 12] }), 75)
+})
+
+test('R-804: the longest test starts first, a new one before all', () => {
+  const known = { 'length of short': [3], 'length of long': [90], short: [40] }
+  assert.deepEqual(byLength(['short', 'long', 'new'], known), ['new', 'long', 'short'])
 })
 
 test('R-652: a state counts as passed only when every test that failed on it has passed', () => {

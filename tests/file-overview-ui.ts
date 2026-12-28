@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { closeApp, launchApp } from './support/app'
+import { closeApp, launchApp, removeTestRoot } from './support/app'
 import { tinyPng } from './support/archive-fixture'
 import { folderFile, projectFile } from './support/files'
 import { Library } from './support/library'
@@ -22,6 +22,8 @@ const library = new Library(local, undefined, false)
 await library.init()
 const workspace = new WorkspaceStore(local, ['zh-TW'])
 await workspace.init()
+const ownVideo = path.join(root, 'video.mp4')
+await fs.copyFile(video, ownVideo)
 const originals = new Map<string, Buffer>()
 const names = new Map<string, string[]>()
 const projects = []
@@ -37,7 +39,8 @@ for (const category of ['album', 'video'] as const) {
           `item-${String(start + offset).padStart(4, '0')}.${category === 'album' ? 'png' : 'mp4'}`
         )
         if (category === 'album') await fs.writeFile(file, tinyPng)
-        else await fs.copyFile(video, file)
+        // One file on the disk under every name: 1,200 copies would be 450 MB.
+        else await fs.link(ownVideo, file)
         if ([0, Math.floor(count / 2), count - 1].includes(start + offset)) {
           originals.set(file, await fs.readFile(file))
         }
@@ -209,8 +212,8 @@ try {
       await item('item-0001.mp4').click({ button: 'right' })
       await page.getByRole('menuitem', { name: '加入播放佇列（3 項）', exact: true }).click()
       assert.equal(await page.locator('.file-overview-item.picked').count(), 0)
-      // The top bar's queue button carries the count; nothing started playing.
-      await page.getByRole('button', { name: '播放佇列 · 3', exact: true }).waitFor()
+      // R-799: the title bar has no queue button of its own; nothing started playing.
+      assert.equal(await page.getByRole('button', { name: /^播放佇列/ }).count(), 0)
       assert.equal(await page.locator('audio, video.playback-media').count(), 0)
       console.log('PASS video: multi-select and right-click add to the play queue')
     }
@@ -245,3 +248,5 @@ try {
 } finally {
   await closeApp(app).catch(() => {})
 }
+// Only reached when everything passed.
+await removeTestRoot(root)

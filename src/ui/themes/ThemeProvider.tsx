@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Checkbox,
+  Combobox,
   MantineProvider,
   Menu,
   Modal,
@@ -15,13 +16,17 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
 } from 'react'
+import { flushSync } from 'react-dom'
 
 import type { LocaleId } from '../../shared/locales'
 import type { ThemeId } from '../../shared/themes'
 
+import { dialogEnters, dialogLeaves, watchDialogOpeners } from '../common/dialogMotion'
 import { MOTION, MOTION_FAST } from '../common/motion'
+import { isReducedMotion } from '../common/moveItems'
 import { setLocale, t as tr, useLocale } from '../i18n'
 import { StartScreen } from '../shell/StartScreen'
 import {
@@ -92,6 +97,17 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState('')
   const locale = useLocale()
   const [savedLocale, setSavedLocale] = useState<LocaleId>('en')
+  // The theme last asked for: the fade applies it a frame later than it is asked for.
+  const wanted = useRef(theme)
+  // R-796: a theme the person chooses fades in over the whole window; the one of the start is just there.
+  const change = (next: ThemeId) => {
+    if (next === wanted.current) return
+    wanted.current = next
+    if (isReducedMotion() || !document.startViewTransition) return setTheme(next)
+    const transition = document.startViewTransition(() => flushSync(() => setTheme(wanted.current)))
+    // A window nobody sees skips the fade, which is not an error.
+    void transition.ready.catch(() => {})
+  }
   useEffect(() => {
     let alive = true
     window.desktop
@@ -101,6 +117,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
         const nextLocale = state.prefs.locale ?? 'en'
         await setLocale(nextLocale)
         if (alive) {
+          wanted.current = id
           setTheme(id)
           setSaved(id)
           setSavedLocale(nextLocale)
@@ -110,6 +127,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
       })
       .catch((e) => {
         if (alive) {
+          wanted.current = 'dark'
           setTheme('dark')
           setError(String(e))
           setReady(true)
@@ -122,6 +140,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
   }, [theme])
+  useEffect(watchDialogOpeners, [])
   useEffect(() => {
     if (!ready) return
     try {
@@ -137,7 +156,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     const nextLocale = state.prefs.locale ?? 'en'
     await setLocale(nextLocale)
     setSaved(state.prefs.theme ?? 'dark')
-    setTheme(state.prefs.theme ?? 'dark')
+    change(state.prefs.theme ?? 'dark')
     setSavedLocale(nextLocale)
   }
   return (
@@ -149,7 +168,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
         error,
         locale,
         savedLocale,
-        preview: setTheme,
+        preview: change,
         previewLocale: (next) => {
           void setLocale(next)
         },
@@ -184,7 +203,14 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
             }),
             Modal: Modal.extend({
               defaultProps: {
-                transitionProps: { transition: 'pop', duration: MOTION },
+                transitionProps: {
+                  transition: 'pop',
+                  duration: MOTION,
+                  onEnter: dialogEnters,
+                  onExit: dialogLeaves,
+                },
+                // R-797: the page itself never scrolls, and the lock also held the small player's queue over it.
+                lockScroll: false,
                 closeButtonProps: { 'aria-label': tr('關閉') },
               },
               styles: { title: dialogTitle },
@@ -193,6 +219,10 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
               defaultProps: { transitionProps: { transition: 'pop', duration: MOTION_FAST } },
             }),
             Popover: Popover.extend({
+              defaultProps: { transitionProps: { transition: 'pop', duration: MOTION_FAST } },
+            }),
+            // R-796: lists of choices open like the other menus.
+            Combobox: Combobox.extend({
               defaultProps: { transitionProps: { transition: 'pop', duration: MOTION_FAST } },
             }),
             // Gold stars, apart from the accent and the warning colour.

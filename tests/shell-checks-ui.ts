@@ -159,6 +159,15 @@ try {
     () => document.querySelector('.sidebar-slot')?.getAttribute('data-open') === 'true'
   )
 
+  // R-790: a sidebar group folds away, its arrow turns, and it unfolds again.
+  const group = page.locator('.sidebar-section[data-group-id="unclassified"]')
+  await group.getByRole('button', { name: '收合 未分類', exact: true }).click()
+  await group.locator('.section-projects').waitFor({ state: 'detached' })
+  assert.equal(await group.locator('.ui-fold-arrow[data-open]').count(), 0)
+  await group.getByRole('button', { name: '展開 未分類', exact: true }).click()
+  await group.locator('.section-projects .sidebar-project').first().waitFor()
+  assert.equal(await group.locator('.ui-fold-arrow[data-open]').count(), 1)
+
   // 2. Problems dialog: candidate games are confirmed without counting as problems.
   await page.getByRole('button', { name: '開啟專案 Problems', exact: true }).first().click()
   await page.locator('.project-workspace').waitFor()

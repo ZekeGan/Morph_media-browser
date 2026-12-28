@@ -14,6 +14,7 @@ import { formatLaunchArgs, parseLaunchArgs } from '../../shared/launchArgs'
 import type { FolderRow, Project } from '../../shared/model'
 
 import { Banner } from '../common/Banner'
+import { Details, Fold, FoldArrow, FoldIn } from '../common/Fold'
 import { HelpTip } from '../common/HelpTip'
 import { Icon, type IconName } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
@@ -378,13 +379,13 @@ export function GameActionTargets({
                 disabled={disabled}
                 onClick={() => toggleExpand(template.id)}
               >
-                <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={14} />
+                <FoldArrow open={isOpen} size={14} />
               </TipIconButton>
             )}
           </Group>
         </div>
 
-        {isOpen && (
+        <Fold open={isOpen}>
           <Stack gap="xs" className="game-action-drawer">
             {bound && template.kind !== 'url' && (
               <Text size="xs" c="dimmed" className="path-line" title={target.path}>
@@ -549,18 +550,20 @@ export function GameActionTargets({
               </Group>
             )}
           </Stack>
-        )}
+        </Fold>
       </div>
     )
   }
 
   return (
     <Stack gap="sm">
-      {error && (
-        <Banner kind="warning" onClose={() => setError('')}>
-          {error}
-        </Banner>
-      )}
+      <FoldIn>
+        {error && (
+          <Banner kind="warning" onClose={() => setError('')}>
+            {error}
+          </Banner>
+        )}
+      </FoldIn>
 
       <section className="ui-card game-actions-panel">
         <div className="ui-card-header">
@@ -583,7 +586,7 @@ export function GameActionTargets({
           )}
         </div>
         <div className="ui-card-body">
-          {showAdd && onAddAction && (
+          <Fold open={showAdd && !!onAddAction}>
             <Stack gap={6} className="game-add-inline" mb="xs">
               <Text size="xs" c="dimmed">
                 {tr('此操作會加入專案共用清單，其他遊戲也能使用。')}
@@ -591,12 +594,12 @@ export function GameActionTargets({
               <NewGameAction
                 disabled={!canAddAction}
                 onAdd={(template) => {
-                  onAddAction(template)
+                  onAddAction?.(template)
                   setShowAdd(false)
                 }}
               />
             </Stack>
-          )}
+          </Fold>
 
           <Stack gap={4} className="game-action-list">
             {activeTemplates.map((template) =>
@@ -659,8 +662,11 @@ export function GameActionTargets({
           </Stack>
 
           {extras && extras.suggestions.length > 0 && row.record && (
-            <details className="game-action-disclosure" open>
-              <summary>{tr('可快速加入（{0}）', extras.suggestions.length)}</summary>
+            <Details
+              className="game-action-disclosure"
+              defaultOpen
+              summary={tr('可快速加入（{0}）', extras.suggestions.length)}
+            >
               <Stack gap={4} mt={6}>
                 {extras.suggestions.map((item) => (
                   <Group
@@ -700,16 +706,18 @@ export function GameActionTargets({
                   </Group>
                 ))}
               </Stack>
-            </details>
+            </Details>
           )}
 
           {unboundTemplates.length > 0 && (
-            <details className="game-action-disclosure game-unbound-group">
-              <summary>{tr('未設定的專案操作（{0}）', unboundTemplates.length)}</summary>
+            <Details
+              className="game-action-disclosure game-unbound-group"
+              summary={tr('未設定的專案操作（{0}）', unboundTemplates.length)}
+            >
               <Stack gap={4} mt={6}>
                 {unboundTemplates.map((template) => renderTemplateRow(template))}
               </Stack>
-            </details>
+            </Details>
           )}
         </div>
       </section>

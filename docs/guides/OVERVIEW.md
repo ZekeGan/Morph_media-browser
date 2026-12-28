@@ -22,7 +22,7 @@ The data flow and the process boundary are drawn in [ARCHITECTURE](../architectu
 | Shared contracts and validation | `src/shared/model.ts`, `src/shared/explorer.ts`, `src/shared/workspace.ts` |
 | UI | `src/ui/App.tsx`, `src/ui/browse/BrowseWorkspace.tsx`, `src/ui/editor/Editor.tsx` |
 
-Module responsibilities: [ARCHITECTURE](../architecture/ARCHITECTURE.md#按問題找入口). Decisions and what superseded what: [DECISIONS](../DECISIONS.md). End-user documentation: [User guide](USER_GUIDE.md).
+Module responsibilities: [MODULES](../architecture/MODULES.md#按問題找入口). Decisions and what superseded what: [DECISIONS](../DECISIONS.md). End-user documentation: [User guide](USER_GUIDE.md).
 
 ## Commands
 

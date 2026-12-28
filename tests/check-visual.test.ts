@@ -48,6 +48,21 @@ test('a reason on the line, and the file that defines the variables', () => {
   assert.deepEqual(kinds('src/ui/themes/themes.css', css), [[3, 'color']])
 })
 
+test('code: segments, tabs and folds come from the shared components', () => {
+  const code = `<SegmentedControl data={modes} />
+<Tabs value={tab}>
+<Collapse in={open}>
+<details open>
+<Segments label="x" /><SlidingTabs /><Details summary="x" /><Fold open />`
+  assert.deepEqual(kinds('src/ui/a.tsx', code), [
+    [1, 'own-switch'],
+    [2, 'own-switch'],
+    [3, 'own-switch'],
+    [4, 'own-switch'],
+  ])
+  assert.deepEqual(kinds('src/ui/common/Fold.tsx', '<details open>'), [])
+})
+
 test('code: styles and props, icon buttons and system questions', () => {
   const code = `// #fff, zIndex: 900
 const style = { fontSize: 12, borderRadius: 8, color: '#abcdef', zIndex: 3 }
