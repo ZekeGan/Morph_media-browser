@@ -254,7 +254,13 @@ export function EditorInspector(props: EditorInspectorProps) {
           !cap?.hasTextStyle ? 'none' : cap.isButton && selectedCell.iconOnly ? 'icon' : 'full'
         }
         topExtra={styleTopExtra}
-        midExtra={<OverflowModeControl cell={selectedCell} updateCell={updateCell} />}
+        textExtra={<OverflowModeControl cell={selectedCell} updateCell={updateCell} />}
+        textExtraSummary={
+          selectedCell.wrap || selectedCell.growMax || selectedCell.scroll
+            ? tr('內容溢出')
+            : undefined
+        }
+        resetTextExtra={{ wrap: undefined, growMax: undefined, scroll: undefined }}
         saved={draft.stylePresets}
         onSaved={(stylePresets) =>
           change({

@@ -1,10 +1,11 @@
 import { Button } from '@mantine/core'
 import { Video, VideoPlayer } from '@videojs/react/video'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { ExplorerRequest, ExplorerResponse, MediaEntry } from '../../shared/explorer'
 import type { FolderRow } from '../../shared/model'
 
+import { Icon } from '../common/icons'
 import { keyboardNavigation } from '../common/inputModality'
 import { requestMemoryTrim, useActiveMedia } from '../common/memoryTrim'
 import { useChangedKeys } from '../common/shortcuts'
@@ -18,6 +19,9 @@ import { type SettingsPage, VideoControls } from './VideoControls'
 import { VideoPictureSubtitle } from './VideoPictureSubtitle'
 import { VideoStrip } from './VideoStrip'
 import { VideoSubtitleSettings } from './VideoSubtitleSettings'
+
+// How long the icon of a key pause stays; the animation in video-player.css takes as long.
+const KEY_ICON_MS = 600
 
 type UpNext = {
   fileId: string
@@ -74,7 +78,7 @@ export function VideoViewer({
   const [captions, setCaptions] = useState(true)
 
   const [settingsPage, setSettingsPage] = useState<SettingsPage>('main')
-  const [audioDragging, setAudioDragging] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   // R-405: the second this video resumed from, shown briefly with a way back to the start.
   const [resumed, setResumed] = useState<number>()
@@ -87,6 +91,8 @@ export function VideoViewer({
   const [waiting, setWaiting] = useState(false)
 
   const [active, setActive] = useState(true)
+  // R-764: what a key just did, shown in the middle of the picture; a new object starts it again.
+  const [keyIcon, setKeyIcon] = useState<{ name: 'play' | 'pause'; at: number }>()
   const [fullscreen, setFullscreen] = useState(false)
   const [upNext, setUpNext] = useState<UpNext>()
 
@@ -197,21 +203,25 @@ export function VideoViewer({
     }
   }, [])
 
+  const hideLater = () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current)
+    hideTimer.current = setTimeout(hideControls, 2500)
+  }
+  const hideControls = () => {
+    // R-447: only a control reached with Tab keeps them shown; one clicked with the mouse does not.
+    if (keyboardNavigation() && controls.current?.querySelector(':focus-visible')) hideLater()
+    else setActive(false)
+  }
   const showControls = () => {
     setActive(true)
-
-    if (hideTimer.current) clearTimeout(hideTimer.current)
-
-    hideTimer.current = setTimeout(() => {
-      if (
-        // R-447: only a control reached with Tab keeps them shown; one clicked with the mouse does not.
-        !(keyboardNavigation() && controls.current?.querySelector(':focus-visible')) &&
-        !controls.current?.matches(':hover')
-      ) {
-        setActive(false)
-      }
-    }, 2500)
+    hideLater()
   }
+  const changeDragging = useCallback((value: boolean) => {
+    setDragging(value)
+    if (value) return
+    if (stage.current?.matches(':hover')) showControls()
+    else hideControls()
+  }, [])
 
   const playSelected = async (node: HTMLVideoElement) => {
     if (node !== video.current || !node.isConnected) return
@@ -278,7 +288,6 @@ export function VideoViewer({
     if (!node) return
 
     countdown()
-    showControls()
 
     if (node.paused) {
       wantsPlayback.current = true
@@ -287,6 +296,13 @@ export function VideoViewer({
       pendingStart.current = false
       node.pause()
     }
+  }
+
+  // R-764: a key does not bring up the controls, so it does not cover the subtitles in the picture.
+  const togglePlayByKey = () => {
+    if (!video.current) return
+    setKeyIcon({ name: video.current.paused ? 'play' : 'pause', at: performance.now() })
+    togglePlay()
   }
 
   const selectVideo = (entry: MediaEntry) => {
@@ -408,7 +424,7 @@ export function VideoViewer({
     const target = viewer.current
     const changed = () => {
       setFullscreen(document.fullscreenElement === target)
-      setActive(true)
+      showControls()
     }
 
     document.addEventListener('fullscreenchange', changed)
@@ -445,6 +461,11 @@ export function VideoViewer({
     const timer = setTimeout(() => setResumed(undefined), 4000)
     return () => clearTimeout(timer)
   }, [resumed])
+  useEffect(() => {
+    if (!keyIcon) return
+    const timer = setTimeout(() => setKeyIcon(undefined), KEY_ICON_MS)
+    return () => clearTimeout(timer)
+  }, [keyIcon])
 
   const subs = useVideoSubtitles({
     row,
@@ -593,10 +614,8 @@ export function VideoViewer({
   }, [file?.id])
 
   useEffect(() => {
-    if (menuOpen) {
-      countdown()
-      setActive(true)
-    }
+    if (menuOpen) countdown()
+    showControls()
   }, [menuOpen])
 
   useEffect(() => {
@@ -681,7 +700,7 @@ export function VideoViewer({
   usePlayerKeys(
     viewer,
     {
-      'play.toggle': shown(togglePlay),
+      'play.toggle': togglePlayByKey,
       'play.previous': shown(goPrevious),
       'play.next': shown(goNext),
       'play.back5': shown(skip(-5)),
@@ -700,7 +719,14 @@ export function VideoViewer({
   )
   useChangedKeys()
 
-  const controlsVisible = active || paused || audioDragging || menuOpen || !!error || !!upNext
+  const controlsVisible = active || dragging || menuOpen || !!error || !!upNext
+
+  // A clicked button that hides would drop the focus, and the keys of a player on a folder page with it.
+  useLayoutEffect(() => {
+    if (!controlsVisible && controls.current?.contains(document.activeElement)) {
+      stage.current?.focus({ preventScroll: true })
+    }
+  }, [controlsVisible])
 
   const visible = captions
     ? cues
@@ -728,9 +754,18 @@ export function VideoViewer({
         ref={stage}
         tabIndex={0}
         aria-label={tr('影片播放器')}
-        onFocusCapture={showControls}
+        onFocusCapture={(event) => {
+          if (event.target !== stage.current || keyboardNavigation()) showControls()
+        }}
+        // Hidden controls cannot take the focus: they are back before Tab moves on.
+        onKeyDownCapture={(event) => {
+          if (event.key === 'Tab') showControls()
+        }}
         onPointerMove={showControls}
         onPointerDown={showControls}
+        onPointerLeave={(event) => {
+          if (event.pointerType === 'mouse') hideControls()
+        }}
         onDoubleClick={(event) => {
           if (event.target === video.current || event.target === stage.current) {
             if (clickTimer.current) clearTimeout(clickTimer.current)
@@ -786,7 +821,6 @@ export function VideoViewer({
                 dormant.current = false
                 setPaused(false)
                 countdown()
-                showControls()
               }
             }}
 
@@ -947,6 +981,12 @@ export function VideoViewer({
           </div>
         )}
 
+        {keyIcon && (
+          <div key={keyIcon.at} className="video-key-icon" data-icon={keyIcon.name} aria-hidden>
+            <Icon name={keyIcon.name} size={28} />
+          </div>
+        )}
+
         {(error || audio.error) && (
           <div className="video-error" role="alert">
             {failure && failure.fileId === file?.id && failureCause(failure.probe)
@@ -995,7 +1035,7 @@ export function VideoViewer({
           stage={stage}
           panelHeight={Math.max(80, Math.min(480, stageSize.height - controlHeight - 20))}
           panelWidth={Math.max(200, Math.min(320, stageSize.width - 24))}
-          interacting={setAudioDragging}
+          interacting={changeDragging}
           visible={controlsVisible}
           paused={paused}
           time={time}

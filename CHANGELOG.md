@@ -24,6 +24,11 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Video controls leave subtitles in the picture readable: a light gradient in place of the dark bar, hidden while paused too, and pausing with a key only shows a sign in the middle. (R-764)
+- Webtoons can be made narrower and wider with the zoom buttons in immersive reading. (R-765)
+- The contents, bookmarks and search of the novel reader slide in and out, and slide when switching between them. (R-766)
+- Layout editor: a field opened from its group leads back to the group, whose members are listed below it; what happens to text that does not fit belongs to the Text settings; components without a picture are no longer marked as cropped. (R-770, R-772, R-773)
+- Switches have a solid thumb. (R-769)
 - Queue beside manga and pictures: a grid of two pages to a row with their page numbers, pages shown together in one frame, right-to-left books with the first page on the right, a short list as the other view, and "page N of M" on top. Videos in the player's lists show their length, how far they were watched and whether they are finished. (R-747)
 - Panels that lie over the content no longer let pictures show through: dialogs, queues and the narrow details panel in the glass theme, and the playback settings of videos, which are dark in every theme. The type mark of a card lies inside its picture. (R-760)
 - One set of sizes, spacing, corners, shadows and motion for all screens, and shared parts for empty screens, confirmations and notices. (R-750)

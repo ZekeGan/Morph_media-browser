@@ -133,8 +133,15 @@ async function runGroup(group: Group, fixture: string) {
   const controls = page.locator('.video-controls')
   const tool = (name: string) => controls.getByRole('button', { name, exact: true })
 
+  // R-764: the controls hide while paused too; a move of the mouse brings them back.
+  const wake = async () => {
+    await stage.hover({ position: { x: 30, y: 30 } })
+    await stage.hover({ position: { x: 15, y: 15 } })
+  }
+
   const settingsPanel = page.getByRole('dialog', { name: '更多播放設定', exact: true })
   const openSettings = async () => {
+    await wake()
     if ((await tool('更多播放設定').getAttribute('aria-expanded')) !== 'true') {
       await tool('更多播放設定').click()
     }
@@ -147,7 +154,7 @@ async function runGroup(group: Group, fixture: string) {
   const back = settingsPanel.getByRole('button', { name: '返回播放設定', exact: true })
   const focus = async () => {
     await stage.focus()
-    await stage.hover({ position: { x: 15, y: 15 } })
+    await wake()
   }
 
   const checks: Record<Group, () => Promise<void>> = {
@@ -170,13 +177,16 @@ async function runGroup(group: Group, fixture: string) {
         () => document.querySelector('.player-volume-reveal')!.getBoundingClientRect().width === 0
       )
       await page.screenshot({ path: path.join(screens, 'controls-collapsed.png') })
+      await wake()
       await controls.locator('.player-audio').hover()
       await page.waitForFunction(
         () => document.querySelector('.player-volume-reveal')!.getBoundingClientRect().width >= 70
       )
       await page.screenshot({ path: path.join(screens, 'controls-volume.png') })
+      await wake()
       await tool('播放').click()
       await page.waitForFunction(() => document.querySelector('video')!.currentTime > 0.1)
+      await wake()
       await tool('暫停').click()
 
       await focus()
@@ -194,11 +204,13 @@ async function runGroup(group: Group, fixture: string) {
       await reached(at)
 
       const timeline = controls.getByRole('slider', { name: '播放進度', exact: true })
+      await wake()
       await timeline.press('Home')
       await timeline.press('ArrowRight')
       await reached(5)
 
       const volume = controls.getByRole('slider', { name: '音量', exact: true })
+      await wake()
       await controls.locator('.player-audio').hover()
       await page.waitForFunction(
         () => document.querySelector('.player-volume-reveal')!.getBoundingClientRect().width >= 70
@@ -258,12 +270,92 @@ async function runGroup(group: Group, fixture: string) {
       await stage.press('k')
       await page.waitForFunction(() => !document.querySelector('video')!.paused)
 
-      await page.waitForFunction(
-        () => document.querySelector('.video-controls')?.getAttribute('data-visible') === 'false'
-      )
+      const isShown = async () => (await controls.getAttribute('data-visible')) === 'true'
+      const hidden = (timeout: number) =>
+        page.waitForFunction(
+          () => document.querySelector('.video-controls')?.getAttribute('data-visible') === 'false',
+          undefined,
+          { timeout }
+        )
+      await hidden(8000)
 
+      // R-764: a key pauses and resumes with an icon in the middle, and the controls stay away.
+      await page.evaluate(() => {
+        const seen = { icons: [] as string[], pointer: [] as string[], shown: 0 }
+        ;(window as any).keySeen = seen
+        document.querySelector('video')!.currentTime = 1
+        const observer = new MutationObserver((changes) => {
+          for (const change of changes) {
+            if (change.type === 'attributes') seen.shown++
+            for (const node of change.addedNodes) {
+              if (!(node instanceof HTMLElement) || !node.matches('.video-key-icon')) continue
+              seen.icons.push(node.dataset.icon!)
+              seen.pointer.push(getComputedStyle(node).pointerEvents)
+            }
+          }
+        })
+        ;(window as any).keyObserver = observer
+        observer.observe(document.querySelector('.custom-video-stage')!, {
+          childList: true,
+          subtree: true,
+          attributeFilter: ['data-visible'],
+        })
+      })
       await stage.press('k')
+      await page.waitForFunction(() => document.querySelector('video')!.paused)
+      await stage.press('k')
+      await page.waitForFunction(() => {
+        const video = document.querySelector('video')!
+        return !video.paused && video.currentTime > 1.2
+      })
+      await page.locator('.video-key-icon').waitFor({ state: 'detached' })
+      assert.deepEqual(await page.evaluate(() => (window as any).keySeen), {
+        icons: ['pause', 'play'],
+        pointer: ['none', 'none'],
+        shown: 0,
+      })
+      await page.evaluate(() => (window as any).keyObserver.disconnect())
+
+      // Paused with the mouse left on the button: hidden after the same time as while playing, with the cursor. The
+      // clicked button does not keep them, and the keys go on working.
+      await wake()
+      const clicked = Date.now()
+      await tool('暫停').click()
       await tool('播放').waitFor()
+      await hidden(8000)
+      assert.ok(Date.now() - clicked >= 2400, 'not hidden at once after pausing')
+      assert.deepEqual(
+        await stage.evaluate((element) => [
+          getComputedStyle(element).cursor,
+          element === document.activeElement,
+        ]),
+        ['none', true]
+      )
+      await wake()
+      await tool('播放').waitFor()
+
+      // Out of the player: well before the 2.5 seconds are over.
+      const area = await stage.boundingBox()
+      assert.ok(area)
+      const leave = () => page.mouse.move(area.x + 100, area.y - 10)
+      await leave()
+      await hidden(1500)
+
+      await openSettings()
+      await leave()
+      await page.waitForTimeout(3000)
+      assert.equal(await isShown(), true, 'the open settings keep the controls')
+      await page.keyboard.press('Escape')
+      await settingsPanel.waitFor({ state: 'hidden' })
+      await hidden(8000)
+
+      // Tab reaches the hidden controls, and they stay while it is on one of them.
+      await stage.press('Tab')
+      await page.waitForFunction(() =>
+        document.querySelector('.video-controls')!.contains(document.activeElement)
+      )
+      await page.waitForTimeout(3000)
+      assert.equal(await isShown(), true, 'a control reached with Tab keeps the controls')
     },
 
     subtitles: async () => {
@@ -510,6 +602,7 @@ async function runGroup(group: Group, fixture: string) {
             })
         })
         assert.equal(fits, true, theme + ': controls fit narrow stage')
+        await wake()
         await controls.locator('button[aria-haspopup="dialog"]').click()
         const panel = page.locator('.player-settings')
         await panel.waitFor()
@@ -571,7 +664,7 @@ async function runGroup(group: Group, fixture: string) {
         await page.locator('.mixed-media-browser').waitFor()
         await page.locator('.media-thumbnail').filter({ hasText: '01-first.mp4' }).click()
         await page.waitForFunction(() => (document.querySelector('video')?.readyState ?? 0) >= 1)
-        await stage.hover()
+        await wake()
         await controls.getByRole('button', { name: 'Fullscreen', exact: true }).waitFor()
         await captureTheme(theme)
       }

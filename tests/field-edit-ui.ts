@@ -73,6 +73,12 @@ try {
   await openLayoutEditor(page)
   await page.locator('.editor-page').waitFor()
 
+  // R-772: a picture component without a picture has nothing that could be cut off.
+  const emptyPicture = page.locator('.editor-cell:has(.cell-image-placeholder)')
+  await emptyPicture.first().waitFor()
+  await page.waitForTimeout(300) // the check runs in the next frames
+  assert.equal(await page.locator('.cell-overflow:has(.cell-image-placeholder)').count(), 0)
+
   // A component with a display condition opens "顯示時機" by itself; it offers the enum's options.
   await page.locator('.editor-cell').nth(-2).click()
   assert.equal(
@@ -141,6 +147,14 @@ try {
       .evaluate((node) => getComputedStyle(node).whiteSpace),
     'pre-wrap'
   )
+  // R-773: that setting belongs to the Text group: folded with it, named there when changed, and reset with it.
+  const fitting = page.getByRole('radiogroup', { name: '內容溢出', exact: true })
+  const textHead = page.locator('.editor-inspector').getByRole('button', { name: /^文字/ })
+  await textHead.click()
+  await fitting.waitFor({ state: 'hidden' })
+  await page.locator('.style-section-summary', { hasText: '內容溢出' }).waitFor()
+  await textHead.click()
+  await fitting.waitFor()
   // Position and size live under "Advanced" in the style tab.
   await page.getByRole('button', { name: '進階：位置與大小', exact: true }).click()
   await page.getByLabel('寬度', { exact: true }).fill('6')

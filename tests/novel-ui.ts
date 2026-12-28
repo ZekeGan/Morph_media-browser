@@ -511,10 +511,110 @@ try {
     'the list stays inside the panel'
   )
   assert.ok(panelLayout.scrolls, 'the list scrolls')
-  await reader().locator('.novel-panel label', { hasText: '書籤' }).click()
+  // R-766: changing tabs slides the lists: a tab further right comes in from the right while the old list leaves to
+  // the left, and the other way round. The tabs themselves stay still.
+  await page.waitForFunction(
+    () => getComputedStyle(document.querySelector('.novel-panel')!).transform === 'none',
+    undefined,
+    { timeout: 3000 }
+  )
+  const slideTo = (name: string) =>
+    page.evaluate(async (name) => {
+      const labels = [...document.querySelectorAll<HTMLElement>('.novel-panel label')]
+      const lists = document.querySelector('.novel-lists')!
+      const tabs = document.querySelector('.novel-panel .mantine-SegmentedControl-root')!
+      const tabsAt = new Set<number>()
+      let came = 0
+      let went = 0
+      labels.find((label) => label.textContent === name)!.click()
+      const end = performance.now() + 3000
+      while (performance.now() < end) {
+        await new Promise(requestAnimationFrame)
+        tabsAt.add(tabs.getBoundingClientRect().left)
+        const start = lists.getBoundingClientRect().left
+        for (const list of lists.children) {
+          const offset = list.getBoundingClientRect().left - start
+          if (list.classList.contains('leaving')) went ||= Math.sign(Math.round(offset))
+          else came ||= Math.sign(Math.round(offset))
+        }
+        if (lists.children.length === 1) break
+      }
+      return { came, went, tabsAt: tabsAt.size, lists: lists.children.length }
+    }, name)
+  const toRight = { came: 1, went: -1, tabsAt: 1, lists: 1 }
+  const toLeft = { came: -1, went: 1, tabsAt: 1, lists: 1 }
+  assert.deepEqual(await slideTo('書籤'), toRight, 'contents to bookmarks')
+  assert.deepEqual(await slideTo('目錄'), toLeft, 'bookmarks to contents')
+  assert.deepEqual(await slideTo('搜尋'), toRight, 'contents straight to search slides once')
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.getAttribute('aria-label')),
+    '搜尋全文',
+    'the search box takes typing at once'
+  )
+  // Quick clicks go straight to the last one, with never more than two lists on screen.
+  const mostLists = await page.evaluate(async () => {
+    const labels = [...document.querySelectorAll<HTMLElement>('.novel-panel label')]
+    let most = 0
+    for (const name of ['目錄', '書籤', '搜尋', '目錄', '書籤']) {
+      labels.find((label) => label.textContent === name)!.click()
+      await new Promise(requestAnimationFrame)
+      most = Math.max(most, document.querySelectorAll('.novel-list').length)
+    }
+    return most
+  })
+  assert.ok(mostLists <= 2, 'lists at once: ' + mostLists)
   await reader().getByText('還沒有書籤', { exact: true }).waitFor()
+  await reader().locator('.novel-list.leaving').waitFor({ state: 'detached', timeout: 3000 })
+  assert.equal(await reader().locator('.novel-list').count(), 1)
+  assert.ok(await reader().getByRole('radio', { name: '書籤' }).isChecked())
+  // R-766: closing and opening the list changes the text's width once each way, and the passage being read stays.
+  await choose('捲動')
+  await page.locator('.novel-page').focus()
+  for (let i = 0; i < 3; i++) await page.keyboard.press('PageDown')
+  await page.waitForTimeout(1200)
+  const toggleList = () =>
+    page.evaluate(async () => {
+      const text = document.querySelector<HTMLElement>('.novel-page')!
+      const before = text.clientWidth
+      const widths: number[] = []
+      document.querySelector<HTMLElement>('[aria-label="目錄、書籤與搜尋"]')!.click()
+      await new Promise(requestAnimationFrame)
+      const inert = document.querySelector<HTMLElement>('.novel-panel')?.inert
+      const end = performance.now() + 700
+      while (performance.now() < end) {
+        await new Promise(requestAnimationFrame)
+        if (widths.at(-1) !== text.clientWidth) widths.push(text.clientWidth)
+      }
+      return { inert, changes: widths.filter((width) => width !== before).length }
+    })
+  // Marks the first whole paragraph in view (vertical text), then tells how far it is from the right edge.
+  const markText = () =>
+    page.evaluate(() => {
+      const frame = document.querySelector('.novel-page')!.getBoundingClientRect()
+      const seen = [...document.querySelectorAll('.novel-content p')].find((item) => {
+        const box = item.getBoundingClientRect()
+        return item.textContent && box.right < frame.right - 5 && box.left > frame.left
+      })!
+      seen.setAttribute('data-kept', '')
+    })
+  const textAt = () =>
+    page.evaluate(
+      () =>
+        document.querySelector('.novel-page')!.getBoundingClientRect().right -
+        document.querySelector('[data-kept]')!.getBoundingClientRect().right
+    )
+  await markText()
+  const keptAt = await textAt()
+  const closing = await toggleList()
+  assert.deepEqual(closing, { inert: true, changes: 1 }, 'the leaving list takes no input')
+  assert.equal(await reader().locator('.novel-panel').count(), 0, 'the closed list is gone')
+  const closedAt = await textAt()
+  assert.ok(Math.abs(closedAt - keptAt) < 8, `closing keeps the passage: ${keptAt} → ${closedAt}`)
+  assert.equal((await toggleList()).changes, 1, 'the text makes room in one step')
+  const openedAt = await textAt()
+  assert.ok(Math.abs(openedAt - closedAt) < 8, `opening keeps it too: ${closedAt} → ${openedAt}`)
   await page.keyboard.press('Escape')
-  await page.waitForTimeout(200)
+  await reader().locator('.novel-panel').waitFor({ state: 'detached', timeout: 3000 })
   if (await reader().isVisible()) await page.keyboard.press('Escape')
   await reader().waitFor({ state: 'detached' })
   // R-337, R-338: one book in the right panel shows its cover, title, author and chapters.

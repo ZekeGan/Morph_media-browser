@@ -12389,12 +12389,6 @@
     "ja": "例：点、話",
     "es": "Por ejemplo: pts, episodios"
   },
-  "顯示第一個有填的。例如先用 Steam 標題，沒有再用 DLsite 標題。": {
-    "zh-CN": "显示第一个有填的。例如先用 Steam 标题，没有再用 DLsite 标题。",
-    "en": "Shows the first one that is filled in, e.g. the Steam title, else the DLsite title.",
-    "ja": "最初に入力されているものを表示します。例：Steam のタイトル、なければ DLsite のタイトル。",
-    "es": "Muestra el primero que tenga valor, p. ej. el título de Steam y, si no hay, el de DLsite."
-  },
   "選好後就能開 .swf 遊戲。": {
     "zh-CN": "选好后就能开 .swf 游戏。",
     "en": "Once chosen, .swf games can be opened.",
@@ -14392,5 +14386,11 @@
     "en": "Watched to {0}",
     "ja": "{0} まで視聴",
     "es": "Visto hasta {0}"
+  },
+  "返回群組「{0}」": {
+    "zh-CN": "返回群组“{0}”",
+    "en": "Back to group “{0}”",
+    "ja": "グループ「{0}」に戻る",
+    "es": "Volver al grupo «{0}»"
   }
 }

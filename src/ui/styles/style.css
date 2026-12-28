@@ -914,6 +914,7 @@ button.breadcrumb-current > svg { flex:none; }
 .field-manager-row.is-unbound .field-manager-name { color:var(--muted); }
 .field-manager-meta { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--font-note); color:var(--muted); }
 .field-manager-back { display:none; margin-bottom:var(--space-xs); }
+.field-manager-to-group { max-width:100%; margin-bottom:var(--space-xs); }
 .field-detail { display:grid; gap:var(--space-sm); padding:var(--space-3xs); }
 .field-detail-head { display:flex; align-items:center; gap:var(--space-2xs); min-width:0; }
 .field-detail-head h3 { margin:0; min-width:0; font-size:var(--font-title); overflow-wrap:anywhere; }
@@ -926,6 +927,7 @@ button.breadcrumb-current > svg { flex:none; }
 .field-detail-part { display:grid; gap:var(--space-2xs); justify-items:start; }
 .field-detail-part > .mantine-InputWrapper-root,.field-detail-part > div { justify-self:stretch; }
 .field-manager-groups { margin-bottom:var(--space-xs); }
+.field-manager-members { padding-left:var(--space-md); }
 .field-manager-row.is-drop-ok { outline:2px solid var(--accent); outline-offset:-2px; }
 .field-manager-row.is-drop-refused { outline:2px dashed var(--error); outline-offset:-2px; }
 .field-group-members { margin:0; padding-left:var(--space-md); display:grid; gap:2px; }

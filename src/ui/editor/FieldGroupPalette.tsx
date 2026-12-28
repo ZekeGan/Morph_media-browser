@@ -22,7 +22,6 @@ import {
   type Project,
 } from '../../shared/model'
 
-import { HelpTip } from '../common/HelpTip'
 import { Icon } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
@@ -383,7 +382,6 @@ export function GroupView({
             if (e.key === 'Escape') setName(group.name)
           }}
         />
-        <HelpTip text={tr('顯示第一個有填的。例如先用 Steam 標題，沒有再用 DLsite 標題。')} />
       </div>
       {addToCard && (
         <Button size="compact-xs" variant="light" mb={4} onClick={addToCard} disabled={!type}>

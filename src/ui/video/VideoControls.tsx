@@ -65,7 +65,7 @@ export function VideoControls(p: Props) {
   useLocale()
 
   const [hover, setHover] = useState<number>()
-  const [dragging, setDragging] = useState(false)
+  const [dragging, setDragging] = useState<'time' | 'volume'>()
   const trigger = useRef<HTMLButtonElement>(null)
   const [panel, setPanel] = useState<HTMLDivElement | null>(null)
   // Drawn inside the player, so they are there in full screen too.
@@ -74,7 +74,7 @@ export function VideoControls(p: Props) {
   useEffect(() => {
     if (!dragging) return
     p.interacting(true)
-    const stop = () => setDragging(false)
+    const stop = () => setDragging(undefined)
     window.addEventListener('pointerup', stop)
     window.addEventListener('pointercancel', stop)
     window.addEventListener('blur', stop)
@@ -144,6 +144,7 @@ export function VideoControls(p: Props) {
             step={0.1}
             value={seekable ? Math.min(p.time, p.duration) : 0}
             disabled={!seekable}
+            onPointerDown={() => setDragging('time')}
             onChange={(event) => p.seek(Number(event.currentTarget.value))}
             onKeyDown={(event) => {
               if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
@@ -188,7 +189,7 @@ export function VideoControls(p: Props) {
               'player-main'
             )}
             {listed && tool(tr('下一部'), 'next', p.next, !p.canNext, 'play.next')}
-            <span className="player-audio" data-dragging={dragging}>
+            <span className="player-audio" data-dragging={dragging === 'volume'}>
               {tool(
                 p.muted || p.volume === 0 ? tr('取消靜音') : tr('靜音'),
                 p.muted || p.volume === 0 ? 'muted' : 'volume',
@@ -207,7 +208,7 @@ export function VideoControls(p: Props) {
                   step={0.01}
                   value={p.muted ? 0 : p.volume}
                   disabled={!p.audioReady}
-                  onPointerDown={() => setDragging(true)}
+                  onPointerDown={() => setDragging('volume')}
                   onChange={(event) => {
                     const value = Number(event.currentTarget.value)
                     p.audio(value, value === 0)

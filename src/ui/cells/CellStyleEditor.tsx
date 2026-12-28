@@ -94,8 +94,9 @@ export function CellStyleEditor({
   updateCell,
   textMode = 'full',
   topExtra,
-  midExtra,
-  extra,
+  textExtra,
+  textExtraSummary,
+  resetTextExtra,
   saved = [],
   onSaved,
 }: {
@@ -103,8 +104,11 @@ export function CellStyleEditor({
   updateCell: (update: Partial<Cell>) => void
   textMode?: 'full' | 'icon' | 'none'
   topExtra?: ReactNode
-  midExtra?: ReactNode
-  extra?: ReactNode
+  // The last setting of the Text group (what happens to text that does not fit), its name when changed, and the cell
+  // values that take it back.
+  textExtra?: ReactNode
+  textExtraSummary?: string
+  resetTextExtra?: Partial<Cell>
   // This project's own named styles; changing them edits the layout draft, saved with the layout.
   saved?: NonNullable<Project['stylePresets']>
   onSaved?: (presets: NonNullable<Project['stylePresets']>) => void
@@ -126,7 +130,7 @@ export function CellStyleEditor({
   }
   const style = cell.style
   const transparent = style.backgroundColor === 'transparent'
-  const textChanged = textKeys.some((key) => style[key] !== undefined)
+  const textChanged = !!textExtraSummary || textKeys.some((key) => style[key] !== undefined)
   const boxChanged = !transparent || boxKeys.some((key) => style[key] !== undefined)
   const [textOpen, setTextOpen] = useState(true)
   const [boxOpen, setBoxOpen] = useState(textMode === 'none')
@@ -137,10 +141,14 @@ export function CellStyleEditor({
     }
     updateCell({ style: next })
   }
-  const without = (keys: (keyof Style)[], extraChanges: Partial<Style> = {}) => {
+  const without = (
+    keys: (keyof Style)[],
+    extraChanges: Partial<Style> = {},
+    more: Partial<Cell> = {}
+  ) => {
     const next: Style = { ...style, ...extraChanges }
     for (const key of keys) delete next[key]
-    updateCell({ style: next })
+    updateCell({ ...more, style: next })
   }
   const toggles: { key: 'italic' | 'underline' | 'strike'; label: string; glyph: ReactNode }[] = [
     { key: 'italic', label: tr('斜體'), glyph: <i>I</i> },
@@ -161,6 +169,7 @@ export function CellStyleEditor({
     (style.weight || style.italic || style.underline || style.strike) && tr('粗細'),
     (style.align || style.valign) && tr('對齊'),
     (style.lineHeight || style.letterSpacing) && tr('行距'),
+    textExtraSummary,
   ]
     .filter(Boolean)
     .join(tr('、'))
@@ -285,7 +294,7 @@ export function CellStyleEditor({
           toggle={() => setTextOpen(!textOpen)}
           changed={textChanged}
           summary={textSummary}
-          reset={() => without(textKeys)}
+          reset={() => without(textKeys, {}, resetTextExtra)}
         >
           {textMode === 'full' && (
             <>
@@ -396,10 +405,9 @@ export function CellStyleEditor({
               />
             </Group>
           )}
-          {extra}
+          {textExtra}
         </CollapsibleSection>
       )}
-      {midExtra}
       <CollapsibleSection
         title={tr('外框')}
         open={boxOpen}

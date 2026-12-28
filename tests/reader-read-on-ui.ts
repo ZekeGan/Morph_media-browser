@@ -392,6 +392,36 @@ try {
   await page.locator('.reader-webtoon').waitFor()
   await rightClick()
   await bars(1)
+  // R-765: the same zoom buttons change the width of the column; the place in the middle of the window stays.
+  const rail = page.locator('.reader-rail')
+  const railButton = (name: string) => rail.getByRole('button', { name, exact: true })
+  const note = (text: string) => page.locator('.reader-zoom-note', { hasText: text }).waitFor()
+  const column = () =>
+    page.locator('.reader-webtoon-column').evaluate((node) => Number.parseFloat(node.style.width))
+  const middlePlace = () =>
+    page.locator('.reader-webtoon').evaluate((node) => {
+      const middle = node.getBoundingClientRect().top + node.clientHeight / 2
+      const pages = [...node.querySelectorAll('.reader-webtoon-page')]
+      const index = pages.findIndex((entry) => entry.getBoundingClientRect().bottom > middle)
+      const box = pages[index].getBoundingClientRect()
+      return index + (middle - box.top) / box.height
+    })
+  await railButton('重設縮放').click()
+  await page.waitForFunction(
+    () => document.querySelector<HTMLElement>('.reader-webtoon-column')?.style.width === '100%'
+  )
+  assert.equal(await railButton('放大').isDisabled(), true)
+  const place = await middlePlace()
+  await railButton('縮小').click()
+  await note('95%')
+  assert.equal(await column(), 95)
+  assert.ok(Math.abs((await middlePlace()) - place) < 0.02, 'the place read stays in the middle')
+  await railButton('放大').click()
+  await note('100%')
+  // Every dividing line has a button on both sides.
+  assert.equal(await rail.locator('.reader-rail-gap').count(), 2)
+  assert.equal(await rail.locator('.reader-rail-gap + button').count(), 2)
+  assert.equal(await rail.locator('button + .reader-rail-gap').count(), 2)
   await rightClick()
   await bars(0)
   await page.keyboard.press('v')

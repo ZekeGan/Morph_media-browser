@@ -41,6 +41,8 @@ import {
   looksLikeWebtoon,
   rememberWebtoonWidth,
   Webtoon,
+  WEBTOON_MAX,
+  WEBTOON_MIN,
   type WebtoonHandle,
 } from './Webtoon'
 
@@ -148,14 +150,18 @@ export function Reader({
   const [zoom, setZoom] = useState(1)
   // R-742: immersive reading has no toolbar to read the size from, so a change of it is shown for a moment.
   const [zoomShown, setZoomShown] = useState(false)
-  const zoomSeen = useRef(zoom)
+  const sizePercent = webtoon ? webtoonWidth : Math.round(zoom * 100)
+  const sizeSeen = useRef({ webtoon, sizePercent })
   useEffect(() => {
-    if (zoomSeen.current === zoom) return
-    zoomSeen.current = zoom
+    const seen = sizeSeen.current
+    sizeSeen.current = { webtoon, sizePercent }
+    // Another reading mode has a size of its own; that is not a change made by the reader.
+    if (seen.webtoon !== webtoon) return setZoomShown(false)
+    if (seen.sizePercent === sizePercent) return
     setZoomShown(true)
     const timer = setTimeout(() => setZoomShown(false), 1000)
     return () => clearTimeout(timer)
-  }, [zoom])
+  }, [webtoon, sizePercent])
   const [box, setBox] = useState<ImageSize>({ width: 1, height: 1 })
   const [frames, setFrames] = useState<Frame[]>([])
   const [activeKey, setActiveKey] = useState('')
@@ -735,6 +741,12 @@ export function Reader({
     latest.current = { ...state, zoom: next }
     setZoom(next)
   }
+  // A webtoon has a column width in place of the zoom.
+  const zoomBy = (more: boolean) =>
+    webtoon
+      ? setWebtoonWidth(webtoonWidth + (more ? 5 : -5))
+      : changeZoom(more ? zoom * 1.25 : zoom / 1.25)
+  const resetZoom = () => (webtoon ? setWebtoonWidth(WEBTOON_MAX) : setFitMode(fit))
   const setFitMode = (value: typeof fit) => {
     anchor.current = undefined
     glide.reset()
@@ -874,10 +886,6 @@ export function Reader({
       consume(event)
       return
     }
-    const zoomBy = (more: boolean) =>
-      webtoon
-        ? setWebtoonWidth(webtoonWidth + (more ? 5 : -5))
-        : changeZoom(more ? zoom * 1.25 : zoom / 1.25)
     const shortcut = shortcutIn(event, 'reader')
     const chosen = (
       {
@@ -889,7 +897,7 @@ export function Reader({
           else setSpread((value) => !value)
         },
         'read.webtoon': () => manga && setWebtoon((value) => !value),
-        'read.zoomReset': () => setFitMode(fit),
+        'read.zoomReset': resetZoom,
         'read.page': () => {
           setToolbar(true)
           setPageDropdown(true)
@@ -1148,21 +1156,21 @@ export function Reader({
     label: tr('縮小'),
     key: keyName('read.zoomOut'),
     icon: 'minus',
-    action: () => changeZoom(zoom / 1.25),
-    disabled: zoom <= (manga ? 1 : 0.1),
+    action: () => zoomBy(false),
+    disabled: webtoon ? webtoonWidth <= WEBTOON_MIN : zoom <= (manga ? 1 : 0.1),
   }
   const zoomIn: ReaderTool = {
     label: tr('放大'),
     key: keyName('read.zoomIn'),
     icon: 'plus',
-    action: () => changeZoom(zoom * 1.25),
-    disabled: zoom >= 10,
+    action: () => zoomBy(true),
+    disabled: webtoon ? webtoonWidth >= WEBTOON_MAX : zoom >= 10,
   }
   const zoomReset: ReaderTool = {
     label: tr('重設縮放'),
     key: keyName('read.zoomReset'),
     icon: 'zoom-reset',
-    action: () => setFitMode(fit),
+    action: resetZoom,
   }
   const immersiveTool: ReaderTool = {
     label: immersive ? tr('退出沉浸閱讀') : tr('沉浸閱讀'),
@@ -1205,7 +1213,7 @@ export function Reader({
       <nav className="reader-rail" aria-label={tr('閱讀工具')}>
         {modeTools.map((tool) => toolButton(tool, 'right'))}
         <span className="reader-rail-gap" />
-        {!webtoon && [zoomOut, zoomIn, zoomReset].map((tool) => toolButton(tool, 'right'))}
+        {[zoomOut, zoomIn, zoomReset].map((tool) => toolButton(tool, 'right'))}
         <span className="reader-rail-gap" />
         {toolButton(immersiveTool, 'right')}
       </nav>
@@ -1403,9 +1411,7 @@ export function Reader({
           />
         )}
         {edges}
-        {immersive && zoomShown && (
-          <div className="reader-zoom-note">{Math.round(zoom * 100)}%</div>
-        )}
+        {immersive && zoomShown && <div className="reader-zoom-note">{sizePercent}%</div>}
         {immersive && hint && !suggest && offerAt === undefined && !ending && (
           <div className="reader-notice reader-hint" role="status">
             <span>{tr('按滑鼠右鍵可以顯示工具列')}</span>

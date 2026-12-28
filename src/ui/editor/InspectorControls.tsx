@@ -86,8 +86,8 @@ export function OverflowModeControl({
 
   return (
     <Stack gap={6}>
-      <div className="style-row">
-        <Text size="xs" c="dimmed">
+      <div>
+        <Text size="sm" fw={500} mb={4}>
           {tr('內容溢出')}
         </Text>
         <SegmentedControl

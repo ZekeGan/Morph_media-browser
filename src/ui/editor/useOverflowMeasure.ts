@@ -41,7 +41,8 @@ export function useOverflowMeasure(containerRef: RefObject<HTMLDivElement | null
         return Math.abs(Math.log(ratio)) > Math.log(1.2)
       }
       const cut = (node: HTMLElement) => {
-        if (node.matches('.cell-blur, .cell-blur-bg')) return false
+        // Words for screen readers only are clipped on purpose (R-772).
+        if (node.matches('.cell-blur, .cell-blur-bg, .mantine-VisuallyHidden-root')) return false
         const style = getComputedStyle(node)
         return (
           cropped(node) ||

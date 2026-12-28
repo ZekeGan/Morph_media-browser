@@ -1,4 +1,13 @@
-import { ActionIcon, MantineProvider, Menu, Modal, Popover, Rating, Tooltip } from '@mantine/core'
+import {
+  ActionIcon,
+  MantineProvider,
+  Menu,
+  Modal,
+  Popover,
+  Rating,
+  Switch,
+  Tooltip,
+} from '@mantine/core'
 import {
   createContext,
   type ReactNode,
@@ -183,6 +192,8 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
             }),
             // Gold stars, apart from the accent and the warning colour.
             Rating: Rating.extend({ defaultProps: { color: 'var(--star)' } }),
+            // A solid thumb: Mantine's dot inside it looks like a ring and cannot sit on whole pixels.
+            Switch: Switch.extend({ defaultProps: { withThumbIndicator: false } }),
             // R-749: the keyboard focus shows a tooltip too; the delays are in AppTooltips.
             Tooltip: Tooltip.extend({
               defaultProps: { events: { hover: true, focus: true, touch: false } },

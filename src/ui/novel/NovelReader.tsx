@@ -85,6 +85,12 @@ export function NovelReader({
     carriedPanel = undefined
     return carried
   })
+  // R-766: `panel` changes at once; the list stays on screen as `shownTab` until it has slid out. The text gives up
+  // its place (`docked`) once before the list slides in, and takes it back once after the list is gone.
+  const [lingering, setLingering] = useState(panel)
+  if (panel && lingering !== panel) setLingering(panel)
+  const shownTab = panel ?? lingering
+  const [docked, setDocked] = useState(!!panel)
   const [settingsOpen, setSettingsOpen] = useState(false)
   // R-399: a Markdown file is shown typeset until switched to its plain text.
   const [plainText, setPlainText] = useState(false)
@@ -183,7 +189,8 @@ export function NovelReader({
     observer.observe(element)
     measure()
     return () => observer.disconnect()
-  }, [!!book])
+    // R-766: measured again as soon as the side list docks, so the text is laid out for its new width in one go.
+  }, [!!book, docked])
   const { vertical, paged } = settings
   const extent = () => {
     const element = scroller.current!
@@ -220,6 +227,49 @@ export function NovelReader({
     return vertical
       ? { start: frame.right - rect.right + Math.abs(element.scrollLeft), size: rect.width }
       : { start: rect.top - frame.top + element.scrollTop, size: rect.height }
+  }
+  // R-766: the text at the start of the view, held while the side list takes or gives back its place: lines and pages
+  // fall elsewhere in the new width, so the share of the chapter read is no exact measure.
+  const held = useRef<{ range: Range; lead: number } | undefined>(undefined)
+  const holding = useRef<'start' | 'text' | undefined>(undefined)
+  // How far from the start of the view a piece of text begins, along the reading direction.
+  const leadOf = (range: Range) => {
+    const frame = scroller.current!.getBoundingClientRect()
+    const rect = range.getBoundingClientRect()
+    if (paged) return vertical ? rect.top - frame.top : rect.left - frame.left
+    return vertical ? frame.right - rect.right : rect.top - frame.top
+  }
+  const holdPlace = () => {
+    const element = scroller.current
+    // A window being resized has already moved the text; the box effect below puts it back.
+    if (!element || !current || element.clientWidth !== box.width) return
+    // The very start stays the start, whatever space is before the text.
+    holding.current = extent().at <= 1 ? 'start' : 'text'
+    if (holding.current === 'start') return
+    // Unless the reader moved on, the same text is held again, so opening and closing ends where it began.
+    if (held.current && !held.current.range.collapsed) {
+      const lead = leadOf(held.current.range)
+      if (paged ? lead >= -1 && lead < extent().page : Math.abs(lead - held.current.lead) < 2) {
+        return
+      }
+    }
+    held.current = undefined
+    const frame = element.getBoundingClientRect()
+    for (let step = 1; step < viewSize() / 2; step += 8) {
+      const place = vertical
+        ? document.caretPositionFromPoint?.(frame.right - step, frame.top + inlinePad + 1)
+        : document.caretPositionFromPoint?.(frame.left + inlinePad + 1, frame.top + step)
+      const node = place?.offsetNode
+      if (!(node instanceof Text) || !node.length || !element.contains(node)) continue
+      const range = document.createRange()
+      const at = Math.min(place!.offset, node.length - 1)
+      range.setStart(node, at)
+      range.setEnd(node, at + 1)
+      const lead = leadOf(range)
+      if (!range.getClientRects().length || lead < -100 || lead > extent().page) continue
+      held.current = { range, lead }
+      return
+    }
   }
   const viewSize = () =>
     scroller.current ? (vertical ? scroller.current.clientWidth : scroller.current.clientHeight) : 1
@@ -272,6 +322,23 @@ export function NovelReader({
   useLayoutEffect(() => {
     const element = scroller.current
     if (!element || !current) return
+    const hold = holding.current
+    holding.current = undefined
+    const text = held.current?.range.collapsed ? undefined : held.current
+    if (hold === 'start' || (hold && text)) {
+      stopGlide()
+      restore.current = 0
+      followed.current = false
+      anchor.current = glideRest.current = undefined
+      const { at, max, page } = extent()
+      const to = text ? at + leadOf(text.range) : 0
+      if (hold === 'start') scrollTo(0)
+      // A pixel more, so that rounding does not land on the page before.
+      else if (paged) scrollTo(Math.min(max, Math.floor((to + 1) / page) * page))
+      else scrollTo(to - (text?.lead ?? 0))
+      track()
+      return
+    }
     // R-442: nothing before the view changed (only which chapter counts as current, or the chapters after it): leave
     // the view (and a glide) be.
     if (followed.current) {
@@ -295,6 +362,7 @@ export function NovelReader({
       else stopGlide()
     } else {
       stopGlide()
+      held.current = undefined
       const { max, page } = extent()
       let value = target === 'end' ? max : Math.round(max * target)
       if (paged && page > 0) value = Math.min(max, Math.round(value / page) * page)
@@ -685,6 +753,12 @@ export function NovelReader({
   const narrow = useMediaQuery('(max-width: 900px)')
   // The panel floats over the page on a narrow window and in immersive reading (R-335, R-351).
   const floating = narrow || immersive
+  const hasPlace = !!shownTab && !floating
+  useLayoutEffect(() => {
+    if (hasPlace === docked) return
+    holdPlace()
+    setDocked(hasPlace)
+  }, [hasPlace])
   // R-624: another book of the folder keeps the side panel as it is, except where choosing closes it (narrow or
   // immersive reading).
   const openBook = (target: { name: string; open: () => void }) => {
@@ -873,7 +947,7 @@ export function NovelReader({
           )}
           {tool(tr('退出 · ESC'), 'close', exit)}
         </div>
-        <div className="novel-body">
+        <div className={'novel-body' + (docked ? ' docked' : '')}>
           {panel && floating && (
             <button
               type="button"
@@ -882,32 +956,37 @@ export function NovelReader({
               onClick={() => setPanel(undefined)}
             />
           )}
-          <NovelPanel
-            panel={panel}
-            floating={floating}
-            immersive={immersive}
-            barSpace={barSpace}
-            setPanel={setPanel}
-            panelList={panelList}
-            shelf={shelf}
-            books={books}
-            file={file}
-            openBook={openBook}
-            headings={headings}
-            book={book}
-            row={row}
-            title={title}
-            chapter={chapter}
-            goChapter={goChapter}
-            chapterLabel={chapterLabel}
-            bookmarks={bookmarks}
-            setBookmarks={setBookmarks}
-            query={query}
-            setQuery={setQuery}
-            search={search}
-            hits={hits}
-            openHit={openHit}
-          />
+          {shownTab && (
+            <NovelPanel
+              tab={shownTab}
+              open={!!panel}
+              docked={docked}
+              onClosed={() => setLingering(undefined)}
+              floating={floating}
+              immersive={immersive}
+              barSpace={barSpace}
+              setPanel={setPanel}
+              panelList={panelList}
+              shelf={shelf}
+              books={books}
+              file={file}
+              openBook={openBook}
+              headings={headings}
+              book={book}
+              row={row}
+              title={title}
+              chapter={chapter}
+              goChapter={goChapter}
+              chapterLabel={chapterLabel}
+              bookmarks={bookmarks}
+              setBookmarks={setBookmarks}
+              query={query}
+              setQuery={setQuery}
+              search={search}
+              hits={hits}
+              openHit={openHit}
+            />
+          )}
           <NovelPages
             scroller={scroller}
             settings={settings}

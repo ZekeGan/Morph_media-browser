@@ -7,13 +7,13 @@
   --on-video-button: #f7fafc; /* fixed: on video */
   --on-video-fill-quiet: #ffffff18; /* fixed: on video */
   --on-video-fill: #ffffff20; /* fixed: on video */
-  --on-video-edge: #ffffff24; /* fixed: on video */
   --on-video-fill-strong: #ffffff30; /* fixed: on video */
   --on-video-line: #ffffff40; /* fixed: on video */
   --on-video-buffered: #c1c7cf88; /* fixed: on video */
   --on-video-track: #8b93994d; /* fixed: on video */
   --on-video-ground: #000; /* fixed: around the picture */
-  --on-video-bar: rgb(18 20 24 / .78); /* fixed: on video */
+  --on-video-shade: rgb(0 0 0 / .6); /* fixed: on video */
+  --on-video-shadow: 0 1px 3px rgb(0 0 0 / .7); /* fixed: on video */
   --on-video-card: #181b20f2; /* fixed: on video */
   --on-video-scrim: #111d; /* fixed: on video */
   --on-video-alert: #fff3df; /* fixed: on video */
@@ -201,6 +201,11 @@
   color: var(--text);
 }
 
+/* The cursor goes with the controls. A small player shows its own. */
+.custom-video-stage:not(.playback-mini *):has(>.video-controls[data-visible='false']) {
+  cursor: none;
+}
+
 /* Control bar and timeline */
 
 .video-controls {
@@ -216,13 +221,19 @@
   container: playback / inline-size;
 }
 
-/* R-724: one bar with the theme's corners. It lies on the video, so it is dark in every theme. */
+/* R-764: no bar of its own, so subtitles in the picture stay readable. The shade begins a little above the controls and
+   is not part of their height, which the app's own subtitles keep clear of. */
+.video-controls::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--space-lg)) 0 0;
+  background: linear-gradient(to top, var(--on-video-shade), transparent);
+  pointer-events: none;
+}
+
 .player-bar {
   padding: 2px var(--space-xs) var(--space-2xs);
-  border: 1px solid var(--on-video-edge);
-  border-radius: var(--radius);
-  background: var(--on-video-bar);
-  backdrop-filter: blur(12px);
 }
 
 .video-controls[data-visible='false'] {
@@ -246,6 +257,7 @@
   border: 0;
   border-radius: 2px; /* fixed: half the height of the line */
   background: linear-gradient(to right,var(--accent) 0 var(--played),var(--on-video-buffered) var(--played) var(--buffered),var(--on-video-track) var(--buffered) 100%);
+  box-shadow: var(--on-video-shadow);
   cursor: pointer;
 }
 
@@ -305,6 +317,10 @@
   color: var(--on-video-button);
 }
 
+.video-controls .player-button svg {
+  filter: drop-shadow(var(--on-video-shadow)); /* fixed: outline of white icons on a white picture */
+}
+
 .video-controls .player-button:hover, .video-controls .player-button[aria-expanded='true'] {
   background: var(--on-video-fill);
 }
@@ -317,6 +333,10 @@
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-contrast);
+}
+
+.video-controls .player-button.player-main svg {
+  filter: none;
 }
 
 .video-controls .player-button.player-main:hover {
@@ -335,6 +355,7 @@
 
 .player-time {
   color: var(--on-video-soft);
+  text-shadow: var(--on-video-shadow);
   font-size: var(--font-note);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -643,6 +664,33 @@
   pointer-events: none;
 }
 
+/* R-764: a pause or resume by key, said in the middle of the picture instead of with the controls. */
+.video-key-icon {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--on-video-shade);
+  color: var(--on-video);
+  pointer-events: none;
+  animation: video-key-icon 600ms var(--ease) forwards; /* fixed: KEY_ICON_MS in VideoViewer */
+}
+
+.playback-mini .video-key-icon {
+  display: none;
+}
+
+@keyframes video-key-icon {
+  0% { opacity: 0; transform: scale(.8); }
+  20%, 60% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+
 .custom-video-stage .video-error {
   z-index: 7;
   top: var(--space-xs);
@@ -683,6 +731,9 @@
 @media (prefers-reduced-motion: reduce) {
   .video-controls, .player-volume-reveal {
     transition: none;
+  }
+  .video-key-icon {
+    animation: none;
   }
 }
 

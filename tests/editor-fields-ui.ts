@@ -256,9 +256,22 @@ try {
   await managed('Zzz').getByText('多個值 · 使用 0 次', { exact: true }).waitFor()
   // A field sharing a group cannot become a choice from a list; the reason is shown. Grouped fields are listed in
   // their group, whose details open a member's own details.
+  // R-770: the selected group lists its members below it; a member's details lead back to the group.
+  const marked = manager.locator('.field-manager-row[aria-current="true"] .field-manager-name')
+  const toGroup = manager.getByRole('button', { name: '返回群組「NAME 群組」', exact: true })
+  assert.equal(await managed('Genre').count(), 0)
   await managed('NAME 群組').click()
+  assert.deepEqual(await marked.allInnerTexts(), ['NAME 群組'])
+  await managed('Genre').click()
+  await heading('Genre').waitFor()
+  assert.deepEqual(await marked.allInnerTexts(), ['Genre'])
+  await toGroup.click()
+  await manager.getByRole('textbox', { name: '群組名稱', exact: true }).waitFor()
+  assert.deepEqual(await marked.allInnerTexts(), ['NAME 群組'])
   await manager.getByRole('button', { name: 'NAME', exact: true }).click()
   await heading('NAME').waitFor()
+  assert.deepEqual(await marked.allInnerTexts(), ['NAME'])
+  assert.equal(await managed('NAME').getAttribute('draggable'), 'false')
   await changeTo('單選')
   await manager.getByRole('alert').filter({ hasText: '群組' }).waitFor()
   assert.equal(await confirm.isDisabled(), true)
@@ -304,6 +317,21 @@ try {
   await manager.getByRole('button', { name: '返回欄位清單', exact: true }).click()
   await list.waitFor()
   assert.equal(await manager.locator('.field-manager-detail').isVisible(), false)
+  // A grouped field has only the way to its group; the group's details lead to the list.
+  const toList = manager.getByRole('button', { name: '返回欄位清單', exact: true })
+  await managed('NAME 群組').click()
+  await manager.getByRole('button', { name: 'NAME', exact: true }).click()
+  await heading('NAME').waitFor()
+  assert.equal(await toList.count(), 0)
+  await toGroup.click()
+  await toList.click()
+  await list.waitFor()
+  assert.equal(await managed('NAME').count(), 0, 'members fold away with no selection')
+  // A search lists the members it matches under their group.
+  await search2.fill('Genre')
+  await managed('Genre').waitFor()
+  assert.equal(await managed('NAME').count(), 0)
+  await search2.fill('')
   await resizeApp(app, { width: 1500, height: 950 })
   // "Used N times" counts every layout and lists them on hover (R-228); the details have no "Used in" section.
   await managed('NAME 群組').getByText('使用 1 次', { exact: true }).hover()
@@ -376,7 +404,7 @@ try {
   assert.deepEqual(errors, [])
   passed = true
   console.log(
-    'PASS editor fields: source groups, not-added rows, search, create from search, value filter, reference only, field group (row menu, tags member, shown by a component, order, saved), folder chooses a group member, field manager (list and details, search, purpose change with impact, refused change, new field by purpose, rename, narrow view, use count breakdown, row menu); folder settings keep 0/false, a cleared field and the old-type note. ' +
+    'PASS editor fields: source groups, not-added rows, search, create from search, value filter, reference only, field group (row menu, tags member, shown by a component, order, saved), folder chooses a group member, field manager (list and details, group members and the way back, search, purpose change with impact, refused change, new field by purpose, rename, narrow view, use count breakdown, row menu); folder settings keep 0/false, a cleared field and the old-type note. ' +
       root
   )
 } catch (error) {

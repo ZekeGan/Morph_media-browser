@@ -9,7 +9,7 @@ import {
   Tooltip,
   UnstyledButton,
 } from '@mantine/core'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 
 import { copyableValue, groupValue, isFilled } from '../../shared/cells'
 import { groupOfField } from '../../shared/fieldGroups'
@@ -832,6 +832,9 @@ export function FieldManager({
   )
   const current = all.find((binding) => binding.attributeId === selected)
   const currentGroup = draft.fieldGroups?.find((group) => 'group:' + group.groupId === selected)
+  const ownGroup = current && groupOfField(draft, current.attributeId)
+  // The group that lists its members below its row: the selected one, or the selected member's.
+  const openGroupId = (currentGroup ?? ownGroup)?.groupId
   const currentRow = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     currentRow.current?.scrollIntoView({ block: 'nearest' })
@@ -841,6 +844,8 @@ export function FieldManager({
     const added = bound(id)
     const name = binding.alias || tr('未命名欄位')
     const uses = shownUses(draft, id, cardEditor)
+    // A member row only selects: it is neither dragged nor a drop target (a drop there would start another group).
+    const grouped = !!groupOfField(draft, id)
     return (
       <UnstyledButton
         key={id}
@@ -853,16 +858,17 @@ export function FieldManager({
         data-attribute-id={id}
         aria-current={id === selected ? 'true' : undefined}
         onClick={() => setSelected(id)}
-        draggable
+        draggable={!grouped}
         onDragStart={(event: React.DragEvent) => {
           event.dataTransfer.setData('application/x-media-viewer-field', id)
           event.dataTransfer.effectAllowed = 'move'
           fieldDrag.start({ attributeId: id })
         }}
         onDragEnd={() => fieldDrag.end()}
-        {...dropHandlers(actions, { attributeId: id }, fieldOf, (state) =>
-          setDropOver(state ? { id, state } : undefined)
-        )}
+        {...(!grouped &&
+          dropHandlers(actions, { attributeId: id }, fieldOf, (state) =>
+            setDropOver(state ? { id, state } : undefined)
+          ))}
       >
         <span className="palette-row-icon is-glyph" aria-hidden>
           {purposeGlyph(binding.type)}
@@ -902,29 +908,46 @@ export function FieldManager({
               <div className="field-manager-groups">
                 {groups.map((group) => {
                   const key = 'group:' + group.groupId
+                  // A search also lists the members it matches, so they can be picked without opening the group.
+                  const listed = group.memberIds
+                    .map(fieldOf)
+                    .filter((binding) => binding !== undefined)
+                    .filter(
+                      (binding) => group.groupId === openGroupId || (!!query && matches(binding))
+                    )
                   return (
-                    <UnstyledButton
-                      key={key}
-                      ref={key === selected ? currentRow : undefined}
-                      className={
-                        'field-manager-row field-manager-group' +
-                        (dropOver?.id === key ? ' is-drop-' + dropOver.state : '')
-                      }
-                      aria-current={key === selected ? 'true' : undefined}
-                      onClick={() => setSelected(key)}
-                      {...dropHandlers(actions, { groupId: group.groupId }, fieldOf, (state) =>
-                        setDropOver(state ? { id: key, state } : undefined)
+                    <Fragment key={key}>
+                      <UnstyledButton
+                        ref={key === selected ? currentRow : undefined}
+                        className={
+                          'field-manager-row field-manager-group' +
+                          (dropOver?.id === key ? ' is-drop-' + dropOver.state : '')
+                        }
+                        aria-current={key === selected ? 'true' : undefined}
+                        onClick={() => setSelected(key)}
+                        {...dropHandlers(actions, { groupId: group.groupId }, fieldOf, (state) =>
+                          setDropOver(state ? { id: key, state } : undefined)
+                        )}
+                      >
+                        <span className="palette-row-icon is-group" aria-hidden>
+                          <Icon name="layers" size={14} />
+                        </span>
+                        <span className="field-manager-name">{group.name}</span>
+                        <span className="field-manager-meta">
+                          {tr('群組 · {0} 個欄位', group.memberIds.length)} ·{' '}
+                          <UseCount uses={groupUseList(draft, group.groupId, cardEditor)} />
+                        </span>
+                      </UnstyledButton>
+                      {listed.length > 0 && (
+                        <div
+                          className="field-manager-members"
+                          role="group"
+                          aria-label={tr('群組 {0}', group.name)}
+                        >
+                          {listed.map(row)}
+                        </div>
                       )}
-                    >
-                      <span className="palette-row-icon is-group" aria-hidden>
-                        <Icon name="layers" size={14} />
-                      </span>
-                      <span className="field-manager-name">{group.name}</span>
-                      <span className="field-manager-meta">
-                        {tr('群組 · {0} 個欄位', group.memberIds.length)} ·{' '}
-                        <UseCount uses={groupUseList(draft, group.groupId, cardEditor)} />
-                      </span>
-                    </UnstyledButton>
+                    </Fragment>
                   )
                 })}
               </div>
@@ -994,15 +1017,28 @@ export function FieldManager({
               </>
             ) : current ? (
               <>
-                <Button
-                  className="field-manager-back"
-                  size="compact-xs"
-                  variant="subtle"
-                  leftSection={<Icon name="arrow-left" size={14} />}
-                  onClick={() => setSelected(undefined)}
-                >
-                  {tr('返回欄位清單')}
-                </Button>
+                {ownGroup ? (
+                  <Button
+                    className="field-manager-to-group"
+                    size="compact-xs"
+                    variant="subtle"
+                    leftSection={<Icon name="arrow-left" size={14} />}
+                    aria-label={tr('返回群組「{0}」', ownGroup.name)}
+                    onClick={() => setSelected('group:' + ownGroup.groupId)}
+                  >
+                    {ownGroup.name}
+                  </Button>
+                ) : (
+                  <Button
+                    className="field-manager-back"
+                    size="compact-xs"
+                    variant="subtle"
+                    leftSection={<Icon name="arrow-left" size={14} />}
+                    onClick={() => setSelected(undefined)}
+                  >
+                    {tr('返回欄位清單')}
+                  </Button>
+                )}
                 <FieldDetail
                   key={current.attributeId}
                   binding={current}

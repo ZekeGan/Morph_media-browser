@@ -120,6 +120,8 @@ try {
   })
   const controls = page.locator('.video-controls')
   const panel = page.getByRole('dialog', { name: '更多播放設定', exact: true })
+  // R-764: the controls hide while paused too.
+  await page.locator('.custom-video-stage').hover()
   await controls.getByRole('button', { name: '更多播放設定', exact: true }).click()
   await panel.waitFor()
   const embedded = panel.getByRole('group', { name: '字幕來源', exact: true })
