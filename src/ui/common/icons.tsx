@@ -238,6 +238,13 @@ const paths = {
   'text-vertical': <path d="M13 3v14M9 3v14M5 3v9" />,
   'text-horizontal': <path d="M3 6h14M3 10h14M3 14h9" />,
   // Reading layout settings ("Aa"): a large and a small letter A.
+  // Where the content of a cell sits: lines of text, then a block against an edge or on the middle line (R-774).
+  'align-left': <path d="M3 5h14M3 10h8M3 15h11" />,
+  'align-center': <path d="M3 5h14M6 10h8M4.5 15h11" />,
+  'align-right': <path d="M3 5h14M9 10h8M6 15h11" />,
+  'valign-top': <path d="M3 3h14M7 6.5h6v9H7Z" />,
+  'valign-middle': <path d="M7 5h6v10H7ZM2.5 10H7M13 10h4.5" />,
+  'valign-bottom': <path d="M3 17h14M7 4.5h6v9H7Z" />,
   typography: <path d="M2 16 6.5 4 11 16M3.6 12h5.8M12 16l2.8-7 2.8 7m-4.7-2.3h3.8" />,
   'scroll-mode': <path d="M5 3h10v14H5ZM10 7v6m-2-2 2 2 2-2" />,
   // Webtoon: pages stacked in one tall column.

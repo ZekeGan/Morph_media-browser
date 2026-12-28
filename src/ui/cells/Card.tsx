@@ -20,6 +20,7 @@ import { latestNovel } from '../../shared/novel'
 import { KindIcon, useIsWork } from '../browse/folderKind'
 import { useFolderStats } from '../browse/folderStats'
 import { releaseImageNode } from '../common/memoryTrim'
+import { fadeInPicture } from '../common/thumbMotion'
 import { yesNo } from '../editor/fieldTypes'
 import { formatLastPlayed, formatPlayTime, usePlaytime } from '../game/playtime'
 import { currentLocale, t as tr, useLocale } from '../i18n'
@@ -131,6 +132,7 @@ function CellPicture({
         alt={alt}
         loading="lazy"
         decoding="async"
+        onLoad={(event) => fadeInPicture(event.currentTarget, src)}
         onError={() => setFailed(true)}
       />
     )
@@ -153,6 +155,10 @@ function CellPicture({
         alt={alt}
         loading="lazy"
         decoding="async"
+        // Together with its blurred copy, which is the same file.
+        onLoad={(event) =>
+          fadeInPicture(event.currentTarget, src, event.currentTarget.parentElement!)
+        }
         onError={() => setFailed(true)}
       />
     </span>

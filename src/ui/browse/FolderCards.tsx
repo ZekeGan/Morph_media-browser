@@ -12,7 +12,8 @@ import {
 import type { FolderRow, Project, Request, Response } from '../../shared/model'
 
 import { Card } from '../cells/Card'
-import { t as tr } from '../i18n'
+import { ItemMoves, useMeasureOnMove } from '../common/moveItems'
+import { t as tr, useLocale } from '../i18n'
 import { KindBadge } from './folderKind'
 
 type Act = (request: Request) => Promise<Response | undefined>
@@ -41,6 +42,43 @@ const CardBody = memo(function CardBody({
   )
 })
 
+// R-778: the frame of a card too draws again only when something of its own changes.
+const FolderCard = memo(function FolderCard({
+  row,
+  project,
+  isSelected,
+  isMarked,
+  gestures,
+  showPanelFor,
+  act,
+}: {
+  row: FolderRow
+  project: Project
+  isSelected: boolean
+  isMarked: boolean
+  gestures: Gestures
+  showPanelFor: (id: string) => void
+  act: Act
+}) {
+  useLocale()
+  return (
+    <article
+      data-row-id={row.rowId}
+      className={'folder-card ' + (isSelected ? 'selected ' : '') + (isMarked ? 'marked' : '')}
+      tabIndex={0}
+      {...gestures(row.rowId)}
+    >
+      <KindBadge row={row} show={() => showPanelFor(row.rowId)} />
+      <CardBody project={project} row={row} act={act} />
+      {(row.error || !row.record || row.readonly) && (
+        <small className="folder-state">
+          {row.error ? tr('需要處理') : row.readonly ? tr('受保護') : tr('尚未建立資料')}
+        </small>
+      )}
+    </article>
+  )
+})
+
 const CARD_GAP = 18
 const MIN_CARD_WIDTH = 150
 
@@ -55,8 +93,10 @@ export function fitCardColumns(width: number, itemsPerRow: number): number {
 
 // The CARD grid: one card per folder, with its selection and multi-select marks, and a small state note.
 // R-565: optional lightweight masonry packs cards into the shortest column left-to-right without changing card heights.
-export function FolderCards({
+// Drawn again only when its props change: `gestures`, `showPanelFor` and `act` must stay the same functions (R-778).
+export const FolderCards = memo(function FolderCards({
   rows,
+  location,
   project,
   itemsPerRow,
   masonry = false,
@@ -67,6 +107,8 @@ export function FolderCards({
   act,
 }: {
   rows: FolderRow[]
+  // The folder the cards are of.
+  location: string
   project: Project
   itemsPerRow: number
   masonry?: boolean
@@ -80,35 +122,81 @@ export function FolderCards({
   const heights = useRef(new Map<string, number>())
   const [cols, setCols] = useState(() => Math.max(1, Math.floor(itemsPerRow)))
   const [layoutTick, setLayoutTick] = useState(0)
+  const order = useMemo(() => rows.map((row) => row.rowId), [rows])
 
+  // R-778: when the columns change, the card looked at keeps its place in the window: the selected one, else the
+  // topmost. The same card is held until the user scrolls, so opening and closing a side comes back to the same spot.
+  const held = useRef<{ id: string; scrollTop: number } | undefined>(undefined)
+  const kept = useRef<{ id: string; top: number } | undefined>(undefined)
+  const keepPlace = () => {
+    const port = container.current?.closest<HTMLElement>('.browse-main')
+    if (!port?.scrollTop) return
+    const view = port.getBoundingClientRect()
+    const heldId =
+      held.current && Math.abs(held.current.scrollTop - port.scrollTop) < 2
+        ? held.current.id
+        : undefined
+    const inView = Array.from(
+      port.querySelectorAll<HTMLElement>('.folder-card[data-row-id]'),
+      (node) => {
+        const { top, height } = node.getBoundingClientRect()
+        return { id: node.dataset.rowId!, top, middle: top + height / 2 }
+      }
+    ).filter((card) => card.middle >= view.top && card.middle <= view.bottom)
+    kept.current =
+      inView.find((card) => card.id === highlight) ??
+      inView.find((card) => card.id === heldId) ??
+      inView.sort((a, b) => a.top - b.top)[0]
+    // The browser's own way of keeping a place may pick another card and pull against this one.
+    port.style.overflowAnchor = 'none'
+    window.setTimeout(() => port.style.removeProperty('overflow-anchor'), 100)
+  }
   useLayoutEffect(() => {
+    const { id, top } = kept.current ?? {}
+    kept.current = undefined
+    const node = id && container.current?.querySelector(`[data-row-id="${CSS.escape(id)}"]`)
+    const port = container.current?.closest<HTMLElement>('.browse-main')
+    if (!id || !node || !port) return
+    port.scrollTop += node.getBoundingClientRect().top - top!
+    held.current = { id, scrollTop: port.scrollTop }
+  }, [cols, layoutTick])
+
+  const measure = () => {
     const host = container.current
     if (!host) return
-    let raf = 0
-    const measure = () => {
-      const nextCols = fitCardColumns(host.clientWidth, itemsPerRow)
-      setCols((prev) => (prev === nextCols ? prev : nextCols))
-      if (!masonry) return
-      let changed = false
+    const nextCols = fitCardColumns(host.clientWidth, itemsPerRow)
+    let changed = false
+    if (masonry) {
       for (const node of host.querySelectorAll<HTMLElement>('.folder-card[data-row-id]')) {
-        const id = node.dataset.rowId
-        if (!id) continue
-        const h = Math.round(node.getBoundingClientRect().height)
+        const id = node.dataset.rowId!
+        const h = node.offsetHeight
         if (h > 0 && Math.abs((heights.current.get(id) ?? 0) - h) > 2) {
           heights.current.set(id, h)
           changed = true
         }
       }
-      if (changed) setLayoutTick((n) => n + 1)
     }
+    if (nextCols === cols && !changed) return
+    keepPlace()
+    setCols(nextCols)
+    if (changed) setLayoutTick((n) => n + 1)
+  }
+  const latestMeasure = useRef(measure)
+  latestMeasure.current = measure
+  useMeasureOnMove(measure)
+
+  useLayoutEffect(() => {
+    const host = container.current
+    if (!host) return
+    let raf = 0
     const schedule = () => {
       if (raf) return
       raf = requestAnimationFrame(() => {
         raf = 0
-        measure()
+        latestMeasure.current()
       })
     }
-    measure()
+    latestMeasure.current()
     const observer = new ResizeObserver(schedule)
     observer.observe(host)
     if (masonry) {
@@ -138,26 +226,18 @@ export function FolderCards({
   }, [masonry, cols, rows, layoutTick])
 
   const renderCard = (row: FolderRow) => (
-    <article
+    <FolderCard
       key={row.rowId}
-      data-row-id={row.rowId}
-      className={
-        'folder-card ' +
-        (highlight === row.rowId ? 'selected ' : '') +
-        (marked.includes(row.rowId) ? 'marked' : '')
-      }
-      tabIndex={0}
-      {...gestures(row.rowId)}
-    >
-      <KindBadge row={row} show={() => showPanelFor(row.rowId)} />
-      <CardBody project={project} row={row} act={act} />
-      {(row.error || !row.record || row.readonly) && (
-        <small className="folder-state">
-          {row.error ? tr('需要處理') : row.readonly ? tr('受保護') : tr('尚未建立資料')}
-        </small>
-      )}
-    </article>
+      row={row}
+      project={project}
+      isSelected={highlight === row.rowId}
+      isMarked={marked.includes(row.rowId)}
+      gestures={gestures}
+      showPanelFor={showPanelFor}
+      act={act}
+    />
   )
+  const moves = <ItemMoves list={container} order={order} of={location} />
 
   if (columns) {
     return (
@@ -166,6 +246,7 @@ export function FolderCards({
         className="cards cards-masonry"
         style={{ '--columns': cols } as CSSProperties}
       >
+        {moves}
         {columns.map((bucket, index) => (
           <div key={index} className="cards-masonry-col">
             {bucket.map(renderCard)}
@@ -177,7 +258,8 @@ export function FolderCards({
 
   return (
     <div ref={container} className="cards" style={{ '--columns': cols } as CSSProperties}>
+      {moves}
       {rows.map(renderCard)}
     </div>
   )
-}
+})

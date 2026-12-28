@@ -125,11 +125,24 @@ try {
   const before = await size()
   await page.getByRole('radiogroup', { name: '字級' }).getByText('大', { exact: true }).click()
   assert.ok((await size()) > before * 1.2, 'large text is bigger')
-  await page
-    .getByRole('radiogroup', { name: '對齊', exact: true })
-    .getByText('中', { exact: true })
-    .click()
+  // R-774: alignment is drawn; the names stay for the tooltip and a screen reader.
+  const align = page.getByRole('radiogroup', { name: '對齊', exact: true })
+  for (const name of ['左', '中', '右']) {
+    assert.equal(await align.getByRole('radio', { name, exact: true }).count(), 1, name)
+  }
+  await align.getByRole('img', { name: '中', exact: true }).click()
   assert.equal(await textCell.evaluate((node) => getComputedStyle(node).justifyContent), 'center')
+  // R-774: short options stand beside their title; the five sizes go below it.
+  const isBeside = (name: string) =>
+    page
+      .locator('.setting-row')
+      .filter({ has: page.getByRole('radiogroup', { name, exact: true }) })
+      .evaluate((row) => {
+        const [title, control] = [...row.children].map((node) => node.getBoundingClientRect())
+        return control.left >= title.right
+      })
+  assert.equal(await isBeside('行距'), true)
+  assert.equal(await isBeside('字級'), false)
   // Wrapping applies to name, path and text cells; the folder name cell renders without data.
   await page
     .locator('.editor-cell')
@@ -155,8 +168,20 @@ try {
   await page.locator('.style-section-summary', { hasText: '內容溢出' }).waitFor()
   await textHead.click()
   await fitting.waitFor()
-  // Position and size live under "Advanced" in the style tab.
-  await page.getByRole('button', { name: '進階：位置與大小', exact: true }).click()
+  // R-774: three groups, and only the text is open at first.
+  assert.deepEqual(
+    await page
+      .locator('.editor-inspector .style-section-toggle')
+      .evaluateAll((nodes) =>
+        nodes.slice(0, 3).map((node) => [node.textContent, node.getAttribute('aria-expanded')])
+      ),
+    [
+      ['文字', 'true'],
+      ['外框', 'false'],
+      ['位置與大小', 'false'],
+    ]
+  )
+  await page.getByRole('button', { name: '位置與大小', exact: true }).click()
   await page.getByLabel('寬度', { exact: true }).fill('6')
   await page.waitForFunction(
     () =>
@@ -189,6 +214,9 @@ try {
   await page.getByLabel('文字顏色').waitFor()
   await page.getByRole('tab', { name: '內容', exact: true }).click()
   await page.getByLabel('文字顏色').waitFor({ state: 'hidden' })
+  // R-774: no setting of the content tab has a frame of its own.
+  await page.getByRole('radiogroup', { name: '顯示方式', exact: true }).waitFor()
+  assert.equal(await page.locator('.editor-inspector .ui-card').count(), 0)
 
   // Clicking the empty canvas (or pressing Escape) deselects: the inspector shows the whole card.
   const area = (await page.locator('.canvas-wrap').boundingBox())!

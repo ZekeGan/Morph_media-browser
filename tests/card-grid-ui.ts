@@ -147,7 +147,25 @@ try {
     assert.ok(i < 150, 'the number of cards per row was not saved')
     await page.waitForTimeout(100)
   }
-  await masonrySwitch.click()
+  // R-777: the thumb colour and the ring change over time together with the track; they used to jump at once.
+  const shades = await masonrySwitch.evaluate(async (input: HTMLInputElement) => {
+    const track = input.parentElement!.querySelector<HTMLElement>('.mantine-Switch-track')!
+    const thumb = input.parentElement!.querySelector<HTMLElement>('.mantine-Switch-thumb')!
+    const seen = { track: new Set<string>(), thumb: new Set<string>(), ring: new Set<string>() }
+    input.click()
+    const end = performance.now() + 500
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame)
+      seen.track.add(getComputedStyle(track).backgroundColor)
+      seen.thumb.add(getComputedStyle(thumb).backgroundColor)
+      seen.ring.add(getComputedStyle(track).boxShadow)
+    }
+    return [seen.track.size, seen.thumb.size, seen.ring.size]
+  })
+  assert.ok(
+    shades.every((count) => count >= 4),
+    'shades of the track, the thumb and the ring: ' + shades.join(', ')
+  )
   await page.locator('.cards.cards-masonry .cards-masonry-col').first().waitFor()
   assert.equal(await page.locator('.cards.cards-masonry .folder-card').count(), 3)
   assert.equal(

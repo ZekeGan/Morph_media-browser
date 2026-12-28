@@ -225,6 +225,9 @@ const screens = async () => {
   await player.waitFor({ state: 'hidden' })
   await page.locator('.playback-mini').waitFor()
   await audit('音樂小視窗')
+  await button('切換媒體佇列').click()
+  await page.locator('.playback-tray').waitFor()
+  await audit('音樂小視窗的佇列')
   await page
     .locator('.playback-mini')
     .getByRole('button', { name: '背景播放', exact: true })
@@ -233,6 +236,10 @@ const screens = async () => {
   await bar.waitFor()
   await audit('底部播放列')
   await narrow('底部播放列')
+  await button('切換媒體佇列').click()
+  await page.locator('.playback-tray').waitFor()
+  await audit('底部播放列的佇列')
+  await narrow('底部播放列的佇列')
   // Stops it, so the next theme starts without a player.
   await bar.getByRole('button', { name: '關閉媒體檢視器', exact: true }).click()
   await bar.waitFor({ state: 'hidden' })

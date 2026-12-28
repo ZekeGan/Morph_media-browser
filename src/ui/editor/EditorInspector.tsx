@@ -37,7 +37,12 @@ import { NewGameAction } from '../game/GameActions'
 import { t as tr } from '../i18n'
 import { ConditionEditor } from './ConditionEditor'
 import { DisplaySource } from './DisplaySource'
-import { ButtonContentSettings, OverflowModeControl, VisibilityControl } from './InspectorControls'
+import {
+  ButtonContentSettings,
+  OverflowModeControl,
+  SettingRow,
+  VisibilityControl,
+} from './InspectorControls'
 
 export type InspectorTab = 'content' | 'style'
 
@@ -119,15 +124,11 @@ export function EditorInspector(props: EditorInspectorProps) {
           : undefined
 
   const displayMode = selectedCell && modes && (
-    <div className="ui-card inspector-display-mode">
-      <div className="ui-card-body">
-        <Text size="xs" fw={600} mb={6}>
-          {tr('顯示方式')}
-        </Text>
+    <div className="inspector-display-mode">
+      <SettingRow label={tr('顯示方式')}>
         <SegmentedControl
           size="xs"
           aria-label={tr('顯示方式')}
-          fullWidth
           value={
             ['field-text', 'field-tags'].includes(selectedCell.kind)
               ? selectedCell.kind
@@ -147,19 +148,18 @@ export function EditorInspector(props: EditorInspectorProps) {
                 })
           }
         />
-        {selectedCell.kind === 'field-tags' &&
-          (hasNamespaces || !!selectedCell.tagColors || selectedCell.tagPrefix === false) && (
-            <Checkbox
-              size="xs"
-              mt={8}
-              label={tr('顯示分類前綴')}
-              checked={selectedCell.tagPrefix !== false}
-              onChange={(event) =>
-                updateCell({ tagPrefix: event.currentTarget.checked ? undefined : false })
-              }
-            />
-          )}
-      </div>
+      </SettingRow>
+      {selectedCell.kind === 'field-tags' &&
+        (hasNamespaces || !!selectedCell.tagColors || selectedCell.tagPrefix === false) && (
+          <Checkbox
+            size="xs"
+            label={tr('顯示分類前綴')}
+            checked={selectedCell.tagPrefix !== false}
+            onChange={(event) =>
+              updateCell({ tagPrefix: event.currentTarget.checked ? undefined : false })
+            }
+          />
+        )}
     </div>
   )
 
@@ -170,55 +170,45 @@ export function EditorInspector(props: EditorInspectorProps) {
   const styleTopExtra = selectedCell && (
     <>
       {selectedCell.kind === 'image' && (
-        <div className="ui-card">
-          <div className="ui-card-body">
-            <Stack gap="xs">
-              <Select
-                size="xs"
-                label={tr('圖片填滿方式')}
-                allowDeselect={false}
-                value={selectedCell.imageFit ?? 'contain'}
-                data={[
-                  { value: 'blur', label: tr('完整顯示，空白處以模糊背景填滿') },
-                  { value: 'cover', label: tr('填滿容器（裁切多餘部分）') },
-                  { value: 'contain', label: tr('完整顯示（保留空白）') },
-                ]}
-                onChange={(value) => updateCell({ imageFit: value as Cell['imageFit'] })}
-              />
-              <Checkbox
-                size="xs"
-                label={tr('貼齊卡片邊緣')}
-                checked={!!selectedCell.imageBleed}
-                onChange={(event) =>
-                  updateCell({ imageBleed: event.currentTarget.checked || undefined })
-                }
-              />
-            </Stack>
-          </div>
-        </div>
+        <Stack gap="xs">
+          <Select
+            size="xs"
+            label={tr('圖片填滿方式')}
+            allowDeselect={false}
+            value={selectedCell.imageFit ?? 'contain'}
+            data={[
+              { value: 'blur', label: tr('完整顯示，空白處以模糊背景填滿') },
+              { value: 'cover', label: tr('填滿容器（裁切多餘部分）') },
+              { value: 'contain', label: tr('完整顯示（保留空白）') },
+            ]}
+            onChange={(value) => updateCell({ imageFit: value as Cell['imageFit'] })}
+          />
+          <Checkbox
+            size="xs"
+            label={tr('貼齊卡片邊緣')}
+            checked={!!selectedCell.imageBleed}
+            onChange={(event) =>
+              updateCell({ imageBleed: event.currentTarget.checked || undefined })
+            }
+          />
+        </Stack>
       )}
       {selectedCell.kind === 'field-tags' &&
         (hasNamespaces || !!selectedCell.tagColors || selectedCell.tagPrefix === false) && (
-          <div className="ui-card">
-            <div className="ui-card-body">
-              <Text size="xs" fw={600} mb={6}>
-                {tr('標籤顏色')}
-              </Text>
-              <SegmentedControl
-                size="xs"
-                fullWidth
-                aria-label={tr('標籤顏色')}
-                value={selectedCell.tagColors ?? 'default'}
-                data={[
-                  { value: 'default', label: tr('一律灰色') },
-                  { value: 'namespace', label: tr('依分類上色') },
-                ]}
-                onChange={(value) =>
-                  updateCell({ tagColors: value === 'namespace' ? 'namespace' : undefined })
-                }
-              />
-            </div>
-          </div>
+          <SettingRow label={tr('標籤顏色')}>
+            <SegmentedControl
+              size="xs"
+              aria-label={tr('標籤顏色')}
+              value={selectedCell.tagColors ?? 'default'}
+              data={[
+                { value: 'default', label: tr('一律灰色') },
+                { value: 'namespace', label: tr('依分類上色') },
+              ]}
+              onChange={(value) =>
+                updateCell({ tagColors: value === 'namespace' ? 'namespace' : undefined })
+              }
+            />
+          </SettingRow>
         )}
       {selectedCell.kind === 'field-enum' && selectedCell.presentation === 'badge' && (
         <div>
@@ -245,7 +235,7 @@ export function EditorInspector(props: EditorInspectorProps) {
   )
 
   const styleBody = selectedCell && (
-    <>
+    <Stack gap="sm">
       <CellStyleEditor
         key={selectedCell.cellId}
         cell={selectedCell}
@@ -270,7 +260,7 @@ export function EditorInspector(props: EditorInspectorProps) {
         }
       />
       <CollapsibleSection
-        title={tr('進階：位置與大小')}
+        title={tr('位置與大小')}
         open={advanced}
         toggle={() => setAdvanced(!advanced)}
       >
@@ -303,7 +293,7 @@ export function EditorInspector(props: EditorInspectorProps) {
           ))}
         </div>
       </CollapsibleSection>
-    </>
+    </Stack>
   )
 
   const cellName = (cell: Cell) => {
@@ -368,7 +358,7 @@ export function EditorInspector(props: EditorInspectorProps) {
                     <div className="inspector-rules">
                       <HelpLabel
                         label={
-                          <Text size="sm" fw={500}>
+                          <Text size="xs" fw={500}>
                             {tr('依條件顯示文字')}
                           </Text>
                         }
@@ -544,63 +534,59 @@ export function EditorInspector(props: EditorInspectorProps) {
                     </>
                   )}
                   {selectedCell.kind === 'image' && (
-                    <div className="ui-card">
-                      <div className="ui-card-body">
-                        <Stack gap="xs">
-                          <Text size="xs" fw={600}>
-                            {tr('選用圖片')}
-                          </Text>
-                          <Select
-                            size="xs"
-                            label={tr('沒有手動選圖時')}
-                            allowDeselect={false}
-                            value={
-                              selectedCell.imageCover || selectedCell.imageRole
-                                ? 'cover'
-                                : selectedCell.imageIndex
-                                  ? 'nth'
-                                  : 'none'
-                            }
-                            data={[
-                              { value: 'cover', label: tr('資料夾封面') },
-                              { value: 'nth', label: tr('顯示資料夾內第 N 張圖片') },
-                              { value: 'none', label: tr('留空') },
-                            ]}
-                            onChange={(value) =>
-                              updateCell({
-                                imageCover: value === 'cover' || undefined,
-                                imageRole: undefined,
-                                imageIndex: value === 'nth' ? 1 : undefined,
-                              })
-                            }
-                          />
-                          {(selectedCell.imageCover || selectedCell.imageRole) && (
-                            <Text size="xs" c="dimmed">
-                              {tr('顯示資料夾封面；要換到資料夾設定 › 圖片。')}
-                            </Text>
-                          )}
-                          {selectedCell.imageIndex && (
-                            <NumberInput
-                              size="xs"
-                              label={
-                                <HelpLabel
-                                  label={tr('第幾張圖片')}
-                                  help={tr('依檔名順序，例如 3 = 資料夾裡第 3 張圖。')}
-                                />
-                              }
-                              min={1}
-                              max={999}
-                              allowDecimal={false}
-                              clampBehavior="strict"
-                              value={selectedCell.imageIndex}
-                              onChange={(value) =>
-                                typeof value === 'number' && updateCell({ imageIndex: value })
-                              }
+                    <Stack gap="xs">
+                      <Text size="xs" fw={600}>
+                        {tr('選用圖片')}
+                      </Text>
+                      <Select
+                        size="xs"
+                        label={tr('沒有手動選圖時')}
+                        allowDeselect={false}
+                        value={
+                          selectedCell.imageCover || selectedCell.imageRole
+                            ? 'cover'
+                            : selectedCell.imageIndex
+                              ? 'nth'
+                              : 'none'
+                        }
+                        data={[
+                          { value: 'cover', label: tr('資料夾封面') },
+                          { value: 'nth', label: tr('顯示資料夾內第 N 張圖片') },
+                          { value: 'none', label: tr('留空') },
+                        ]}
+                        onChange={(value) =>
+                          updateCell({
+                            imageCover: value === 'cover' || undefined,
+                            imageRole: undefined,
+                            imageIndex: value === 'nth' ? 1 : undefined,
+                          })
+                        }
+                      />
+                      {(selectedCell.imageCover || selectedCell.imageRole) && (
+                        <Text size="xs" c="dimmed">
+                          {tr('顯示資料夾封面；要換到資料夾設定 › 圖片。')}
+                        </Text>
+                      )}
+                      {selectedCell.imageIndex && (
+                        <NumberInput
+                          size="xs"
+                          label={
+                            <HelpLabel
+                              label={tr('第幾張圖片')}
+                              help={tr('依檔名順序，例如 3 = 資料夾裡第 3 張圖。')}
                             />
-                          )}
-                        </Stack>
-                      </div>
-                    </div>
+                          }
+                          min={1}
+                          max={999}
+                          allowDecimal={false}
+                          clampBehavior="strict"
+                          value={selectedCell.imageIndex}
+                          onChange={(value) =>
+                            typeof value === 'number' && updateCell({ imageIndex: value })
+                          }
+                        />
+                      )}
+                    </Stack>
                   )}
                   {selectedCell.kind === 'field-number' && selectedCell.presentation && (
                     <NumberInput

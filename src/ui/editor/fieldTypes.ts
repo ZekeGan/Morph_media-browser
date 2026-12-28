@@ -130,6 +130,18 @@ export function shownUses(project: Project, attributeId: string, cardEditor: boo
   )
 }
 
+// Why a field cannot be called this ('' when it can): empty, or taken by another field or a group.
+export function fieldNameProblem(project: Project, name: string, attributeId: string) {
+  const alias = name.trim()
+  if (!alias) return tr('請輸入欄位名稱')
+  const same = (other: string) => other.toLocaleLowerCase() === alias.toLocaleLowerCase()
+  if (project.fieldBindings.some((f) => f.attributeId !== attributeId && same(f.alias))) {
+    return tr('已有同名欄位')
+  }
+  if (project.fieldGroups?.some((g) => same(g.name.trim()))) return tr('已有同名群組')
+  return ''
+}
+
 // Where uses are, counted per layout: "Current layout 2, Game info layout 1".
 export function usesSummary(uses: FieldUse[]) {
   const counts = new Map<string, number>()

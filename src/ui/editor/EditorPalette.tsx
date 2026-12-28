@@ -997,7 +997,6 @@ export function EditorPalette(props: EditorPaletteProps) {
           reference={reference}
           requestDelete={(binding) => void requestDelete(binding)}
           act={act}
-          setRenaming={setRenaming}
           rows={rows}
           bindSource={bindSource}
           setError={setError}

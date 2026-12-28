@@ -24,6 +24,16 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- The bottom bar and the small player open the queue inside themselves to choose, reorder and remove; going back to the large player no longer opens its queue. (R-763)
+- The side panels slide first; then the middle makes room once, and its cards, rows and files move to their new places while what you were looking at stays there. (R-778)
+- Thumbnails fade in the first time, cards and thumbnails answer the mouse, and comics, pictures and videos grow out of the thumbnail you press and shrink back into it. (R-767)
+- Small transitions: the player moves and scales between large window, small window and bottom bar; items move to their new places when sorting or filtering; views fade when switched; the bar for unsaved changes slides up and down; the bookmark button gives a light pop. (R-768)
+- The novel reader's contents, bookmarks and search always lie over the text, which keeps its width; a click on the text or choosing an entry closes them, and adding a bookmark only shows a short note. They stay where they were scrolled to when switching tabs, and search results also after closing. (R-775, R-776)
+- Manage fields: drag the fields of a group to reorder them, and click the name of a field or group to rename it. (R-771)
+- Layout editor, Style tab: only the Text settings are open at first, short settings stand beside their titles, and alignment uses icons; checkboxes are square. (R-774)
+- Switches change colour smoothly as a whole. (R-777)
+- The right panel of a folder with hundreds of subfolders opens and closes without a hitch. (R-778)
+- Pictures: scrolling while thumbnails still load no longer jumps back, and Escape closes the viewer from the first moment.
 - Video controls leave subtitles in the picture readable: a light gradient in place of the dark bar, hidden while paused too, and pausing with a key only shows a sign in the middle. (R-764)
 - Webtoons can be made narrower and wider with the zoom buttons in immersive reading. (R-765)
 - The contents, bookmarks and search of the novel reader slide in and out, and slide when switching between them. (R-766)

@@ -21,6 +21,7 @@ export const retired = [
   { term: 'F、T', use: 'F（R-744）' },
   { term: '滾輪翻頁', use: '滾輪縮放，點左右翻頁（R-742）' },
   { term: 'Dagre', use: '左對齊遞迴樹佈局（R-607）' },
+  { term: '返回播放佇列', use: '回到大視窗；佇列在各種大小都能打開（R-763）' },
   { term: 'search.sqlite', use: '搜尋索引只在記憶體（R-698）' },
 ]
 

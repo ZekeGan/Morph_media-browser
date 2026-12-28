@@ -26,7 +26,8 @@
         "src-tauri/core/src/settings/*",
         "src/shared/workspace.ts",
         "src/ui/shell/ShortcutsWindow*",
-        "src/ui/common/shortcuts*"
+        "src/ui/common/shortcuts*",
+        "src/ui/common/moveItems*"
       ],
       "ui": [
         "workspace-ui",
@@ -45,7 +46,8 @@
       "name": "CARD／TABLE／TREE、導覽、工具列",
       "docs": [
         "specs/BROWSE.md#三模式與開啟行為",
-        "specs/BROWSE.md#card-專屬控制"
+        "specs/BROWSE.md#card-專屬控制",
+        "specs/BROWSE.md#切換與移動的過渡"
       ],
       "code": [
         "src/ui/browse/BrowseWorkspace*",
@@ -77,7 +79,8 @@
         "src/shared/sameData*",
         "src/shared/browse*",
         "src/shared/kind*",
-        "src/ui/browse/arrowSelect*"
+        "src/ui/browse/arrowSelect*",
+        "src/ui/common/moveItems*"
       ],
       "ui": [
         "folder-navigation-ui",
@@ -119,7 +122,8 @@
         "src/ui/editor/fieldSources*",
         "src/ui/panel/FolderImages*",
         "src/ui/metadata/FolderSourceImport*",
-        "src/ui/panel/PanelSkeleton*"
+        "src/ui/panel/PanelSkeleton*",
+        "src/ui/common/SaveBar*"
       ],
       "ui": [
         "settings-dock-ui",
@@ -198,7 +202,8 @@
         "src-tauri/core/src/stream*",
         "src-tauri/core/src/media_server/*",
         "src-tauri/core/src/thumb_cache*",
-        "src/ui/media/usePlayerKeys*"
+        "src/ui/media/usePlayerKeys*",
+        "src/ui/media/playerMotion*"
       ],
       "ui": [
         "media-scope-ui",
@@ -206,7 +211,9 @@
         "audio-playback-ui",
         "media-feedback-ui",
         "podcast-resume-ui",
-        "shortcuts-ui"
+        "shortcuts-ui",
+        "playback-queue-ui",
+        "gallery-motion-ui"
       ],
       "tests": [
         "media-workspace.test.ts",
@@ -229,13 +236,15 @@
       "code": [
         "src/ui/gallery/Gallery*",
         "src/shared/gallery*",
-        "src-tauri/core/src/thumbnail*"
+        "src-tauri/core/src/thumbnail*",
+        "src/ui/common/thumbMotion*"
       ],
       "ui": [
         "gallery-performance-ui",
         "media-scope-ui",
         "reader-ui",
-        "cells-and-images-ui"
+        "cells-and-images-ui",
+        "gallery-motion-ui"
       ],
       "tests": [
         "gallery.test.ts",
@@ -310,7 +319,8 @@
         "src/ui/video/video-player.css",
         "src/shared/subtitles*",
         "src/shared/vobsub*",
-        "src/shared/subtitleTrack*", "src/shared/subtitleMatch*",
+        "src/shared/subtitleTrack*",
+        "src/shared/subtitleMatch*",
         "src-tauri/core/src/subtitle_files.rs",
         "src-tauri/core/src/subtitles_text.rs",
         "src-tauri/core/src/embedded_subtitles.rs",
@@ -323,7 +333,8 @@
       ],
       "tests": [
         "embedded-subtitles.test.ts",
-        "subtitle-files.test.ts", "subtitle-match.test.ts",
+        "subtitle-files.test.ts",
+        "subtitle-match.test.ts",
         "video-external.test.ts"
       ]
     },

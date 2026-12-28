@@ -227,7 +227,14 @@ try {
   await page.getByRole('menuitem', { name: '管理全部欄位', exact: true }).click()
   const manager = page.getByRole('dialog', { name: '管理欄位', exact: true })
   const managed = (name: string) =>
-    manager.locator('.field-manager-row').filter({ has: page.getByText(name, { exact: true }) })
+    manager
+      .locator('.field-manager-list .field-manager-row')
+      .filter({ has: page.getByText(name, { exact: true }) })
+  // R-771: the group's members in its details look like the list's rows.
+  const members = manager.locator('.field-group-members li')
+  const member = (name: string) => members.filter({ has: page.getByText(name, { exact: true }) })
+  const memberNames = () => members.locator('.field-manager-name').allInnerTexts()
+  const nameEditor = (label: string) => manager.getByRole('textbox', { name: label, exact: true })
   const heading = (name: string) => manager.getByRole('heading', { name, exact: true })
   const search2 = manager.getByRole('textbox', { name: '搜尋欄位', exact: true })
   await search2.fill('DLsite')
@@ -266,9 +273,51 @@ try {
   await heading('Genre').waitFor()
   assert.deepEqual(await marked.allInnerTexts(), ['Genre'])
   await toGroup.click()
-  await manager.getByRole('textbox', { name: '群組名稱', exact: true }).waitFor()
+  await heading('NAME 群組').waitFor()
   assert.deepEqual(await marked.allInnerTexts(), ['NAME 群組'])
-  await manager.getByRole('button', { name: 'NAME', exact: true }).click()
+  // R-771: the layouts are named in the details, members show their source, and no "0 folders have no value".
+  const places = manager.locator('.field-detail-facts')
+  await places.getByText('目前版面 1', { exact: true }).waitFor()
+  await member('Genre').getByText('自建 · 2 個資料夾顯示這個', { exact: true }).waitFor()
+  assert.equal(await manager.getByText(/個資料夾都沒有值/).count(), 0)
+  // Members are reordered by dragging, or from their menu, which keeps the focus on the moved member.
+  assert.deepEqual(await memberNames(), ['Genre', 'NAME'])
+  await member('NAME').dragTo(member('Genre'))
+  await members.first().getByText('NAME', { exact: true }).waitFor()
+  assert.deepEqual(await memberNames(), ['NAME', 'Genre'])
+  const more = member('NAME').getByRole('button', { name: '成員操作 NAME', exact: true })
+  await more.focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('menuitem', { name: '下移', exact: true }).click()
+  await members.last().getByText('NAME', { exact: true }).waitFor()
+  assert.deepEqual(await memberNames(), ['Genre', 'NAME'])
+  await page.waitForFunction(
+    () => document.activeElement?.getAttribute('aria-label') === '成員操作 NAME',
+    undefined,
+    { timeout: 5000 }
+  )
+  // A name is renamed where it is: a used name is refused with why, Escape keeps the old one without closing the
+  // window, and leaving the box saves.
+  const groupTitle = (name: string) =>
+    manager.getByRole('button', { name: '重新命名群組 ' + name, exact: true })
+  await groupTitle('NAME 群組').click()
+  await nameEditor('群組名稱').fill('Zzz')
+  await manager.getByText('群組名稱需為 1～100 字，且不可與欄位或其他群組重複').waitFor()
+  await nameEditor('群組名稱').press('Enter')
+  assert.equal(await nameEditor('群組名稱').count(), 1, 'a refused name stays in the box')
+  await nameEditor('群組名稱').press('Escape')
+  await heading('NAME 群組').waitFor()
+  assert.ok(await groupTitle('NAME 群組').evaluate((e) => e === document.activeElement))
+  await groupTitle('NAME 群組').click()
+  await nameEditor('群組名稱').fill('Titles')
+  await manager.getByText('成員與顯示來源', { exact: true }).click()
+  await heading('Titles').waitFor()
+  await managed('Titles').waitFor()
+  await groupTitle('Titles').click()
+  await nameEditor('群組名稱').fill('NAME 群組')
+  await nameEditor('群組名稱').press('Enter')
+  await heading('NAME 群組').waitFor()
+  await member('NAME').locator('.field-manager-row').click()
   await heading('NAME').waitFor()
   assert.deepEqual(await marked.allInnerTexts(), ['NAME'])
   assert.equal(await managed('NAME').getAttribute('draggable'), 'false')
@@ -304,11 +353,15 @@ try {
   await typedOption.press('Enter')
   await manager.getByText('選項：A', { exact: true }).waitFor()
   await manager.getByRole('button', { name: '取消', exact: true }).click()
-  // Rename from the details opens the same rename dialog.
-  await manager.getByRole('button', { name: '重新命名欄位 Cast', exact: true }).click()
-  const rename = page.getByRole('dialog', { name: '重新命名欄位', exact: true })
-  await rename.getByLabel('欄位名稱').fill('Cast list')
-  await rename.getByRole('button', { name: '確認', exact: true }).click()
+  // A click on the name renames the field there (R-771).
+  const castTitle = manager.getByRole('button', { name: '重新命名欄位 Cast', exact: true })
+  await castTitle.click()
+  await nameEditor('欄位名稱').fill('Nope')
+  await nameEditor('欄位名稱').press('Escape')
+  await heading('Cast').waitFor()
+  await castTitle.click()
+  await nameEditor('欄位名稱').fill('Cast list')
+  await nameEditor('欄位名稱').press('Enter')
   await heading('Cast list').waitFor()
   // A narrow window shows the list or the details, with a way back.
   await resizeApp(app, { width: 900, height: 950 })
@@ -320,7 +373,7 @@ try {
   // A grouped field has only the way to its group; the group's details lead to the list.
   const toList = manager.getByRole('button', { name: '返回欄位清單', exact: true })
   await managed('NAME 群組').click()
-  await manager.getByRole('button', { name: 'NAME', exact: true }).click()
+  await member('NAME').locator('.field-manager-row').click()
   await heading('NAME').waitFor()
   assert.equal(await toList.count(), 0)
   await toGroup.click()
@@ -333,10 +386,11 @@ try {
   assert.equal(await managed('NAME').count(), 0)
   await search2.fill('')
   await resizeApp(app, { width: 1500, height: 950 })
-  // "Used N times" counts every layout and lists them on hover (R-228); the details have no "Used in" section.
+  // "Used N times" counts every layout and lists them on hover (R-228); the details name them too (R-771).
   await managed('NAME 群組').getByText('使用 1 次', { exact: true }).hover()
   await page.getByRole('tooltip').filter({ hasText: '目前版面 1' }).waitFor()
-  assert.equal(await manager.getByText('用在哪裡').count(), 0) // ui-names: ignore (checks the section is gone)
+  await managed('Zzz').click()
+  await manager.locator('.field-detail-facts').getByText('使用 0 次', { exact: true }).waitFor()
   await page.keyboard.press('Escape')
   await manager.waitFor({ state: 'hidden' })
   // The row's menu opens the same details directly.
@@ -404,7 +458,7 @@ try {
   assert.deepEqual(errors, [])
   passed = true
   console.log(
-    'PASS editor fields: source groups, not-added rows, search, create from search, value filter, reference only, field group (row menu, tags member, shown by a component, order, saved), folder chooses a group member, field manager (list and details, group members and the way back, search, purpose change with impact, refused change, new field by purpose, rename, narrow view, use count breakdown, row menu); folder settings keep 0/false, a cleared field and the old-type note. ' +
+    'PASS editor fields: source groups, not-added rows, search, create from search, value filter, reference only, field group (row menu, tags member, shown by a component, order, saved), folder chooses a group member, field manager (list and details, group members and the way back, search, purpose change with impact, refused change, new field by purpose, rename in place, member order by drag and menu, narrow view, layouts in the details, row menu); folder settings keep 0/false, a cleared field and the old-type note. ' +
       root
   )
 } catch (error) {

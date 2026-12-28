@@ -27,6 +27,7 @@ import { Icon } from '../common/icons'
 import { releaseImageNode, requestMemoryTrim, useActiveMedia } from '../common/memoryTrim'
 import { consume, focusNextFrame, useCapturedKeys, useWheel } from '../common/readerInput'
 import { keyName, type ShortcutId, shortcutIn, useChangedKeys } from '../common/shortcuts'
+import { useThumbMotion } from '../common/thumbMotion'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { useGlide } from './ReaderGlide'
@@ -118,6 +119,8 @@ export function Reader({
       : undefined
   )
   const [page, setPage] = useState(resumeAt ?? Math.max(0, Math.min(start, images.length - 1)))
+  const root = useRef<HTMLDivElement>(null)
+  useThumbMotion(root, images[page] && mediaIdentity(images[page]))
   const [ending, setEnding] = useState(false)
   const [fit, setFit] = useState<'height' | 'width'>(
     !manga && prefs?.fit === 'width' ? 'width' : 'height'
@@ -1297,7 +1300,7 @@ export function Reader({
     return () => clearTimeout(idleTimer.current)
   }, [immersive])
   const view = (
-    <FocusTrap active={!embedded}>
+    <FocusTrap active={!embedded} innerRef={root}>
       <div
         className={
           'reader' +

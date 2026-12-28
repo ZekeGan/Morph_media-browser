@@ -213,7 +213,7 @@ try {
   await button('全部播放').first().click()
   await paused(false, 'the album plays')
   await spaceWorks('small player, right after 全部播放')
-  await button('返回播放佇列').click()
+  await button('回到大視窗').click()
   await opened('.playback-full')
   await spaceWorks('big player, just opened')
   await page.keyboard.press('Shift+N')

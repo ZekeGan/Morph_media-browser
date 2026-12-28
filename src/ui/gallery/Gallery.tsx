@@ -16,6 +16,8 @@ import { EmptyState } from '../common/EmptyState'
 import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
+import { ItemMoves, useMeasureOnMove } from '../common/moveItems'
+import { fadeInPicture, pressThumb } from '../common/thumbMotion'
 import { TipIconButton } from '../common/TipIconButton'
 import { currentLocale, t as tr, useLocale } from '../i18n'
 import { fileSize, friendlyType } from '../media/fileLabels'
@@ -137,14 +139,14 @@ const Tile = memo(
           <Icon name="folder-go" size={16} />
         </TipIconButton>
       ) : null
-    const activate = (event: React.MouseEvent) =>
-      picking && (event.ctrlKey || event.metaKey)
-        ? pick(tile.index, 'toggle')
-        : picking && event.shiftKey
-          ? pick(tile.index, 'range')
-          : supported
-            ? open(tile.index)
-            : select(tile.index)
+    const activate = (event: React.MouseEvent) => {
+      if (picking && (event.ctrlKey || event.metaKey)) return pick(tile.index, 'toggle')
+      if (picking && event.shiftKey) return pick(tile.index, 'range')
+      if (!supported) return select(tile.index)
+      // A click made with the keyboard counts no presses.
+      pressThumb(event.detail > 0 && entry.kind !== 'audio' ? image.current : undefined)
+      open(tile.index)
+    }
     const thumbnail = (
       <button
         className="media-thumbnail"
@@ -185,6 +187,7 @@ const Tile = memo(
               onLoad={(event) => {
                 const node = event.currentTarget
                 loadedSrc.current = still
+                fadeInPicture(node, entry.thumb ?? entry.url)
                 if (mode === 'masonry' && node.naturalHeight) {
                   ratio(mediaIdentity(entry), node.naturalWidth / node.naturalHeight)
                 }
@@ -212,6 +215,7 @@ const Tile = memo(
         }
         style={style}
         data-index={tile.index}
+        data-media={mediaIdentity(entry)}
         onClick={activate}
         onContextMenu={(event) => menu(tile.index, event)}
       >
@@ -233,6 +237,7 @@ const Tile = memo(
         className={'gallery-tile ' + (picked ? 'picked' : '')}
         style={style}
         data-index={tile.index}
+        data-media={mediaIdentity(entry)}
         onContextMenu={(event) => menu(tile.index, event)}
       >
         {thumbnail}
@@ -260,6 +265,11 @@ const Tile = memo(
     before.tile.width === after.tile.width &&
     before.tile.height === after.tile.height
 )
+
+// The topmost tile that is in view from its upper edge.
+const firstTile = (tiles: GalleryTile[], top: number, height: number) =>
+  tiles.filter((tile) => tile.y >= top && tile.y < top + height).sort((a, b) => a.y - b.y)[0] as
+    GalleryTile | undefined
 
 export function Gallery({
   entries,
@@ -323,6 +333,8 @@ export function Gallery({
   const frame = useRef(0)
   const ratioFrame = useRef(0)
   const anchor = useRef<{ index: number; y: number; scrollTop: number } | undefined>(undefined)
+  // R-778: the picture kept in place when the width changed, until the user scrolls.
+  const held = useRef<{ index: number; scrollTop: number } | undefined>(undefined)
   const focusNext = useRef<number | undefined>(undefined)
   const modeAnchor = useRef<{ index: number; origin: number } | undefined>(undefined)
   const pickAnchor = useRef<number | undefined>(undefined)
@@ -339,6 +351,7 @@ export function Gallery({
   }, [hasImages])
   // R-600: all items flow in one continuous virtualized stream without a page split.
   const items = images
+  const order = useMemo(() => images.map(mediaIdentity), [images])
   const kind: GalleryMode =
     manga || presentation === 'tiles'
       ? 'manga'
@@ -415,6 +428,23 @@ export function Gallery({
     const bounds = element.getBoundingClientRect()
     const port = root.getBoundingClientRect()
     actualTop.current = port.top + root.clientTop - bounds.top
+    const shown = current.current
+    if (
+      shown.view.width &&
+      shown.view.width !== element.clientWidth &&
+      actualTop.current > 0 &&
+      !anchor.current
+    ) {
+      const kept =
+        held.current && Math.abs(held.current.scrollTop - root.scrollTop) < 2
+          ? shown.layout.tiles.find((tile) => tile.index === held.current!.index)
+          : undefined
+      const tile = kept ?? firstTile(shown.layout.tiles, actualTop.current, shown.view.height)
+      if (tile) {
+        anchor.current = { index: tile.index, y: tile.y, scrollTop: root.scrollTop }
+        held.current = { index: tile.index, scrollTop: root.scrollTop }
+      }
+    }
     const next = {
       top: Math.floor(actualTop.current / 120) * 120,
       height: root.clientHeight,
@@ -427,6 +457,7 @@ export function Gallery({
     )
     maybeLoadMore(root)
   }, [maybeLoadMore])
+  useMeasureOnMove(measure)
   useLayoutEffect(() => {
     const element = grid.current
     const root = element?.closest<HTMLElement>('.folder-panel-body')
@@ -487,7 +518,12 @@ export function Gallery({
     anchor.current = undefined
     if (saved) {
       const tile = layout.tiles.find((tile) => tile.index === saved.index)
-      if (tile) root.scrollTop = saved.scrollTop + tile.y - saved.y
+      // Scrolled away in the meantime: it stays there. A list that got shorter also moves, to its new end.
+      const isScrolled =
+        Math.abs(root.scrollTop - saved.scrollTop) > 1 &&
+        root.scrollTop < root.scrollHeight - root.clientHeight - 1
+      if (tile && !isScrolled) root.scrollTop = saved.scrollTop + tile.y - saved.y
+      if (held.current?.index === saved.index) held.current.scrollTop = root.scrollTop
     }
     if (modeAnchor.current !== undefined) {
       const tile = layout.tiles.find((tile) => tile.index === modeAnchor.current!.index)
@@ -501,10 +537,7 @@ export function Gallery({
     const state = current.current
     if (!Number.isFinite(value) || value <= 0 || ratios.current.has(key)) return
     if (!anchor.current) {
-      const top = actualTop.current
-      const visible = state.layout.tiles
-        .filter((tile) => tile.y >= top && tile.y < top + state.view.height)
-        .sort((a, b) => a.y - b.y)[0]
+      const visible = firstTile(state.layout.tiles, actualTop.current, state.view.height)
       if (visible) {
         anchor.current = {
           index: visible.index,
@@ -756,6 +789,8 @@ export function Gallery({
           measure()
         }}
       >
+        {/* While the list is still arriving, files find their places without travelling. */}
+        <ItemMoves list={grid} order={order} of={loading ? String(entries.length) : ''} />
         {layout.headers
           .filter(
             (header) =>

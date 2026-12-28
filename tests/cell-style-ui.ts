@@ -228,6 +228,12 @@ try {
     throw new Error('no component with content settings')
   }
   await withTabs()
+  // R-774: a checkbox is a square, not the circle of a radio button (the tags cell can be copied).
+  await inspector.getByRole('tab', { name: '內容', exact: true }).click()
+  const corner = await inspector
+    .getByRole('checkbox', { name: '顯示複製按鈕', exact: true })
+    .evaluate((node) => parseFloat(getComputedStyle(node).borderTopLeftRadius) / node.clientWidth)
+  assert.ok(corner < 0.25, 'checkbox corner ' + corner)
   await inspector.getByRole('tab', { name: '樣式', exact: true }).click()
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await page.locator('.editor-page').waitFor({ state: 'hidden' })

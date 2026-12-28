@@ -908,10 +908,11 @@
     border-radius: var(--radius-small);
 }
 
-/* On the top edge of the bar: the line itself is 2px, what answers the pointer is 11px and ends above the buttons. */
+/* On the top edge of the bar: the line itself is 2px, what answers the pointer is 11px and ends above the buttons.
+   With the queue open it is the top edge of that (R-763). */
 .playback-progress[data-edge] {
     position: absolute;
-    inset: -4px 0 auto;
+    inset: calc(-4px - var(--queue-height, 0px)) 0 auto;
     z-index: 1;
 }
 
@@ -1130,6 +1131,10 @@
     overflow: auto;
     outline: none;
     isolation: isolate;
+}
+
+/* Not in the small sizes, where the width is another one at once. */
+.playback-full .playback-media {
     transition: margin-right var(--motion) var(--ease);
 }
 
@@ -1295,10 +1300,30 @@
     bottom: 72px; /* fixed: above the status bar and the launcher */
     width: min(380px, 100vw);
     height: min(300px, 100vh);
+    /* R-763: the open queue lies below the window, which gives way upward as far as the queue does not fit: it may use
+       the room under the usual place and stays 8px from the edge. The second number is for a window that was moved. */
+    margin:
+        calc(-1 * max(0px, min(var(--queue-height, 0px), var(--mini-top, 0px) + 308px + var(--queue-height, 0px) - 100vh)))
+        0
+        max(0px, var(--queue-height, 0px) - 64px);
     border-radius: var(--radius);
-    overflow: hidden;
     display: flex;
     flex-direction: column;
+}
+
+.playback-mini>header {
+    border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+}
+
+.playback-mini:has(>.playback-tray) {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+/* Both go back to the large window (R-763). */
+.playback-mini .playback-names,
+.playback-mini .album-cover {
+    cursor: pointer;
 }
 
 .playback-mini .playback-media {
@@ -1350,10 +1375,6 @@
     display: none;
 }
 
-.playback-mini:not(:active) {
-    transition: left var(--motion) var(--ease), top var(--motion) var(--ease);
-}
-
 /* R-675: zero-occlusion 44px background playback dock bar (music & video). */
 html.has-bg-playback .desktop-shell {
     height: calc(100vh - 44px);
@@ -1364,7 +1385,8 @@ html.has-bg-playback .desktop-shell {
     height: 44px;
     border: 0;
     border-top: 1px solid var(--line);
-    background: var(--panel);
+    /* Solid: with its queue open it lies over the page (R-763). */
+    background: var(--panel-solid);
     box-shadow: 0 -4px 18px color-mix(in srgb, var(--shadow) 65%, transparent); /* fixed: upward edge of the docked bar */
     z-index: var(--layer-player);
     display: flex;
@@ -1400,13 +1422,38 @@ html.has-bg-playback .desktop-shell {
     align-items: center;
     gap: var(--space-xs);
     min-width: 0;
+    /* Below the progress line, which takes the pointer at the top edge. */
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-small);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.playback-bg-song:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* The cover has grown into the tray, and the name takes its place. */
+.playback-background[data-queue] .playback-bg-thumb {
+    opacity: 0;
+}
+
+.playback-background[data-queue] .playback-bg-meta {
+    transform: translateX(calc(-28px - var(--space-xs)));
 }
 
 /* Above the bar, where it does not push the controls aside. */
 .playback-background>p[role='alert'] {
     position: absolute;
+    z-index: 1;
     right: var(--space-sm);
-    bottom: 100%;
+    bottom: calc(100% + var(--queue-height, 0px));
     margin: 0 0 var(--space-xs);
     padding: var(--space-xs) var(--space-sm);
     border: 1px solid var(--line);
@@ -1426,8 +1473,11 @@ html.has-bg-playback .desktop-shell {
     background: var(--soft);
     color: var(--muted);
     overflow: hidden;
+    /* It flies in from the larger sizes (R-768) and must not take clicks on its way; the button around it does. */
+    pointer-events: none;
 }
 
+.playback-tray-cover img,
 .playback-bg-thumb img {
     position: absolute;
     inset: 0;
@@ -1442,6 +1492,7 @@ html.has-bg-playback .desktop-shell {
     display: flex;
     flex-direction: column;
     gap: var(--space-3xs);
+    transition: transform var(--motion) var(--ease);
 }
 
 .playback-bg-meta strong {
@@ -1466,6 +1517,82 @@ html.has-bg-playback .desktop-shell {
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-2xs);
+}
+
+/* R-763: the queue in the small sizes (PlaybackTray.tsx). The tray cuts off what is still under the player's edge; the
+   sheet slides, and reaches 80px further under that edge, so no gap opens when it gets lower. */
+.playback-tray {
+    position: absolute;
+}
+
+.playback-background .playback-tray {
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    clip-path: inset(-40px 0 0);
+}
+
+.playback-mini .playback-tray {
+    left: -1px;
+    right: -1px;
+    top: 100%;
+    clip-path: inset(0 -40px -40px);
+}
+
+.playback-tray-sheet {
+    padding: var(--space-xs) var(--space-sm);
+    border: 0 solid var(--line);
+    overflow: clip;
+}
+
+.playback-background .playback-tray-sheet {
+    display: grid;
+    grid-template-columns: 296px minmax(0, 1fr);
+    gap: var(--space-md);
+    margin-bottom: -80px;
+    padding-bottom: calc(80px + var(--space-xs));
+    border-top-width: 1px;
+    background: var(--panel-solid);
+    box-shadow: 0 -4px 18px color-mix(in srgb, var(--shadow) 65%, transparent); /* fixed: upward edge of the docked bar */
+}
+
+.playback-mini .playback-tray-sheet {
+    margin-top: -80px;
+    padding-top: calc(80px + var(--space-xs));
+    border-width: 0 1px 1px;
+    border-radius: 0 0 var(--radius) var(--radius);
+    background: var(--viewer-bg);
+    box-shadow: var(--shadow-float);
+}
+
+.playback-tray-cover {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--queue-list);
+    height: var(--queue-list);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--soft);
+    color: var(--muted);
+    overflow: hidden;
+    transform-origin: 0 0;
+    cursor: pointer;
+}
+
+.playback-tray-list {
+    position: relative;
+    height: var(--queue-list);
+    overflow: hidden auto;
+}
+
+.playback-tray-list>div {
+    display: flow-root;
+}
+
+.playback-tray .playback-items {
+    overflow: visible;
 }
 
 /* R-675: detached floating soft-card undo toast centered at screen bottom with 8s countdown bar. */
@@ -1556,10 +1683,11 @@ html.has-bg-playback .desktop-shell {
     .playback-undo-timer i {
         animation: none;
     }
-    .playback-media,
+    .playback-full .playback-media,
     .playback-layout>aside,
     .playback-progress-track,
-    .playback-progress[data-edge] .playback-progress-thumb {
+    .playback-progress[data-edge] .playback-progress-thumb,
+    .playback-bg-meta {
         transition: none;
     }
 }
@@ -1928,8 +2056,16 @@ html.has-bg-playback .desktop-shell {
     font-weight: var(--weight-strong);
 }
 
-.playback-items>.playback-item.drag-over {
+.playback-items>.playback-item.drop-before {
     box-shadow: inset 0 2px 0 var(--accent); /* fixed: the drop line, not a shadow */
+}
+
+.playback-items>.playback-item.drop-after {
+    box-shadow: inset 0 -2px 0 var(--accent); /* fixed: the drop line, not a shadow */
+}
+
+.playback-item.dragging {
+    opacity: .5;
 }
 
 .playback-items-images {
@@ -2358,7 +2494,6 @@ html.has-bg-playback .desktop-shell {
     .media-queue-slot,
     .media-viewer-layout>.media-queue-slot.queue-edge,
     .media-viewer-layout>.media-queue-slot.queue-edge>.media-queue,
-    .playback-mini,
     .playback-layout>aside {
         transition: none;
     }

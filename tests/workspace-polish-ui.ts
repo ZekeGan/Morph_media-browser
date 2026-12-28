@@ -264,12 +264,12 @@ try {
       await fit('height')
       await page.screenshot({ path: path.join(screens, 'image-reader.png') })
       await button('退出閱讀器').click()
-      // A closed content pane immediately unloads the reader/media; its space can animate.
+      // A closed content pane unloads the reader/media as soon as it has slid away.
       await button('關閉資料夾內容').click()
       await page.waitForFunction(
         () => document.querySelector('.content-panel-slot')!.getBoundingClientRect().width === 0
       )
-      assert.equal(await page.locator('.folder-panel').count(), 0)
+      await page.locator('.folder-panel').waitFor({ state: 'detached' })
       await button('切換詳情內容').click()
       await page.locator('.folder-panel').waitFor()
       for (let i = 0; i < 4; i++) {
@@ -290,6 +290,144 @@ try {
       await button('切換專案欄').click()
       await page.waitForFunction(
         () => document.querySelector('.sidebar-slot')!.getBoundingClientRect().width > 200
+      )
+      // R-778: opening and closing a side lays the center out once, when the side has stopped; the cards then travel
+      // from their old places. Every frame is looked at.
+      const settled = () =>
+        page.waitForFunction(
+          () =>
+            !document.querySelector(
+              '[data-sliding], [data-moving], .content-panel-slot[data-instant]'
+            )
+        )
+      const toggleSide = async (name: string, times = 1) => {
+        await settled()
+        return page.evaluate(
+          async ({ label, times }) => {
+            const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+            const center = document.querySelector<HTMLElement>('.center-pane')!
+            const list = document.querySelector<HTMLElement>('.browse-main')!
+            const toggle = document.querySelector<HTMLElement>(`[aria-label="${label}"]`)!
+            const cards = () => [...document.querySelectorAll<HTMLElement>('.cards .folder-card')]
+            const places = () =>
+              new Map(cards().map((card) => [card.dataset.rowId!, card.getBoundingClientRect()]))
+            const travelling = () =>
+              cards().flatMap((card) => {
+                const animation = card
+                  .getAnimations()
+                  .find((one) =>
+                    (one.effect as KeyframeEffect).getKeyframes().some((key) => 'transform' in key)
+                  )
+                return animation ? [{ card, animation }] : []
+              })
+            const before = places()
+            const scrollBefore = list.scrollTop
+            const widths = [center.offsetWidth]
+            const starts: { x: number; y: number; off: number }[] = []
+            for (let i = 0; i < times; i++) {
+              if (i) {
+                await frame()
+                await frame()
+                // The sidebar's button waits while the first press is being saved.
+                for (let k = 0; k < 120 && (toggle as HTMLButtonElement).disabled; k++) {
+                  await frame()
+                }
+              }
+              toggle.click()
+            }
+            // The left side answers after its setting is saved; 1.5 s is far more than both take.
+            const until = performance.now() + 1500
+            while (performance.now() < until) {
+              await frame()
+              if (widths.at(-1) !== center.offsetWidth) widths.push(center.offsetWidth)
+              if (starts.length) continue
+              for (const { card, animation } of travelling()) {
+                const first = (animation.effect as KeyframeEffect).getKeyframes()[0]
+                const from = new DOMMatrix(String(first.transform))
+                const now = new DOMMatrix(getComputedStyle(card).transform)
+                const box = card.getBoundingClientRect()
+                const old = before.get(card.dataset.rowId!)!
+                starts.push({
+                  x: from.e,
+                  y: from.f,
+                  off: Math.max(
+                    Math.abs(box.left - now.e + from.e - old.left),
+                    Math.abs(box.top - now.f + from.f - old.top)
+                  ),
+                })
+              }
+            }
+            return {
+              widths,
+              starts,
+              left: travelling().length,
+              marks: document.querySelectorAll('[data-sliding], [data-moving]').length,
+              transforms: cards().filter((card) => getComputedStyle(card).transform !== 'none')
+                .length,
+              pressed: toggle.getAttribute('aria-pressed'),
+              scroll: [scrollBefore, list.scrollTop],
+            }
+          },
+          { label: tr(name), times }
+        )
+      }
+      const isClean = (seen: Awaited<ReturnType<typeof toggleSide>>, what: string) => {
+        const { left, marks, transforms } = seen
+        assert.deepEqual({ left, marks, transforms }, { left: 0, marks: 0, transforms: 0 }, what)
+      }
+      await page.locator('.folder-card').nth(30).waitFor()
+      // The panel draws a long list of subfolders in steps, so that it does not hold up the slide.
+      const subfolders = page.locator('.media-subfolder')
+      assert.equal(await subfolders.count(), 60)
+      await page.waitForFunction(() => {
+        const list = document.querySelector('.media-subfolders > div')!
+        list.scrollTop = list.scrollHeight
+        return document.querySelectorAll('.media-subfolder').length === 140
+      })
+      for (const name of ['切換詳情內容', '切換專案欄']) {
+        await settled()
+        await page.locator('.browse-main').evaluate((list) => (list.scrollTop = 900))
+        await page.waitForTimeout(100)
+        const scrolls: number[][] = []
+        for (const what of [name + ' closing', name + ' opening']) {
+          const seen = await toggleSide(name)
+          assert.equal(seen.widths.length, 2, what + ', center widths: ' + seen.widths.join())
+          assert.ok(seen.starts.length > 0, what + ': the cards travel')
+          assert.ok(
+            seen.starts.every((start) => start.off < 2),
+            what + ', from their old places: ' + JSON.stringify(seen.starts)
+          )
+          isClean(seen, what)
+          scrolls.push(seen.scroll)
+        }
+        assert.ok(
+          Math.abs(scrolls[1][1] - scrolls[0][0]) <= 2,
+          name + ': closed and opened again, the list is where it was: ' + JSON.stringify(scrolls)
+        )
+        // Turned round on the way: the last press counts, and the center was never laid out for the first one.
+        const twice = await toggleSide(name, 2)
+        assert.ok(
+          name === '切換專案欄' || twice.widths.length === 1,
+          name + ' twice, center widths: ' + twice.widths.join()
+        )
+        isClean(twice, name + ' twice')
+      }
+      assert.equal(
+        await button('切換詳情內容').getAttribute('aria-pressed'),
+        'true',
+        'two presses leave the panel open'
+      )
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      for (const name of ['切換詳情內容', '切換詳情內容', '切換專案欄', '切換專案欄']) {
+        const seen = await toggleSide(name)
+        assert.equal(seen.starts.length, 0, name + ': nothing travels with reduced motion')
+        isClean(seen, name + ' with reduced motion')
+      }
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await page.waitForFunction(
+        () =>
+          document.querySelector('.sidebar-slot')?.getAttribute('data-open') === 'true' &&
+          document.querySelector('.content-panel-slot')?.getAttribute('data-open') === 'true'
       )
       const leftResize = page.getByRole('separator', { name: '調整專案欄寬', exact: true })
       await leftResize.press('End')
@@ -332,12 +470,12 @@ try {
       const leftBox = (await leftResize.boundingBox())!
       const centerWidth = () =>
         page.locator('.center-pane').evaluate((element) => (element as HTMLElement).offsetWidth)
-      // The sidebar has just gone back to 200px with a short width transition; the center is measured after it.
+      // The sidebar has just gone back to 200px; the center is measured once nothing slides any more.
       const sidebarSettled = () =>
         page.waitForFunction(
           () =>
             Math.abs(document.querySelector('.sidebar-slot')!.getBoundingClientRect().width - 206) <
-            1
+              1 && !document.querySelector('[data-sliding]')
         )
       await sidebarSettled()
       const centerBefore = await centerWidth()

@@ -12,7 +12,7 @@ import {
 import { Fragment, useEffect, useRef, useState } from 'react'
 
 import { copyableValue, groupValue, isFilled } from '../../shared/cells'
-import { groupOfField } from '../../shared/fieldGroups'
+import { groupOfField, renameGroup } from '../../shared/fieldGroups'
 import type { editorFields } from '../../shared/layouts'
 import type {
   Attribute,
@@ -33,13 +33,18 @@ import {
   dropHandlers,
   type DropState,
   fieldDrag,
+  refusalText,
   UseCount,
   useGroupActions,
+  useMemberOrder,
 } from './FieldGroupPalette'
+import { NameEditor } from './FieldManagerName'
 import { fieldSource, orderedFieldSourceGroups, useSourceFolding } from './fieldSources'
 import {
   dateConditionCount,
   type DateType,
+  fieldNameProblem,
+  type FieldUse,
   groupUseList,
   isTextType,
   purposeChangeImpact,
@@ -52,6 +57,7 @@ import {
   switchTextType,
   type TextType,
   textTypes,
+  usesSummary,
 } from './fieldTypes'
 import { OptionTagsInput } from './OptionTagsInput'
 
@@ -59,6 +65,9 @@ type Binding = Project['fieldBindings'][number]
 type Source = ReturnType<typeof editorFields>[number]
 
 const tooLong = (options: string[]) => options.some((option) => option.length > 100)
+
+// R-771: the layouts are named in the details, not only on hovering the use count in the list.
+const usedIn = (uses: FieldUse[]) => (uses.length ? usesSummary(uses) : tr('使用 {0} 次', 0))
 
 // One field's details: what it is, its real data, where it is used, and what can be done with it. Keyed by field, so
 // a half-finished purpose change never carries over to another field.
@@ -158,7 +167,6 @@ function FieldDetail({
   reference,
   requestDelete,
   act,
-  setRenaming,
   showSource,
 }: {
   act: (request: Request) => Promise<Response | undefined>
@@ -174,7 +182,6 @@ function FieldDetail({
   change: (next: Project) => void
   reference: (binding: Binding) => void
   requestDelete: (binding: Binding) => void
-  setRenaming: (value: { id: string; name: string }) => void
   showSource: (source: string) => void
 }) {
   const id = binding.attributeId
@@ -271,18 +278,24 @@ function FieldDetail({
   return (
     <div className="field-detail">
       <div className="field-detail-head">
-        <h3>{name}</h3>
-        {added && (
-          <TipIconButton
-            label={tr('重新命名欄位')}
-            variant="subtle"
-            color="gray"
-            aria-label={tr('重新命名欄位') + ' ' + name}
+        {added ? (
+          <NameEditor
+            name={name}
+            editLabel={tr('重新命名欄位') + ' ' + name}
+            inputLabel={tr('欄位名稱')}
             disabled={busy}
-            onClick={() => setRenaming({ id, name: binding.alias })}
-          >
-            <Icon name="edit" size={14} />
-          </TipIconButton>
+            problem={(next) => fieldNameProblem(draft, next, id)}
+            save={(alias) =>
+              change({
+                ...draft,
+                fieldBindings: draft.fieldBindings.map((field) =>
+                  field.attributeId === id ? { ...field, alias } : field
+                ),
+              })
+            }
+          />
+        ) : (
+          <h3>{name}</h3>
         )}
       </div>
       <dl className="field-detail-facts">
@@ -384,6 +397,12 @@ function FieldDetail({
             ? tr('{0} 個資料夾有值，例如：{1}', filled.length, examples.join('、'))
             : tr('目前沒有資料夾有值')}
         </dd>
+        {added && (
+          <>
+            <dt>{tr('版面')}</dt>
+            <dd>{usedIn(shownUses(draft, id, cardEditor))}</dd>
+          </>
+        )}
       </dl>
       {added &&
         (isTextType(binding.type) || ['date', 'datetime'].includes(binding.type)) &&
@@ -629,100 +648,121 @@ function GroupDetail({
   actions: ReturnType<typeof useGroupActions>
   openField: (attributeId: string) => void
 }) {
-  const [name, setName] = useState(group.name)
-  useEffect(() => setName(group.name), [group.name])
-  const alias = (id: string) =>
-    draft.fieldBindings.find((field) => field.attributeId === id)?.alias ?? id
+  const binding = (id: string) => draft.fieldBindings.find((field) => field.attributeId === id)
+  const { over, move, row } = useMemberOrder(group, actions)
   const shown = rows.map((row) => groupValue(draft, group, row))
   const count = (id?: string) => shown.filter((value) => value.attributeId === id).length
   const chosen = Object.values(draft.groupSources ?? {}).filter(
     (choice) => choice[group.groupId]
   ).length
-  const move = (from: number, to: number) => {
-    const ids = [...group.memberIds]
-    ids.splice(to, 0, ids.splice(from, 1)[0])
-    actions.reorder(group.groupId, ids)
-  }
-  const commit = () => {
-    if (name.trim() !== group.name && !actions.rename(group.groupId, name)) setName(group.name)
-  }
   return (
     <div className="field-detail">
       <div className="field-detail-head">
         <span className="palette-row-icon is-group" aria-hidden>
           <Icon name="layers" size={14} />
         </span>
-        <TextInput
-          size="sm"
-          flex={1}
-          aria-label={tr('群組名稱')}
-          value={name}
-          maxLength={100}
-          onChange={(event) => setName(event.currentTarget.value)}
-          onBlur={commit}
-          onKeyDown={(event) => event.key === 'Enter' && commit()}
+        <NameEditor
+          name={group.name}
+          editLabel={tr('重新命名群組') + ' ' + group.name}
+          inputLabel={tr('群組名稱')}
+          problem={(next) => {
+            try {
+              renameGroup(draft, group.groupId, next)
+              return ''
+            } catch {
+              return refusalText('name')
+            }
+          }}
+          save={(next) => actions.rename(group.groupId, next)}
         />
       </div>
       <Text size="xs" c="dimmed">
         {tr('顯示第一個有填的；個別資料夾可以在資料夾設定裡指定用哪一個。')}
       </Text>
+      <dl className="field-detail-facts">
+        <dt>{tr('版面')}</dt>
+        <dd>{usedIn(groupUseList(draft, group.groupId, cardEditor))}</dd>
+      </dl>
       <div className="field-detail-part">
         <Text size="sm" fw={600}>
           {tr('成員與顯示來源')}
         </Text>
         <ol className="field-group-members">
-          {group.memberIds.map((id, index) => (
-            <li key={id}>
-              <Button size="compact-xs" variant="subtle" onClick={() => openField(id)}>
-                {alias(id)}
-              </Button>
-              <Text component="span" size="xs" c="dimmed">
-                {fieldSource(id, attributes)} · {tr('{0} 個資料夾顯示這個', count(id))}
-              </Text>
-              <span className="field-group-member-tools">
-                <TipIconButton
-                  label={tr('上移')}
-                  variant="subtle"
-                  color="gray"
-                  size={24}
-                  my={-1}
-                  aria-label={tr('上移 {0}', alias(id))}
-                  disabled={index === 0}
-                  onClick={() => move(index, index - 1)}
-                >
-                  <span aria-hidden>↑</span>
-                </TipIconButton>
-                <TipIconButton
-                  label={tr('下移')}
-                  variant="subtle"
-                  color="gray"
-                  size={24}
-                  my={-1}
-                  aria-label={tr('下移 {0}', alias(id))}
-                  disabled={index === group.memberIds.length - 1}
-                  onClick={() => move(index, index + 1)}
-                >
-                  <span aria-hidden>↓</span>
-                </TipIconButton>
+          {group.memberIds.map((id, index) => {
+            const field = binding(id)
+            const name = field?.alias ?? id
+            return (
+              <li
+                key={id}
+                className={'palette-row field-manager-member' + (over === id ? ' is-drop-ok' : '')}
+                data-attribute-id={id}
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.setData('application/x-media-viewer-field', id)
+                  event.dataTransfer.effectAllowed = 'move'
+                  fieldDrag.start({ attributeId: id, member: group.groupId })
+                }}
+                {...row(id, index)}
+              >
+                <UnstyledButton className="field-manager-row" onClick={() => openField(id)}>
+                  <span className="palette-row-icon is-glyph" aria-hidden>
+                    {field && purposeGlyph(field.type)}
+                  </span>
+                  <span className="field-manager-name">{name}</span>
+                  <span className="field-manager-meta">
+                    {fieldSource(id, attributes)} · {tr('{0} 個資料夾顯示這個', count(id))}
+                  </span>
+                </UnstyledButton>
+                <Menu position="bottom-end" withinPortal>
+                  <Menu.Target>
+                    <TipIconButton
+                      label={tr('成員操作')}
+                      className="palette-row-more"
+                      variant="subtle"
+                      color="gray"
+                      size={24}
+                      aria-label={tr('成員操作 {0}', name)}
+                    >
+                      <Icon name="more" size={14} />
+                    </TipIconButton>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    <Menu.Item disabled={index === 0} onClick={() => move(id, index - 1)}>
+                      {tr('上移')}
+                    </Menu.Item>
+                    <Menu.Item
+                      disabled={index === group.memberIds.length - 1}
+                      onClick={() => move(id, index + 1)}
+                    >
+                      {tr('下移')}
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
                 <TipIconButton
                   label={tr('移出群組')}
+                  className="palette-row-more"
                   variant="subtle"
                   color="gray"
                   size={24}
-                  my={-1}
-                  aria-label={tr('移出群組 {0}', alias(id))}
+                  aria-label={tr('移出群組 {0}', name)}
                   onClick={() => actions.remove(id)}
                 >
                   <Icon name="close" size={12} />
                 </TipIconButton>
-              </span>
-            </li>
-          ))}
+              </li>
+            )
+          })}
         </ol>
-        <Text size="xs" c="dimmed">
-          {tr('{0} 個資料夾都沒有值', count(undefined))}
-          {chosen > 0 && ' · ' + tr('{0} 個資料夾指定了來源', chosen)}
-        </Text>
+        {(count(undefined) > 0 || chosen > 0) && (
+          <Text size="xs" c="dimmed">
+            {[
+              count(undefined) > 0 && tr('{0} 個資料夾都沒有值', count(undefined)),
+              chosen > 0 && tr('{0} 個資料夾指定了來源', chosen),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        )}
       </div>
       <div className="field-detail-danger">
         <Button
@@ -760,7 +800,6 @@ export function FieldManager({
   reference,
   requestDelete,
   act,
-  setRenaming,
   rows,
   bindSource,
   setError,
@@ -788,7 +827,6 @@ export function FieldManager({
   onNewField: () => void
   reference: (binding: Binding) => void
   requestDelete: (binding: Binding) => void
-  setRenaming: (value: { id: string; name: string }) => void
 }) {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(focusId)
@@ -1054,7 +1092,6 @@ export function FieldManager({
                   reference={reference}
                   requestDelete={requestDelete}
                   act={act}
-                  setRenaming={setRenaming}
                   showSource={(source) => {
                     setSearch(source)
                     setSelected(undefined)

@@ -395,6 +395,52 @@ try {
     .click()
   await treeOrder([20, 11, 10, 4, 3, 2, 1])
   await page.keyboard.press('Escape')
+  // R-768: another view fades in; in the same view the rows and cards travel to their places in a new order.
+  const during = (selector: string, property: string, act: () => Promise<unknown>) =>
+    Promise.all([
+      page.evaluate(
+        async ({ selector, property }) => {
+          const until = performance.now() + 5000
+          while (performance.now() < until) {
+            await new Promise((resolve) => requestAnimationFrame(resolve))
+            const moving = [...document.querySelectorAll(selector)].filter((node) =>
+              node
+                .getAnimations()
+                .some((animation) =>
+                  (animation.effect as KeyframeEffect).getKeyframes().some((key) => property in key)
+                )
+            )
+            if (moving.length) return moving.length
+          }
+          return 0
+        },
+        { selector, property }
+      ),
+      act(),
+    ]).then(([count]) => count)
+  const viewMode = (name: string) =>
+    page.locator('.center-mode').getByText(name, { exact: true }).click()
+  assert.equal(await during('.browse-main', 'opacity', () => viewMode('表格')), 1)
+  await page.locator('.folder-table tbody tr').nth(6).waitFor()
+  const byName = page.locator('.column-head').filter({ hasText: '資料夾名稱' })
+  assert.ok(
+    (await during('.folder-table tbody tr', 'transform', () => byName.click())) >= 6,
+    'the rows travel to their new places'
+  )
+  assert.equal(await during('.browse-main', 'opacity', () => viewMode('卡片')), 1)
+  await page.locator('.cards .folder-card').nth(6).waitFor()
+  await page.locator('.sort-menu-button').click()
+  assert.ok(
+    (await during('.cards .folder-card', 'transform', () =>
+      page
+        .locator('.sort-menu')
+        .getByRole('button', { name: /：遞(增|減)$/ })
+        .click()
+    )) >= 6,
+    'the cards travel to their new places'
+  )
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('[data-moving]'))
   for (const [file, bytes] of originals) assert.deepEqual(await fs.readFile(file), bytes)
   await assert.rejects(fs.access(folderFile(path.join(media, 'Untracked'))))
   assert.deepEqual(errors, [])

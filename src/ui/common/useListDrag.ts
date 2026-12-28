@@ -2,7 +2,8 @@ import { type DragEvent, useState } from 'react'
 
 // R-480: drag a row by its grip to reorder a list. The row under the pointer shows a line on its top or bottom edge
 // (whichever half the pointer is in) where the dragged row will land; nothing shows where dropping changes nothing.
-// Used by the sort menu and the source language list; the keyboard moves rows with Alt+↑／↓ on the grip instead.
+// Used by the sort menu, the source language list and the play queue; the keyboard moves rows with Alt+↑／↓ on the
+// grip instead (in the play queue on the row itself).
 export function useListDrag(onMove: (from: number, to: number) => void, disabled = false) {
   const [drag, setDrag] = useState<number>()
   const [over, setOver] = useState<{ index: number; after: boolean }>()

@@ -343,8 +343,37 @@ try {
   await savebar.getByText('有 1 項未保存').waitFor()
   // One mark on the tab, one on the row.
   assert.equal(await page.getByRole('img', { name: '未保存', exact: true }).count(), 2)
+  // R-768: the bar goes down out of sight and cannot be used on its way; the panel never gets longer by it.
+  await page.waitForFunction(() =>
+    document
+      .querySelector('.settings-savebar')!
+      .getAnimations()
+      .every((animation) => animation.playState === 'finished')
+  )
+  await page.evaluate(() => {
+    const bar = document.querySelector('.settings-savebar')!
+    const place = bar.parentElement!
+    const body = bar.closest('.folder-panel-body') ?? document.scrollingElement!
+    const seen = { length: body.scrollHeight, longest: 0, tops: [] as number[], isInert: true }
+    ;(window as any).__bar = seen
+    const look = () => {
+      if (!bar.isConnected) return
+      if (bar.getAnimations().length) {
+        seen.tops.push(bar.getBoundingClientRect().top - place.getBoundingClientRect().top)
+        seen.isInert &&= place.inert
+      }
+      seen.longest = Math.max(seen.longest, body.scrollHeight)
+      requestAnimationFrame(look)
+    }
+    look()
+  })
   await savebar.getByRole('button', { name: '放棄', exact: true }).click()
-  await savebar.waitFor({ state: 'hidden' })
+  await page.waitForFunction(() => !document.querySelector('.settings-savebar'))
+  const leaving = await page.evaluate(() => (window as any).__bar)
+  assert.ok(leaving.tops.length > 0, 'the bar slides')
+  assert.ok(leaving.tops.at(-1) > leaving.tops[0], 'downwards')
+  assert.ok(leaving.isInert)
+  assert.ok(leaving.longest <= leaving.length, `${leaving.length} → ${leaving.longest}`)
   await status.getByText('未填', { exact: true }).waitFor()
   assert.equal(await page.locator('label').filter({ hasText: '僅此專案' }).count(), 0)
   await page.getByRole('tab', { name: '類型與版面', exact: true }).click()
@@ -383,7 +412,7 @@ try {
   await remarkInput.fill('不要的字')
   await remarkInput.press('Escape')
   await remark.getByText('我的備註', { exact: true }).waitFor()
-  assert.equal(await page.locator('.settings-savebar').count(), 0)
+  await page.locator('.settings-savebar').waitFor({ state: 'detached' })
   assert.ok(await remark.evaluate((row) => row === document.activeElement))
   await remark.press('Enter')
   await remarkInput.fill('改過的備註')

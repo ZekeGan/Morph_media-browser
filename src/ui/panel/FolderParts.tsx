@@ -179,6 +179,9 @@ export function FolderDetails({
   )
 }
 
+// The list is a few lines high; drawing hundreds of folders at once held up the panel's sliding (R-778).
+const SUBFOLDER_STEP = 60
+
 export function SubfolderList({
   folders,
   childNames,
@@ -193,14 +196,22 @@ export function SubfolderList({
   className?: string
 }) {
   useLocale()
+  const [count, setCount] = useState(SUBFOLDER_STEP)
   if (!folders.length) return null
   return (
     <details className={'media-subfolders ' + className} open>
       <summary>
         {tr('子資料夾')} ({folders.length})
       </summary>
-      <div>
-        {folders.map((folder) => (
+      <div
+        onScroll={(event) => {
+          const { scrollTop, clientHeight, scrollHeight } = event.currentTarget
+          if (count < folders.length && scrollTop + clientHeight * 2 >= scrollHeight) {
+            setCount(count + SUBFOLDER_STEP)
+          }
+        }}
+      >
+        {folders.slice(0, count).map((folder) => (
           <div className="media-subfolder" key={folder.id}>
             <Button
               size="compact-xs"

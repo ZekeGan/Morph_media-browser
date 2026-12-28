@@ -3239,12 +3239,6 @@
     "ja": "再生キュー",
     "es": "Cola de reproducción"
   },
-  "返回播放佇列": {
-    "zh-CN": "返回播放队列",
-    "en": "Return to play queue",
-    "ja": "再生キューへ戻る",
-    "es": "Volver a la cola"
-  },
   "縮小播放": {
     "zh-CN": "缩小播放",
     "en": "Mini player",
@@ -5361,7 +5355,7 @@
     "zh-CN": "换行",
     "en": "Wrap text",
     "ja": "折り返す",
-    "es": "Ajustar texto"
+    "es": "Ajustar"
   },
   "這張圖片在預覽中被裁切": {
     "zh-CN": "这张图片在预览中被裁切",
@@ -5536,12 +5530,6 @@
     "zh-CN": "排版",
     "en": "Layout",
     "es": "Maquetación"
-  },
-  "進階：位置與大小": {
-    "ja": "詳細：位置とサイズ",
-    "zh-CN": "高级：位置与大小",
-    "en": "Advanced: position and size",
-    "es": "Avanzado: posición y tamaño"
   },
   "整張卡片": {
     "ja": "カード全体",
@@ -12951,13 +12939,13 @@
     "zh-CN": "单行",
     "en": "Single line",
     "ja": "1行",
-    "es": "Una línea"
+    "es": "1 línea"
   },
   "自動加高": {
     "zh-CN": "自动增高",
     "en": "Auto-grow",
     "ja": "自動拡張",
-    "es": "Autoajustar"
+    "es": "Crecer"
   },
   "可捲動": {
     "zh-CN": "可滚动",
@@ -14392,5 +14380,17 @@
     "en": "Back to group “{0}”",
     "ja": "グループ「{0}」に戻る",
     "es": "Volver al grupo «{0}»"
+  },
+  "已加入書籤": {
+    "zh-CN": "已加入书签",
+    "en": "Bookmark added",
+    "ja": "しおりを追加しました",
+    "es": "Marcador añadido"
+  },
+  "回到大視窗": {
+    "zh-CN": "回到大窗口",
+    "en": "Back to large player",
+    "ja": "大きいプレーヤーに戻る",
+    "es": "Volver al reproductor grande"
   }
 }

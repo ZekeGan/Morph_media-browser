@@ -2,6 +2,7 @@ import { Button, FocusTrap, Tabs } from '@mantine/core'
 import {
   createContext,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
@@ -13,12 +14,9 @@ import {
 import { createPortal } from 'react-dom'
 
 import type { MediaEntry } from '../../shared/explorer'
-import { mediaUrl } from '../../shared/mediaUrl'
-import type { FolderRow, Project } from '../../shared/model'
 import { restoreUpcoming, shuffleUpcoming } from '../../shared/play-queue'
 
 import { ViewToggle } from '../browse/ViewToggle'
-import { folderCoverAsset } from '../cells/folderCover'
 import { Banner } from '../common/Banner'
 import { ConfirmBar } from '../common/ConfirmBar'
 import { EmptyState } from '../common/EmptyState'
@@ -26,6 +24,7 @@ import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
 import { requestMemoryTrim } from '../common/memoryTrim'
+import { useThumbMotion } from '../common/thumbMotion'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 import { FileMenu } from './FileMenu'
@@ -33,7 +32,18 @@ import { ownCover, useMediaPanel } from './mediaPanel'
 import { MediaThumb } from './MediaThumb'
 import { PlaybackControls, ShuffleButton, type ShuffleSwitch } from './PlaybackControls'
 import { clock, PlaybackProgress } from './PlaybackProgress'
-import { type PlayingFile, type PlayingNames, usePlayingNames } from './PlaybackTags'
+import {
+  fullName,
+  type Item,
+  PlaybackQueue,
+  rowFallbackCover,
+  rowPriorityCover,
+  type Source,
+  tip,
+} from './PlaybackQueue'
+import { type PlayingFile, usePlayingNames } from './PlaybackTags'
+import { PlaybackTray } from './PlaybackTray'
+import { glideFrom, usePlayerSizeMotion } from './playerMotion'
 import { PlayOrderButton, usePlayOrder } from './playOrder'
 import { episodePlace, isPodcast, podcastFolder, saveEpisodePlace } from './podcast'
 import { useVideoPlaces } from './videoPlace'
@@ -43,6 +53,8 @@ import './media-workspace.css'
 
 // Seconds into a song after which "previous" means its start.
 const RESTART_AFTER = 3
+// A press on the small window's name that moves less than this many pixels is a click, not a drag.
+const CLICK_SLIP = 4
 
 const VideoViewer = loadable(
   async () => (await import('../video/VideoViewer')).VideoViewer,
@@ -50,8 +62,6 @@ const VideoViewer = loadable(
 )
 const AudioViewer = loadable(async () => (await import('./AudioViewer')).AudioViewer, LoadingMark)
 
-type Source = { row: FolderRow; project: Project; entries: MediaEntry[] }
-type Item = Source & { id: string; file: MediaEntry }
 type PlaybackApi = {
   open: (source: Source, file: MediaEntry) => Promise<void>
   add: (source: Source, files: MediaEntry[]) => void
@@ -75,18 +85,18 @@ type PlaybackApi = {
 
 const Context = createContext<PlaybackApi | null>(null)
 export const usePlayback = () => useContext(Context)
-// Tooltips of the player lie above it.
-const tip = { zIndex: 'var(--layer-viewer-menu)' }
 
-// The whole name on hover, for lines that may be cut off.
-const fullName = ({ title, artist }: PlayingNames) => (artist ? title + '\n' + artist : title)
-
-const rowPriorityCover = (row?: FolderRow) => {
-  const asset = folderCoverAsset(row)
-  return row && asset ? mediaUrl(`asset/${row.rowId}/${asset.assetId}`) : undefined
+// R-767: comes and goes with the player's window, which a video part that is still loading does not.
+function WindowMotion({
+  inside,
+  media,
+}: {
+  inside: RefObject<HTMLElement | null>
+  media?: string
+}) {
+  useThumbMotion(inside, media, '.global-playback')
+  return null
 }
-const rowFallbackCover = (row?: FolderRow, full = false) =>
-  row ? mediaUrl(`cover/${row.rowId}${full ? '?full=1' : ''}`) : undefined
 
 export function PlaybackProvider({ children }: { children: ReactNode }) {
   useLocale()
@@ -102,12 +112,16 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   const mini = mode === 'mini'
   const background = mode === 'background'
   const [tab, setTab] = useState<string | null>('queue')
+  // In every size; changing the size closes it (R-763).
   const [showQueue, setShowQueue] = useState(false)
+  const changeSize = (size: typeof mode) => {
+    setShowQueue(false)
+    setMode(size)
+  }
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [queueView, setQueueView] = useState<'list' | 'images'>('list')
   const [confirmClear, setConfirmClear] = useState(false)
-  const [dragOverId, setDragOverId] = useState<string>()
   const [picked, setPicked] = useState<string[]>([])
   const [menu, setMenu] = useState<{ x: number; y: number }>()
   const [state, setState] = useState({ time: 0, duration: 0, paused: true })
@@ -145,8 +159,25 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   )
   const body = useRef<HTMLDivElement>(null)
   const sequence = useRef(0)
-  const drag = useRef<{ x: number; y: number; left: number; top: number } | undefined>(undefined)
-  const dragged = useRef<string | undefined>(undefined)
+  usePlayerSizeMotion(body, mode)
+  const drag = useRef<
+    | {
+        x: number
+        y: number
+        left: number
+        top: number
+        isOnName: boolean
+        isMoved: boolean
+      }
+    | undefined
+  >(undefined)
+  // Where the small window was let go; it glides from there to the edge.
+  const dropped = useRef<DOMRect | undefined>(undefined)
+  useLayoutEffect(() => {
+    const shell = body.current?.closest('.global-playback')
+    if (shell && dropped.current) glideFrom(shell, dropped.current)
+    dropped.current = undefined
+  }, [position])
   useEffect(() => {
     const resize = () => setPosition((value) => (value ? constrain(value.x, value.y) : value))
     window.addEventListener('resize', resize)
@@ -430,9 +461,8 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   const namedFiles = useMemo<PlayingFile[]>(
     () => [
       ...(current ? [current] : []),
-      ...(full && showQueue
-        ? [...items, ...folderFiles.map((file) => ({ row: folder!.row, file }))]
-        : []),
+      ...(showQueue ? items : []),
+      ...(full && showQueue ? folderFiles.map((file) => ({ row: folder!.row, file })) : []),
     ],
     [current, full, showQueue, items, folder]
   )
@@ -441,9 +471,22 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   useVideoPlaces()
   const names = current && namesOf(current)
   const isVideo = current?.file.kind === 'video'
-  const openLarge = () => {
-    setShowQueue(true)
-    setMode('full')
+  const openLarge = () => changeSize('full')
+  const moveItem = (from: number, to: number) =>
+    setItems((list) => {
+      const copy = [...list]
+      copy.splice(to, 0, ...copy.splice(from, 1))
+      return copy
+    })
+  // Removing the playing entry moves on to the next one; with none left it pauses and stays open as a trial (R-267).
+  const removeItem = (position: number) => {
+    const { id } = items[position]
+    if (current?.id === id) {
+      const after = items[position + 1]
+      if (after) void select(after)
+      else media()?.pause()
+    }
+    setItems((list) => list.filter((value) => value.id !== id))
   }
   const pickFolder = (file: MediaEntry, mode: 'toggle' | 'range') => {
     const at = folderFiles.findIndex((value) => value.id === file.id)
@@ -486,6 +529,28 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
       shuffle={shuffle}
     />
   )
+  const queueButton = (
+    <TipIconButton
+      label={tr('切換媒體佇列')}
+      tooltipProps={tip}
+      variant={showQueue ? 'light' : 'subtle'}
+      aria-pressed={showQueue}
+      data-queue-button
+      onClick={() => setShowQueue((isOpen) => !isOpen)}
+    >
+      <Icon name="list" size={16} />
+    </TipIconButton>
+  )
+  const queue = {
+    items,
+    currentId: current?.id ?? '',
+    isPaused: state.paused,
+    isPending: pending,
+    namesOf,
+    play: (item: Item) => void select(item),
+    move: moveItem,
+    remove: removeItem,
+  }
   return (
     <Context.Provider value={api}>
       {children}
@@ -510,9 +575,17 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
               role={full ? 'dialog' : 'region'}
               aria-modal={full ? true : undefined}
               aria-label={tr('播放佇列')}
+              data-queue={(!full && showQueue) || undefined}
               style={
                 mini && position
-                  ? { left: position.x, top: position.y, right: 'auto', bottom: 'auto' }
+                  ? ({
+                      left: position.x,
+                      top: position.y,
+                      right: 'auto',
+                      bottom: 'auto',
+                      marginBottom: 0,
+                      '--mini-top': position.y + 'px',
+                    } as React.CSSProperties)
                   : undefined
               }
               onKeyDown={(event) => {
@@ -520,7 +593,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                   event.stopPropagation()
                   // R-554: when the queue drawer is open, Esc closes only the drawer without interrupting playback.
                   if (showQueue) setShowQueue(false)
-                  else setMode('mini')
+                  else changeSize('mini')
                 }
               }}
             >
@@ -534,12 +607,17 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                       y: event.clientY,
                       left: rect.left,
                       top: rect.top,
+                      isOnName: !!(event.target as HTMLElement).closest('.playback-names'),
+                      isMoved: false,
                     }
                     event.currentTarget.setPointerCapture(event.pointerId)
                   }}
                   onPointerMove={(event) => {
                     const start = drag.current
-                    if (start) {
+                    if (!start) return
+                    const way = Math.hypot(event.clientX - start.x, event.clientY - start.y)
+                    if (way >= CLICK_SLIP) start.isMoved = true
+                    if (start.isMoved) {
                       setPosition(
                         constrain(
                           start.left + event.clientX - start.x,
@@ -550,15 +628,16 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                   }}
                   onPointerUp={(event) => {
                     const start = drag.current
-                    if (start) {
+                    drag.current = undefined
+                    if (start?.isMoved) {
+                      dropped.current = event.currentTarget.parentElement!.getBoundingClientRect()
                       setPosition(
                         snap(
                           start.left + event.clientX - start.x,
                           start.top + event.clientY - start.y
                         )
                       )
-                      drag.current = undefined
-                    }
+                    } else if (start?.isOnName) openLarge()
                   }}
                 >
                   <div className="playback-names" data-reading={names.isReading || undefined}>
@@ -576,33 +655,20 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     label={tr('背景播放')}
                     tooltipProps={tip}
                     variant="subtle"
-                    onClick={() => {
-                      setShowQueue(false)
-                      setMode('background')
-                    }}
+                    onClick={() => changeSize('background')}
                   >
                     <Icon name="to-bar" size={16} />
                   </TipIconButton>
                   <TipIconButton
                     key={mode}
-                    label={tr(mini ? '返回播放佇列' : '縮小播放')}
+                    label={tr(mini ? '回到大視窗' : '縮小播放')}
                     tooltipProps={tip}
                     variant="subtle"
-                    onClick={mini ? openLarge : () => setMode('mini')}
+                    onClick={mini ? openLarge : () => changeSize('mini')}
                   >
                     <Icon name={mini ? 'large-window' : 'mini-window'} size={16} />
                   </TipIconButton>
-                  {full && (
-                    <TipIconButton
-                      label={tr('切換媒體佇列')}
-                      tooltipProps={tip}
-                      variant={showQueue ? 'light' : 'subtle'}
-                      aria-pressed={showQueue}
-                      onClick={() => setShowQueue(!showQueue)}
-                    >
-                      <Icon name="list" size={16} />
-                    </TipIconButton>
-                  )}
+                  {queueButton}
                   <TipIconButton
                     label={tr('關閉媒體檢視器')}
                     tooltipProps={tip}
@@ -621,6 +687,11 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                   className="playback-media"
                   tabIndex={-1}
                   data-autofocus
+                  onClick={(event) => {
+                    // The keyboard opens the menu of the cover instead.
+                    const isOnCover = (event.target as HTMLElement).closest('.album-cover')
+                    if (mini && event.detail && isOnCover) openLarge()
+                  }}
                   onTimeUpdateCapture={sync}
                   onDurationChangeCapture={sync}
                   onPlayCapture={sync}
@@ -781,141 +852,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                             text={tr('佇列是空的，在檔案上按右鍵可加入')}
                           />
                         )}
-                        <div
-                          className={
-                            'playback-items' +
-                            (queueView === 'images' ? ' playback-items-images' : '')
-                          }
-                        >
-                          {items.map((item, position) => {
-                            const isPlaying = item.id === current.id
-                            const num = String(position + 1).padStart(2, '0')
-                            const named = namesOf(item)
-                            return (
-                              <div
-                                key={item.id}
-                                className={
-                                  'playback-item' +
-                                  (isPlaying ? ' playing' : '') +
-                                  (dragOverId === item.id ? ' drag-over' : '')
-                                }
-                                draggable
-                                onDragEnd={() => {
-                                  dragged.current = undefined
-                                  setDragOverId(undefined)
-                                }}
-                                onDragStart={() => (dragged.current = item.id)}
-                                onDragOver={(event) => {
-                                  event.preventDefault()
-                                  if (dragged.current && dragged.current !== item.id) {
-                                    setDragOverId(item.id)
-                                  }
-                                }}
-                                onDragLeave={() =>
-                                  setDragOverId((id) => (id === item.id ? undefined : id))
-                                }
-                                onDrop={(event) => {
-                                  event.preventDefault()
-                                  const id = dragged.current
-                                  setDragOverId(undefined)
-                                  if (!id || id === item.id) return
-                                  setItems((list) => {
-                                    const copy = list.filter((value) => value.id !== id)
-                                    const moving = list.find((value) => value.id === id)
-                                    if (moving) {
-                                      copy.splice(
-                                        copy.findIndex((value) => value.id === item.id),
-                                        0,
-                                        moving
-                                      )
-                                    }
-                                    return copy
-                                  })
-                                }}
-                              >
-                                <Button
-                                  variant="subtle"
-                                  disabled={pending}
-                                  aria-label={named.label}
-                                  aria-current={isPlaying ? 'true' : undefined}
-                                  onClick={() => void select(item)}
-                                  title={queueView === 'images' ? fullName(named) : item.row.path}
-                                >
-                                  <span className="playback-item-slot" aria-hidden="true">
-                                    {isPlaying ? (
-                                      <span
-                                        className={'playback-eq' + (state.paused ? ' paused' : '')}
-                                      >
-                                        <i />
-                                        <i />
-                                        <i />
-                                      </span>
-                                    ) : (
-                                      <>
-                                        <span className="playback-item-index">{num}</span>
-                                        <span className="playback-item-grip">
-                                          <Icon name="grip" size={14} />
-                                        </span>
-                                      </>
-                                    )}
-                                  </span>
-                                  <span
-                                    className="playback-item-preview"
-                                    data-kind={item.file.kind}
-                                  >
-                                    <VideoPlaceMark row={item.row} file={item.file} />
-                                    <MediaThumb
-                                      entry={item.file}
-                                      size={18}
-                                      priorityCover={rowPriorityCover(item.row)}
-                                      fallbackCover={rowFallbackCover(item.row)}
-                                      icon={
-                                        isPlaying ? (state.paused ? 'pause' : 'play') : undefined
-                                      }
-                                    />
-                                  </span>
-                                  <span
-                                    className="playback-item-text"
-                                    data-reading={named.isReading || undefined}
-                                  >
-                                    <small className="playback-item-order">{num}</small>
-                                    <strong title={named.title}>{named.title}</strong>
-                                    <small className="playback-item-sub">
-                                      {[
-                                        videoPlaceText(item.row, item.file),
-                                        named.artist || item.project.name + ' · ' + item.row.name,
-                                      ]
-                                        .filter(Boolean)
-                                        .join(' · ')}
-                                    </small>
-                                  </span>
-                                </Button>
-                                <TipIconButton
-                                  className="playback-item-remove"
-                                  label={tr('移除')}
-                                  tooltipProps={tip}
-                                  size="sm"
-                                  variant="subtle"
-                                  color="gray"
-                                  disabled={pending}
-                                  aria-label={tr('移除') + ' ' + named.label}
-                                  onClick={() => {
-                                    // Removing the playing entry moves on to the next one; with none left it
-                                    // pauses and stays open as a trial (R-267).
-                                    if (current.id === item.id) {
-                                      const after = items[position + 1]
-                                      if (after) void select(after)
-                                      else media()?.pause()
-                                    }
-                                    setItems((list) => list.filter((value) => value.id !== item.id))
-                                  }}
-                                >
-                                  <Icon name="close" size={14} />
-                                </TipIconButton>
-                              </div>
-                            )
-                          })}
-                        </div>
+                        <PlaybackQueue {...queue} isGrid={queueView === 'images'} />
                       </Tabs.Panel>
                       <Tabs.Panel value="folder">
                         <div className="playback-queue-head">
@@ -1013,7 +950,12 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
               {background && (
                 <div className="playback-bg-bar">
                   {progress(true)}
-                  <div className="playback-bg-song">
+                  <button
+                    type="button"
+                    className="playback-bg-song"
+                    aria-label={tr('回到大視窗') + ' ' + names.title}
+                    onClick={openLarge}
+                  >
                     <span className="playback-bg-thumb">
                       <MediaThumb
                         entry={current.file}
@@ -1022,33 +964,26 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                         fallbackCover={rowFallbackCover(current.row)}
                       />
                     </span>
-                    <div className="playback-bg-meta">
+                    <span className="playback-bg-meta">
                       <strong title={fullName(names)} data-reading={names.isReading || undefined}>
                         {names.title}
                       </strong>
                       <small>
                         {clock(state.time)} / {clock(state.duration)}
                       </small>
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                   {smallControls}
                   <div className="playback-bg-actions">
                     <TipIconButton
                       label={tr('小視窗')}
                       tooltipProps={tip}
                       variant="subtle"
-                      onClick={() => setMode('mini')}
+                      onClick={() => changeSize('mini')}
                     >
                       <Icon name="mini-window" size={16} />
                     </TipIconButton>
-                    <TipIconButton
-                      label={tr('返回播放佇列')}
-                      tooltipProps={tip}
-                      variant="subtle"
-                      onClick={openLarge}
-                    >
-                      <Icon name="list" size={16} />
-                    </TipIconButton>
+                    {queueButton}
                     <TipIconButton
                       label={tr('關閉媒體檢視器')}
                       tooltipProps={tip}
@@ -1059,6 +994,22 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
                     </TipIconButton>
                   </div>
                 </div>
+              )}
+              <WindowMotion
+                inside={body}
+                // As the list names it (mediaIdentity); the player's own copy of the file does not know its folder.
+                media={isVideo ? current.row.rowId + '/' + current.file.id : undefined}
+              />
+              {!full && (
+                <PlaybackTray
+                  key={mode}
+                  {...queue}
+                  isOpen={showQueue}
+                  isBar={background}
+                  current={current}
+                  close={() => setShowQueue(false)}
+                  openLarge={openLarge}
+                />
               )}
               {error && <p role="alert">{error}</p>}
             </div>

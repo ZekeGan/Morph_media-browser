@@ -75,6 +75,18 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 .project-workspace { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: var(--space-xs); }
 .browse-main { flex: 1; min-width: 0; overflow: auto; padding: var(--space-sm) var(--space-3xs) var(--space-md); }
 .folder-card.selected { border-color: var(--accent); outline: 1px solid var(--accent); }
+/* R-767: cards and thumbnails answer the mouse: a little lighter under it, a little smaller while pressed. `scale` leaves
+   `transform` to the cards' moves; pressing a button on a card, or its scrollbar, does not press the card. Cards of the
+   tree only change colour: pressing there also drags the canvas. */
+.folder-card { transition: border-color var(--motion-fast) var(--ease), scale var(--motion-fast) var(--ease); }
+:root .folder-card:hover:not(.selected, .marked) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.cards .folder-card:active:not(:has(:is(button, a, input, [role='button'], .cell-scroll-body):active)) { scale: .985; }
+.media-thumbnail { transition: background-color var(--motion-fast) var(--ease), scale var(--motion-fast) var(--ease); }
+.gallery-tile:not(.selected, .picked) .media-thumbnail:hover, .image-file-row:hover:not(.selected, .picked) { background: var(--hover); }
+.media-thumbnail:active { scale: .985; }
+/* R-767: the copy of a thumbnail that grows into a viewer or shrinks back, and the background a closed viewer leaves. */
+.thumb-flight { position: fixed; z-index: var(--layer-viewer-menu); max-width: none; transform-origin: 0 0; pointer-events: none; }
+.viewer-leaving { position: fixed; inset: 0; z-index: var(--layer-viewer); background: var(--viewer-bg); pointer-events: none; }
 .cell-image { width: 100%; height: 100%; object-fit: contain; }
 .folder-panel { flex-shrink: 0; display: flex; flex-direction: column; min-width: 280px; max-width: 70%; background: var(--panel); border-left: 1px solid var(--line); z-index: 5; }
 .folder-panel-header { padding: var(--space-2xs) var(--space-sm); height: 42px; min-height: 42px; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2xs); border-bottom: 1px solid var(--line); }
@@ -673,31 +685,39 @@ button.breadcrumb-current > svg { flex:none; }
 /* Keep long folder paths from consuming the searchable list's viewport. */
 .scheme-toolbar > .mantine-Select-root { flex:0 1 300px; min-width:140px; max-width:100%; }
 .scheme-toolbar > .mantine-Button-root,.scheme-toolbar > .mantine-ActionIcon-root { flex-shrink:0; height:30px; }
-/* Animate pane space; hidden contents become inert immediately. */
-.sidebar-slot { display:flex; flex:none; width:calc(var(--sidebar-width) + 6px); min-width:0; overflow:hidden; transition:width var(--motion) var(--ease); }
+/* R-602, R-778: a side that opens slides over the center pane ('over'); one that closes slides away while its slot keeps
+   its place ('docked'). The center is laid out once, when the slide ends (moveItems.ts). Hidden contents become inert
+   immediately. */
+.sidebar-slot { display:flex; flex:none; width:calc(var(--sidebar-width) + 6px); min-width:0; overflow:hidden; }
 .sidebar-slot[data-open='false'] { width:0; pointer-events:none; }
-.sidebar-slot[data-resizing='true'] { transition:none; }
+.sidebar-slot[data-sliding] { width:calc(var(--sidebar-width) + 6px); }
+.sidebar-slot[data-sliding='docked'], .content-panel-slot[data-sliding='docked'] { position:relative; z-index:0; }
+.sidebar-slot[data-sliding='over'] { position:absolute; left:0; top:0; bottom:0; z-index:5; overflow:visible; }
+.sidebar-slot[data-sliding='over'] > .project-sidebar { box-shadow:var(--shadow-dialog); }
+.sidebar-slot[data-sliding] > .sidebar-resizer { opacity:0; }
+/* While items travel to their new places they must not bring up scrollbars. */
+.content[data-moving], [data-moving] .browse-main, [data-moving] .folder-panel-body, [data-moving] .file-overview-scroll { overflow-x:hidden; }
+.cards[data-moving], [data-moving] .cards, .virtual-gallery[data-moving], [data-moving] .virtual-gallery, .file-overview-canvas[data-moving], [data-moving] .file-overview-canvas { overflow-y:clip; }
+.table-scroll[data-moving] { overflow-y:hidden; }
 /* R-579: while its width is dragged the sidebar lies over the center pane, growing rightward past its slot. */
 .sidebar-slot[data-dragging='true'] { position:relative; overflow:visible; z-index:5; }
 .sidebar-slot[data-dragging='true'] > .project-sidebar { box-shadow:var(--shadow-dialog); }
 /* R-580: the strip a narrowing pane leaves looks like more of the center pane (values set by matchCenterGap). The
    top line is a real border drawn the way the toolbar's own is (a bottom border ending where the toolbar ends),
    so it meets it exactly at any display scale. */
-.sidebar-slot[data-dragging='true'], .content-panel-slot[data-resizing='true'] { background-color:var(--gap-background, transparent); }
-.sidebar-slot[data-dragging='true']::before,
+.sidebar-slot:is([data-dragging='true'], [data-sliding='docked']), .content-panel-slot:is([data-resizing='true'], [data-sliding='docked']) { background-color:var(--gap-background, transparent); }
+.sidebar-slot:is([data-dragging='true'], [data-sliding='docked'])::before,
+.content-panel-slot[data-sliding='docked']::before,
 .content-panel-slot[data-resizing='true']::before { content:''; position:absolute; left:0; right:0; top:0; height:var(--gap-toolbar-bottom, 0px); box-sizing:border-box; border-bottom:1px solid var(--line); z-index:-1; pointer-events:none; }
-/* R-602: open/close slides as a GPU-composited overlay so the center pane reflows once when settled, not every frame. */
-@keyframes panel-slide-in { from { transform:translateX(100%); } to { transform:translateX(0); } }
-@keyframes panel-slide-out { from { transform:translateX(0); } to { transform:translateX(100%); } }
 .content-panel-slot { display:flex; flex:none; width:min(calc(var(--panel-width) + 5px),65%); min-width:0; min-height:0; overflow:hidden; }
 .content-panel-slot[data-open='false'] { width:0; pointer-events:none; }
-.content-panel-slot[data-sliding='in'],
-.content-panel-slot[data-sliding='out'] { position:absolute; right:0; top:0; bottom:0; z-index:5; width:min(calc(var(--panel-width) + 5px),65%); box-shadow:var(--shadow-dialog); will-change:transform; }
-.content-panel-slot[data-sliding='in'] { animation:panel-slide-in var(--motion) var(--ease) forwards; }
-.content-panel-slot[data-sliding='out'] { pointer-events:none; animation:panel-slide-out var(--motion) var(--ease) forwards; }
+.content-panel-slot[data-sliding] { width:min(calc(var(--panel-width) + 5px),65%); }
+.content-panel-slot[data-sliding='over'] { position:absolute; right:0; top:0; bottom:0; z-index:5; overflow:visible; }
 .content-panel-slot[data-resizing='true'], .content-panel-slot[data-instant='true'] { transition:none; animation:none; }
 .content-panel-slot > .folder-panel { position:relative; inset:auto; width:var(--panel-width) !important; max-width:none; min-width:0; flex:1; box-shadow:none; }
 .content-panel-slot > .panel-resizer { display:block; }
+.content-panel-slot[data-sliding='over'] > .folder-panel { box-shadow:var(--shadow-dialog); }
+.content-panel-slot[data-sliding] > .panel-resizer { opacity:0; }
 /* R-579: while its width is dragged the panel lies over the center pane, growing leftward from its slot (which keeps
    its place, so the center is not laid out again until the drag ends). Narrowing shows the slot's own background. */
 .content-panel-slot[data-resizing='true'] { position:relative; overflow:visible; z-index:5; }
@@ -718,6 +738,10 @@ button.breadcrumb-current > svg { flex:none; }
 @media (max-width:1100px) {
   .content-panel-slot { position:absolute; right:0; top:0; bottom:0; z-index:5; width:min(var(--panel-width),calc(100% - 20px)); box-shadow:var(--shadow-dialog); }
   .content-panel-slot[data-open='false'] { box-shadow:none; }
+  /* Here the panel always lies over the center pane, so there is no place to keep free. */
+  .content-panel-slot[data-sliding] { position:absolute; z-index:5; width:min(var(--panel-width),calc(100% - 20px)); overflow:visible; background:none; box-shadow:none; }
+  .content-panel-slot[data-sliding]::before { display:none; }
+  .content-panel-slot[data-sliding] > .folder-panel { box-shadow:var(--shadow-dialog); }
   .content-panel-slot > .panel-resizer { display:none; }
   .content-expanded > .center-pane, .content-collapsing > .center-pane { margin-right:0; }
 }
@@ -735,6 +759,9 @@ button.breadcrumb-current > svg { flex:none; }
 .folder-settings .path { overflow-wrap:anywhere; }
 .palette-drag-ghost { position:fixed; margin:0; pointer-events:none; z-index:var(--layer-top-menu); opacity:.9; box-shadow:var(--shadow-float); overflow:hidden; }
 .settings-savebar { position:sticky; bottom:0; z-index:5; display:flex; align-items:center; justify-content:space-between; gap:var(--space-xs); flex-wrap:wrap; padding:var(--space-2xs) var(--space-xs) var(--space-2xs) var(--space-sm); border:1px solid var(--accent); border-radius:var(--radius); background:var(--panel); box-shadow:0 -6px 14px var(--shadow); /* fixed: casts upwards */ }
+/* R-768: the bar slides inside this place, which cuts it off below: moving it never makes the panel longer. */
+.settings-savebar-place { position:sticky; bottom:0; z-index:5; margin-top:-20px; padding-top:20px; /* fixed: room for the bar's shadow */ overflow-y:clip; pointer-events:none; }
+.settings-savebar-place>.settings-savebar { position:relative; pointer-events:auto; }
 .tab-dirty-dot { display:inline-block; width:7px; height:7px; margin-left:var(--space-2xs); border-radius:50%; background:var(--accent); vertical-align:middle; }
 .image-thumb { position:relative; display:flex; align-items:center; justify-content:center; width:100%; max-width:220px; aspect-ratio:16/9; padding:0; border:1px dashed var(--line); border-radius:var(--radius); background:var(--inset); color:var(--muted); cursor:pointer; overflow:hidden; font:inherit; }
 .image-thumb:hover:not(:disabled) { border-color:var(--accent); }
@@ -873,14 +900,25 @@ button.breadcrumb-current > svg { flex:none; }
 .inspector-empty h3 { margin:0; font-size:var(--font-body); }
 .style-section { border-top:1px solid var(--line); padding-top:var(--space-3xs); }
 .style-section-head { display:flex; align-items:center; gap:var(--space-2xs); min-width:0; }
-.style-section-toggle { flex-shrink:0; }
+.style-section-toggle { flex-shrink:0; margin-left:calc(-1 * var(--space-xs)); }
 .style-section-summary { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .style-section-reset { margin-left:auto; }
 .style-changed { width:6px; height:6px; flex-shrink:0; border-radius:50%; background:var(--accent); }
 .inspector-condition,.inspector-rule { display:grid; gap:var(--space-2xs); padding:var(--space-2xs) 0; border-bottom:1px dashed var(--line); }
 .inspector-rules { display:grid; gap:var(--space-2xs); }
 .inspector-rule > button { justify-self:start; }
-.inspector-display-mode { display:grid; gap:var(--space-3xs); }
+.inspector-display-mode { display:grid; gap:var(--space-xs); }
+/* R-774: one setting of the inspector. On one line the title takes the free room, so the controls share a left edge at
+   60% and grow leftwards when they need more; a control that does not fit goes below the title and fills the line. */
+.setting-row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3xs) var(--space-xs); }
+.setting-row.is-stacked { display:grid; }
+.setting-row-label { flex:9999 0 auto; max-width:100%; }
+.setting-row-control { flex:1 1 auto; display:flex; align-items:center; gap:var(--space-2xs); min-width:60%; max-width:100%; }
+.setting-row-control > .mantine-SegmentedControl-root { flex:1 1 auto; min-width:0; }
+.setting-row-control .mantine-SegmentedControl-control { flex:1 1 auto; min-width:0; }
+.setting-row-control .mantine-SegmentedControl-label { padding-inline:var(--space-3xs); }
+.setting-row-color { flex:1; width:128px; min-width:0; }
+.segment-icon { display:grid; place-items:center; height:1lh; }
 .inspector-options-link { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--space-3xs) var(--space-xs); }
 .inspector-more { border-top:1px solid var(--line); padding-top:var(--space-3xs); }
 /* Field groups (R-226): a group row is a field row with an accent picture; an opened group replaces the list. */
@@ -916,8 +954,14 @@ button.breadcrumb-current > svg { flex:none; }
 .field-manager-back { display:none; margin-bottom:var(--space-xs); }
 .field-manager-to-group { max-width:100%; margin-bottom:var(--space-xs); }
 .field-detail { display:grid; gap:var(--space-sm); padding:var(--space-3xs); }
-.field-detail-head { display:flex; align-items:center; gap:var(--space-2xs); min-width:0; }
+.field-detail-head { display:flex; align-items:center; gap:var(--space-2xs); min-width:0; min-height:36px; }
 .field-detail-head h3 { margin:0; min-width:0; font-size:var(--font-title); overflow-wrap:anywhere; }
+/* R-771: a name renamed in place; as tall as the box that takes its place, so nothing below moves. */
+.field-name-button { max-width:100%; min-height:36px; padding:0 var(--space-2xs); border:0; border-radius:var(--radius-small); background:none; color:inherit; font:inherit; text-align:left; overflow-wrap:anywhere; cursor:text; }
+.field-detail-head > h3:first-child > .field-name-button { margin-left:calc(-1 * var(--space-2xs)); }
+.field-name-button:hover:not(:disabled) { background:var(--hover); }
+.field-name-button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.field-name-button:disabled { cursor:default; }
 .field-detail-facts { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:var(--space-2xs) var(--space-sm); margin:0; font-size:var(--font-list); align-items:baseline; }
 .field-detail-facts dt { color:var(--muted); }
 .field-detail-facts dd { margin:0; min-width:0; overflow-wrap:anywhere; }
@@ -930,15 +974,17 @@ button.breadcrumb-current > svg { flex:none; }
 .field-manager-members { padding-left:var(--space-md); }
 .field-manager-row.is-drop-ok { outline:2px solid var(--accent); outline-offset:-2px; }
 .field-manager-row.is-drop-refused { outline:2px dashed var(--error); outline-offset:-2px; }
-.field-group-members { margin:0; padding-left:var(--space-md); display:grid; gap:2px; }
-.field-group-members li { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3xs); min-width:0; }
-.field-group-member-tools { display:inline-flex; margin-left:auto; }
+.field-group-members { margin:0; padding:0; list-style:none; display:grid; gap:2px; justify-self:stretch; min-width:0; }
+.field-manager-member .field-manager-row { flex:1; min-width:0; cursor:grab; }
+.field-manager-member .field-manager-row:hover { background:none; }
 .display-source-head { min-width:0; }
 .display-source-name { display:inline-flex; align-items:center; gap:var(--space-2xs); flex:1; min-width:0; overflow-wrap:anywhere; font-size:var(--font-body); }
 .display-source-name .palette-row-icon { flex-basis:20px; height:20px; }
 .display-source-now { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--space-3xs) var(--space-xs); min-width:0; }
 .display-source-now > p { flex:1; min-width:0; overflow-wrap:anywhere; }
 .field-detail-danger { display:grid; gap:var(--space-3xs); justify-items:start; padding-top:var(--space-xs); border-top:1px solid var(--line); }
+/* R-771: a quiet button's words start where the note under it does. */
+.field-detail-danger > button { margin-left:calc(-1 * var(--space-2xs)); padding-inline:var(--space-2xs); }
 @container field-manager (max-width:800px) {
   .field-manager-body { grid-template-columns:minmax(0,1fr); }
   .field-manager[data-view='list'] .field-manager-detail { display:none; }
@@ -1114,4 +1160,6 @@ button.field-row-main:hover:not(:disabled) { background:var(--hover); }
   .canvas-empty, .sidebar-slot, .content-panel-slot, .content-expanded > .content-panel-slot[data-open='true'], .content-collapsing > .content-panel-slot[data-open='true'], .project-actions, .group-actions, .row-info, .folder-table th .column-hide, .section-chevron, .reader-rail, .reader-progress { transition: none; animation: none; }
   .sidebar-slot[data-peek='true'], .section-projects, .panel-scrim, .statusbar > span:first-child, .mantine-Tabs-panel { animation: none; }
   .reader-frame-layer { animation: none !important; }
+  .folder-card, .media-thumbnail { transition: none; }
+  .cards .folder-card.folder-card:active, .media-thumbnail:active { scale: none; }
 }

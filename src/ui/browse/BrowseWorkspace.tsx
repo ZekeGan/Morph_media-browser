@@ -1,4 +1,6 @@
 import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   useCallback,
   useContext,
   useEffect,
@@ -42,6 +44,7 @@ import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
 import { EASE, MOTION_FAST } from '../common/motion'
+import { isReducedMotion } from '../common/moveItems'
 import {
   isHelpOpen,
   overlayShown,
@@ -60,7 +63,7 @@ import { BrowseNav } from './BrowseNav'
 import { BrowsePanel } from './BrowsePanel'
 import { CardsSkeleton } from './BrowseSkeleton'
 import { BrowseToolbar, type CardLayoutTarget, type ViewAxis } from './BrowseToolbar'
-import { FolderCards } from './FolderCards'
+import { FolderCards, type Gestures } from './FolderCards'
 import { isLayoutWork, KindRowsContext, LayoutWorksContext } from './folderKind'
 import { FolderMenu, type FolderMenuAt } from './FolderMenu'
 import { FolderTable } from './FolderTable'
@@ -390,18 +393,22 @@ function BrowseWorkspaceBody({
     setHighlight(target.rowId)
     if (target.record) onSelect(target.rowId)
   }, [ready, currentFolder?.rowId, rootRow?.rowId])
-  // Entering another folder replaces the list at once; a short fade keeps the swap from flashing.
-  const shownLocation = useRef(location)
-  useEffect(() => {
-    if (shownLocation.current === location) return
-    shownLocation.current = location
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // Entering another folder, or showing it as cards, table, tree or files (R-768), replaces the list at once; a short
+  // fade keeps the swap from flashing.
+  const shownAs = browse.contentMode === 'files' ? 'files' : browse.mode
+  const shownList = useRef({ location, shownAs, viewReady })
+  useLayoutEffect(() => {
+    const last = shownList.current
+    shownList.current = { location, shownAs, viewReady }
+    // What follows the skeleton is the first list, not a swap.
+    if (!last.viewReady || (last.location === location && last.shownAs === shownAs)) return
+    if (!isReducedMotion()) {
       scroll.current?.animate([{ opacity: 0.35 }, { opacity: 1 }], {
         duration: MOTION_FAST,
         easing: EASE,
       })
     }
-  }, [location])
+  }, [location, shownAs, viewReady])
   const base = useMemo(
     () =>
       browserRows(
@@ -449,7 +456,7 @@ function BrowseWorkspaceBody({
       ),
     [base, sortKeys, foldersFirst, works, locale, project.cells, plays]
   )
-  const current = filtered.slice(0, visibleCount)
+  const current = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount])
   // R-505: the listed folders' pictures get their thumbnails while the window is idle.
   useWarmThumbnails(
     ready && !busy
@@ -625,7 +632,8 @@ function BrowseWorkspaceBody({
   const children = useMemo(() => treeStructure(all).children, [all])
   const hideAfterExpand = useRef(false)
   const motion = usePanelMotion(panelSlot)
-  const { collapsing, panelSlide, clearSlide, clearCollapse, startCollapse, instantPanel } = motion
+  const { collapsing, clearSlide, clearCollapse, startCollapse, instantPanel } = motion
+  const panelGone = useRef(() => {})
   const activate = (id: string) => {
     const row = all.find((r) => r.rowId === id)
     const healthy = !!row?.record && !row.error && !row.stopped && !row.readonly
@@ -888,7 +896,7 @@ function BrowseWorkspaceBody({
       body.removeEventListener('scroll', update)
     }
   }, [panelOpen, detail?.rowId, filePreview?.id])
-  usePanelSlide({ motion, panelSlot, panelToggle, panelOpen, expanded, ready })
+  usePanelSlide({ panelSlot, panelToggle, centerPane, panelGone, panelOpen, expanded, ready })
   // R-603: work kinds present anywhere in this project, in canonical kind order.
   const presentKinds = useMemo(() => {
     const found = new Set<FolderKind>()
@@ -954,6 +962,19 @@ function BrowseWorkspaceBody({
     setHighlight(id)
     persist({ ...state.current, panelVisible: true, panelAuto: undefined })
   }
+  // R-778: the same functions on every render, so opening the panel or selecting a folder does not draw all cards.
+  const cardActions = useRef({ gestures, showPanelFor })
+  cardActions.current = { gestures, showPanelFor }
+  const cardGestures = useCallback<Gestures>(
+    (id) => ({
+      onClick: (e: ReactMouseEvent) => cardActions.current.gestures(id).onClick(e),
+      onDoubleClick: () => cardActions.current.gestures(id).onDoubleClick(),
+      onContextMenu: (e: ReactMouseEvent) => cardActions.current.gestures(id).onContextMenu(e),
+      onKeyDown: (e: ReactKeyboardEvent) => cardActions.current.gestures(id).onKeyDown(e),
+    }),
+    []
+  )
+  const showCardPanel = useCallback((id: string) => cardActions.current.showPanelFor(id), [])
   // The files view lists what is under the folder shown in the path bar. Switching to it from a selected folder
   // goes there first, so both views always describe the same place.
   const switchContent = async (value: 'folders' | 'files') => {
@@ -1305,6 +1326,7 @@ function BrowseWorkspaceBody({
             <FolderTable
               columns={columns}
               rows={current}
+              location={location}
               sort={sortKeys}
               setSort={setSort}
               browse={browse}
@@ -1342,13 +1364,14 @@ function BrowseWorkspaceBody({
           ) : (
             <FolderCards
               rows={current}
+              location={location}
               project={project}
               itemsPerRow={liveList.itemsPerRow}
               masonry={!!browse.cardMasonry}
               highlight={highlight}
               marked={marked}
-              gestures={gestures}
-              showPanelFor={showPanelFor}
+              gestures={cardGestures}
+              showPanelFor={showCardPanel}
               act={act}
             />
           )}
@@ -1429,8 +1452,7 @@ function BrowseWorkspaceBody({
         openConfig={openConfig}
         panelBody={panelBody}
         panelOpen={panelOpen}
-        panelSlide={panelSlide}
-        onPanelAnimationEnd={clearSlide}
+        panelGone={panelGone}
         panelSlot={panelSlot}
         project={project}
         ready={ready}

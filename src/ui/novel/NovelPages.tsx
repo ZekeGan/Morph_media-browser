@@ -37,7 +37,6 @@ export function NovelPages({
   lengths,
   next,
   nextName,
-  openBook,
 }: {
   scroller: RefObject<HTMLDivElement | null>
   settings: Settings
@@ -66,7 +65,6 @@ export function NovelPages({
   next:
     { id?: string; name: string; size?: number; modified?: number; open: () => void } | undefined
   nextName: string | undefined
-  openBook: (target: { name: string; open: () => void }) => void
 }) {
   return (
     <div
@@ -183,7 +181,7 @@ export function NovelPages({
                   {next && (
                     <>
                       <span>{tr('下一本：{0}', nextName ?? '')}</span>
-                      <Button variant="outline" onClick={() => openBook(next)}>
+                      <Button variant="outline" onClick={() => next.open()}>
                         {tr('開啟下一本')}
                       </Button>
                     </>
@@ -195,7 +193,7 @@ export function NovelPages({
             laid.to >= book.chapters.length - 1 && (
               <div className="novel-chapter-end" role="separator">
                 {next ? (
-                  <Button variant="outline" onClick={() => openBook(next)}>
+                  <Button variant="outline" onClick={() => next.open()}>
                     {tr('下一本：{0}', nextName ?? '')}
                   </Button>
                 ) : (

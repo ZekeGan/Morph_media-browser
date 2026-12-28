@@ -1,5 +1,5 @@
 import { Button, NumberInput, SegmentedControl, Stack, Text, TextInput } from '@mantine/core'
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 
 import { MAX_GROW_ROWS } from '../../shared/cardGrid'
 import { isFieldKind } from '../../shared/explorer'
@@ -18,6 +18,27 @@ import { t as tr } from '../i18n'
 import { ConditionEditor } from './ConditionEditor'
 import { yesNo } from './fieldTypes'
 
+// R-774: one setting of the inspector, title left and control right. The control goes under the title when both do not
+// fit, so a longer language needs nothing of its own; `isStacked` always puts it there.
+export function SettingRow({
+  label,
+  isStacked = false,
+  children,
+}: {
+  label: string
+  isStacked?: boolean
+  children: ReactNode
+}) {
+  return (
+    <div className={'setting-row' + (isStacked ? ' is-stacked' : '')}>
+      <Text size="xs" fw={500} className="setting-row-label">
+        {label}
+      </Text>
+      <div className="setting-row-control">{children}</div>
+    </div>
+  )
+}
+
 // R-571, R-572, R-575, R-616: unified button display mode (icon+text vs icon-only) with inline text input.
 export function ButtonContentSettings({
   cell,
@@ -28,13 +49,9 @@ export function ButtonContentSettings({
 }) {
   return (
     <Stack gap={6}>
-      <div className="style-row">
-        <Text size="xs" c="dimmed">
-          {tr('按鈕顯示')}
-        </Text>
+      <SettingRow label={tr('按鈕顯示')}>
         <SegmentedControl
           size="xs"
-          fullWidth
           aria-label={tr('按鈕顯示')}
           value={cell.iconOnly ? 'icon' : 'both'}
           data={[
@@ -43,7 +60,7 @@ export function ButtonContentSettings({
           ]}
           onChange={(value) => updateCell({ iconOnly: value === 'icon' ? true : undefined })}
         />
-      </div>
+      </SettingRow>
       {!cell.iconOnly && (
         <TextInput
           size="xs"
@@ -86,13 +103,9 @@ export function OverflowModeControl({
 
   return (
     <Stack gap={6}>
-      <div>
-        <Text size="sm" fw={500} mb={4}>
-          {tr('內容溢出')}
-        </Text>
+      <SettingRow label={tr('內容溢出')}>
         <SegmentedControl
           size="xs"
-          fullWidth
           aria-label={tr('內容溢出')}
           value={modes.includes(current) ? current : 'truncate'}
           data={modes.map((value) => ({ value, label: labels[value] }))}
@@ -105,7 +118,7 @@ export function OverflowModeControl({
             })
           }}
         />
-      </div>
+      </SettingRow>
       {current === 'grow' && (
         <NumberInput
           size="xs"

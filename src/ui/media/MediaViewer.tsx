@@ -19,7 +19,8 @@ import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
 import { consume, useCapturedKeys } from '../common/readerInput'
-import { isShortcut, isTyping, withKey } from '../common/shortcuts'
+import { isShortcut, isTyping, overlayShown, withKey } from '../common/shortcuts'
+import { useThumbMotion } from '../common/thumbMotion'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { MediaQueue } from './MediaQueue'
@@ -85,6 +86,8 @@ export function MediaViewer({
   const [queueMounted, setQueueMounted] = useState(false)
   // R-411: the folder's type decides the mode (a book reads as manga); it is changed only in the folder settings.
   const manga = mangaHint ?? effectiveKind(row) === 'book'
+  const shell = useRef<HTMLDivElement>(null)
+  useThumbMotion(shell, selected)
   const queueSlot = useRef<HTMLDivElement>(null)
   const queueToggle = useRef<HTMLButtonElement>(null)
   const supported = canPreviewMedia(file)
@@ -98,21 +101,25 @@ export function MediaViewer({
   const currentRowId =
     (current && 'rowId' in current ? String(current.rowId) : undefined) ?? row.rowId
   const unavailable = !loading && !current
-  useEffect(() => {
+  // A layout effect: Escape works from the first frame.
+  useLayoutEffect(() => {
     if (!supported) return
     const key = (event: KeyboardEvent) => {
       if (
         event.key === 'Escape' &&
         !event.defaultPrevented &&
-        !document.querySelector('.mantine-Menu-dropdown,.mantine-Select-dropdown')
+        !overlayShown('.mantine-Menu-dropdown,.mantine-Select-dropdown')
       ) {
         event.preventDefault()
         closing.current()
       }
     }
     window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [supported])
+  useEffect(() => {
+    if (!supported) return
     return () => {
-      window.removeEventListener('keydown', key)
       if (returnFocus.current?.isConnected) returnFocus.current.focus({ preventScroll: true })
     }
   }, [supported])
@@ -164,7 +171,7 @@ export function MediaViewer({
   const thumbFallbackUrl = mediaUrl(`cover/${row.rowId}`)
   if (!supported) return null
   return createPortal(
-    <FocusTrap>
+    <FocusTrap innerRef={shell}>
       <div
         className="media-viewer-shell overlay-frame"
         role="dialog"

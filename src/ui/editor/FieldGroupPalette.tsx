@@ -314,6 +314,37 @@ export function GroupRow({
   )
 }
 
+// The members of one group put in a new order by dragging (also in the field window, R-771): the row dropped on
+// gives its place. The row being dragged starts it with fieldDrag, marked as this group's member.
+export function useMemberOrder(group: FieldGroup, actions: GroupActions) {
+  const [over, setOver] = useState<string>()
+  const move = (from: string, to: number) => {
+    const ids = group.memberIds.filter((id) => id !== from)
+    ids.splice(Math.max(0, Math.min(ids.length, to)), 0, from)
+    actions.reorder(group.groupId, ids)
+  }
+  const row = (id: string, index: number) => ({
+    onDragEnd: () => fieldDrag.end(),
+    onDragOver: (event: React.DragEvent) => {
+      const now = fieldDrag.current()
+      if (now.member !== group.groupId || now.attributeId === id) return
+      event.preventDefault()
+      setOver(id)
+    },
+    onDragLeave: () => setOver(undefined),
+    onDrop: (event: React.DragEvent) => {
+      const now = fieldDrag.current()
+      setOver(undefined)
+      if (now.member !== group.groupId || !now.attributeId) return
+      event.preventDefault()
+      event.stopPropagation()
+      fieldDrag.end()
+      move(now.attributeId, index)
+    },
+  })
+  return { over, move, row }
+}
+
 // An opened group: its name, its members in order (drag or the menu to reorder), which one the previewed folder
 // shows, and a way back. Members can still be put on the card one by one.
 export function GroupView({
@@ -340,14 +371,9 @@ export function GroupView({
   focusName?: boolean
 }) {
   const [name, setName] = useState(group.name)
-  const [overMember, setOverMember] = useState<string>()
+  const { over, move, row } = useMemberOrder(group, actions)
   useEffect(() => setName(group.name), [group.name])
   const shown = preview ? groupValue(project, group, preview) : undefined
-  const move = (from: string, to: number) => {
-    const ids = group.memberIds.filter((id) => id !== from)
-    ids.splice(Math.max(0, Math.min(ids.length, to)), 0, from)
-    actions.reorder(group.groupId, ids)
-  }
   const commitName = () => {
     if (name.trim() !== group.name && !actions.rename(group.groupId, name)) setName(group.name)
   }
@@ -400,7 +426,7 @@ export function GroupView({
               role="listitem"
               className={
                 'palette-item palette-row palette-field palette-member' +
-                (overMember === id ? ' is-drop-ok' : '')
+                (over === id ? ' is-drop-ok' : '')
               }
               data-attribute-id={id}
               draggable
@@ -411,23 +437,7 @@ export function GroupView({
                 fieldDrag.start({ attributeId: id, member: group.groupId })
                 dragImage?.(e)
               }}
-              onDragEnd={() => fieldDrag.end()}
-              onDragOver={(e) => {
-                const now = fieldDrag.current()
-                if (now.member !== group.groupId || now.attributeId === id) return
-                e.preventDefault()
-                setOverMember(id)
-              }}
-              onDragLeave={() => setOverMember(undefined)}
-              onDrop={(e) => {
-                const now = fieldDrag.current()
-                setOverMember(undefined)
-                if (now.member !== group.groupId || !now.attributeId) return
-                e.preventDefault()
-                e.stopPropagation()
-                fieldDrag.end()
-                move(now.attributeId, index)
-              }}
+              {...row(id, index)}
             >
               <div
                 className="palette-row-main"

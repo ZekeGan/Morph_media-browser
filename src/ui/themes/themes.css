@@ -77,7 +77,7 @@ button, input, select, textarea { font-family: inherit; }
   .folder-panel { background: var(--panel-solid); backdrop-filter: none; }
 }
 .content-expanded .folder-panel, .content-collapsing .folder-panel,
-.content-panel-slot:is([data-sliding='in'], [data-sliding='out'], [data-resizing='true']) > .folder-panel { background: var(--panel-solid); backdrop-filter: none; }
+.content-panel-slot:is([data-sliding], [data-resizing='true']) > .folder-panel { background: var(--panel-solid); backdrop-filter: none; }
 :root .document-viewer.overlay-frame { background: var(--panel-solid); }
 .center-pane { background: var(--workspace-bg); }
 .app-icon { display: inline-block; vertical-align: middle; flex-shrink: 0; pointer-events: none; }
@@ -161,8 +161,13 @@ button, input, select, textarea { font-family: inherit; }
 .mantine-Checkbox-input:not(:checked, [data-indeterminate]) { border-color: var(--muted); background: var(--surface); }
 .mantine-Rating-starSymbol:not([data-filled]) { fill: transparent; stroke: var(--muted); }
 :root .mantine-Switch-track { --switch-bg: var(--inset); --switch-text-color: var(--muted); --switch-thumb-bg: var(--muted); --switch-thumb-bg-disabled: var(--switch-thumb-bg); box-shadow: inset 0 0 0 1px var(--muted); }
-:root .mantine-Switch-input:checked + .mantine-Switch-track { --switch-bg: var(--switch-color); --switch-text-color: var(--accent-contrast); --switch-thumb-bg: var(--accent-contrast); box-shadow: none; }
+:root .mantine-Switch-input:checked + .mantine-Switch-track { --switch-bg: var(--switch-color); --switch-text-color: var(--accent-contrast); --switch-thumb-bg: var(--accent-contrast); box-shadow: inset 0 0 0 1px transparent; }
 :root .mantine-Switch-thumb { --switch-thumb-bg-disabled: inherit; }
+/* R-777: every part of a switch changes together, slow at both ends; Mantine moves only the track colour and the thumb,
+   so the thumb colour and the ring used to jump. */
+:root .mantine-Switch-track { transition: background-color var(--motion) ease-in-out, box-shadow var(--motion) ease-in-out; }
+:root .mantine-Switch-thumb { transition: inset-inline-start var(--motion) ease-in-out, background-color var(--motion) ease-in-out; }
+@media (prefers-reduced-motion: reduce) { :root :is(.mantine-Switch-track, .mantine-Switch-thumb) { transition: none; } }
 /* The empty part of a slider or a progress line. */
 :root .mantine-Slider-root { --slider-track-bg: color-mix(in srgb, var(--muted) 35%, transparent); }
 .mantine-Progress-root { background: color-mix(in srgb, var(--muted) 35%, transparent); }

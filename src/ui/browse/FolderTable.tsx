@@ -4,6 +4,7 @@ import {
   MutableRefObject,
   SetStateAction,
   useLayoutEffect,
+  useMemo,
   useRef,
 } from 'react'
 
@@ -13,6 +14,7 @@ import type { FolderRow } from '../../shared/model'
 
 import { Icon } from '../common/icons'
 import { EASE, MOTION } from '../common/motion'
+import { isReducedMotion, ItemMoves } from '../common/moveItems'
 import { yesNo } from '../editor/fieldTypes'
 import { BoundaryFlag } from '../game/BoundaryFlag'
 import { formatPlayValue } from '../game/playtime'
@@ -42,6 +44,7 @@ function isNumberColumn(
 export function FolderTable({
   columns,
   rows,
+  location,
   sort,
   setSort,
   browse,
@@ -69,6 +72,8 @@ export function FolderTable({
 }: {
   columns: { id: string; label: string }[]
   rows: FolderRow[]
+  // The folder the rows are of.
+  location: string
   // R-467: the sort keys shared with the toolbar's sort button.
   sort: SortKey[]
   setSort: (keys: SortKey[]) => void
@@ -98,7 +103,9 @@ export function FolderTable({
   panelOpen: boolean
   showPanelFor: (id: string) => void
 }) {
+  const box = useRef<HTMLDivElement>(null)
   const table = useRef<HTMLTableElement>(null)
+  const rowOrder = useMemo(() => rows.map((row) => row.rowId), [rows])
   const seen = useRef({ order: '', lefts: new Map<string, number>() })
   const order = columns.map((c) => c.id).join('|')
   const numberColumns = new Set(
@@ -113,13 +120,7 @@ export function FolderTable({
     )
     const previous = seen.current
     seen.current = { order, lefts }
-    if (
-      !previous.order ||
-      previous.order === order ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return
-    }
+    if (!previous.order || previous.order === order || isReducedMotion()) return
     const rows = [head, ...Array.from(table.current.tBodies[0]?.rows ?? [])]
     Array.from(head.cells).forEach((cell, index) => {
       const id = cell.dataset.columnId ?? ''
@@ -134,7 +135,8 @@ export function FolderTable({
     })
   })
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" ref={box}>
+      <ItemMoves list={box} order={rowOrder} of={location} selector="tbody tr" />
       <table className="folder-table" ref={table}>
         <thead>
           <tr>

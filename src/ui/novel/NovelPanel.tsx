@@ -5,6 +5,7 @@ import {
   type RefObject,
   type SetStateAction,
   type TransitionEvent,
+  type UIEvent,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -21,7 +22,7 @@ import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { markdownHeadings } from './novelBooks'
 
-type Tab = 'toc' | 'marks' | 'search'
+export type Tab = 'toc' | 'marks' | 'search'
 
 const tabOrder: Tab[] = ['toc', 'marks', 'search']
 
@@ -31,22 +32,20 @@ const slideLimit = () => (matchMedia('(prefers-reduced-motion: reduce)').matches
 const isOwnSlide = (event: TransitionEvent) =>
   event.target === event.currentTarget && event.propertyName === 'transform'
 
-// Contents, bookmarks and search beside the text. R-766: it stays while it slides out (`open` is false then), and so
-// does the list of the tab just left.
+// Contents, bookmarks and search, always over the text (R-776). R-766: it stays while it slides out (`open` is false
+// then), and so does the list of the tab just left.
 export function NovelPanel({
   tab,
   open,
-  docked,
   onClosed,
-  floating,
   immersive,
   barSpace,
   setPanel,
-  panelList,
+  closePanel,
+  listPlaces,
   shelf,
   books,
   file,
-  openBook,
   headings,
   book,
   row,
@@ -64,18 +63,16 @@ export function NovelPanel({
 }: {
   tab: Tab
   open: boolean
-  docked: boolean
   onClosed: () => void
-  floating: boolean
   immersive: boolean
   barSpace: { top: number; bottom: number }
   setPanel: Dispatch<SetStateAction<Tab | undefined>>
-  panelList: RefObject<HTMLElement | null>
+  closePanel: () => void
+  listPlaces: RefObject<Partial<Record<Tab, number>>>
   shelf: boolean
   books:
     { id: string; name: string; size?: number; modified?: number; open: () => void }[] | undefined
   file: MediaEntry
-  openBook: (target: { name: string; open: () => void }) => void
   headings: Record<string, string>
   book: NovelBook | undefined
   row: FolderRow
@@ -91,8 +88,6 @@ export function NovelPanel({
   hits: { chapter: number; at: number; before: string; match: string; after: string }[] | undefined
   openHit: (hit: { chapter: number; at: number }) => void
 }) {
-  // A panel that came along from the last book (R-624) already has its place beside the text and does not slide in.
-  const [carried] = useState(docked)
   // Only the tab left last slides out, so quick clicks go straight to the last one chosen.
   const [slide, setSlide] = useState<{ tab: Tab; leaving?: Tab; way?: 'forward' | 'back' }>({ tab })
   if (slide.tab !== tab) {
@@ -115,22 +110,53 @@ export function NovelPanel({
     // The box is still outside the panel here: scrolling it into view would break the slide.
     if (open && tab === 'search') searchBox.current?.focus({ preventScroll: true })
   }, [open, tab])
+  const lists = useRef<HTMLDivElement>(null)
+  const shownList = () => lists.current?.querySelector<HTMLElement>('.novel-list:not(.leaving)')
+  // R-775: a tab comes back where it was scrolled to. Opened afresh, only the search results do, and the contents
+  // show the chapter being read.
+  const fresh = useRef(true)
+  useLayoutEffect(() => {
+    if (!open) {
+      fresh.current = true
+      return
+    }
+    if (fresh.current) listPlaces.current = { search: listPlaces.current.search }
+    fresh.current = false
+    const list = shownList()
+    if (!list) return
+    const place = listPlaces.current[tab]
+    if (place !== undefined) {
+      list.scrollTop = place
+      return
+    }
+    const item = tab === 'toc' ? list.querySelector('[aria-current="true"]') : undefined
+    // R-346: moving the list itself keeps the tabs above it in place (scrollIntoView also scrolled the panel).
+    if (item) {
+      const box = list.getBoundingClientRect()
+      const at = item.getBoundingClientRect()
+      list.scrollTop += at.top - box.top - (list.clientHeight - at.height) / 2
+    }
+  }, [open, tab, book])
+  const newSearch = () => {
+    listPlaces.current.search = 0
+    shownList()?.scrollTo(0, 0)
+    search()
+  }
   const shows = (value: Tab) => value === tab || value === slide.leaving
   const listProps = (value: Tab) => ({
     className: 'novel-list' + (value === tab ? '' : ' leaving'),
     inert: value !== tab,
     'aria-hidden': value !== tab || undefined,
+    onScroll: (event: UIEvent<HTMLElement>) => {
+      // Until the book is there the contents have no chapters to be scrolled to.
+      if (book) listPlaces.current[value] = event.currentTarget.scrollTop
+    },
     onTransitionEnd: (event: TransitionEvent) =>
       value !== tab && isOwnSlide(event) ? settle() : undefined,
   })
   return (
     <aside
-      className={
-        'novel-panel' +
-        (floating ? ' floating' : '') +
-        (open ? ' open' : '') +
-        (carried ? ' carried' : '')
-      }
+      className={'novel-panel' + (open ? ' open' : '')}
       style={immersive ? barSpace : undefined}
       aria-label={tr('目錄、書籤與搜尋')}
       inert={!open}
@@ -148,16 +174,16 @@ export function NovelPanel({
           { value: 'search', label: tr('搜尋') },
         ]}
       />
-      <div className={'novel-lists' + (slide.way ? ' ' + slide.way : '')}>
+      <div ref={lists} className={'novel-lists' + (slide.way ? ' ' + slide.way : '')}>
         {shows('toc') && (
-          <nav {...listProps('toc')} aria-label={tr('目錄')} ref={panelList}>
+          <nav {...listProps('toc')} aria-label={tr('目錄')}>
             {(shelf ? books! : [undefined]).map((other) =>
               other && other.id !== file.id ? (
                 <button
                   key={other.id}
                   type="button"
                   className="novel-book"
-                  onClick={() => openBook(other)}
+                  onClick={() => other.open()}
                 >
                   {headings[other.id] || other.name.replace(/\.(txt|epub|md)$/i, '')}
                 </button>
@@ -184,7 +210,7 @@ export function NovelPanel({
                       aria-current={index === chapter ? 'true' : undefined}
                       onClick={() => {
                         goChapter(index)
-                        if (floating) setPanel(undefined)
+                        closePanel()
                       }}
                     >
                       {shelf && book.chapters.length === 1 && !book.chapters[0].title
@@ -202,7 +228,13 @@ export function NovelPanel({
             {!bookmarks.length && <EmptyState isCompact icon="bookmark" text={tr('還沒有書籤')} />}
             {bookmarks.map((mark, index) => (
               <div key={index} className="novel-mark">
-                <button type="button" onClick={() => goChapter(mark.chapter, mark.position)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    goChapter(mark.chapter, mark.position)
+                    closePanel()
+                  }}
+                >
                   {mark.label}
                 </button>
                 <TipIconButton
@@ -229,14 +261,14 @@ export function NovelPanel({
               placeholder={tr('搜尋全文')}
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
-              onKeyDown={(event) => event.key === 'Enter' && search()}
+              onKeyDown={(event) => event.key === 'Enter' && newSearch()}
               rightSection={
                 <TipIconButton
                   label={tr('搜尋')}
                   tooltipProps={{ zIndex: 'var(--layer-reader-menu)' }}
                   size="sm"
                   variant="subtle"
-                  onClick={search}
+                  onClick={newSearch}
                 >
                   <Icon name="search" size={14} />
                 </TipIconButton>
@@ -248,7 +280,14 @@ export function NovelPanel({
               </Text>
             )}
             {hits?.map((hit, index) => (
-              <button key={index} type="button" onClick={() => openHit(hit)}>
+              <button
+                key={index}
+                type="button"
+                onClick={() => {
+                  openHit(hit)
+                  closePanel()
+                }}
+              >
                 <small>{chapterLabel(hit.chapter)}</small>
                 <span>
                   {hit.before}

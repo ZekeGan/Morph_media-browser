@@ -17,7 +17,7 @@ import { EmptyState } from '../common/EmptyState'
 import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
 import { useSteadyLoading } from '../common/loadingFeedback'
-import { EASE, MOTION } from '../common/motion'
+import { endSlide, isReducedMotion, ItemMoves, slidePane } from '../common/moveItems'
 import { keyName, openHelp, useChangedKeys, usePageShortcuts, withKey } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
@@ -90,7 +90,7 @@ export function DesktopShell(props: Props) {
   const resizing = useRef(false)
   const sidebarSlot = useRef<HTMLDivElement>(null)
   const sidebarToggle = useRef<HTMLButtonElement>(null)
-  const groupPositions = useRef(new Map<string, number>())
+  const middle = useRef<HTMLElement>(null)
   const idsKey = projects.map((p) => p.projectId).join('|')
   useEffect(() => {
     let alive = true
@@ -199,12 +199,36 @@ export function DesktopShell(props: Props) {
     props.onSelect(id)
     closePeekNow()
   }
+  // R-778: the sidebar slides over the page or away from its place; the page is laid out once, when it has stopped.
+  const sidebarWas = useRef({ sidebarHidden, peeking, ready })
   useLayoutEffect(() => {
     const slot = sidebarSlot.current
-    if (!slot) return
+    const pane = slot?.querySelector<HTMLElement>(':scope > .project-sidebar')
+    if (!slot || !pane) return
+    const was = sidebarWas.current
+    sidebarWas.current = { sidebarHidden, peeking, ready }
+    if (was.sidebarHidden !== sidebarHidden && was.ready && middle.current && !isReducedMotion()) {
+      slidePane({
+        slot,
+        pane,
+        side: 'left',
+        open: !sidebarHidden,
+        isShown: was.peeking,
+        middle: middle.current,
+      })
+      if (slot.dataset.sliding === 'docked') matchCenterGap(slot)
+    } else if (was.sidebarHidden !== sidebarHidden || peeking) endSlide(slot)
+    // Opened for good while peeking: closing it later must slide it away, not bring the peek back.
+    if (!sidebarHidden) setPeek(false)
     if (sidebarHidden && slot.contains(document.activeElement)) sidebarToggle.current?.focus()
     slot.inert = sidebarHidden && !peeking
-  }, [sidebarHidden, peeking])
+  }, [sidebarHidden, peeking, ready])
+  useLayoutEffect(() => {
+    const slot = sidebarSlot.current
+    return () => {
+      if (slot) endSlide(slot)
+    }
+  }, [])
   // A failed settings write must not hide otherwise usable projects.
   const placements = { ...prefs.projects }
   projects.forEach((p, i) => {
@@ -237,32 +261,6 @@ export function DesktopShell(props: Props) {
     ['app.search', 'app.sidebar', 'app.refresh']
   )
   useChangedKeys()
-  useLayoutEffect(() => {
-    const elements = [
-      ...(sidebarSlot.current?.querySelectorAll<HTMLElement>('[data-group-id]') ?? []),
-    ]
-    for (const element of elements) {
-      element.getAnimations().forEach((animation) => animation.cancel())
-    }
-    const next = new Map<string, number>()
-    for (const element of elements) {
-      const id = element.dataset.groupId!
-      const top = element.getBoundingClientRect().top
-      const previous = groupPositions.current.get(id)
-      next.set(id, top)
-      if (
-        previous !== undefined &&
-        previous !== top &&
-        !matchMedia('(prefers-reduced-motion: reduce)').matches
-      ) {
-        element.animate(
-          [{ transform: `translateY(${previous - top}px)` }, { transform: 'translateY(0)' }],
-          { duration: MOTION, easing: EASE }
-        )
-      }
-    }
-    groupPositions.current = next
-  }, [prefs.sections])
   const closeForm = () => {
     if (!form || name === form.original || window.confirm(tr('放棄尚未保存的群組名稱？'))) {
       setForm(undefined)
@@ -701,6 +699,7 @@ export function DesktopShell(props: Props) {
                   <Icon name="plus" />
                 </TipIconButton>
               </div>
+              <ItemMoves list={sidebarSlot} order={sections} selector="[data-group-id]" />
               {sections.map((id) => {
                 const group = prefs.groups.find((g) => g.id === id)
                 return section(
@@ -768,8 +767,8 @@ export function DesktopShell(props: Props) {
               dragFrame.current = undefined
               e.currentTarget.releasePointerCapture(e.pointerId)
               const width = Math.round(Math.min(360, Math.max(200, e.clientX)))
-              // The slot takes the new width at once (its transition is off while resizing), before the sidebar
-              // stops lying over the center; otherwise it is cut back to the old width for a frame.
+              // The slot takes the new width before the sidebar stops lying over the center; otherwise it is cut
+              // back to the old width for a frame.
               const slot = e.currentTarget.closest<HTMLElement>('.sidebar-slot')
               if (slot) {
                 slot.style.setProperty('--sidebar-width', width + 'px')
@@ -815,7 +814,7 @@ export function DesktopShell(props: Props) {
             }}
           />
         </div>
-        <main className={'content' + (selected ? ' workspace-content' : '')}>
+        <main ref={middle} className={'content' + (selected ? ' workspace-content' : '')}>
           {(error || workspace.error) && (
             <Alert color="orange" mb="md" title={tr('側欄／視窗設定')}>
               {describeError(error || workspace.error).message}

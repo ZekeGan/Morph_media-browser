@@ -21,11 +21,14 @@ import { EmptyState } from '../common/EmptyState'
 import { iconLabel } from '../common/IconLabel'
 import { Icon } from '../common/icons'
 import { useSteadyLoading } from '../common/loadingFeedback'
+import { ItemMoves, useMeasureOnMove } from '../common/moveItems'
 import { t as tr, useLocale } from '../i18n'
 import { FileMenu } from '../media/FileMenu'
 import { usePlayback } from '../media/Playback'
 
 type Presentation = 'tiles' | 'groups' | 'list'
+
+const fileKey = (entry: OverviewEntry) => entry.rowId + '/' + entry.id
 
 const presentations = [
   { value: 'tiles', icon: 'image', label: '縮圖' },
@@ -68,6 +71,7 @@ export function FileOverview({
   const [filter, setFilter] = useState('all')
   const [view, setView] = useState({ top: 0, height: 500, width: 600 })
   const viewport = useRef<HTMLDivElement>(null)
+  const canvas = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let alive = true
     setEntries([])
@@ -102,14 +106,22 @@ export function FileOverview({
       alive = false
     }
   }, [root.rowId, root.path, scope, reload])
-  useLayoutEffect(() => {
+  const measure = () => {
     const element = viewport.current
     if (!element) return
-    const update = () =>
-      setView({ top: element.scrollTop, height: element.clientHeight, width: element.clientWidth })
-    const observer = new ResizeObserver(update)
-    observer.observe(element)
-    update()
+    const { scrollTop: top, clientHeight: height, clientWidth: width } = element
+    setView((previous) =>
+      previous.top === top && previous.height === height && previous.width === width
+        ? previous
+        : { top, height, width }
+    )
+  }
+  useMeasureOnMove(measure)
+  useLayoutEffect(() => {
+    if (!viewport.current) return
+    const observer = new ResizeObserver(measure)
+    observer.observe(viewport.current)
+    measure()
     return () => observer.disconnect()
   }, [])
   const visibleEntries = useMemo(
@@ -127,7 +139,6 @@ export function FileOverview({
   // Ctrl/Shift+click marks music and videos; right-click adds the marked ones to the play queue in list order,
   // without interrupting what is playing (R-295). Escape clears the marks.
   const playback = usePlayback()
-  const fileKey = (entry: OverviewEntry) => entry.rowId + '/' + entry.id
   const playable = (entry: OverviewEntry) => ['audio', 'video'].includes(entry.kind)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const pickAnchor = useRef<string | undefined>(undefined)
@@ -209,8 +220,34 @@ export function FileOverview({
         append(group)
       }
     } else append(visibleEntries)
-    return { rows, height: top }
+    return { rows, height: top, columns }
   }, [visibleEntries, columns, presentation, locale])
+  // R-778: with another number of columns the file looked at keeps its place. The same file is held until the user
+  // scrolls, so opening and closing a side comes back to the same spot.
+  const shownLayout = useRef(layout)
+  const held = useRef<{ key: string; top: number } | undefined>(undefined)
+  useLayoutEffect(() => {
+    const last = shownLayout.current
+    shownLayout.current = layout
+    const element = viewport.current
+    if (!element || last.columns === layout.columns || !view.top) return
+    const first = last.rows.find(
+      (row) => row.entries.length && row.top + row.height / 2 >= view.top
+    )
+    const key =
+      held.current && Math.abs(held.current.top - view.top) < 2
+        ? held.current.key
+        : first && fileKey(first.entries[0])
+    const rowOf = (rows: typeof layout.rows) =>
+      rows.find((row) => row.entries.some((entry) => fileKey(entry) === key))
+    const from = rowOf(last.rows)
+    const to = rowOf(layout.rows)
+    if (!key || !from || !to) return
+    element.scrollTop = view.top + to.top - from.top
+    held.current = { key, top: element.scrollTop }
+    measure()
+  }, [layout])
+  const order = useMemo(() => visibleEntries.map(fileKey), [visibleEntries])
   const rendered = layout.rows.filter(
     (row) => row.top + row.height >= view.top - 250 && row.top <= view.top + view.height + 250
   )
@@ -317,7 +354,17 @@ export function FileOverview({
         {!loading && !visibleEntries.length && !notices.length && (
           <EmptyState icon="file" text={tr('此範圍沒有可顯示的檔案')} />
         )}
-        <div style={{ height: layout.height, position: 'relative' }}>
+        <div
+          className="file-overview-canvas"
+          ref={canvas}
+          style={{ height: layout.height, position: 'relative' }}
+        >
+          {/* While the list is still arriving, files find their places without travelling. */}
+          <ItemMoves
+            list={canvas}
+            order={order}
+            of={root.rowId + scope + (loading ? entries.length : '')}
+          />
           {rendered.map((row) => (
             <div
               key={row.top}
@@ -339,6 +386,7 @@ export function FileOverview({
                 <button
                   type="button"
                   className="file-overview-group path"
+                  data-move={'group/' + row.label}
                   title={tr('進入此資料夾')}
                   disabled={busy || !row.rowId || row.rowId === root.rowId}
                   onClick={() => row.rowId && chooseRoot(row.rowId)}
@@ -350,6 +398,7 @@ export function FileOverview({
                   <button
                     type="button"
                     key={entry.rowId + '/' + entry.id}
+                    data-move={fileKey(entry)}
                     className={'file-overview-item' + (picked.has(fileKey(entry)) ? ' picked' : '')}
                     title={entry.sourcePath + '/' + entry.name}
                     disabled={busy}

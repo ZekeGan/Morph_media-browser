@@ -1,18 +1,16 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-// How the details panel moves: sliding in and out, closing up from full width, or simply being there.
+import { endSlide, isReducedMotion, slidePane } from '../common/moveItems'
+import { matchCenterGap } from './useWidthDrag'
+
+// How the details panel moves: closing up from full width, or simply being there. Its sliding in and out never draws
+// the workspace again (R-778).
 export function usePanelMotion(panelSlot: RefObject<HTMLDivElement | null>) {
   const [collapsing, setCollapsing] = useState(false)
-  const [panelSlide, setPanelSlide] = useState<'in' | 'out'>()
   const instantFrame = useRef<number | undefined>(undefined)
   const collapseTimer = useRef<number | undefined>(undefined)
-  const slideTimer = useRef<number | undefined>(undefined)
   const clearSlide = () => {
-    if (slideTimer.current !== undefined) {
-      window.clearTimeout(slideTimer.current)
-      slideTimer.current = undefined
-    }
-    setPanelSlide(undefined)
+    if (panelSlot.current) endSlide(panelSlot.current)
   }
   const clearCollapse = () => {
     if (collapseTimer.current !== undefined) {
@@ -37,7 +35,6 @@ export function usePanelMotion(panelSlot: RefObject<HTMLDivElement | null>) {
     () => () => {
       if (instantFrame.current !== undefined) cancelAnimationFrame(instantFrame.current)
       if (collapseTimer.current !== undefined) window.clearTimeout(collapseTimer.current)
-      if (slideTimer.current !== undefined) window.clearTimeout(slideTimer.current)
     },
     []
   )
@@ -49,64 +46,68 @@ export function usePanelMotion(panelSlot: RefObject<HTMLDivElement | null>) {
       setCollapsing(false)
     }, 240)
   }
-  return {
-    collapsing,
-    panelSlide,
-    setPanelSlide,
-    slideTimer,
-    clearSlide,
-    clearCollapse,
-    startCollapse,
-    instantPanel,
-  }
+  return { collapsing, clearSlide, clearCollapse, startCollapse, instantPanel }
 }
 
 // Slides the panel when it is opened or closed, and keeps the focus out of a closed one.
 export function usePanelSlide({
-  motion,
   panelSlot,
   panelToggle,
+  centerPane,
+  panelGone,
   panelOpen,
   expanded,
   ready,
 }: {
-  motion: ReturnType<typeof usePanelMotion>
   panelSlot: RefObject<HTMLDivElement | null>
   panelToggle: RefObject<HTMLButtonElement | null>
+  centerPane: RefObject<HTMLElement | null>
+  // Takes the content of a closed panel away.
+  panelGone: RefObject<() => void>
   panelOpen: boolean
   expanded: boolean
   ready: boolean
 }) {
-  const { setPanelSlide, slideTimer } = motion
   const prevPanelOpen = useRef(panelOpen)
+  const goneTimer = useRef<number | undefined>(undefined)
   useLayoutEffect(() => {
     const slot = panelSlot.current
     if (!slot) return
-    if (!panelOpen && slot.contains(document.activeElement)) panelToggle.current?.focus()
-    slot.inert = !panelOpen
     if (prevPanelOpen.current !== panelOpen) {
       prevPanelOpen.current = panelOpen
-      if (slideTimer.current !== undefined) {
-        window.clearTimeout(slideTimer.current)
-        slideTimer.current = undefined
-      }
-      // R-602: slide the panel as a GPU-composited overlay during open/close, then dock side-by-side once settled
-      // so the center card grid reflows at most once instead of every frame.
-      if (
-        !slot.dataset.instant &&
-        !expanded &&
-        !matchMedia('(prefers-reduced-motion: reduce)').matches
-      ) {
-        setPanelSlide(panelOpen ? 'in' : 'out')
-        slideTimer.current = window.setTimeout(() => {
-          slideTimer.current = undefined
-          setPanelSlide(undefined)
-        }, 200)
+      window.clearTimeout(goneTimer.current)
+      const pane = slot.querySelector<HTMLElement>(':scope > .folder-panel')
+      const middle = centerPane.current
+      // R-602, R-778: the panel slides over the center pane or away from its place; the center is laid out once,
+      // when the panel has stopped, and its items move to their new places.
+      if (pane && middle && !slot.dataset.instant && !expanded && !isReducedMotion()) {
+        slidePane({
+          slot,
+          pane,
+          side: 'right',
+          open: panelOpen,
+          middle,
+          // Taking the content away can take a while; by then the items are already moving.
+          done: () => {
+            if (!panelOpen) goneTimer.current = window.setTimeout(() => panelGone.current(), 32)
+          },
+        })
+        if (slot.dataset.sliding === 'docked') matchCenterGap(slot)
       } else {
-        setPanelSlide(undefined)
+        endSlide(slot)
+        if (!panelOpen) panelGone.current()
       }
     }
+    if (!panelOpen && slot.contains(document.activeElement)) panelToggle.current?.focus()
+    slot.inert = !panelOpen
   }, [panelOpen, expanded])
+  useLayoutEffect(() => {
+    const slot = panelSlot.current
+    return () => {
+      if (slot) endSlide(slot)
+      window.clearTimeout(goneTimer.current)
+    }
+  }, [])
   // R-379: the panel a project opens with is simply there. The workspace is built anew for each project and its
   // saved folder arrives a moment later, so the panel used to slide shut and open again on every project change.
   // Only opening or closing it afterwards slides.

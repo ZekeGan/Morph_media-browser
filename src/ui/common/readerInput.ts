@@ -1,4 +1,4 @@
-import { type DependencyList, type RefObject, useEffect } from 'react'
+import { type DependencyList, type RefObject, useEffect, useLayoutEffect } from 'react'
 
 import { isHelpOpen } from './shortcuts'
 
@@ -6,9 +6,9 @@ import { isHelpOpen } from './shortcuts'
 // or wheel turn means stays in the reader that owns it.
 
 // A reader takes its keys before anything under it: on the window, in the capture phase, with this render's handler.
-// The shortcuts window over the reader keeps its keys.
+// The shortcuts window over the reader keeps its keys. A layout effect: the keys work from the first frame.
 export function useCapturedKeys(handler: (event: KeyboardEvent) => void) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const press = (event: KeyboardEvent) => !isHelpOpen() && handler(event)
     window.addEventListener('keydown', press, true)
     return () => window.removeEventListener('keydown', press, true)

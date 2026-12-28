@@ -4,6 +4,7 @@ import type { MediaEntry } from '../../shared/explorer'
 import { audioCoverUrl } from '../../shared/mediaUrl'
 
 import { Icon, type IconName } from '../common/icons'
+import { fadeInPicture } from '../common/thumbMotion'
 
 // Embedded audio covers are read once per file and kept for the session; a file without one is remembered too.
 const covers = new Map<string, Promise<string | undefined>>()
@@ -89,6 +90,7 @@ export function MediaThumb({
           src={src}
           alt=""
           loading="lazy"
+          onLoad={(event) => fadeInPicture(event.currentTarget, src)}
           onError={() => setFailedSrcs((list) => (list.includes(src) ? list : [...list, src]))}
         />
       )}

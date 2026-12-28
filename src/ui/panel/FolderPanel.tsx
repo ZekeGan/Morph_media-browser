@@ -54,6 +54,7 @@ import { ConfirmBar } from '../common/ConfirmBar'
 import { HelpLabel } from '../common/HelpTip'
 import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
+import { SaveBar } from '../common/SaveBar'
 import { isShortcut } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { commonFieldNames } from '../editor/commonFields'
@@ -996,33 +997,31 @@ export function FolderPanel({
                 </Group>
               </Group>
             )}
-            {fieldDirty && (
-              <div className="settings-savebar" role="region" aria-label={tr('未保存的變更')}>
-                <Text size="xs">{tr('有 {0} 項未保存', changedCount)}</Text>
-                <Group gap="xs" wrap="nowrap">
-                  <Button
-                    size="xs"
-                    variant="default"
-                    disabled={busy}
-                    onClick={() => {
-                      setValues({})
-                      setEditing(undefined)
-                    }}
-                  >
-                    {tr('放棄')}
-                  </Button>
-                  <Button
-                    size="xs"
-                    aria-label={tr('保存') + (privateValues ? tr('此專案資料') : tr('欄位資料'))}
-                    disabled={disabled && pending !== 'save'}
-                    loading={spinning === 'save'}
-                    onClick={() => void runPending('save', save)}
-                  >
-                    {tr('保存')}
-                  </Button>
-                </Group>
-              </div>
-            )}
+            <SaveBar isShown={fieldDirty} label={tr('未保存的變更')}>
+              <Text size="xs">{tr('有 {0} 項未保存', changedCount)}</Text>
+              <Group gap="xs" wrap="nowrap">
+                <Button
+                  size="xs"
+                  variant="default"
+                  disabled={busy}
+                  onClick={() => {
+                    setValues({})
+                    setEditing(undefined)
+                  }}
+                >
+                  {tr('放棄')}
+                </Button>
+                <Button
+                  size="xs"
+                  aria-label={tr('保存') + (privateValues ? tr('此專案資料') : tr('欄位資料'))}
+                  disabled={disabled && pending !== 'save'}
+                  loading={spinning === 'save'}
+                  onClick={() => void runPending('save', save)}
+                >
+                  {tr('保存')}
+                </Button>
+              </Group>
+            </SaveBar>
           </Stack>
         </Tabs.Panel>
         {/* Folder type and card layout: how this folder looks, apart from its data (R-235, R-593). */}

@@ -44,6 +44,7 @@ import { EditorPalette } from './EditorPalette'
 import { EditorToolbar } from './EditorToolbar'
 import { refusalText } from './FieldGroupPalette'
 import { fieldSource, rowFieldAttributes } from './fieldSources'
+import { fieldNameProblem } from './fieldTypes'
 import { importedFieldLabels } from './importedFieldLabels'
 import { settleGrid } from './settleGrid'
 import { useOverflowMeasure } from './useOverflowMeasure'
@@ -278,25 +279,7 @@ export function Editor({
       // Storage may be unavailable; the tab is still remembered for this session.
     }
   }
-  const renameError = (name: string, id: string) => {
-    const alias = name.trim()
-    if (!alias) return tr('請輸入欄位名稱')
-    if (
-      draft.fieldBindings.some(
-        (f) => f.attributeId !== id && f.alias.toLocaleLowerCase() === alias.toLocaleLowerCase()
-      )
-    ) {
-      return tr('已有同名欄位')
-    }
-    if (
-      draft.fieldGroups?.some(
-        (g) => g.name.trim().toLocaleLowerCase() === alias.toLocaleLowerCase()
-      )
-    ) {
-      return tr('已有同名群組')
-    }
-    return ''
-  }
+  const renameError = (name: string, id: string) => fieldNameProblem(draft, name, id)
   const applyRename = () => {
     if (!renaming || renameError(renaming.name, renaming.id)) return
     const alias = renaming.name.trim()

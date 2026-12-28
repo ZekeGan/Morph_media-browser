@@ -1,5 +1,6 @@
 import {
   ActionIcon,
+  Checkbox,
   MantineProvider,
   Menu,
   Modal,
@@ -176,6 +177,10 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
                     ? { '--ai-color': 'var(--muted)', '--ai-hover-color': 'var(--text)' }
                     : {},
               }),
+            }),
+            // R-774: with the radius of a button a box this small is a circle and reads as a radio button.
+            Checkbox: Checkbox.extend({
+              defaultProps: { radius: 'calc(var(--radius-small) / 2)' },
             }),
             Modal: Modal.extend({
               defaultProps: {

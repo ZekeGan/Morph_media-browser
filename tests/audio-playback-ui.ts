@@ -185,6 +185,13 @@ const sounding = (kind: 'audio' | 'video', playing: boolean) =>
     },
     [kind, playing] as const
   )
+// R-763: the large window comes back with its queue closed.
+const backToQueue = async () => {
+  await page.getByRole('button', { name: '回到大視窗', exact: true }).click()
+  await page.locator('.playback-full').waitFor()
+  await page.getByRole('button', { name: '切換媒體佇列', exact: true }).click()
+  await page.locator('.playback-queue-open').waitFor()
+}
 const consoleErrors: string[] = []
 page.on('console', (message) => {
   if (message.type() === 'error') consoleErrors.push(message.text())
@@ -509,7 +516,7 @@ try {
         false
       )
       await restoreApp(app)
-      await page.getByRole('button', { name: '返回播放佇列', exact: true }).click()
+      await backToQueue()
       await page.getByRole('tab', { name: /目前資料夾/ }).click()
       await queueFile('embedded.mp3')
       await queueFile('embedded.mp3')
@@ -649,9 +656,10 @@ try {
         const a = document.querySelector('audio')
         return !!a && !a.paused && a.currentTime > 0.1
       })
-      await page.getByRole('button', { name: '返回播放佇列', exact: true }).click()
+      await backToQueue()
       const rows = page.locator('.playback-items:visible>div')
-      await rows.nth(3).dragTo(rows.nth(1))
+      // On the upper half of a row: before it.
+      await rows.nth(3).dragTo(rows.nth(1), { targetPosition: { x: 80, y: 8 } })
       assert.equal(await rows.count(), 4)
       assert.equal(
         await rows.nth(1).getByRole('button', { name: 'embedded.mp3', exact: true }).count(),
@@ -796,7 +804,7 @@ try {
         /^\d+:\d{2}$/,
         'mini player progress label shows a clock, not raw seconds'
       )
-      await page.getByRole('button', { name: '返回播放佇列', exact: true }).click()
+      await backToQueue()
       await resizeApp(app, { width: 1280, height: 850 })
       // R-674: two-step clear queue and one-click adopt on trial banner.
       await page.getByRole('button', { name: '清空佇列', exact: true }).click()

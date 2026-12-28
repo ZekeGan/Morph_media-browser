@@ -9,14 +9,16 @@ import {
   Stack,
   Text,
   TextInput,
+  Tooltip,
 } from '@mantine/core'
 import { type ReactNode, useState } from 'react'
 
 import type { Cell, Project } from '../../shared/model'
 
 import { CollapsibleSection } from '../common/CollapsibleSection'
-import { Icon } from '../common/icons'
+import { Icon, type IconName } from '../common/icons'
 import { TipIconButton } from '../common/TipIconButton'
+import { SettingRow } from '../editor/InspectorControls'
 import { t as tr } from '../i18n'
 
 type Style = Cell['style']
@@ -48,17 +50,6 @@ const presets: Record<string, Partial<Style>> = {
   },
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <Text size="sm" fw={500} mb={4}>
-        {label}
-      </Text>
-      {children}
-    </div>
-  )
-}
-
 // CollapsibleSection is shared in src/ui/common/CollapsibleSection.tsx (R-575).
 
 // Each option is a segmented control whose first entry means "default" (the field is then removed from the cell).
@@ -67,25 +58,61 @@ function Segments<T extends string>({
   value,
   options,
   onChange,
+  isStacked,
 }: {
   label: string
   value: T | undefined
   options: { value: T | 'default'; label: string }[]
   onChange: (value: T | undefined) => void
+  isStacked?: boolean
 }) {
   return (
-    <Row label={label}>
+    <SettingRow label={label} isStacked={isStacked}>
       <SegmentedControl
         size="xs"
-        fullWidth
         aria-label={label}
         value={value ?? 'default'}
         data={options}
         onChange={(next) => onChange(next === 'default' ? undefined : (next as T))}
       />
-    </Row>
+    </SettingRow>
   )
 }
+
+function ColorRow({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: string
+  onChange: (color: string) => void
+}) {
+  return (
+    <SettingRow label={label}>
+      <ColorInput
+        size="xs"
+        className="setting-row-color"
+        aria-label={label}
+        format="hex"
+        value={value}
+        onChange={(next) => /^#[0-9a-f]{6}$/i.test(next) && onChange(next)}
+      />
+    </SettingRow>
+  )
+}
+
+// An option shown as a picture; its name is the tooltip and what a screen reader says (R-774).
+const pictured = (value: string, icon: IconName, label: string) => ({
+  value,
+  label: (
+    <Tooltip label={label} withArrow>
+      <span className="segment-icon" role="img" aria-label={label}>
+        <Icon name={icon} size={14} />
+      </span>
+    </Tooltip>
+  ),
+})
 
 // The Style tab: a preset menu, then Text (open) and Box (folded, its title naming what changed). Changed groups show a
 // dot and can be reset; position and size follow in the inspector (R-233).
@@ -309,81 +336,73 @@ export function CellStyleEditor({
                   { value: 'xlarge', label: tr('特大') },
                 ]}
                 onChange={(fontSize) => patch({ fontSize })}
+                isStacked
               />
-              <Row label={tr('粗細')}>
-                <Group gap={6} wrap="nowrap">
-                  <SegmentedControl
-                    size="xs"
-                    style={{ flex: 1 }}
-                    aria-label={tr('粗細')}
-                    value={style.weight ?? 'default'}
-                    data={[
-                      { value: 'light', label: tr('細') },
-                      { value: 'default', label: tr('一般') },
-                      { value: 'bold', label: tr('粗') },
-                    ]}
-                    onChange={(value) =>
-                      patch({
-                        weight: value === 'default' ? undefined : (value as Style['weight']),
-                      })
-                    }
-                  />
-                  {toggles.map((toggle) => (
-                    <TipIconButton
-                      label={toggle.label}
-                      tooltipProps={{ key: toggle.key }}
-                      variant={style[toggle.key] ? 'filled' : 'default'}
-                      aria-pressed={!!style[toggle.key]}
-                      onClick={() => patch({ [toggle.key]: style[toggle.key] ? undefined : true })}
-                    >
-                      {toggle.glyph}
-                    </TipIconButton>
-                  ))}
-                </Group>
-              </Row>
+              <SettingRow label={tr('粗細')}>
+                <SegmentedControl
+                  size="xs"
+                  aria-label={tr('粗細')}
+                  value={style.weight ?? 'default'}
+                  data={[
+                    { value: 'light', label: tr('細') },
+                    { value: 'default', label: tr('一般') },
+                    { value: 'bold', label: tr('粗') },
+                  ]}
+                  onChange={(value) =>
+                    patch({
+                      weight: value === 'default' ? undefined : (value as Style['weight']),
+                    })
+                  }
+                />
+                {toggles.map((toggle) => (
+                  <TipIconButton
+                    label={toggle.label}
+                    tooltipProps={{ key: toggle.key }}
+                    variant={style[toggle.key] ? 'filled' : 'default'}
+                    aria-pressed={!!style[toggle.key]}
+                    onClick={() => patch({ [toggle.key]: style[toggle.key] ? undefined : true })}
+                  >
+                    {toggle.glyph}
+                  </TipIconButton>
+                ))}
+              </SettingRow>
             </>
           )}
-          <Row label={tr('對齊')}>
-            <Group gap={6} wrap="nowrap">
-              <SegmentedControl
-                size="xs"
-                style={{ flex: 1 }}
-                aria-label={tr('對齊')}
-                value={style.align ?? 'default'}
-                data={[
-                  { value: 'default', label: tr('左') },
-                  { value: 'center', label: tr('中') },
-                  { value: 'right', label: tr('右') },
-                ]}
-                onChange={(value) =>
-                  patch({ align: value === 'default' ? undefined : (value as Style['align']) })
-                }
-              />
-              <SegmentedControl
-                size="xs"
-                style={{ flex: 1 }}
-                aria-label={tr('垂直對齊')}
-                value={style.valign ?? 'default'}
-                data={[
-                  { value: 'top', label: tr('上') },
-                  { value: 'default', label: tr('中') },
-                  { value: 'bottom', label: tr('下') },
-                ]}
-                onChange={(value) =>
-                  patch({ valign: value === 'default' ? undefined : (value as Style['valign']) })
-                }
-              />
-            </Group>
-          </Row>
-          <ColorInput
-            size="xs"
+          <ColorRow
             label={tr('文字顏色')}
-            format="hex"
             value={style.textColor}
-            onChange={(v) => /^#[0-9a-f]{6}$/i.test(v) && patch({ textColor: v })}
+            onChange={(textColor) => patch({ textColor })}
           />
+          <SettingRow label={tr('對齊')}>
+            <SegmentedControl
+              size="xs"
+              aria-label={tr('對齊')}
+              value={style.align ?? 'default'}
+              data={[
+                pictured('default', 'align-left', tr('左')),
+                pictured('center', 'align-center', tr('中')),
+                pictured('right', 'align-right', tr('右')),
+              ]}
+              onChange={(value) =>
+                patch({ align: value === 'default' ? undefined : (value as Style['align']) })
+              }
+            />
+            <SegmentedControl
+              size="xs"
+              aria-label={tr('垂直對齊')}
+              value={style.valign ?? 'default'}
+              data={[
+                pictured('top', 'valign-top', tr('上')),
+                pictured('default', 'valign-middle', tr('中')),
+                pictured('bottom', 'valign-bottom', tr('下')),
+              ]}
+              onChange={(value) =>
+                patch({ valign: value === 'default' ? undefined : (value as Style['valign']) })
+              }
+            />
+          </SettingRow>
           {textMode === 'full' && (
-            <Group gap={6} grow wrap="nowrap" align="flex-start">
+            <>
               <Segments
                 label={tr('行距')}
                 value={style.lineHeight}
@@ -403,7 +422,7 @@ export function CellStyleEditor({
                 ]}
                 onChange={(letterSpacing) => patch({ letterSpacing })}
               />
-            </Group>
+            </>
           )}
           {textExtra}
         </CollapsibleSection>
@@ -416,27 +435,25 @@ export function CellStyleEditor({
         summary={boxSummary}
         reset={() => without(boxKeys, { backgroundColor: 'transparent' })}
       >
-        <Row label={tr('背景顏色')}>
-          <Group gap={6} wrap="nowrap">
-            <Button
-              size="xs"
-              variant={transparent ? 'filled' : 'default'}
-              aria-pressed={transparent}
-              onClick={() => patch({ backgroundColor: 'transparent' })}
-            >
-              {tr('無')}
-            </Button>
-            <ColorInput
-              size="xs"
-              style={{ flex: 1 }}
-              aria-label={tr('背景顏色')}
-              format="hex"
-              placeholder={tr('選擇顏色')}
-              value={transparent ? '' : style.backgroundColor}
-              onChange={(v) => /^#[0-9a-f]{6}$/i.test(v) && patch({ backgroundColor: v })}
-            />
-          </Group>
-        </Row>
+        <SettingRow label={tr('背景顏色')}>
+          <Button
+            size="xs"
+            variant={transparent ? 'filled' : 'default'}
+            aria-pressed={transparent}
+            onClick={() => patch({ backgroundColor: 'transparent' })}
+          >
+            {tr('無')}
+          </Button>
+          <ColorInput
+            size="xs"
+            className="setting-row-color"
+            aria-label={tr('背景顏色')}
+            format="hex"
+            placeholder={tr('選擇顏色')}
+            value={transparent ? '' : style.backgroundColor}
+            onChange={(v) => /^#[0-9a-f]{6}$/i.test(v) && patch({ backgroundColor: v })}
+          />
+        </SettingRow>
         <Segments
           label={tr('邊框')}
           value={style.borderWidth}
@@ -453,12 +470,10 @@ export function CellStyleEditor({
           }
         />
         {style.borderWidth && (
-          <ColorInput
-            size="xs"
+          <ColorRow
             label={tr('邊框顏色')}
-            format="hex"
             value={style.borderColor ?? '#8a8f98'}
-            onChange={(v) => /^#[0-9a-f]{6}$/i.test(v) && patch({ borderColor: v })}
+            onChange={(borderColor) => patch({ borderColor })}
           />
         )}
         <Segments
