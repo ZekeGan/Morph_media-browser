@@ -65,7 +65,6 @@ type Props = {
   project: Project
   ready: boolean
   resize: { current?: { id: string; start: number; width: number } }
-  onPanelTransitionEnd?: React.TransitionEventHandler<HTMLDivElement>
   run: (request: ExplorerRequest) => Promise<ExplorerResponse | undefined>
   toggleExpanded: () => void
   settingsBody: React.ReactNode
@@ -111,7 +110,6 @@ export function BrowsePanel(props: Props) {
     project,
     ready,
     resize,
-    onPanelTransitionEnd,
     run,
     toggleExpanded,
     settingsBody,
@@ -194,7 +192,6 @@ export function BrowsePanel(props: Props) {
       data-open={panelOpen}
       data-resizing={resize.current?.id === 'panel'}
       aria-hidden={!panelOpen}
-      onTransitionEnd={onPanelTransitionEnd}
       style={{ '--panel-width': browse.panelWidth + 'px' } as React.CSSProperties}
     >
       {detail && panelMounted && (

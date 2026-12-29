@@ -33,6 +33,7 @@ import { KeepLast, loadableDialog } from './common/DialogSlot'
 import { loadable } from './common/loadable'
 import { isGlobalTask, useSteadyLoading } from './common/loadingFeedback'
 import { useIdleTrim } from './common/memoryTrim'
+import { travelPage, type Way } from './common/pageTravel'
 import { consume } from './common/readerInput'
 import { isHelpOpen, isShortcut, overlayShown, type ShortcutChapter } from './common/shortcuts'
 import { usePlayback } from './media/Playback'
@@ -437,12 +438,23 @@ export function App() {
     setIsAppSettingsOpen(false)
   }
 
+  const projectStepRef = useRef<(from: string, to: string) => number>(() => 0)
+  const wayTo = (projectId: string): Way | undefined => {
+    if (projectId === selectedProjectId) return undefined
+    if (!projectId) return 'home'
+    if (!selectedProjectId) return 'open'
+    const step = projectStepRef.current(selectedProjectId, projectId)
+    return step ? (step < 0 ? 'up' : 'down') : undefined
+  }
+
   const openProject = (projectId: string, rowId?: string, confirmed = false) => {
     if (!confirmed && !confirmLeave()) return false
-    closeActiveEditors()
-    setIsCreateDialogOpen(false)
-    setSelectedProjectId(projectId)
-    if (rowId !== undefined || projectId !== selectedProjectId) setSelectedRowId(rowId)
+    travelPage(wayTo(projectId), () => {
+      closeActiveEditors()
+      setIsCreateDialogOpen(false)
+      setSelectedProjectId(projectId)
+      if (rowId !== undefined || projectId !== selectedProjectId) setSelectedRowId(rowId)
+    })
     return true
   }
 
@@ -685,6 +697,7 @@ export function App() {
           busy={isBusy}
           dirty={unsaved}
           onSelect={openProject}
+          stepRef={projectStepRef}
           onCreate={() => beginCreateProject()}
           onSettings={() => {
             if (!confirmLeave()) return

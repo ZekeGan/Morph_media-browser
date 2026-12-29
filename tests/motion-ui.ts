@@ -275,18 +275,74 @@ try {
     'not gone before it is small: ' + JSON.stringify(frames)
   )
 
-  // With the keyboard there is no button to come from.
-  await page.keyboard.press('Control+k')
+  // R-820: the search comes out of its field and goes back into it, with the mouse and with the keyboard.
   const search = page.locator('.folder-search-dialog')
-  await search.waitFor()
+  const field = (await page.locator('.search-launcher').boundingBox())!
+  for (const byKey of [false, true]) {
+    if (byKey) await page.keyboard.press('Control+k')
+    else await page.locator('.search-launcher').click()
+    await search.waitFor()
+    const said = byKey ? 'with the keyboard' : 'with the mouse'
+    // Where its first and its last frame lie on the screen: what the clip leaves of the dialog.
+    const ways = () =>
+      page.evaluate(() => {
+        const dialog = document.querySelector<HTMLElement>('.mantine-Modal-content')!
+        const way = dialog.getAnimations().find((one) => !(one instanceof CSSTransition))!
+        const time = way.currentTime
+        way.pause()
+        const at = (when: number) => {
+          way.currentTime = when
+          const { left, top, width, height } = dialog.getBoundingClientRect()
+          const cut = getComputedStyle(dialog)
+            .clipPath.split('round')[0]
+            .match(/-?[\d.]+(?=px)/g)!
+            .map(Number)
+          const [up, right, down, side] = [cut[0], cut[1], cut[2] ?? cut[0], cut[3] ?? cut[1]]
+          return {
+            x: left + side,
+            y: top + up,
+            width: width - side - right,
+            height: height - up - down,
+          }
+        }
+        const seen = { first: at(0), last: at(180) }
+        way.currentTime = time
+        way.play()
+        return seen
+      })
+    const isField = (box: { x: number; y: number; width: number; height: number }) =>
+      (['x', 'y', 'width', 'height'] as const).every(
+        (side) => Math.abs(box[side] - field[side]) < 2
+      )
+    const opening = (await ways()).first
+    assert.ok(isField(opening), said + ' out of the field: ' + JSON.stringify({ opening, field }))
+    await page.waitForFunction(() =>
+      document
+        .querySelector('.mantine-Modal-content')!
+        .getAnimations()
+        .every((one) => one.playState === 'finished')
+    )
+    await moves('')
+    await page.keyboard.press('Escape')
+    const [back] = await moves('Modal-content')
+    assert.match(back?.to ?? '', /^translate\([^)]+\)$/, said + ' back, without getting smaller')
+    await search.waitFor({ state: 'hidden' })
+  }
+  await moves('')
+
+  // Another one opened with the keyboard has no button to come from.
+  await page.keyboard.press('F1')
+  const keys = page.locator('.shortcuts-body')
+  await keys.waitFor()
   await page.waitForFunction(() => {
     const dialog = document.querySelector('.mantine-Modal-content')!
     return getComputedStyle(dialog).opacity === '1' && !dialog.getAnimations().length
   })
+  await moves('')
   const fading = watchDialog()
   await page.keyboard.press('Escape')
   const faded = await fading
-  await search.waitFor({ state: 'hidden' })
+  await keys.waitFor({ state: 'hidden' })
   assert.deepEqual(await moves('Modal-content'), [])
   assert.ok(
     faded.filter((seen) => seen.opacity > 0.05 && seen.opacity < 0.95).length >= 2,

@@ -1,10 +1,19 @@
 import { Alert, Badge, Button, Group, Menu, Modal, Stack, Text, TextInput } from '@mantine/core'
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import type { FolderRow, LinkedProject, Snapshot } from '../../shared/model'
 import { applyOrder, type OrderCommand } from '../../shared/sidebar-order'
 import {
   defaultWorkspace,
+  projectStep,
   sectionIds,
   sectionProjects,
   type WorkspaceCommand,
@@ -56,6 +65,8 @@ interface Props {
   busy: boolean
   dirty: boolean
   onSelect: (projectId: string, rowId?: string) => boolean
+  // Filled in here: whether a project lies above or below another one in the sidebar.
+  stepRef: RefObject<(from: string, to: string) => number>
   onCreate: () => void
   onProblems: (focus?: 'all' | 'pending') => void
   problemCount: number
@@ -301,6 +312,9 @@ export function DesktopShell(props: Props) {
   const unclassified = members('unclassified')
   const favorites = members('favorites')
   const sections = sectionIds(prefs)
+  useLayoutEffect(() => {
+    props.stepRef.current = (from, to) => projectStep(projectIds, prefs, from, to)
+  })
   const locked = props.busy || saving || !ready || !!workspace.error
   const isSaving = saving || unsavedOrders.length > 0
   const toggleSidebar = () => {

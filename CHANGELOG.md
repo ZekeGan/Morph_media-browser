@@ -32,6 +32,10 @@ The application version is independent of portable record `schemaVersion`.
 - The chapters of the shortcuts window slide up and down. Masonry, thumbnails and list slide left and right, and keep the picture looked at in view. (R-815, R-817)
 - Your own field groups can be put in another order in the layout editor and the field manager, by dragging or with Alt+Up / Down. (R-816)
 - Pictures, manga pages and videos open out of their thumbnail together with the viewer, and close back into it. (R-818)
+- The details grow over the whole page from the side, shrink back, and slide out when they are closed from there. (R-819)
+- The folder search comes down out of the search field and goes back into it, with the mouse or with Ctrl+K. (R-820)
+- Going to the home page slides the project out to the right, opening one from there brings it in, and between projects the page goes up or down like a lift, following the order in the sidebar. (R-821, R-822)
+- Changing from the content of a folder to its settings no longer shakes the row of the shared fields, and opening the app settings or saving no longer shakes the folder settings. (R-823, R-824)
 - An open manga no longer keeps the processor busy, which could make a page turn wait or never arrive.
 - The company name of the program and the installer is Zekagon. (R-800)
 - Large projects and folders respond faster: the file list, folder table, tree and file overview draw only what changed, and folders are looked up instead of searched for. Song names of an album come back after a failed read. (R-801)

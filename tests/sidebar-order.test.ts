@@ -4,7 +4,12 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { applyOrder, type OrderCommand } from '../src/shared/sidebar-order'
-import { sectionIds, sectionProjects, type WorkspacePrefs } from '../src/shared/workspace'
+import {
+  projectStep,
+  sectionIds,
+  sectionProjects,
+  type WorkspacePrefs,
+} from '../src/shared/workspace'
 
 import { WorkspaceStore } from './support/settings'
 import { testBase } from './support/test-base'
@@ -54,4 +59,23 @@ test('R-810: the order shown before it is saved is the one the backend answers w
     assert.equal(applyOrder(prefs, ids, command), prefs, JSON.stringify(command))
     await assert.rejects(store.update(command, ids), JSON.stringify(command))
   }
+})
+
+test('R-822: which of two projects lies above the other in the sidebar', async (t) => {
+  await fs.mkdir(testBase, { recursive: true })
+  const root = await fs.mkdtemp(path.join(testBase, 'sidebar-step-'))
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
+  const store = new WorkspaceStore(root)
+  await store.init()
+  await store.update({ action: 'favorite', projectId: 'p4', value: true }, ids)
+  const { prefs } = await store.update({ action: 'favorite', projectId: 'p2', value: true }, ids)
+  const step = (from: string, to: string) => projectStep(ids, prefs, from, to)
+  assert.equal(step('p1', 'p3'), 1)
+  assert.equal(step('p3', 'p1'), -1)
+  // Both are favorites as well; there they stand in the same order.
+  assert.equal(step('p2', 'p4'), 1)
+  // Only p4 is a favorite, but the section that holds both decides, not its place at the top.
+  assert.equal(step('p3', 'p4'), 1)
+  assert.equal(step('p1', 'p1'), 0)
+  assert.equal(step('p1', 'gone'), 0)
 })

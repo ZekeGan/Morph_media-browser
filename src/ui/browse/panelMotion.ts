@@ -1,23 +1,83 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 
-import { endSlide, isReducedMotion, slidePane } from '../common/moveItems'
+import { EASE, MOTION } from '../common/motion'
+import { endSlide, isReducedMotion, moveItems, slidePane } from '../common/moveItems'
 import { matchCenterGap } from './useWidthDrag'
 
-// How the details panel moves: closing up from full width, or simply being there. Its sliding in and out never draws
-// the workspace again (R-778).
-export function usePanelMotion(panelSlot: RefObject<HTMLDivElement | null>) {
-  const [collapsing, setCollapsing] = useState(false)
-  const instantFrame = useRef<number | undefined>(undefined)
-  const collapseTimer = useRef<number | undefined>(undefined)
-  const clearSlide = () => {
-    if (panelSlot.current) endSlide(panelSlot.current)
+// Where the full-width panel lies: over the whole workspace, with only its place at the side in view, or out of the
+// window. The header is as wide as what is in view, so its buttons stay at the edge of the window.
+const PLACES = {
+  full: { transform: 'translateX(0px)', width: 'calc(100% + 1px)' },
+  side: {
+    transform: 'translateX(calc(100% - var(--panel-rest)))',
+    width: 'calc(var(--panel-rest) + 1px)',
+  },
+  away: { transform: 'translateX(100%)', width: 'calc(100% + 1px)' },
+}
+
+interface Unfold {
+  animations: Animation[]
+  timer: number
+}
+
+const unfolds = new WeakMap<HTMLElement, Unfold>()
+
+const stopUnfold = (slot: HTMLElement, { animations, timer }: Unfold) => {
+  unfolds.delete(slot)
+  window.clearTimeout(timer)
+  for (const animation of animations) animation.cancel()
+  delete slot.dataset.unfolding
+}
+
+function endUnfold(slot: HTMLElement) {
+  const run = unfolds.get(slot)
+  if (run) stopUnfold(slot, run)
+}
+
+// R-819: the panel grows from the side over the whole workspace, or goes back from there. All the way it is laid out
+// at full width (`data-unfolding`) and only travels; its content is laid out for the side once, at the end.
+function unfoldPane(
+  slot: HTMLElement,
+  pane: HTMLElement,
+  start: keyof typeof PLACES,
+  end: keyof typeof PLACES,
+  done?: () => void
+) {
+  const header = pane.querySelector<HTMLElement>(':scope > .folder-panel-header')
+  const previous = unfolds.get(slot)
+  // Turned round half way: on from where it is.
+  const from = previous
+    ? {
+        transform: getComputedStyle(pane).transform,
+        width: header ? getComputedStyle(header).width : '',
+      }
+    : PLACES[start]
+  if (previous) stopUnfold(slot, previous)
+  slot.dataset.unfolding = 'true'
+  const timing = { duration: MOTION, easing: EASE, fill: 'forwards' } as const
+  const animations = [
+    pane.animate({ transform: [from.transform, PLACES[end].transform] }, timing),
+    ...(header ? [header.animate({ width: [from.width, PLACES[end].width] }, timing)] : []),
+  ]
+  const settle = () => {
+    if (unfolds.get(slot) !== run) return
+    if (end === 'side') moveItems(pane, () => stopUnfold(slot, run))
+    else stopUnfold(slot, run)
+    done?.()
   }
-  const clearCollapse = () => {
-    if (collapseTimer.current !== undefined) {
-      window.clearTimeout(collapseTimer.current)
-      collapseTimer.current = undefined
-    }
-    setCollapsing(false)
+  // The timer is for a window nobody sees, where animations do not end.
+  const run: Unfold = { animations, timer: window.setTimeout(settle, MOTION * 3) }
+  unfolds.set(slot, run)
+  animations[0].onfinish = settle
+}
+
+// Puts the details panel where it belongs at once. Its ways never draw the workspace again (R-778).
+export function usePanelMotion(panelSlot: RefObject<HTMLDivElement | null>) {
+  const instantFrame = useRef<number | undefined>(undefined)
+  const clearSlide = () => {
+    if (!panelSlot.current) return
+    endSlide(panelSlot.current)
+    endUnfold(panelSlot.current)
   }
   const instantPanel = () => {
     const slot = panelSlot.current
@@ -34,22 +94,13 @@ export function usePanelMotion(panelSlot: RefObject<HTMLDivElement | null>) {
   useEffect(
     () => () => {
       if (instantFrame.current !== undefined) cancelAnimationFrame(instantFrame.current)
-      if (collapseTimer.current !== undefined) window.clearTimeout(collapseTimer.current)
     },
     []
   )
-  const startCollapse = () => {
-    setCollapsing(true)
-    if (collapseTimer.current !== undefined) window.clearTimeout(collapseTimer.current)
-    collapseTimer.current = window.setTimeout(() => {
-      collapseTimer.current = undefined
-      setCollapsing(false)
-    }, 240)
-  }
-  return { collapsing, clearSlide, clearCollapse, startCollapse, instantPanel }
+  return { clearSlide, instantPanel }
 }
 
-// Slides the panel when it is opened or closed, and keeps the focus out of a closed one.
+// Slides the panel when it is opened, closed, enlarged or put back, and keeps the focus out of a closed one.
 export function usePanelSlide({
   panelSlot,
   panelToggle,
@@ -69,18 +120,31 @@ export function usePanelSlide({
   ready: boolean
 }) {
   const prevPanelOpen = useRef(panelOpen)
+  const prevExpanded = useRef(expanded)
   const goneTimer = useRef<number | undefined>(undefined)
   useLayoutEffect(() => {
     const slot = panelSlot.current
     if (!slot) return
-    if (prevPanelOpen.current !== panelOpen) {
+    const wasOpen = prevPanelOpen.current
+    const wasExpanded = prevExpanded.current
+    if (wasOpen !== panelOpen || wasExpanded !== expanded) {
       prevPanelOpen.current = panelOpen
+      prevExpanded.current = expanded
       window.clearTimeout(goneTimer.current)
       const pane = slot.querySelector<HTMLElement>(':scope > .folder-panel')
       const middle = centerPane.current
+      const isFull = expanded || wasExpanded || unfolds.has(slot)
+      if (isFull && pane && !slot.dataset.instant && !isReducedMotion()) {
+        endSlide(slot)
+        const start = wasExpanded ? 'full' : wasOpen ? 'side' : 'away'
+        const end = expanded ? 'full' : panelOpen ? 'side' : 'away'
+        unfoldPane(slot, pane, start, end, () => {
+          if (!panelOpen) goneTimer.current = window.setTimeout(() => panelGone.current(), 32)
+        })
+      }
       // R-602, R-778: the panel slides over the center pane or away from its place; the center is laid out once,
       // when the panel has stopped, and its items move to their new places.
-      if (pane && middle && !slot.dataset.instant && !expanded && !isReducedMotion()) {
+      else if (pane && middle && !slot.dataset.instant && !isFull && !isReducedMotion()) {
         slidePane({
           slot,
           pane,
@@ -95,6 +159,7 @@ export function usePanelSlide({
         if (slot.dataset.sliding === 'docked') matchCenterGap(slot)
       } else {
         endSlide(slot)
+        endUnfold(slot)
         if (!panelOpen) panelGone.current()
       }
     }
@@ -104,7 +169,10 @@ export function usePanelSlide({
   useLayoutEffect(() => {
     const slot = panelSlot.current
     return () => {
-      if (slot) endSlide(slot)
+      if (slot) {
+        endSlide(slot)
+        endUnfold(slot)
+      }
       window.clearTimeout(goneTimer.current)
     }
   }, [])

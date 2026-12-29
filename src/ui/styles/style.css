@@ -95,7 +95,9 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 .folder-panel-header { padding: var(--space-2xs) var(--space-sm); height: var(--bar-height); flex-shrink: 0; margin-left: -1px; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2xs); border-bottom: 1px solid var(--bar-line, var(--line)); }
 .panel-resizer::before { content: ''; display: block; box-sizing: border-box; height: var(--bar-height); border-bottom: 1px solid var(--bar-line, var(--line)); }
 .folder-panel-header strong { flex: 1; margin-right: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--font-list); }
-.folder-panel-body { padding: var(--space-sm); overflow: auto; flex: 1; min-height: 0; }
+/* R-823: the place of the scrollbar is always kept, as a part of the space at the right, so nothing moves sideways when
+   a short page follows a long one. */
+.folder-panel-body { padding: var(--space-sm) var(--space-3xs) var(--space-sm) var(--space-sm); overflow: auto; scrollbar-gutter: stable; flex: 1; min-height: 0; }
 .folder-panel-body:not(:has(.folder-panel-dock-settings)) { padding-bottom: 56px; /* fixed: room for the floating button */ }
 .panel-resizer { width: 5px; cursor: col-resize; flex-shrink: 0; touch-action: none; }
 .panel-resizer:hover { background: var(--accent); }
@@ -730,9 +732,11 @@ button.breadcrumb-current > svg { flex:none; }
 .sidebar-slot:is([data-dragging='true'], [data-sliding='docked'])::before,
 .content-panel-slot[data-sliding='docked']::before,
 .content-panel-slot[data-resizing='true']::before { content:''; position:absolute; left:0; right:0; top:0; height:var(--gap-toolbar-bottom, 0px); box-sizing:border-box; border-bottom:1px solid var(--bar-line, var(--line)); z-index:-1; pointer-events:none; }
-.content-panel-slot { display:flex; flex:none; width:min(calc(var(--panel-width) + 5px),65%); min-width:0; min-height:0; overflow:hidden; }
+/* How wide the panel is at the side; a percentage is of the workspace. The slot also holds the resizer. */
+.project-workspace { --panel-rest:min(var(--panel-width),65% - 5px); }
+.content-panel-slot { display:flex; flex:none; width:calc(var(--panel-rest) + 5px); min-width:0; min-height:0; overflow:hidden; }
 .content-panel-slot[data-open='false'] { width:0; pointer-events:none; }
-.content-panel-slot[data-sliding] { width:min(calc(var(--panel-width) + 5px),65%); }
+.content-panel-slot[data-sliding] { width:calc(var(--panel-rest) + 5px); }
 .content-panel-slot[data-sliding='over'] { position:absolute; right:0; top:0; bottom:0; z-index:5; overflow:visible; }
 .content-panel-slot[data-resizing='true'], .content-panel-slot[data-instant='true'] { transition:none; animation:none; }
 .content-panel-slot > .folder-panel { position:relative; inset:auto; width:var(--panel-width) !important; max-width:none; min-width:0; flex:1; box-shadow:none; }
@@ -744,27 +748,26 @@ button.breadcrumb-current > svg { flex:none; }
 .content-panel-slot[data-resizing='true'] { position:relative; overflow:visible; z-index:5; }
 .content-panel-slot[data-resizing='true'] > .folder-panel { position:absolute; top:0; bottom:0; right:0; width:var(--panel-drag) !important; box-shadow:var(--shadow-dialog); }
 .content-panel-slot[data-resizing='true'] > .panel-resizer { position:absolute; top:0; bottom:0; right:var(--panel-drag); z-index:1; }
-/* R-613: entering full-width work details switches directly without a width transition; only collapsing back to the side panel animates when allowed. */
+/* R-819: the panel over the whole workspace, and on its way there and back (panelMotion.ts). The center keeps the width
+   it has beside the panel. */
 .content-expanded > .content-panel-slot[data-open='true'],
-.content-collapsing > .content-panel-slot[data-open='true'] { position:absolute; right:0; top:0; bottom:0; z-index:5; box-shadow:var(--shadow-dialog); }
-.content-collapsing > .content-panel-slot[data-open='true'] { transition:width var(--motion) var(--ease); }
-.content-expanded > .content-panel-slot[data-open='true'] { width:100%; box-shadow:none; transition:none; }
-.content-expanded > .content-panel-slot[data-instant='true'],
-.content-collapsing > .content-panel-slot[data-instant='true'] { transition:none; animation:none; }
-.content-expanded > .content-panel-slot > .panel-resizer { display:none; }
-.content-collapsing > .content-panel-slot > .panel-resizer { pointer-events:none; }
+.project-workspace > .content-panel-slot[data-unfolding] { position:absolute; right:0; top:0; bottom:0; z-index:5; width:100%; box-shadow:none; }
+.content-panel-slot[data-unfolding] > .folder-panel { box-shadow:var(--shadow-dialog); }
+:is(.content-expanded > .content-panel-slot, .content-panel-slot[data-unfolding]) > .panel-resizer { display:none; }
 .content-expanded > .center-pane,
-.content-collapsing > .center-pane { margin-right:min(calc(var(--panel-width) + 5px),65%); }
+.project-workspace:has(> .content-panel-slot[data-unfolding][data-open='true']) > .center-pane { margin-right:calc(var(--panel-rest) + 5px); }
 .content-expanded > .center-pane { pointer-events:none; }
 @media (max-width:1100px) {
-  .content-panel-slot { position:absolute; right:0; top:0; bottom:0; z-index:5; width:min(var(--panel-width),calc(100% - 20px)); box-shadow:var(--shadow-dialog); }
+  .project-workspace { --panel-rest:min(var(--panel-width),100% - 20px); }
+  .content-panel-slot { position:absolute; right:0; top:0; bottom:0; z-index:5; width:var(--panel-rest); box-shadow:var(--shadow-dialog); }
   .content-panel-slot[data-open='false'] { box-shadow:none; }
   /* Here the panel always lies over the center pane, so there is no place to keep free. */
-  .content-panel-slot[data-sliding] { position:absolute; z-index:5; width:min(var(--panel-width),calc(100% - 20px)); overflow:visible; background:none; box-shadow:none; }
+  .content-panel-slot[data-sliding] { position:absolute; z-index:5; width:var(--panel-rest); overflow:visible; background:none; box-shadow:none; }
   .content-panel-slot[data-sliding]::before { display:none; }
   .content-panel-slot[data-sliding] > .folder-panel { box-shadow:var(--shadow-dialog); }
   .content-panel-slot > .panel-resizer { display:none; }
-  .content-expanded > .center-pane, .content-collapsing > .center-pane { margin-right:0; }
+  .content-expanded > .center-pane,
+  .project-workspace:has(> .content-panel-slot[data-unfolding][data-open='true']) > .center-pane { margin-right:0; }
 }
 .editor-toolbar { display:flex; align-items:center; justify-content:space-between; gap:var(--space-xs); flex-wrap:wrap; padding-bottom:var(--space-xs); margin-bottom:var(--space-sm); border-bottom:1px solid var(--line); }
 .editor-toolbar .editor-back strong { font-size:var(--font-list); white-space:nowrap; }
@@ -1193,7 +1196,7 @@ button.field-row-main:hover:not(:disabled) { background:var(--hover); }
 .folder-menu-anchor { position:fixed; width:1px; height:1px; pointer-events:none; }
 .folder-menu-blank { display:inline-block; width:14px; }
 @media (prefers-reduced-motion: reduce) {
-  .canvas-empty, .sidebar-slot, .content-panel-slot, .content-expanded > .content-panel-slot[data-open='true'], .content-collapsing > .content-panel-slot[data-open='true'], .project-actions, .group-actions, .row-info, .folder-table th .column-hide, .reader-rail, .reader-progress, .reader-notice { transition: none; animation: none; }
+  .canvas-empty, .sidebar-slot, .content-panel-slot, .project-actions, .group-actions, .row-info, .folder-table th .column-hide, .reader-rail, .reader-progress, .reader-notice { transition: none; animation: none; }
   .sidebar-slot[data-peek='true'], .panel-scrim, .statusbar > span:first-child { animation: none; }
   .reader-frame-layer { animation: none !important; }
   .folder-card, .media-thumbnail { transition: none; }

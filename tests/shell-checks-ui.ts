@@ -238,7 +238,7 @@ try {
 
   // Full-screen expand/collapse motion:
   // 1) Half-open -> expand keeps .center-pane at its half-open width (overlay, no reflow).
-  await page.waitForFunction(() => !document.querySelector('.project-workspace.content-collapsing'))
+  await page.waitForFunction(() => !document.querySelector('.content-panel-slot[data-unfolding]'))
   const halfCenterWidth = await page.evaluate(() =>
     Math.round(document.querySelector('.center-pane')!.getBoundingClientRect().width)
   )
@@ -253,7 +253,7 @@ try {
   )
   await page.getByRole('button', { name: '還原內容區', exact: true }).click()
   await page.locator('.project-workspace.content-expanded').waitFor({ state: 'detached' })
-  await page.waitForFunction(() => !document.querySelector('.project-workspace.content-collapsing'))
+  await page.waitForFunction(() => !document.querySelector('.content-panel-slot[data-unfolding]'))
 
   // 2) Panel closed -> double-click opens full-screen instantaneously, Escape closes instantaneously without sliding;
   //    clicking 還原內容區 instead restores to half-open.
@@ -303,7 +303,7 @@ try {
   await page.locator('.project-workspace.content-expanded').waitFor()
   await page.getByRole('button', { name: '還原內容區', exact: true }).click()
   await page.locator('.project-workspace.content-expanded').waitFor({ state: 'detached' })
-  await page.waitForFunction(() => !document.querySelector('.project-workspace.content-collapsing'))
+  await page.waitForFunction(() => !document.querySelector('.content-panel-slot[data-unfolding]'))
   assert.equal(
     await page.locator('.content-panel-slot').getAttribute('data-open'),
     'true',

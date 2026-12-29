@@ -374,10 +374,6 @@ function BrowseWorkspaceBody({
         expanded
       ) {
         e.preventDefault()
-        if (hideAfterExpand.current || state.current.panelVisible === false) {
-          clearCollapse()
-          instantPanel()
-        }
         setExpanded(false)
       }
     }
@@ -663,7 +659,7 @@ function BrowseWorkspaceBody({
   const children = useMemo(() => treeStructure(all).children, [all])
   const hideAfterExpand = useRef(false)
   const motion = usePanelMotion(panelSlot)
-  const { collapsing, clearSlide, clearCollapse, startCollapse, instantPanel } = motion
+  const { clearSlide, instantPanel } = motion
   const panelGone = useRef(() => {})
   const activate = (id: string) => {
     const row = all.find((r) => r.rowId === id)
@@ -678,7 +674,6 @@ function BrowseWorkspaceBody({
     const closed = state.current.panelVisible === false
     hideAfterExpand.current = closed
     // R-613: double-clicking into a work enters full-width immediately without a width transition.
-    clearCollapse()
     clearSlide()
     instantPanel()
     setHighlight(id)
@@ -693,16 +688,9 @@ function BrowseWorkspaceBody({
   useLayoutEffect(() => {
     if (centerPane.current) centerPane.current.inert = expanded
     if (expanded) {
-      clearCollapse()
       expandedAt.current = histories.current[state.current.mode]?.index ?? 0
     } else if (wasExpanded.current) {
-      if (hideAfterExpand.current || state.current.panelVisible === false) {
-        clearCollapse()
-        instantPanel()
-        if (hideAfterExpand.current) persist({ ...state.current, panelVisible: false })
-      } else if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        startCollapse()
-      }
+      if (hideAfterExpand.current) persist({ ...state.current, panelVisible: false })
       scroll.current?.scrollTo(0, state.current.scrolls?.[state.current.mode] ?? 0)
     }
     hideAfterExpand.current &&= expanded
@@ -713,13 +701,8 @@ function BrowseWorkspaceBody({
     setExpanded((v) => !v)
   }
   const back = () => {
-    if (expanded && history.index <= expandedAt.current) {
-      if (hideAfterExpand.current || state.current.panelVisible === false) {
-        clearCollapse()
-        instantPanel()
-      }
-      setExpanded(false)
-    } else navHistory(-1)
+    if (expanded && history.index <= expandedAt.current) setExpanded(false)
+    else navHistory(-1)
   }
   // Unsaved folder settings are never dropped silently: switching waits for an answer shown in the panel.
   const [switching, setSwitching] = useState<{ id: string; enter: boolean }>()
@@ -1108,10 +1091,6 @@ function BrowseWorkspaceBody({
   // R-563: derive toggle from actual panelOpen and fall back to currentFolder/rootRow if selection was cleared.
   const togglePanel = () => {
     if (panelSlot.current?.contains(document.activeElement)) panelToggle.current?.focus()
-    if (expanded) {
-      clearCollapse()
-      instantPanel()
-    }
     setExpanded(false)
     const opening = !panelOpen
     if (opening && !detail) {
@@ -1215,10 +1194,6 @@ function BrowseWorkspaceBody({
   // The dimmed list beside the overlay panel in a narrow window: a click there only puts the panel away.
   const closePanel = () => {
     if (panelSlot.current?.contains(document.activeElement)) panelToggle.current?.focus()
-    if (expanded) {
-      clearCollapse()
-      instantPanel()
-    }
     setExpanded(false)
     persist({ ...state.current, panelVisible: false })
   }
@@ -1226,10 +1201,7 @@ function BrowseWorkspaceBody({
   return (
     <div
       ref={workspaceRoot}
-      className={
-        'project-workspace' +
-        (expanded ? ' content-expanded' : collapsing ? ' content-collapsing' : '')
-      }
+      className={'project-workspace' + (expanded ? ' content-expanded' : '')}
       style={{ '--panel-width': browse.panelWidth + 'px' } as React.CSSProperties}
     >
       {toolbarTarget &&
@@ -1518,9 +1490,6 @@ function BrowseWorkspaceBody({
         project={project}
         ready={ready}
         resize={resize}
-        onPanelTransitionEnd={(e) => {
-          if (e.target === e.currentTarget && e.propertyName === 'width') clearCollapse()
-        }}
         run={run}
         toggleExpanded={toggleExpanded}
         settingsBody={settingsBody}

@@ -679,6 +679,13 @@ try {
         .click()
       await page.keyboard.press('Control+k')
       await page.locator('.folder-search-dialog').waitFor()
+      // Measured where it comes to, not on its way out of the search field.
+      await page.waitForFunction(() =>
+        document
+          .querySelector('.mantine-Modal-content')!
+          .getAnimations()
+          .every((one) => one.playState === 'finished')
+      )
       assert.ok(
         await page.locator('.search-hint-bar').evaluate((element) => {
           const rect = element.getBoundingClientRect()

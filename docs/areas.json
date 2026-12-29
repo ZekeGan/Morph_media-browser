@@ -22,6 +22,7 @@
         "src/ui/shell/DesktopShell*",
         "src/shared/sidebar-order*",
         "src/ui/shell/CreateProjectDialog*",
+        "src/ui/common/pageTravel*",
         "src/ui/shell/WindowControls*",
         "src/ui/useCreateProject*",
         "src-tauri/core/src/settings/*",
@@ -33,6 +34,7 @@
       "ui": [
         "workspace-ui",
         "shell-checks-ui",
+        "page-motion-ui",
         "audio-playback-ui",
         "shortcuts-ui",
         "update-check-ui"

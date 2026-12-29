@@ -139,6 +139,15 @@ export function sectionIds(prefs: WorkspacePrefs) {
   ]
 }
 
+// Whether a project lies above (-1) or below (1) another one in the sidebar; 0 when that cannot be told. A favorite is
+// listed twice, so a section that holds both comes first.
+export function projectStep(ids: string[], prefs: WorkspacePrefs, from: string, to: string) {
+  const sections = sectionIds(prefs).map((section) => sectionProjects(ids, prefs, section))
+  const list = sections.find((all) => all.includes(from) && all.includes(to)) ?? sections.flat()
+  if (!list.includes(from) || !list.includes(to)) return 0
+  return Math.sign(list.indexOf(to) - list.indexOf(from))
+}
+
 export function sectionProjects(ids: string[], prefs: WorkspacePrefs, section: string) {
   const order = prefs.projectOrder?.[section] ?? []
   return ids

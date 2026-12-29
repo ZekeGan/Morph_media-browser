@@ -78,8 +78,8 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 1100px) {
   .folder-panel { background: var(--panel-solid); backdrop-filter: none; }
 }
-.content-expanded .folder-panel, .content-collapsing .folder-panel,
-.content-panel-slot:is([data-sliding], [data-resizing='true']) > .folder-panel { background: var(--panel-solid); backdrop-filter: none; }
+.content-expanded .folder-panel,
+.content-panel-slot:is([data-sliding], [data-unfolding], [data-resizing='true']) > .folder-panel { background: var(--panel-solid); backdrop-filter: none; }
 :root .document-viewer.overlay-frame { background: var(--panel-solid); }
 .center-pane { background: var(--workspace-bg); }
 .app-icon { display: inline-block; vertical-align: middle; flex-shrink: 0; pointer-events: none; }
@@ -173,6 +173,27 @@ button, input, select, textarea { font-family: inherit; }
 /* R-796: the window fades into the colours of a newly chosen theme (ThemeProvider); it can be used meanwhile. */
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--motion); animation-timing-function: var(--ease); }
+/* R-821, R-822: the page travels to another project or to the home page (pageTravel.ts); all around it stays. */
+[data-travel]::view-transition-group(*) { animation: none; }
+[data-travel]::view-transition-old(root) { display: none; }
+[data-travel]::view-transition-new(root) { animation: none; }
+[data-travel]::view-transition-group(page) { overflow: clip; }
+[data-travel]::view-transition-old(page), [data-travel]::view-transition-new(page) { animation: var(--motion) var(--ease) both; mix-blend-mode: normal; }
+/* The home page lies still under the project. */
+[data-travel='home']::view-transition-old(page) { z-index: 1; background: var(--app-bg); animation-name: page-to-right; }
+[data-travel='home']::view-transition-new(page) { animation: none; }
+[data-travel='open']::view-transition-old(page) { animation: none; }
+[data-travel='open']::view-transition-new(page) { background: var(--app-bg); animation-name: page-from-right; }
+[data-travel='up']::view-transition-old(page) { animation-name: page-to-bottom; }
+[data-travel='up']::view-transition-new(page) { animation-name: page-from-top; }
+[data-travel='down']::view-transition-old(page) { animation-name: page-to-top; }
+[data-travel='down']::view-transition-new(page) { animation-name: page-from-bottom; }
+@keyframes page-to-right { to { transform: translateX(100%); } }
+@keyframes page-from-right { from { transform: translateX(100%); } }
+@keyframes page-to-top { to { transform: translateY(-100%); } }
+@keyframes page-from-top { from { transform: translateY(-100%); } }
+@keyframes page-to-bottom { to { transform: translateY(100%); } }
+@keyframes page-from-bottom { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { :root :is(.mantine-Switch-track, .mantine-Switch-thumb) { transition: none; } }
 /* The empty part of a slider or a progress line. */
 :root .mantine-Slider-root { --slider-track-bg: color-mix(in srgb, var(--muted) 35%, transparent); }

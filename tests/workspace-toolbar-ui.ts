@@ -27,6 +27,7 @@ const button = (name: string) => page.getByRole('button', { name, exact: true })
 try {
   await resizeApp(app, { width: 1440, height: 900 })
   await button('開啟專案 Toolbar').first().click()
+  await page.locator('.workspace-toolbar').waitFor()
   // One refresh control lives in the top bar next to the application settings; the old rescan / panel buttons are gone.
   assert.equal(await button('重新整理').count(), 1)
   assert.equal(await page.locator('.titlebar').getByRole('button', { name: '重新整理' }).count(), 1)

@@ -286,7 +286,8 @@ export function FolderPanel({
     if (fieldDirty) setRemoving(undefined)
     else setScopeAsked(false)
   }, [fieldDirty])
-  const disabled = busy || row.readonly || row.stopped || !!row.error || !row.record
+  const isFixed = row.readonly || row.stopped || !!row.error || !row.record
+  const disabled = busy || isFixed
   const edit = (id: string, value: unknown) => setValues((v) => ({ ...v, [id]: value }))
   const forget = (id: string) =>
     setValues((all) => {
@@ -738,7 +739,8 @@ export function FolderPanel({
   const empty = (value: unknown) =>
     value == null || value === '' || (Array.isArray(value) && value.length === 0)
   const todo: { key: string; text: string; button: string; go: () => void }[] = []
-  if (row.record && !disabled) {
+  // R-824: also while the app is busy for a moment; without the bar everything below it would move up and back.
+  if (row.record && !isFixed) {
     const launchGapNow = isGame ? launchGap(project, row.record.details?.targets) : undefined
     if (launchGapNow) {
       todo.push({
