@@ -19,7 +19,7 @@ import { useParentKind } from '../browse/folderKind'
 import { cacheFolderStats } from '../browse/folderStats'
 import { useRefreshNonce } from '../browse/refresh'
 import { PanelCard } from '../cells/PanelContent'
-import { useBatches } from '../common/batches'
+import { joinBatches, useBatches } from '../common/batches'
 import { loadable } from '../common/loadable'
 import { LoadingMark } from '../common/LoadingMark'
 import { requestMemoryTrim } from '../common/memoryTrim'
@@ -41,8 +41,8 @@ const VideoViewer = loadable(
   async () => (await import('../video/VideoViewer')).VideoViewer,
   LoadingMark
 )
-// The last folders' listings, so opening the panel on a folder seen a moment ago shows it at once while a fresh
-// listing loads behind it.
+// The last folders' listings as far as they were read, so opening the panel on a folder seen a moment ago, or coming
+// back from its settings (R-813), shows it at once while a fresh listing loads behind it.
 const contentCache = new Map<string, ContentResult>()
 const rememberContent = (rowId: string, value: ContentResult) => {
   contentCache.delete(rowId)
@@ -173,6 +173,12 @@ export function FolderContent({
     setError('')
     const paged = !isGameFolder(row)
     const { sort, parentKind: parent } = listOrder.current
+    // R-813: a list on the screen is read again behind it, in larger steps and with some room for new files.
+    const reading = joinBatches<ContentResult['entries'][number], ContentResult>(
+      content,
+      (entry) => entry.id
+    )
+    const first = content ? Math.min(500, content.entries.length + 96) : 96
     const isList = (counts?: ContentResult['sample']) =>
       folderPageKind(templateKind(effectiveKind(row, counts, parent)), row) === 'media'
     const ask = async (part: { limit?: number; cursor?: string; sort?: MediaSort }) => {
@@ -184,32 +190,25 @@ export function FolderContent({
       if (!response.content) throw new Error(tr('無法取得資料夾內容'))
       return response.content
     }
-    let loaded: ContentResult | undefined
     return {
       ask: async (cursor) => {
-        if (cursor) return ask({ limit: 256, cursor })
+        if (cursor) return ask({ limit: reading.isBehind() ? 500 : 256, cursor })
         // R-601: fetch only the first batch (96 entries) on open; subsequent batches load on demand on scroll or viewer open.
         if (!paged) return ask({})
-        const sorted = !!sort && isList(contentCache.get(row.rowId)?.sample ?? row.contents)
-        const first = await ask({ limit: 96, ...(sorted ? { sort } : {}) })
+        const sorted = !!sort && isList(content?.sample ?? row.contents)
+        const batch = await ask({ limit: first, ...(sorted ? { sort } : {}) })
         // The guess was wrong: read again from the start in the order that page uses (once, the kind is now known).
-        if (!sort || !first.sample || isList(first.sample) === sorted) return first
-        return ask({ limit: 96, ...(sorted ? {} : { sort }) })
+        if (!sort || !batch.sample || isList(batch.sample) === sorted) return batch
+        return ask({ limit: first, ...(sorted ? {} : { sort }) })
       },
-      take: (chunk) => {
-        loaded = loaded
-          ? {
-              ...chunk,
-              entries: [...loaded.entries, ...chunk.entries],
-              notices: [...loaded.notices, ...chunk.notices],
-            }
-          : chunk
+      take: (batch) => {
+        const loaded = reading.add(batch)
+        if (!loaded) return
         setContent(loaded)
-        if (!chunk.nextCursor) {
-          cacheFolderStats(row.rowId, loaded.entries)
-          rememberContent(row.rowId, loaded)
-        }
+        rememberContent(row.rowId, loaded)
+        if (!loaded.nextCursor) cacheFolderStats(row.rowId, loaded.entries)
       },
+      readsOn: reading.isBehind,
       loading: setFetching,
       fail: setError,
       pause: 20,
@@ -334,6 +333,8 @@ export function FolderContent({
     )
   }
   if (!content) return <PanelSkeleton />
+  // Files are still missing from the list; one that is there as a whole is read again without a sign (R-813).
+  const isLoading = fetching && !error && !!content.nextCursor
   const selectedFile = visibleEntries.find((entry) => entry.id === selectedFileId) ?? selectedEntry
   // Music and video folders share one page and one content template (R-387).
   const folderKind = effectiveKind(row, sample, parentKind)
@@ -353,7 +354,7 @@ export function FolderContent({
         kind={folderKind}
         entries={visibleEntries}
         sample={sample}
-        loading={fetching && !error}
+        loading={isLoading}
         hasMore={!!content.nextCursor && !error}
         onLoadMore={loadMore}
         onLoadAll={loadAll}
@@ -603,7 +604,7 @@ export function FolderContent({
               )) && (
               <Gallery
                 entries={content.entries}
-                loading={fetching && !error}
+                loading={isLoading}
                 hasMore={!!content.nextCursor && !error}
                 onLoadMore={loadMore}
                 totalCount={sample?.images}

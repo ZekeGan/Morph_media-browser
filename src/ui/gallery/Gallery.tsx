@@ -16,6 +16,7 @@ import { EmptyState } from '../common/EmptyState'
 import { FoldArrow } from '../common/Fold'
 import { Icon } from '../common/icons'
 import { loadable } from '../common/loadable'
+import { useSteadyLoading } from '../common/loadingFeedback'
 import { LoadingMark } from '../common/LoadingMark'
 import { ItemMoves, useMeasureOnMove } from '../common/moveItems'
 import { Segments } from '../common/Segments'
@@ -25,6 +26,8 @@ import { currentLocale, t as tr, useLocale } from '../i18n'
 import { fileSize, friendlyType } from '../media/fileLabels'
 import { FileMenu } from '../media/FileMenu'
 import { audioCover } from '../media/MediaThumb'
+import { knownRatio, learnRatio, ratioKey } from './pictureRatios'
+import { PresentationSlide } from './PresentationSlide'
 
 const ReaderWaiting = () => (
   <div className="reader-loading-overlay">
@@ -58,7 +61,7 @@ const Tile = memo(
     selected: boolean
     open: (index: number) => void
     select: (index: number) => void
-    ratio: (id: string, value: number) => void
+    ratio: (index: number, entry: MediaEntry, value: number) => void
     picking?: boolean
     picked?: boolean
     pick: (index: number, mode: 'toggle' | 'range') => void
@@ -113,7 +116,11 @@ const Tile = memo(
       const element = image.current?.closest('.gallery-tile')
       if (!element) return
       const observer = new IntersectionObserver(
-        (entries) => setVisible(entries[0].isIntersecting),
+        ([seen]) => {
+          // Sliding in from the side (R-817) it is out of the panel for a moment; it need not start again.
+          if (!seen.isIntersecting && element.closest('.gallery[data-sliding]')) return
+          setVisible(seen.isIntersecting)
+        },
         { root: element.closest('.folder-panel-body') }
       )
       observer.observe(element)
@@ -121,10 +128,11 @@ const Tile = memo(
     }, [animated])
     useEffect(() => {
       const node = image.current
-      if (mode === 'masonry' && node?.complete && node.naturalHeight) {
-        ratio(mediaIdentity(entry), node.naturalWidth / node.naturalHeight)
+      // An edited picture is still the old one here until its new one has loaded.
+      if (loadedSrc.current && loadedSrc.current === wanted.current && node?.naturalHeight) {
+        ratio(tile.index, entry, node.naturalWidth / node.naturalHeight)
       }
-    }, [mode, entry, ratio])
+    }, [mode, entry, ratio, tile.index])
     const playable = ['audio', 'video'].includes(entry.kind)
     const supported = canPreviewMedia(entry)
     const location =
@@ -186,13 +194,12 @@ const Tile = memo(
               decoding="async"
               src={still}
               alt={entry.name}
+              data-animated={animate || undefined}
               onLoad={(event) => {
                 const node = event.currentTarget
                 loadedSrc.current = still
                 fadeInPicture(node, entry.thumb ?? entry.url)
-                if (mode === 'masonry' && node.naturalHeight) {
-                  ratio(mediaIdentity(entry), node.naturalWidth / node.naturalHeight)
-                }
+                ratio(tile.index, entry, node.naturalWidth / node.naturalHeight)
               }}
               onError={() => {
                 if (entry.kind === 'image' && !fallback && entry.thumb) setFallback(true)
@@ -331,13 +338,13 @@ export function Gallery({
   const actualTop = useRef(0)
   const grid = useRef<HTMLDivElement>(null)
   const scroll = useRef<HTMLElement | null>(null)
-  const ratios = useRef(new Map<string, number>())
   const frame = useRef(0)
   const ratioFrame = useRef(0)
   const anchor = useRef<{ index: number; y: number; scrollTop: number } | undefined>(undefined)
-  // R-778: the picture kept in place when the width changed, until the user scrolls.
+  // R-778, R-817: the picture kept in place when the width or the presentation changed, until the user scrolls.
   const held = useRef<{ index: number; scrollTop: number } | undefined>(undefined)
   const focusNext = useRef<number | undefined>(undefined)
+  // The picture looked at when the presentation changed, and where in the panel the list starts.
   const modeAnchor = useRef<{ index: number; origin: number } | undefined>(undefined)
   const pickAnchor = useRef<number | undefined>(undefined)
   const images = useMemo(
@@ -363,17 +370,18 @@ export function Gallery({
   useEffect(() => {
     if (focused >= items.length) setFocused(-1)
   }, [items.length, focused])
+  const ratioKeys = useMemo(() => items.map(ratioKey), [items])
   const pageRatios = useMemo(
     () =>
       new Map(
         items.flatMap((entry, index) => {
           const value =
-            ratios.current.get(mediaIdentity(entry)) ??
-            (entry.kind !== 'image' ? 16 / 9 : undefined)
+            knownRatio(ratioKeys[index]) ?? (entry.kind !== 'image' ? 16 / 9 : undefined)
           return value ? [[index, value] as const] : []
         })
       ),
-    [items, version]
+    // The other presentations only learn the shapes; the masonry takes them all when it comes.
+    [items, ratioKeys, version, kind]
   )
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   // R-790: the files the list holds, without those of a folded group: those fade out and what follows moves up.
@@ -419,8 +427,8 @@ export function Gallery({
         : { ...galleryLayout(items.length, view.width || 300, kind, pageRatios), headers: [] },
     [items.length, view.width, kind, pageRatios, sourceGroups, collapsed, groupBySource]
   )
-  const current = useRef({ layout, view })
-  current.current = { layout, view }
+  const current = useRef({ layout, view, kind, pageRatios })
+  current.current = { layout, view, kind, pageRatios }
   const paging = useRef({ hasMore, loading, onLoadMore })
   paging.current = { hasMore, loading, onLoadMore }
   const maybeLoadMore = useCallback((root: HTMLElement) => {
@@ -428,6 +436,13 @@ export function Gallery({
     if (more && !busy && load && root.scrollTop + root.clientHeight >= root.scrollHeight - 480) {
       load()
     }
+  }, [])
+  // The picture that stays in place when the layout changes: the one kept last, until the user scrolls, or the topmost.
+  const tileToKeep = useCallback((tiles: GalleryTile[], top: number, height: number) => {
+    const last = held.current
+    const isStill = !!last && Math.abs(last.scrollTop - (scroll.current?.scrollTop ?? 0)) < 2
+    const kept = isStill ? tiles.find((tile) => tile.index === last.index) : undefined
+    return kept ?? firstTile(tiles, top, height)
   }, [])
   const measure = useCallback(() => {
     const element = grid.current
@@ -445,11 +460,7 @@ export function Gallery({
       actualTop.current > 0 &&
       !anchor.current
     ) {
-      const kept =
-        held.current && Math.abs(held.current.scrollTop - root.scrollTop) < 2
-          ? shown.layout.tiles.find((tile) => tile.index === held.current!.index)
-          : undefined
-      const tile = kept ?? firstTile(shown.layout.tiles, actualTop.current, shown.view.height)
+      const tile = tileToKeep(shown.layout.tiles, actualTop.current, shown.view.height)
       if (tile) {
         anchor.current = { index: tile.index, y: tile.y, scrollTop: root.scrollTop }
         held.current = { index: tile.index, scrollTop: root.scrollTop }
@@ -466,7 +477,7 @@ export function Gallery({
         : next
     )
     maybeLoadMore(root)
-  }, [maybeLoadMore])
+  }, [maybeLoadMore, tileToKeep])
   useMeasureOnMove(measure)
   useLayoutEffect(() => {
     const element = grid.current
@@ -539,15 +550,19 @@ export function Gallery({
       const tile = layout.tiles.find((tile) => tile.index === modeAnchor.current!.index)
       const origin = modeAnchor.current.origin
       modeAnchor.current = undefined
-      if (tile) root.scrollTop = origin + tile.y
+      if (tile) {
+        root.scrollTop = origin + tile.y
+        held.current = { index: tile.index, scrollTop: root.scrollTop }
+      }
     }
     measure()
   }, [layout, measure])
-  const reportRatio = useCallback((key: string, value: number) => {
+  const reportRatio = useCallback((index: number, entry: MediaEntry, value: number) => {
     const state = current.current
-    if (!Number.isFinite(value) || value <= 0 || ratios.current.has(key)) return
+    const known = learnRatio(ratioKey(entry), value)
+    if (!known || state.kind !== 'masonry' || state.pageRatios.get(index) === known) return
     if (!anchor.current) {
-      const visible = firstTile(state.layout.tiles, actualTop.current, state.view.height)
+      const visible = tileToKeep(state.layout.tiles, actualTop.current, state.view.height)
       if (visible) {
         anchor.current = {
           index: visible.index,
@@ -556,7 +571,6 @@ export function Gallery({
         }
       }
     }
-    ratios.current.set(key, value)
     if (!ratioFrame.current) {
       ratioFrame.current = requestAnimationFrame(() => {
         ratioFrame.current = 0
@@ -687,6 +701,22 @@ export function Gallery({
     },
     []
   )
+  // R-817: another presentation starts at the picture that is topmost now. While the list's start is in view the page
+  // stays where it is, with the folder's details.
+  const keepPlace = () => {
+    const root = scroll.current
+    const element = grid.current
+    modeAnchor.current = undefined
+    if (!root || !element) return
+    const top =
+      root.getBoundingClientRect().top + root.clientTop - element.getBoundingClientRect().top
+    if (top <= 0) return
+    const tile =
+      tileToKeep(layout.tiles, top, root.clientHeight) ??
+      layout.tiles.find((tile) => tile.y < top && tile.y + tile.height > top)
+    if (tile) modeAnchor.current = { index: tile.index, origin: root.scrollTop - top }
+  }
+  const showsLoading = useSteadyLoading(loading)
   const tiles = galleryWindow(layout, view.top, view.height, 240, focused)
   const isEmpty = !images.length && !loading
   const emptyText = onClearFilter
@@ -704,9 +734,8 @@ export function Gallery({
                 {Math.max(images.length, hasMore && totalCount ? totalCount : 0)} {tr('張圖片')}
               </>
             )}
-            {loading && (
+            {showsLoading && (
               <small className="gallery-loading" role="status">
-                {' '}
                 {tr('· 讀取中…')}
               </small>
             )}
@@ -716,18 +745,7 @@ export function Gallery({
               <Segments
                 label={tr('顯示方式')}
                 value={mode}
-                onChange={(value) => {
-                  const tile = layout.tiles
-                    .filter((tile) => tile.y + tile.height > actualTop.current)
-                    .sort((a, b) => a.y - b.y)[0]
-                  if (tile) {
-                    modeAnchor.current = {
-                      index: tile.index,
-                      origin: (scroll.current?.scrollTop ?? 0) - actualTop.current,
-                    }
-                  }
-                  setMode(value)
-                }}
+                onChange={setMode}
                 options={[
                   { value: 'masonry', label: tr('瀑布流') },
                   { value: 'list', label: tr('列表') },
@@ -809,6 +827,7 @@ export function Gallery({
       >
         {/* While the list is still arriving, files find their places without travelling. */}
         <ItemMoves list={grid} order={order} of={loading ? String(entries.length) : ''} fades />
+        <PresentationSlide grid={grid} mode={kind} leave={keepPlace} />
         {layout.headers
           .filter(
             (header) =>

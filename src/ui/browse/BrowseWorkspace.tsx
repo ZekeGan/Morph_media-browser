@@ -56,6 +56,7 @@ import {
 } from '../common/shortcuts'
 import { TipIconButton } from '../common/TipIconButton'
 import { FileOverview } from '../files/FileOverview'
+import type { FileFilter } from '../files/FileTools'
 import { playValue, usePlaytimes } from '../game/playtime'
 import { currentLocale, t as tr, useLocale } from '../i18n'
 import { PanelSkeleton } from '../panel/PanelSkeleton'
@@ -72,7 +73,12 @@ import { FolderTable } from './FolderTable'
 import { KindBatchBar } from './KindBatchBar'
 import { LayoutConfig } from './LayoutConfig'
 import { usePanelMotion, usePanelSlide } from './panelMotion'
-import { useCardSettings } from './useCardSettings'
+import {
+  type SaveDisplay,
+  useCardSettings,
+  useDrawnProject,
+  type WaitingDisplay,
+} from './useCardSettings'
 import { useFolderMarks } from './useFolderMarks'
 import { useTableColumns } from './useTableColumns'
 import { useWarmThumbnails } from './useWarmThumbnails'
@@ -116,6 +122,8 @@ interface Props {
   onClose: () => void
   act: Act
   run: Run
+  saveDisplay: SaveDisplay
+  waitingDisplay: WaitingDisplay
   onDirty: (v: boolean) => void
   // `rowId`: the folder the editor is opened for (its preview, R-460).
   edit: (category?: string, preset?: string, rowId?: string, createFor?: CardLayoutTarget) => void
@@ -160,6 +168,8 @@ function BrowseWorkspaceBody({
   onSelect,
   act,
   run,
+  saveDisplay,
+  waitingDisplay,
   onDirty,
   edit,
   notify,
@@ -219,6 +229,7 @@ function BrowseWorkspaceBody({
   const panelBody = useRef<HTMLDivElement>(null)
   const [canReturnTop, setCanReturnTop] = useState(false)
   const navigation = useRef(0)
+  const viewChange = useRef(0)
   const mounted = useRef(false)
   const workspaceRoot = useRef<HTMLDivElement>(null)
   const centerPane = useRef<HTMLElement>(null)
@@ -231,8 +242,7 @@ function BrowseWorkspaceBody({
       navigation.current++
     }
   }, [])
-  const [overviewScope, setOverviewScope] = useState<HTMLDivElement | null>(null)
-  const [overviewTools, setOverviewTools] = useState<HTMLDivElement | null>(null)
+  const [fileFilter, setFileFilter] = useState<FileFilter>('all')
   const [columnQuery, setColumnQuery] = useState('')
   const [configTab, setConfigTab] = useState('fields')
   const histories = useRef<Partial<Record<BrowseMode, { items: string[]; index: number }>>>({})
@@ -256,7 +266,8 @@ function BrowseWorkspaceBody({
   const config = all.find((r) => r.rowId === configId)
   const deepest = useMemo(() => maxBrowseDepth(all), [all])
   const { display, setDisplay, density, setDensity, liveList, cardSaveError, changedCard } =
-    useCardSettings({ project, deepest, busy, act, mounted })
+    useCardSettings({ project, deepest, save: saveDisplay, waitingFor: waitingDisplay, mounted })
+  const drawnProject = useDrawnProject(project)
   const card = display
   state.current = browse
   useEffect(() => {
@@ -347,7 +358,7 @@ function BrowseWorkspaceBody({
   }, [configId, onOverlay])
   useEffect(() => {
     setVisibleCount(BROWSE_BATCH)
-  }, [browse.location, browse.mode, project.cardView, browse.sortKeys, browse.foldersFirst])
+  }, [browse.location, browse.mode, display, browse.sortKeys, browse.foldersFirst])
   useEffect(() => {
     if (ready) scroll.current?.scrollTo(0, browse.scrolls?.[browse.mode] ?? 0)
   }, [browse.mode, ready])
@@ -416,12 +427,12 @@ function BrowseWorkspaceBody({
     () =>
       browserRows(
         all,
-        { ...project, cardView: display, list: liveList },
+        { ...drawnProject, cardView: display, list: liveList },
         root,
         browse.mode,
         location
       ),
-    [all, project, root, browse.mode, location, display, density]
+    [all, drawnProject, root, browse.mode, location, display, density]
   )
   const plays = usePlaytimes()
   // R-466: TREE nodes as cards, when chosen.
@@ -429,30 +440,30 @@ function BrowseWorkspaceBody({
     () =>
       browse.treeCards
         ? {
-            project,
+            project: drawnProject,
             isWork: (rowId: string) => isLayoutWork(works, rowId),
             card: (row: FolderRow, open: () => void) => (
-              <Card project={project} row={row} open={open} />
+              <Card project={drawnProject} row={row} open={open} />
             ),
           }
         : undefined,
-    [browse.treeCards, project, works]
+    [browse.treeCards, drawnProject, works]
   )
   const valueOf = useCallback(
     (row: FolderRow, id: string) =>
-      id.startsWith('@') ? playValue(row, id, plays) : columnValue(project, row, id),
-    [project, plays]
+      id.startsWith('@') ? playValue(row, id, plays) : columnValue(drawnProject, row, id),
+    [drawnProject, plays]
   )
   const labelsOf = useCallback(
     (id: string) =>
-      project.fieldBindings.find(
+      drawnProject.fieldBindings.find(
         (field) =>
           field.attributeId === id ||
-          project.fieldGroups?.some(
+          drawnProject.fieldGroups?.some(
             (group) => 'group:' + group.groupId === id && group.memberIds[0] === field.attributeId
           )
       ),
-    [project]
+    [drawnProject]
   )
   // R-467: the sort keys and folders first are this project's saved browse choices (cards, table and, since
   // R-705, the tree share them).
@@ -471,7 +482,7 @@ function BrowseWorkspaceBody({
         valueOf,
         foldersFirst ? (row) => !isLayoutWork(works, row.rowId) : undefined
       ),
-    [base, sortKeys, foldersFirst, works, locale, project.cells, plays]
+    [base, sortKeys, foldersFirst, works, locale, valueOf]
   )
   const current = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount])
   // R-505: the listed folders' pictures get their thumbnails while the window is idle.
@@ -556,6 +567,14 @@ function BrowseWorkspaceBody({
   }
   // A single click shows that folder in the right panel at once, without entering it: the center stays where it is.
   const previewing = useRef<Promise<void> | undefined>(undefined)
+  // While a visit runs, keys are kept for after it (R-733) instead of being ignored.
+  const trackVisit = (task: Promise<unknown>) => {
+    const pending = Promise.all([previewing.current, task]).then(() => {})
+    previewing.current = pending
+    void pending.finally(() => {
+      if (previewing.current === pending) previewing.current = undefined
+    })
+  }
   // R-255: the folder after the shown one in the current list and order, if it can be read.
   const detailAt = detail ? filtered.findIndex((row) => row.rowId === detail.rowId) : -1
   const following = detailAt >= 0 ? filtered[detailAt + 1] : undefined
@@ -613,12 +632,7 @@ function BrowseWorkspaceBody({
       persist({ ...state.current, detailId: id })
     })()
     // The visit of the folder before may still run; this one's is then skipped and must not hide it.
-    const earlier = previewing.current
-    const pending = earlier ? Promise.all([earlier, task]).then(() => {}) : task
-    previewing.current = pending
-    void pending.finally(() => {
-      if (previewing.current === pending) previewing.current = undefined
-    })
+    trackVisit(task)
     return true
   }
   const latestPreview = useRef(previewDetail)
@@ -765,10 +779,12 @@ function BrowseWorkspaceBody({
   const previewFile = async (entry: OverviewEntry) => {
     if (busy) return
     const operation = ++navigation.current
+    const view = viewChange.current
     const result = await run({ action: 'visit', rowId: entry.rowId })
     if (
       !mounted.current ||
       operation !== navigation.current ||
+      view !== viewChange.current ||
       !result?.snapshot ||
       !onSelect(entry.rowId)
     ) {
@@ -856,7 +872,7 @@ function BrowseWorkspaceBody({
     reorderColumn,
     endColumnDrag,
   } = useTableColumns({
-    project,
+    project: drawnProject,
     browse,
     busy,
     saveOrder: (columnOrder) => persist({ ...state.current, columnOrder }),
@@ -964,19 +980,69 @@ function BrowseWorkspaceBody({
     const sampleRowId = 'kind' in target ? previewForKind(target.kind) : currentFolder?.rowId
     edit(undefined, undefined, sampleRowId, target)
   }
-  const switchMode = async (mode: BrowseMode) => {
-    if (busy || !ready) return
-    // With the panel open its details may only be on their way (an arrow key was just pressed): stay here.
-    if (highlight && highlight !== state.current.detailId && state.current.panelVisible === false) {
-      const row = all.find((r) => r.rowId === highlight)
-      const result = await run({ action: 'visit', rowId: highlight })
-      if (!row || !result?.snapshot || !onSelect(highlight)) return
-      moveTo(row.path)
-      persist({ ...state.current, detailId: highlight })
+  // R-811: another view is one step: what is listed, how, and the folder it is of change in the same drawing. Only a
+  // folder that may be refused is visited first; a view chosen during that wait wins over this one.
+  const showView = async (view: {
+    contentMode?: 'folders' | 'files'
+    mode?: BrowseMode
+    works?: boolean
+  }) => {
+    if (!ready) return
+    const change = ++viewChange.current
+    const last = state.current
+    const isFiles = view.contentMode === 'files'
+    // The files view lists what is under the folder shown in the path bar. Switching to it from a selected folder goes
+    // there first, so both views always describe the same place. Another mode does so only with the panel closed: with
+    // it open, its details may only be on their way (an arrow key was just pressed).
+    const isGoing = isFiles
+      ? highlight !== currentFolder?.rowId
+      : !!view.mode &&
+        view.mode !== last.mode &&
+        highlight !== last.detailId &&
+        last.panelVisible === false
+    let target = isGoing && highlight ? all.find((r) => r.rowId === highlight) : undefined
+    if (target && isFiles && draftBlocks(target.rowId, true)) target = undefined
+    const isSafe = !!target?.record && !target.error && !target.stopped && !target.readonly
+    if (target && !isSafe) {
+      // The visit of a click just before would have this one skipped.
+      await previewing.current
+      const result = await run({ action: 'visit', rowId: target.rowId })
+      if (!mounted.current || change !== viewChange.current) return
+      if (!result?.snapshot) target = undefined
     }
-    persist({ ...state.current, mode, locations: undefined })
-    renderHistory((v) => v + 1)
+    setFilePreview(undefined)
+    setFileFilter('all')
+    if (target) {
+      cancelClear()
+      clearTimeout(arrowPreview.current)
+      // Whatever is still being visited no longer takes the list or the panel elsewhere.
+      navigation.current++
+      onSelect(target.rowId)
+      setHighlight(target.rowId)
+      moveTo(target.path)
+    }
+    if (view.works !== undefined && view.works !== !!display.works) {
+      setDisplay(
+        view.works
+          ? { mode: 'multi', level: 'all', works: true }
+          : { mode: 'single', level: 1, works: false }
+      )
+      changedCard()
+    }
+    const next = state.current
+    persist({
+      ...next,
+      detailId: target?.rowId ?? next.detailId,
+      contentMode: view.contentMode ?? next.contentMode,
+      mode: view.mode ?? next.mode,
+      locations: undefined,
+      filePresentation: next.filePresentation ?? 'tiles',
+      fileScope: next.fileScope ?? 'descendants',
+    })
+    // The visit refreshes the folder's record; while something else runs it is skipped, as for a click.
+    if (target && isSafe) trackVisit(run({ action: 'visit', rowId: target.rowId }))
   }
+  const switchMode = (mode: BrowseMode) => showView({ mode })
   const showPanelFor = (id: string) => {
     setHighlight(id)
     persist({ ...state.current, panelVisible: true, panelAuto: undefined })
@@ -995,41 +1061,20 @@ function BrowseWorkspaceBody({
     []
   )
   const showCardPanel = useCallback((id: string) => cardActions.current.showPanelFor(id), [])
-  // The files view lists what is under the folder shown in the path bar. Switching to it from a selected folder
-  // goes there first, so both views always describe the same place.
-  const switchContent = async (value: 'folders' | 'files') => {
-    setFilePreview(undefined)
-    if (value === 'files' && highlight && highlight !== currentFolder?.rowId) await open(highlight)
-    persist({
-      ...state.current,
-      contentMode: value,
-      filePresentation: state.current.filePresentation ?? 'tiles',
-      fileScope: state.current.fileScope ?? 'descendants',
-    })
-  }
   // R-536: single view axis uniting folder/file switch with step-by-step / all-works.
   const viewAxis: ViewAxis = !folderMode
     ? 'files'
     : browse.mode === 'CARD' && display.works
       ? 'works'
       : 'step'
-  const switchView = async (value: ViewAxis) => {
-    if (value === 'files') {
-      await switchContent('files')
-      return
-    }
-    if (!folderMode) await switchContent('folders')
-    if (value === 'works') {
-      if (state.current.mode !== 'CARD') await switchMode('CARD')
-      if (!display.works) {
-        setDisplay({ mode: 'multi', level: 'all', works: true })
-        changedCard()
-      }
-    } else if (display.works) {
-      setDisplay({ mode: 'single', level: 1, works: false })
-      changedCard()
-    }
-  }
+  const switchView = (value: ViewAxis) =>
+    showView(
+      value === 'files'
+        ? { contentMode: 'files' }
+        : value === 'works'
+          ? { contentMode: 'folders', mode: 'CARD', works: true }
+          : { contentMode: 'folders', works: false }
+    )
   // R-572, R-615: clicking a card's "繼續閱讀 / 開始閱讀" button opens the reader directly without
   // pushing the center browse location; when the right panel is closed it stays closed.
   useEffect(() => {
@@ -1128,20 +1173,21 @@ function BrowseWorkspaceBody({
   }, [visibleCount])
   useArrowKeys(centerPane, folderMode && ready && !expanded ? moveSelection : undefined)
   // R-711: the page's shortcuts. A folder is shown full width without having been entered, so "up" first leaves that.
-  const showAs = async (mode: BrowseMode) => {
-    if (!folderMode) await switchContent('folders')
-    if (state.current.mode !== mode) await switchMode(mode)
-  }
+  const showAs = (mode: BrowseMode) => showView({ contentMode: 'folders', mode })
   const parent = crumbs.at(-2)
   const inHand = highlight ?? currentFolder?.rowId
-  const shortcuts: Parameters<typeof usePageShortcuts>[1] = {
-    'browse.back': back,
-    'browse.forward': () => navHistory(1),
-    'browse.up': () => (expanded ? back() : parent && void open(parent.rowId)),
+  // R-811: like the buttons in the toolbar, these also work while a visit runs.
+  const viewShortcuts: Parameters<typeof usePageShortcuts>[1] = {
     'browse.cards': () => showAs('CARD'),
     'browse.table': () => showAs('TABLE'),
     'browse.tree': () => showAs('TREE'),
     'browse.files': () => folderMode && switchView('files'),
+  }
+  const shortcuts: Parameters<typeof usePageShortcuts>[1] = {
+    ...viewShortcuts,
+    'browse.back': back,
+    'browse.forward': () => navHistory(1),
+    'browse.up': () => (expanded ? back() : parent && void open(parent.rowId)),
     'browse.panel': togglePanel,
     'browse.explorer': () => inHand && act({ action: 'open', rowId: inHand }),
     'browse.settings': () => currentFolder && openConfig(currentFolder.rowId),
@@ -1154,7 +1200,8 @@ function BrowseWorkspaceBody({
       () => (held.current = { id: id as keyof typeof shortcuts, inHand }),
     ])
   )
-  usePageShortcuts('main', !ready ? {} : !busy ? shortcuts : previewing.current ? holding : {})
+  const busyShortcuts = { ...(previewing.current ? holding : {}), ...viewShortcuts }
+  usePageShortcuts('main', !ready ? {} : !busy ? shortcuts : busyShortcuts)
   useEffect(() => {
     const key = held.current
     if (busy || !key) return
@@ -1273,10 +1320,14 @@ function BrowseWorkspaceBody({
           setColumnQuery={setColumnQuery}
           setDensity={setDensity}
           setDisplay={setDisplay}
-          setOverviewTools={setOverviewTools}
-          setOverviewScope={setOverviewScope}
+          fileFilter={fileFilter}
+          setFileFilter={setFileFilter}
+          changeFiles={(fileScope, filePresentation) => {
+            setFilePreview(undefined)
+            persist({ ...state.current, fileScope, filePresentation })
+          }}
           state={state}
-          switchMode={switchMode}
+          switchMode={(mode) => void switchMode(mode)}
         />
         <div
           className="browse-main"
@@ -1315,20 +1366,15 @@ function BrowseWorkspaceBody({
             <CardsSkeleton since={openedAt} />
           ) : !folderMode && overviewRoot ? (
             <FileOverview
-              toolbarTarget={overviewTools}
-              scopeTarget={overviewScope}
               root={overviewRoot}
               scope={browse.fileScope ?? 'descendants'}
               presentation={browse.filePresentation ?? 'tiles'}
+              filter={fileFilter}
               busy={busy}
-              change={(scope, presentation) => {
-                setFilePreview(undefined)
-                persist({ ...state.current, fileScope: scope, filePresentation: presentation })
-              }}
               chooseRoot={(id) => void open(id)}
               open={(entry) => void previewFile(entry)}
               rows={all}
-              project={project}
+              project={drawnProject}
             />
           ) : browse.mode === 'TREE' ? (
             <Tree
@@ -1380,7 +1426,7 @@ function BrowseWorkspaceBody({
             <FolderCards
               rows={current}
               location={location}
-              project={project}
+              project={drawnProject}
               itemsPerRow={liveList.itemsPerRow}
               masonry={!!browse.cardMasonry}
               highlight={highlight}

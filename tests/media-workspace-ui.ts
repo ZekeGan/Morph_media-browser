@@ -3,8 +3,18 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { crc32, deflateSync } from 'node:zlib'
 
-import { closeApp, hostCalls, launchApp, minimizeApp, resizeApp, restoreApp } from './support/app'
+import {
+  closeApp,
+  hostCalls,
+  launchApp,
+  minimizeApp,
+  openPanel,
+  reportFailure,
+  resizeApp,
+  restoreApp,
+} from './support/app'
 import { tinyPng, zipFixture } from './support/archive-fixture'
 import { folderFile, readFolder, saveFolder } from './support/files'
 import { Library } from './support/library'
@@ -439,4 +449,315 @@ try {
   throw error
 } finally {
   await closeApp(app)
+}
+
+// R-813, R-817: a folder with many files. Coming back from its settings nothing jumps, and the ways of showing the files
+// slide past each other. A library and a window of its own.
+const greyPng = (width: number, height: number) => {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data])
+    const out = Buffer.alloc(body.length + 8)
+    out.writeUInt32BE(data.length)
+    body.copy(out, 4)
+    out.writeUInt32BE(crc32(body), body.length + 4)
+    return out
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width, 0)
+  header.writeUInt32BE(height, 4)
+  header[8] = 8
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.alloc((width + 1) * height, 120))),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
+const many = path.join(root, 'Many')
+const manyLocal = path.join(root, 'many-local')
+const pictureName = (index: number) => `p-${String(index).padStart(3, '0')}.png`
+await fs.mkdir(many)
+const shapes = [40, 60, 90, 120].map((height) => greyPng(60, height))
+for (let i = 1; i <= 800; i++) {
+  await fs.writeFile(path.join(many, pictureName(i)), shapes[i % shapes.length])
+}
+const manyLibrary = new Library(manyLocal, undefined, false)
+await manyLibrary.init()
+await manyLibrary.create(many, {
+  name: 'Many QA',
+  scanAll: true,
+  depth: { mode: 'through', level: 1 },
+})
+const manyRecord = await readFolder(many)
+manyRecord.details = { ...(manyRecord.details ?? { schemaVersion: 1 }), kind: 'general' }
+await saveFolder(many, manyRecord, manyRecord.revision)
+
+interface Frame {
+  top: number
+  height: number
+  hasSign: boolean
+  answers: number
+}
+
+const manyErrors: string[] = []
+const second = await launchApp(manyLocal, manyErrors, { width: 1500, height: 950 })
+try {
+  const view = second.page
+  // The panel's own readings of the folder (a card asks for 60 files), which can be made slow.
+  await view.evaluate(() => {
+    const w = window as any
+    w.__answers = 0
+    w.__asked = 0
+    w.__delay = 0
+    const ask = w.explorer.request
+    w.explorer.request = async (request: any) => {
+      const isListing = request.action === 'content' && request.limit !== 60
+      if (isListing) w.__asked++
+      if (isListing && w.__delay) await new Promise((resolve) => setTimeout(resolve, w.__delay))
+      try {
+        return await ask(request)
+      } finally {
+        if (isListing) w.__asked--
+        if (isListing) w.__answers++
+      }
+    }
+  })
+  const dock = async (name: '內容' | '設定') => {
+    await view.locator('.folder-panel-dock-tabs').getByRole('tab', { name, exact: true }).click()
+    if (name === '設定') await view.locator('.folder-panel-dock-settings').waitFor()
+    await view.waitForFunction(() => !document.querySelector('.folder-panel [data-leaving]'))
+  }
+  // Where the gallery starts in the panel and how high it is, in every frame from now on.
+  const record = () =>
+    view.evaluate(() => {
+      const w = window as any
+      const frames: Frame[] = []
+      w.__frames = frames
+      w.__answers = 0
+      const look = () => {
+        if (w.__frames !== frames) return
+        const body = document.querySelector('.folder-panel-body')!
+        const grid = body.querySelector('[data-view="content"] .virtual-gallery:not(.gallery-copy)')
+        if (grid) {
+          const box = grid.getBoundingClientRect()
+          frames.push({
+            top: box.top - body.getBoundingClientRect().top + body.scrollTop,
+            height: box.height,
+            hasSign: !!document.querySelector('.gallery-loading'),
+            answers: w.__answers,
+          })
+        }
+        requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+    })
+  const recorded = (): Promise<Frame[]> =>
+    view.evaluate(async () => {
+      for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve))
+      const frames = (window as any).__frames
+      ;(window as any).__frames = undefined
+      return frames
+    })
+  const answered = (count: number) =>
+    view.waitForFunction((wanted) => (window as any).__answers >= wanted, count)
+  const neverBack = (frames: Frame[], what: string) => {
+    assert.ok(frames.length > 1, what)
+    for (let i = 1; i < frames.length; i++) {
+      const [before, now] = [frames[i - 1], frames[i]]
+      assert.ok(now.top >= before.top - 0.5, `${what}: top ${before.top} -> ${now.top}`)
+      assert.ok(now.height >= before.height - 0.5, `${what}: ${before.height} -> ${now.height}`)
+    }
+  }
+  const drawn = () =>
+    view.waitForFunction(() => {
+      const pictures = [
+        ...document.querySelectorAll<HTMLImageElement>('.gallery-tile .thumbnail-image > img'),
+      ]
+      return pictures.length > 0 && pictures.every((one) => one.complete && one.naturalWidth > 0)
+    })
+  const scrollTo = (top: number) =>
+    view.evaluate((value) => {
+      document.querySelector('.folder-panel-body')!.scrollTop = value
+    }, top)
+
+  await view.getByRole('button', { name: '開啟專案 Many QA', exact: true }).first().click()
+  await openPanel(view)
+  await view.locator('.gallery-tile[data-index="0"]').waitFor()
+  await drawn()
+
+  // 1. Only a part of the list was read: it is there again before the disk has answered. The sign for the slow reading
+  // behind it moves nothing.
+  await dock('設定')
+  // An answer still on its way would count as one to the reading that follows.
+  await view.waitForFunction(() => (window as any).__asked === 0)
+  await view.evaluate(() => void ((window as any).__delay = 700))
+  await record()
+  await dock('內容')
+  await answered(1)
+  let frames = await recorded()
+  assert.equal(frames[0].answers, 0, 'the part read before is shown at once')
+  assert.ok(
+    frames.some((frame) => frame.hasSign),
+    'a slow reading has its sign'
+  )
+  neverBack(frames, 'a part of the list')
+  await view.evaluate(() => void ((window as any).__delay = 0))
+
+  // 2. The whole list was read: it never gets shorter, and the pictures keep the places they had.
+  await view.waitForFunction(() => {
+    const body = document.querySelector('.folder-panel-body')!
+    body.scrollTop = body.scrollHeight
+    return !!document.querySelector('.gallery-tile[data-index="799"]')
+  })
+  await scrollTo(0)
+  await view.locator('.gallery-tile[data-index="0"]').waitFor()
+  await drawn()
+  await record()
+  const [shown] = await recorded()
+  await dock('設定')
+  await record()
+  await dock('內容')
+  await answered(2)
+  frames = await recorded()
+  neverBack(frames, 'the whole list')
+  for (const frame of [frames[0], frames.at(-1)!]) {
+    assert.ok(Math.abs(frame.height - shown.height) < 1, `${shown.height} -> ${frame.height}`)
+    assert.ok(Math.abs(frame.top - shown.top) < 1, `${shown.top} -> ${frame.top}`)
+  }
+
+  // 3. What changed on the disk meanwhile is right once it was read again.
+  await dock('設定')
+  await fs.rm(path.join(many, pictureName(1)))
+  await fs.writeFile(path.join(many, 'a-new.png'), shapes[0])
+  await dock('內容')
+  await view.waitForFunction(
+    () =>
+      document
+        .querySelector('.gallery-tile[data-index="0"] .media-thumbnail')
+        ?.getAttribute('title')
+        ?.endsWith('/a-new.png') &&
+      document
+        .querySelector('.gallery-tile[data-index="1"] .media-thumbnail')
+        ?.getAttribute('title')
+        ?.endsWith('/p-002.png')
+  )
+  await drawn()
+
+  // 4. The views slide the way their buttons lie; what leaves is one still copy nobody finds, and nothing else moves.
+  const slide = (...views: string[]) =>
+    view.evaluate(async (names) => {
+      const body = document.querySelector('.folder-panel-body')!
+      const copies = () => document.querySelectorAll('.gallery-copy')
+      let most = 0
+      for (const name of names) {
+        document
+          .querySelector<HTMLInputElement>(
+            `[role="radiogroup"][aria-label="檔案展示方式"] [data-value="${name}"] input`
+          )!
+          .click()
+        await new Promise((resolve) => setTimeout(resolve))
+        most = Math.max(most, copies().length)
+      }
+      const moves = (node?: Element) =>
+        (node?.getAnimations()[0]?.effect as KeyframeEffect | undefined)
+          ?.getKeyframes()
+          .map((frame) => String(frame.transform))
+      const copy = copies()[0] as HTMLElement | undefined
+      return {
+        most,
+        from: moves(document.querySelector('.virtual-gallery:not(.gallery-copy)')!)?.[0],
+        to: moves(copy)?.at(-1),
+        copied: copy?.querySelectorAll('.media-thumbnail').length ?? 0,
+        findable:
+          copy?.querySelectorAll('[data-media], [data-index], [id], .gallery-tile').length ?? 0,
+        isInert: copy?.inert,
+        isWider: body.scrollWidth > body.clientWidth,
+        scrollTop: body.scrollTop,
+        toolbar: document.querySelector('.mixed-media-toolbar')!.getBoundingClientRect().top,
+      }
+    }, views)
+  const settled = async () => {
+    await view.waitForFunction(() => !document.querySelector('.gallery-copy, [data-sliding]'))
+  }
+  const toolbar = await view
+    .locator('.mixed-media-toolbar')
+    .evaluate((node) => node.getBoundingClientRect().top)
+  const right = await slide('tiles')
+  assert.ok(right.copied > 0 && right.copied < 150)
+  const still = { most: 1, findable: 0, isInert: true, isWider: false, scrollTop: 0, toolbar }
+  assert.deepEqual(right, {
+    ...still,
+    copied: right.copied,
+    from: 'translateX(100%)',
+    to: 'translateX(-100%)',
+  })
+  await settled()
+  const left = await slide('masonry')
+  assert.deepEqual(left, {
+    ...still,
+    copied: left.copied,
+    from: 'translateX(-100%)',
+    to: 'translateX(100%)',
+  })
+  await settled()
+  const quick = await slide('tiles', 'list', 'masonry', 'list')
+  assert.equal(quick.most, 1, 'quick clicks: one copy at most')
+  assert.equal(quick.from, 'translateX(100%)')
+  await settled()
+  assert.equal(await view.locator('.virtual-gallery').count(), 1)
+  assert.equal(await view.locator('.virtual-gallery.image-file-list').count(), 1)
+  await slide('masonry')
+  await settled()
+
+  // 5. Scrolled down, the picture looked at stays in view, there and back.
+  await scrollTo(6000)
+  await view.waitForFunction(() => {
+    const port = document.querySelector('.folder-panel-body')!.getBoundingClientRect()
+    return [...document.querySelectorAll('.gallery-tile')].some((tile) => {
+      const { top } = tile.getBoundingClientRect()
+      return top >= port.top && top < port.bottom
+    })
+  })
+  await drawn()
+  const topmost = await view.evaluate(() => {
+    const port = document.querySelector('.folder-panel-body')!.getBoundingClientRect()
+    return [...document.querySelectorAll<HTMLElement>('.gallery-tile')]
+      .map((tile) => ({ media: tile.dataset.media!, top: tile.getBoundingClientRect().top }))
+      .filter(({ top }) => top >= port.top && top < port.bottom)
+      .sort((a, b) => a.top - b.top)[0].media
+  })
+  for (const name of ['list', 'tiles', 'masonry']) {
+    const { scrollTop } = await slide(name)
+    assert.ok(scrollTop > 300, name + ': still scrolled down')
+    await settled()
+    assert.ok(
+      await view.evaluate((media) => {
+        const port = document.querySelector('.folder-panel-body')!.getBoundingClientRect()
+        const box = document
+          .querySelector(`.gallery-tile[data-media="${CSS.escape(media)}"]`)
+          ?.getBoundingClientRect()
+        return !!box && box.bottom > port.top && box.top < port.bottom
+      }, topmost),
+      name + ': the picture looked at is in view'
+    )
+  }
+
+  // 6. Another type of files does not slide, and with reduced motion nothing does.
+  await scrollTo(0)
+  await view.locator('.media-type-chips').getByRole('button', { name: /^圖片/ }).click()
+  assert.equal(await view.locator('.gallery-copy').count(), 0)
+  await view.locator('.gallery-tile[data-index="0"]').waitFor()
+  await view.emulateMedia({ reducedMotion: 'reduce' })
+  const reduced = await slide('tiles')
+  assert.equal(reduced.most, 0)
+  assert.equal(reduced.from, undefined)
+  assert.deepEqual(manyErrors, [])
+  console.log(
+    'PASS many files: back from the settings without a jump, and views that slide. ' + many
+  )
+} catch (error) {
+  await reportFailure(second.page, root)
+  throw error
+} finally {
+  await closeApp(second.app)
 }

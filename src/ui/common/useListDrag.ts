@@ -1,6 +1,6 @@
 import { type DragEvent, useRef, useState } from 'react'
 
-import { dropFrom } from './moveItems'
+import { dropFrom, type Grabbed, grabbedAt } from './moveItems'
 
 // R-480: drag a row by its grip to reorder a list. The row under the pointer shows a line on its top or bottom edge
 // (whichever half the pointer is in) where the dragged row will land; nothing shows where dropping changes nothing.
@@ -8,14 +8,15 @@ import { dropFrom } from './moveItems'
 // grip instead (in the play queue on the row itself).
 // R-788: while dragging nothing else moves. After the drop the rows travel to their new places, the dropped one from the
 // pointer: the list spreads `list` (or takes `ref`), holds an <ItemMoves selector="[data-move]">, and every row has a
-// `data-move` of its own.
+// `data-move` of its own. R-810: `onMove` has to show the new order at once and save it afterwards; otherwise the row is
+// seen at its old place in between.
 export function useListDrag<List extends HTMLElement = HTMLOListElement>(
   onMove: (from: number, to: number) => void,
   disabled = false
 ) {
   const ref = useRef<List>(null)
-  // How far below the top of its row the pointer picked it up.
-  const grabbedAt = useRef(0)
+  // The row picked up: its `data-move` and where the pointer took it.
+  const picked = useRef<{ key?: string; grabbed?: Grabbed }>({})
   const [drag, setDrag] = useState<number>()
   const [over, setOver] = useState<{ index: number; after: boolean }>()
   const reset = () => {
@@ -32,7 +33,6 @@ export function useListDrag<List extends HTMLElement = HTMLOListElement>(
         ? ' drop-after'
         : ' drop-before'
       : ''
-  const rowAt = (index: number) => ref.current?.querySelectorAll<HTMLElement>('[data-move]')[index]
   return {
     ref,
     // Spread on the <ol>: leaving the list clears the line.
@@ -56,20 +56,23 @@ export function useListDrag<List extends HTMLElement = HTMLOListElement>(
       onDrop: (e: DragEvent<HTMLElement>) => {
         e.preventDefault()
         if (drag !== undefined && target !== undefined && target !== drag) {
-          const key = rowAt(drag)?.dataset.move
-          if (key) dropFrom(key, e.clientY, grabbedAt.current)
+          const { key, grabbed } = picked.current
+          if (key) dropFrom(key, e, grabbed)
           onMove(drag, target)
         }
         reset()
       },
     }),
-    // Spread on the grip button.
-    grip: (index: number) => ({
+    // Spread on the grip button (inside the row, or the row itself). `isCentered`: the drag picture is not the
+    // browser's but has its middle under the pointer, as in the layout editor's left panel.
+    grip: (index: number, isCentered = false) => ({
       draggable: !disabled,
       onDragStart: (e: DragEvent<HTMLElement>) => {
         e.dataTransfer.setData('text/plain', String(index))
         e.dataTransfer.effectAllowed = 'move'
-        grabbedAt.current = e.clientY - (rowAt(index)?.getBoundingClientRect().top ?? e.clientY)
+        const row = e.currentTarget.closest<HTMLElement>('[data-move]')
+        const grabbed = row && !isCentered ? grabbedAt(row, e) : undefined
+        picked.current = { key: row?.dataset.move, grabbed }
         setDrag(index)
       },
       onDragEnd: reset,

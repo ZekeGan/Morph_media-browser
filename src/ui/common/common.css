@@ -58,7 +58,11 @@
 .ui-slide-views { position:relative; min-width:0; }
 .ui-slide-views[data-sliding] { overflow:clip; }
 .ui-slide-view { min-width:0; }
-.ui-slide-view[data-leaving] { position:absolute; top:0; left:0; width:100%; }
+.ui-slide-view[data-leaving] { position:absolute; top:calc(-1 * var(--slide-scrolled, 0px)); left:0; width:100%; }
+/* R-815: up and down each view shows no more than the distance both move, or the longer one would lie over the other
+   (--slide-scrolled: how far the old one had been scrolled). Cut, not made lower: the scrollbar stays as it will be. */
+.ui-slide-views[data-axis='y'][data-sliding] > .ui-slide-view { clip-path:inset(0 0 calc(100% - var(--slide-far)) 0); }
+.ui-slide-views[data-axis='y'][data-sliding] > .ui-slide-view[data-leaving] { clip-path:inset(0 0 calc(100% - var(--slide-far) - var(--slide-scrolled, 0px)) 0); }
 
 /* Fold (R-790): folding away it takes no place any more, while its content is still being covered. */
 .ui-fold[data-folding] { height:0; }

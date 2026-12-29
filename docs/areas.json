@@ -20,6 +20,7 @@
       ],
       "code": [
         "src/ui/shell/DesktopShell*",
+        "src/shared/sidebar-order*",
         "src/ui/shell/CreateProjectDialog*",
         "src/ui/shell/WindowControls*",
         "src/ui/useCreateProject*",
@@ -38,6 +39,7 @@
       ],
       "tests": [
         "workspace.test.ts",
+        "sidebar-order.test.ts",
         "shortcuts.test.ts"
       ]
     },
@@ -61,6 +63,7 @@
         "src/ui/browse/FolderCards*",
         "src/ui/browse/FolderMenu*",
         "src/ui/browse/useCardSettings*",
+        "src/ui/displaySaves*",
         "src/ui/browse/useWidthDrag*",
         "src/ui/browse/useFolderMarks*",
         "src/ui/browse/useWarmThumbnails*",
@@ -97,6 +100,7 @@
         "revision.test.ts",
         "folder-kind.test.ts",
         "browse-works.test.ts",
+        "display-saves.test.ts",
         "keep-unchanged.test.ts",
         "shortcuts.test.ts"
       ]
@@ -147,6 +151,7 @@
       ],
       "code": [
         "src/ui/files/FileOverview*",
+        "src/ui/files/FileTools*",
         "src-tauri/core/src/hidden*",
         "src/ui/common/batches*"
       ],
@@ -248,6 +253,8 @@
       ],
       "code": [
         "src/ui/gallery/Gallery*",
+        "src/ui/gallery/PresentationSlide*",
+        "src/ui/gallery/pictureRatios*",
         "src/shared/gallery*",
         "src-tauri/core/src/thumbnail*",
         "src/ui/common/thumbMotion*"

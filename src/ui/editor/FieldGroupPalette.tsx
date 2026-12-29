@@ -10,6 +10,7 @@ import {
   type GroupRefusal,
   groupType,
   joinRefusal,
+  moveGroup,
   removeFromGroup,
   renameGroup,
   reorderGroup,
@@ -136,6 +137,9 @@ export function useGroupActions({
     reorder(groupId: string, memberIds: string[]) {
       return attempt(() => reorderGroup(draft, groupId, memberIds))
     },
+    moveBeside(groupId: string, besideId: string, isAfter: boolean) {
+      return attempt(() => moveGroup(draft, groupId, besideId, isAfter))
+    },
     rename(groupId: string, name: string) {
       return attempt(() => renameGroup(draft, groupId, name))
     },
@@ -214,9 +218,58 @@ export function UseCount({ uses }: { uses: FieldUse[] }) {
   )
 }
 
+// The groups put in a new order by dragging or with Alt+↑／↓ (R-816), in the left panel and in the field window. `groups`
+// are the ones shown: with a search on, the one dropped on decides the place among all of them.
+export function useGroupOrder(groups: FieldGroup[], actions: GroupActions) {
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= groups.length || to === from) return
+    actions.moveBeside(groups[from].groupId, groups[to].groupId, to > from)
+  }
+  const { list, row, grip } = useListDrag<HTMLDivElement>(move)
+  return {
+    ref: list.ref,
+    list,
+    move,
+    // Where another group can be dropped; a dragged field is left to dropHandlers.
+    place: row,
+    // `start` adds what else the drag carries (a component for the card, its picture).
+    grip: (index: number, start?: (event: React.DragEvent<HTMLElement>) => void) => {
+      const { draggable, onDragStart, onDragEnd } = grip(index, !!start)
+      const { groupId } = groups[index]
+      return {
+        draggable,
+        onDragStart: (event: React.DragEvent<HTMLElement>) => {
+          onDragStart(event)
+          // Not the row number: on the card plain text is a kind of component.
+          event.dataTransfer.clearData('text/plain')
+          event.dataTransfer.setData('application/x-media-viewer-group', groupId)
+          fieldDrag.start({ groupId })
+          start?.(event)
+        },
+        onDragEnd: () => {
+          onDragEnd()
+          fieldDrag.end()
+        },
+      }
+    },
+    keys: (index: number) => ({
+      'data-alt-arrows': true,
+      'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown',
+      onKeyDown: (event: React.KeyboardEvent) => {
+        if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return
+        event.preventDefault()
+        move(index, index + (event.key === 'ArrowUp' ? -1 : 1))
+      },
+    }),
+  }
+}
+
 // A group row looks like a field row; only its picture differs (the accent colour, a stack of layers).
 export function GroupRow({
   group,
+  index,
+  isLast,
+  order,
   project,
   preview,
   actions,
@@ -228,6 +281,10 @@ export function GroupRow({
   kind,
 }: {
   group: FieldGroup
+  // Its place among the groups shown.
+  index: number
+  isLast: boolean
+  order: ReturnType<typeof useGroupOrder>
   project: Project
   preview?: FolderRow
   actions: GroupActions
@@ -239,31 +296,40 @@ export function GroupRow({
   kind?: string
 }) {
   const drop = useDropTarget(actions, { groupId: group.groupId }, fieldOf)
+  const place = order.place(index)
   const shown = preview ? groupValue(project, group, preview) : undefined
   return (
     <div
       className={
         'palette-item palette-row palette-field palette-group' +
-        (drop.over ? ' is-drop-' + drop.over : '')
+        (drop.over ? ' is-drop-' + drop.over : '') +
+        place.className
       }
       data-group-id={group.groupId}
-      draggable={!!kind}
-      onDragStart={(e) => {
-        if (!kind) return
-        e.dataTransfer.setData('text/plain', kind)
-        e.dataTransfer.setData('application/x-media-viewer-group', group.groupId)
-        e.dataTransfer.effectAllowed = 'copy'
-        fieldDrag.start({ groupId: group.groupId })
+      data-move={group.groupId}
+      {...order.grip(index, (e) => {
+        if (kind) e.dataTransfer.setData('text/plain', kind)
+        // Copied onto the card, moved among the groups.
+        e.dataTransfer.effectAllowed = 'copyMove'
         dragImage(e)
+      })}
+      // A field joins this group, another group lands before or after it; each ignores the other.
+      onDragOver={(e) => {
+        drop.props.onDragOver(e)
+        place.onDragOver(e)
       }}
-      onDragEnd={() => fieldDrag.end()}
-      {...drop.props}
+      onDragLeave={drop.props.onDragLeave}
+      onDrop={(e) => {
+        drop.props.onDrop(e)
+        place.onDrop(e)
+      }}
     >
       <UnstyledButton
         className="palette-row-main"
         title={tr('{0} · 群組，{1} 個欄位', group.name, group.memberIds.length)}
         aria-label={tr('打開群組 {0}', group.name)}
         onClick={open}
+        {...order.keys(index)}
       >
         <span className="palette-row-icon is-group" aria-hidden>
           <Icon name="layers" size={14} />
@@ -303,6 +369,12 @@ export function GroupRow({
           <Menu.Item leftSection={<Icon name="settings" size={14} />} onClick={manage}>
             {tr('群組設定…')}
           </Menu.Item>
+          <Menu.Item disabled={index === 0} onClick={() => order.move(index, index - 1)}>
+            {tr('上移')}
+          </Menu.Item>
+          <Menu.Item disabled={isLast} onClick={() => order.move(index, index + 1)}>
+            {tr('下移')}
+          </Menu.Item>
           <Menu.Item
             color="red"
             leftSection={<Icon name="close" size={14} />}
@@ -332,7 +404,7 @@ export function useMemberOrder(group: FieldGroup, actions: GroupActions) {
     index: number,
     start?: (event: React.DragEvent<HTMLElement>) => void
   ) => {
-    const grip = drag.grip(index)
+    const grip = drag.grip(index, !!start)
     return {
       ...drag.row(index),
       'data-move': id,

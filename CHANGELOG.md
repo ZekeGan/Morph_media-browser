@@ -24,6 +24,15 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- A dialog is seen shrinking back into its button when it closes, switches have their dot in the middle at every Windows scaling, and folding a section no longer flashes its content. (R-807, R-808, R-809)
+- A dragged row goes from the pointer straight to its new place, without showing at the old one first. (R-810)
+- Switching quickly between step by step, all works and the file overview goes straight to the last one chosen, and the toolbar stays usable while that is saved. Its buttons keep their places in every view; in the table the layout button is off. (R-811, R-812)
+- Coming back from a folder's settings shows its files at once: the pictures no longer jump, and the list is read again behind them. (R-813)
+- The queue button of the small player is at the bottom right, in the row of the playback buttons. (R-814)
+- The chapters of the shortcuts window slide up and down. Masonry, thumbnails and list slide left and right, and keep the picture looked at in view. (R-815, R-817)
+- Your own field groups can be put in another order in the layout editor and the field manager, by dragging or with Alt+Up / Down. (R-816)
+- Pictures, manga pages and videos open out of their thumbnail together with the viewer, and close back into it. (R-818)
+- An open manga no longer keeps the processor busy, which could make a page turn wait or never arrive.
 - The company name of the program and the installer is Zekagon. (R-800)
 - Large projects and folders respond faster: the file list, folder table, tree and file overview draw only what changed, and folders are looked up instead of searched for. Song names of an album come back after a failed read. (R-801)
 - The queue is no longer drawn again several times a second while something plays. (R-802)

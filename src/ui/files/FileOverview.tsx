@@ -1,6 +1,5 @@
-import { Alert, Button, Group, Loader, Popover, Select, Text, Tooltip } from '@mantine/core'
+import { Alert, Group, Loader, Text } from '@mantine/core'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 
 import type { OverviewEntry, OverviewResult } from '../../shared/explorer'
 import { visibleFile } from '../../shared/media'
@@ -13,12 +12,10 @@ import { Details } from '../common/Fold'
 import { Icon } from '../common/icons'
 import { useSteadyLoading } from '../common/loadingFeedback'
 import { ItemMoves, useMeasureOnMove } from '../common/moveItems'
-import { Segments } from '../common/Segments'
 import { t as tr, useLocale } from '../i18n'
 import { FileMenu } from '../media/FileMenu'
 import { usePlayback } from '../media/Playback'
-
-type Presentation = 'tiles' | 'groups' | 'list'
+import type { FileFilter, FilePresentation, FileScope } from './FileTools'
 
 // The first files are on screen soon; the rest come in larger parts (the backend gives no more than 200 at a time) and
 // are added to the list together, as every change lays the whole list out again (R-801).
@@ -28,32 +25,23 @@ const ADD_EVERY_MS = 250
 
 const fileKey = (entry: OverviewEntry) => entry.rowId + '/' + entry.id
 
-const presentations = [
-  { value: 'tiles', icon: 'image', label: '縮圖' },
-  { value: 'groups', icon: 'layers', label: '分組' },
-  { value: 'list', icon: 'list', label: '清單' },
-] as const
-
+// Its controls are in the toolbar (FileTools).
 export function FileOverview({
-  toolbarTarget,
-  scopeTarget,
   root,
   scope,
   presentation,
+  filter,
   busy,
-  change,
   open,
   chooseRoot,
   rows,
   project,
 }: {
-  toolbarTarget: HTMLDivElement | null
-  scopeTarget: HTMLDivElement | null
   root: FolderRow
-  scope: 'current' | 'descendants'
-  presentation: Presentation
+  scope: FileScope
+  presentation: FilePresentation
+  filter: FileFilter
   busy: boolean
-  change: (scope: 'current' | 'descendants', presentation: Presentation) => void
   open: (entry: OverviewEntry) => void
   chooseRoot: (id: string) => void
   // Folders the listed files come from, to add music and videos to the play queue (R-295).
@@ -66,7 +54,6 @@ export function FileOverview({
   const [loading, setLoading] = useState(false)
   const listSpinning = useSteadyLoading(loading)
   const reload = useRefreshNonce()
-  const [filter, setFilter] = useState('all')
   const [view, setView] = useState({ top: 0, height: 500, width: 600 })
   const viewport = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
@@ -266,74 +253,6 @@ export function FileOverview({
   )
   return (
     <div className="file-overview">
-      {toolbarTarget &&
-        createPortal(
-          <>
-            <Segments
-              label={tr('檔案總覽展示方式')}
-              show="icon"
-              value={presentation}
-              disabled={busy}
-              onChange={(value) => change(scope, value)}
-              options={presentations.map(({ value, icon, label }) => ({
-                value,
-                icon,
-                label: tr(label),
-              }))}
-            />
-            <Select
-              size="xs"
-              aria-label={tr('檔案類型')}
-              value={filter}
-              allowDeselect={false}
-              onChange={(value) => setFilter(value ?? 'all')}
-              data={[
-                { value: 'all', label: tr('全部') },
-                { value: 'image', label: tr('圖片') },
-                { value: 'video', label: tr('影片') },
-                { value: 'audio', label: tr('音樂') },
-                { value: 'other', label: tr('其他') },
-              ]}
-            />
-          </>,
-          toolbarTarget
-        )}
-      {scopeTarget &&
-        createPortal(
-          <Popover position="bottom-end" withArrow shadow="md" width={240}>
-            <Popover.Target>
-              {/* R-578: on a narrow pane only the icon shows, so the scope is also a tooltip. */}
-              <Tooltip label={scope === 'current' ? tr('目前資料夾') : tr('含子資料夾')} withArrow>
-                <Button
-                  className="scope-button"
-                  size="xs"
-                  variant="default"
-                  aria-label={tr('檔案總覽範圍設定')}
-                  leftSection={<Icon name="sliders" size={14} />}
-                >
-                  {scope === 'current' ? tr('目前資料夾') : tr('含子資料夾')}
-                </Button>
-              </Tooltip>
-            </Popover.Target>
-            <Popover.Dropdown>
-              <Text size="xs" c="dimmed" mb={4}>
-                {tr('列出哪些資料夾的檔案')}
-              </Text>
-              <Segments
-                fullWidth
-                label={tr('檔案總覽範圍')}
-                value={scope}
-                disabled={busy}
-                onChange={(value) => change(value, presentation)}
-                options={[
-                  { value: 'current', label: tr('目前資料夾') },
-                  { value: 'descendants', label: tr('包含子資料夾') },
-                ]}
-              />
-            </Popover.Dropdown>
-          </Popover>,
-          scopeTarget
-        )}
       <Group gap="xs" px="sm" py={4}>
         <Text size="xs" c="dimmed">
           {tr('已找到 {0} 個檔案', entries.length)} · {tr('目前已納入且允許瀏覽的範圍')}

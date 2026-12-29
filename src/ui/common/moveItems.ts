@@ -22,7 +22,7 @@ const LIMIT = 150
 
 interface Places {
   view: DOMRect
-  items: Map<unknown, { item: HTMLElement; box: DOMRect }>
+  items: Map<unknown, { item: HTMLElement; box: DOMRect; isDropped?: boolean }>
 }
 
 function readPlaces(root: HTMLElement, selector: string): Places {
@@ -54,23 +54,46 @@ function stopMoves(root: HTMLElement) {
   }
 }
 
-// R-788: where the pointer let go of a row, until the new order is on the page (it may come back from the backend).
-let dropped: { key: string; top: (height: number) => number; at: number } | undefined
+// R-810: about as opaque as the browser draws what is being dragged; the dropped row starts like that.
+const DRAGGED_OPACITY = 0.75
 
-// Right before the change a drop makes: the row (its `data-move`) then travels from the pointer to its new place.
-// `grabbedAt` is how far below the top of the row it was picked up; without it, its middle.
-export function dropFrom(key: string, clientY: number, grabbedAt?: number) {
-  const top = (height: number) => clientY - (grabbedAt ?? height / 2)
-  dropped = { key, top, at: performance.now() }
+type Pointer = Pick<MouseEvent, 'clientX' | 'clientY'>
+
+// How far from the left and the top edge of a row the pointer picked it up.
+export type Grabbed = { x: number; y: number }
+
+export const grabbedAt = (row: Element, { clientX, clientY }: Pointer): Grabbed => {
+  const { left, top } = row.getBoundingClientRect()
+  return { x: clientX - left, y: clientY - top }
 }
 
-function takeDrop(places: Places) {
-  if (!dropped || !places.items.has(dropped.key)) return
-  const { key, top, at } = dropped
+// R-788: where the pointer let go of a row, until the new order is on the page.
+let dropped: { key: string; pointer: Pointer; grabbed?: Grabbed; at: number } | undefined
+
+// With the change a drop makes, in the same event: the row (its `data-move`) then travels from the drag picture to its
+// new place, and with it the rows that belong to it (`data-move-with`: the projects of a group). Without `grabbed` the
+// picture had its middle under the pointer.
+export function dropFrom(key: string, { clientX, clientY }: Pointer, grabbed?: Grabbed) {
+  dropped = { key, pointer: { clientX, clientY }, grabbed, at: performance.now() }
+}
+
+function takeDrop(before: Places, after: Places) {
+  if (!dropped) return
+  const { key, pointer, grabbed, at } = dropped
+  // A row that is new in the list (a project put among the favorites) comes from the pointer as well.
+  const row = before.items.get(key) ?? after.items.get(key)
+  if (!row) return
   dropped = undefined
-  const place = places.items.get(key)!
-  const { left, width, height } = place.box
-  if (performance.now() - at < 1000) place.box = new DOMRect(left, top(height), width, height)
+  if (performance.now() - at > 1000) return
+  before.items.set(key, { ...row })
+  const x = pointer.clientX - (grabbed?.x ?? row.box.width / 2) - row.box.left
+  const y = pointer.clientY - (grabbed?.y ?? row.box.height / 2) - row.box.top
+  for (const [other, place] of before.items) {
+    if (other !== key && place.item.dataset.moveWith !== key) continue
+    const { left, top, width, height } = place.box
+    place.box = new DOMRect(left + x, top + y, width, height)
+    place.isDropped = true
+  }
 }
 
 // R-792: a row that was taken out fades away in its old place, over the ones moving up.
@@ -107,13 +130,12 @@ function fadeChanges(root: HTMLElement, before: Places, after: Places) {
 }
 
 function play(root: HTMLElement, before: Places, after: Places) {
-  takeDrop(before)
-  const moves: { item: HTMLElement; from: string }[] = []
+  const moves: { item: HTMLElement; from: Keyframe }[] = []
   const screen = Math.min(innerHeight, after.view.height)
   let shown = 0
   let known = 0
   for (const [key, { item, box }] of after.items) {
-    const old = before.items.get(key)?.box
+    const { box: old, isDropped } = before.items.get(key) ?? {}
     const wasIn = !!old && isIn(before.view, old)
     const isInNow = isIn(after.view, box)
     if (isInNow) shown++
@@ -123,13 +145,17 @@ function play(root: HTMLElement, before: Places, after: Places) {
     const y = old.top - box.top
     // From further away than one screen it would only flash past.
     if (Math.max(Math.abs(x), Math.abs(y)) < 1 || Math.abs(y) > screen) continue
-    moves.push({ item, from: `translate(${x}px, ${y}px) ${item.style.transform}`.trim() })
+    const transform = `translate(${x}px, ${y}px) ${item.style.transform}`.trim()
+    moves.push({
+      item,
+      from: { transform, offset: 0, ...(isDropped && { opacity: DRAGGED_OPACITY }) },
+    })
   }
   // Nearly everything is new (another folder, a search): nothing travels.
   if (!moves.length || moves.length > LIMIT || known * 3 < shown) return
   // No end place is given: it is whatever the item has itself (the tree's canvas can be dragged meanwhile).
   const animations = moves.map(({ item, from }) =>
-    item.animate([{ transform: from, offset: 0 }], { duration: MOTION, easing: EASE })
+    item.animate([from], { duration: MOTION, easing: EASE })
   )
   root.dataset.moving = 'true'
   const stop = () => {
@@ -215,6 +241,7 @@ export class ItemMoves extends Component<ItemMovesProps> {
     if (!before || !list.current) return
     stopMoves(list.current)
     const after = readPlaces(list.current, selector)
+    takeDrop(before, after)
     if (fades) fadeChanges(list.current, before, after)
     play(list.current, before, after)
   }

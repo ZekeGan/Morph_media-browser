@@ -1084,17 +1084,12 @@ export function Reader({
       if (!entry.thumb) return load(entry).catch(() => undefined)
       return new Promise<ImageSize | undefined>((resolve) => {
         const img = new Image()
-        img.onload = () => {
-          const out =
-            img.naturalWidth > 0
-              ? { width: img.naturalWidth, height: img.naturalHeight }
-              : undefined
+        img.onload = img.onerror = () => {
+          // Letting the picture go counts as an error too: without this it would be let go again and again, for ever.
+          img.onload = img.onerror = null
+          const size = { width: img.naturalWidth, height: img.naturalHeight }
           releaseImageNode(img)
-          resolve(out)
-        }
-        img.onerror = () => {
-          releaseImageNode(img)
-          resolve(undefined)
+          resolve(size.width > 0 ? size : undefined)
         }
         img.src = entry.thumb!
       })

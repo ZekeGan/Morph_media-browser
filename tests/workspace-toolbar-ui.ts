@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { closeApp, launchApp, resizeApp } from './support/app'
+import { projectFile } from './support/files'
 import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
@@ -14,11 +15,12 @@ const local = path.join(root, 'local')
 await fs.mkdir(path.join(media, 'Child', 'Sub', 'Deep', 'Leaf'), { recursive: true })
 const library = new Library(local, undefined, false)
 await library.init()
-await library.create(media, {
+const created = await library.create(media, {
   name: 'Toolbar',
   scanAll: true,
   depth: { mode: 'through', level: 5 },
 })
+const savedProject = projectFile(media, created.projects[0].projectId)
 const original = await fs.readFile(path.join(media, '.morph', 'folder.json'))
 const { app, page } = await launchApp(local, [])
 const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -101,6 +103,235 @@ try {
   )
   // Clicking the cards on the way opened the right panel; the checks below start without it.
   const closePanel = button('關閉資料夾內容')
+  if (await closePanel.isVisible()) await closePanel.click()
+  await page.locator('.content-panel-slot[data-open="true"]').waitFor({ state: 'detached' })
+  // R-812: whatever is shown, and however wide the window is, the switch of the views stays in its place.
+  const views = page.locator('[aria-label="展示內容"]')
+  const chooseView = async (name: string) => {
+    if (await views.isVisible()) {
+      const mode = page.locator('.center-mode').getByText(name, { exact: true })
+      const isMode = ['卡片', '表格', '樹狀圖'].includes(name)
+      await (isMode ? mode : views.getByText(name, { exact: true })).click()
+      return
+    }
+    await button('瀏覽方式').click()
+    await page.getByRole('menuitem', { name, exact: true }).click()
+    await page.locator('.mantine-Menu-dropdown').waitFor({ state: 'hidden' })
+  }
+  // Read once it has been the same for a few frames.
+  const switchLeft = () =>
+    page.evaluate(async () => {
+      let left = NaN
+      for (let frame = 0, same = 0; frame < 120 && same < 4; frame++) {
+        await new Promise((done) => requestAnimationFrame(done))
+        const shown = [...document.querySelectorAll('.content-switch, .toolbar-views-menu')].find(
+          (node) => node.getBoundingClientRect().width
+        )!
+        const now = shown.getBoundingClientRect().left
+        same = now === left ? same + 1 : 0
+        left = now
+      }
+      return left
+    })
+  for (const width of [1440, 900, 700, 560]) {
+    await resizeApp(app, { width, height: 900 })
+    await page.waitForFunction((most) => innerWidth <= most && innerWidth > most - 100, width)
+    const lefts: Record<string, number> = {}
+    for (const name of ['表格', '樹狀圖', '卡片', '檔案總覽']) {
+      await chooseView(name)
+      await page
+        .locator(
+          {
+            表格: '.folder-table',
+            樹狀圖: '.tree-canvas',
+            卡片: '.folder-card',
+            檔案總覽: '.file-overview',
+          }[name]!
+        )
+        .first()
+        .waitFor()
+      lefts[name] = await switchLeft()
+    }
+    const all = Object.values(lefts)
+    assert.ok(
+      Math.max(...all) - Math.min(...all) < 0.5,
+      width + ' px, the switch stays: ' + JSON.stringify(lefts)
+    )
+    // The controls not in use are neither announced nor reached.
+    assert.equal(await page.getByRole('radiogroup', { name: '瀏覽模式', exact: true }).count(), 0)
+    await chooseView('逐層瀏覽')
+    await page.locator('.folder-card').first().waitFor()
+    assert.equal(await page.getByRole('textbox', { name: '檔案類型', exact: true }).count(), 0)
+    assert.equal(
+      await page.evaluate(() => {
+        const unused = document.querySelector<HTMLElement>('.toolbar-set[inert] button')!
+        unused.focus()
+        return document.activeElement === unused
+      }),
+      false,
+      'an unused control takes no focus'
+    )
+  }
+  await resizeApp(app, { width: 1440, height: 900 })
+  await page.waitForFunction(() => innerWidth > 1300)
+  // The table does not use card layouts: its button stays, says why and opens nothing.
+  await chooseView('表格')
+  await page.locator('.folder-table').waitFor()
+  assert.equal(await button('版面').getAttribute('aria-disabled'), 'true')
+  // With the keyboard: focus that comes from a script shows no tooltip.
+  await button('檢視選項').focus()
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.getAttribute('aria-label')),
+    '版面',
+    'the keyboard still reaches it'
+  )
+  await page.getByText('表格不使用卡片版面', { exact: true }).waitFor()
+  await page.keyboard.press('Enter')
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
+  assert.equal(await page.locator('.layout-popover').count(), 0)
+  await chooseView('卡片')
+  await page.locator('.folder-card').first().waitFor()
+
+  // R-811: another view is one step. Every change of the page is looked at, not only what was painted.
+  await page.evaluate(() => {
+    const seen = { views: [] as string[], marks: 0, places: [] as string[] }
+    ;(window as any).__seen = seen
+    const look = () => {
+      const view = document.querySelector<HTMLElement>('.content-switch [data-active]')?.dataset
+        .value
+      if (view && seen.views.at(-1) !== view) seen.views.push(view)
+    }
+    new MutationObserver(look).observe(document.querySelector('.center-pane')!, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    })
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (...args) {
+      const animation = animate.apply(this, args)
+      if (this.matches('.content-switch .ui-mark')) {
+        seen.marks++
+        seen.places.push(
+          String((animation.effect as KeyframeEffect).getKeyframes()[0]?.transform ?? '')
+        )
+      }
+      return animation
+    }
+  })
+  const seen = () =>
+    page.evaluate(() => {
+      const state = (window as any).__seen
+      const { views, marks, places } = state
+      Object.assign(state, { views: [], marks: 0, places: [] })
+      return { views, marks, places } as { views: string[]; marks: number; places: string[] }
+    })
+  const isShown = (name: string) =>
+    page
+      .getByRole('radiogroup', { name: '展示內容', exact: true })
+      .getByRole('radio', { name, exact: true, checked: true })
+      .waitFor()
+  await chooseView('檔案總覽')
+  await isShown('檔案總覽')
+  await page.locator('.file-overview').waitFor()
+  await seen()
+  await chooseView('所有作品')
+  await isShown('所有作品')
+  await page.locator('.folder-card').first().waitFor()
+  const oneStep = await seen()
+  // The page may still change in the view that is left, before the click arrives.
+  if (oneStep.views[0] === 'files') oneStep.views.shift()
+  assert.deepEqual(oneStep.views, ['works'], 'nothing is shown on the way')
+  assert.equal(oneStep.marks, 1, 'the mark travels once')
+
+  // R-811: a choice made while the mark travels goes on from where the mark is, not from the end of its way.
+  const turned = await page.evaluate(async () => {
+    const root = document.querySelector('.content-switch')!
+    const choose = async (value: string) => {
+      root.querySelector<HTMLInputElement>(`[data-value="${value}"] input`)!.click()
+      await new Promise((done) => setTimeout(done))
+    }
+    const mark = () => root.querySelector('.ui-mark')!
+    for (let frame = 0; frame < 60 && mark().getAnimations().length; frame++) {
+      await new Promise((done) => requestAnimationFrame(done))
+    }
+    await choose('files')
+    // Held at a quarter of its way, so that the moment does not depend on how fast the computer is.
+    const [running] = mark().getAnimations()
+    running.pause()
+    running.currentTime = 45
+    const drawn = mark().getBoundingClientRect().left
+    await choose('step')
+    const next = mark().getAnimations()[0]
+    next.pause()
+    next.currentTime = 0
+    return { drawn, from: mark().getBoundingClientRect().left }
+  })
+  assert.ok(Math.abs(turned.drawn - turned.from) < 1, 'goes on from its place: ' + turned.from)
+  await isShown('逐層瀏覽')
+
+  // R-811: the choice is saved in the background. While that save waits, everything can be used, and the view chosen
+  // last stays, also when a folder is selected and visited on the way.
+  await page.locator('.sort-menu-button:enabled').waitFor()
+  await page.evaluate(() => {
+    const hold = { saving: 0, release: () => {} }
+    ;(window as any).__hold = hold
+    const released = new Promise<void>((done) => (hold.release = done))
+    const request = window.media.request
+    window.media.request = async (sent) => {
+      if (sent.action === 'saveProject') {
+        hold.saving++
+        await released
+      }
+      return request(sent)
+    }
+  })
+  await chooseView('所有作品')
+  await isShown('所有作品')
+  await page.waitForFunction(() => (window as any).__hold.saving > 0)
+  // The save is still held, so a toolbar it disables would stay disabled.
+  await page.waitForFunction(
+    () =>
+      !document.querySelector(':is(.toolbar-left, .toolbar-right) :is([data-disabled], :disabled)')
+  )
+  const last = await page.evaluate(async () => {
+    const root = document.querySelector('.content-switch')!
+    for (const value of ['files', 'step', 'works', 'files', 'step', 'files', 'works']) {
+      root.querySelector<HTMLInputElement>(`[data-value="${value}"] input`)!.click()
+      await new Promise((done) => requestAnimationFrame(done))
+    }
+    return root.querySelector<HTMLInputElement>('input:checked')!.value
+  })
+  assert.equal(last, 'works', 'the last of quick clicks')
+  await page.evaluate(() => (window as any).__hold.release())
+  let stored: { cardView?: { works?: boolean } } = {}
+  for (let round = 0; round < 100 && !stored.cardView?.works; round++) {
+    await page.waitForTimeout(50)
+    // The file is replaced while it is saved.
+    stored = JSON.parse(await fs.readFile(savedProject, 'utf8').catch(() => '{}'))
+  }
+  assert.equal(stored.cardView?.works, true, 'the view is saved')
+  await isShown('所有作品')
+  // With a folder selected the files view goes there, and a click right after still wins.
+  await chooseView('逐層瀏覽')
+  await page.locator('.folder-card').filter({ hasText: 'Child' }).first().click()
+  await page.locator('.folder-card.selected').waitFor()
+  await page.locator('.sort-menu-button:enabled').waitFor()
+  await page.evaluate(async () => {
+    const root = document.querySelector('.content-switch')!
+    for (const value of ['files', 'works']) {
+      root.querySelector<HTMLInputElement>(`[data-value="${value}"] input`)!.click()
+      await new Promise((done) => requestAnimationFrame(done))
+    }
+  })
+  await page.locator('.sort-menu-button:enabled').waitFor()
+  await isShown('所有作品')
+  assert.equal(await page.locator('.file-overview').count(), 0)
+  await chooseView('逐層瀏覽')
+  await crumbPath.getByRole('button', { name: 'Media', exact: true }).click()
+  await page.waitForFunction(
+    () => document.querySelector('.breadcrumb-current')?.textContent?.trim() === 'Media'
+  )
   if (await closePanel.isVisible()) await closePanel.click()
   await page.locator('.content-panel-slot[data-open="true"]').waitFor({ state: 'detached' })
   // Display settings live in one View Options popover button instead of a permanent row; no pagination bar or pageSize input (R-600).

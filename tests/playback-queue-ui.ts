@@ -250,6 +250,34 @@ try {
   await button('小視窗').click()
   await settle()
   const small = await boxOf('.playback-mini')
+  // R-814: the queue button is at the far right of the controls, and the play button stays in the middle of the window.
+  assert.deepEqual([small.width, small.height], [380, 300])
+  assert.equal(await page.locator('.playback-mini>header [data-queue-button]').count(), 0)
+  const play = await boxOf('.playback-mini footer .playback-play')
+  const queueToggle = await boxOf('.playback-mini footer [data-queue-button]')
+  const rightSide = await boxOf('.playback-mini footer .playback-controls>div:last-child')
+  assert.ok(
+    Math.abs(play.x + play.width / 2 - (small.x + small.width / 2)) <= 1,
+    'play in the middle'
+  )
+  assert.ok(
+    Math.abs(queueToggle.y + queueToggle.height / 2 - (play.y + play.height / 2)) <= 1,
+    'on the row of the controls'
+  )
+  assert.ok(queueToggle.x >= rightSide.x + rightSide.width, 'right of the controls, not over them')
+  assert.ok(small.x + small.width - (queueToggle.x + queueToggle.width) <= 24, 'at the right')
+  assert.ok(queueToggle.y + queueToggle.height <= small.y + small.height, 'inside')
+  // Tab: the controls, then the queue button.
+  await page.locator('.playback-mini footer .playback-controls button').last().focus()
+  await page.keyboard.press('Tab')
+  assert.ok(
+    await page.evaluate(
+      () => !!document.activeElement?.matches('.playback-mini [data-queue-button]')
+    )
+  )
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await settle()
+  assert.deepEqual(await boxOf('.playback-mini'), small)
   await openQueue()
   const pushed = await boxOf('.playback-mini')
   const below = await boxOf('.playback-tray')

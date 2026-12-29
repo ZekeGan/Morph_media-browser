@@ -24,16 +24,36 @@ export function fadeInPicture(picture: HTMLImageElement, key: string, shown: Ele
     .then(() => fade.play())
 }
 
-// R-767: a viewer grows out of the thumbnail that was pressed and shrinks back into it. Only a copy of the thumbnail
-// moves, over the viewer, which is there and works from its first frame.
+// R-767, R-818: a viewer comes out of the thumbnail that was pressed and goes back into it. A copy of the thumbnail and
+// the viewer's background grow together; the viewer itself is there and works from its first frame, only transparent, and
+// lies over them. When they have arrived it fades in on top, so its picture takes the place of the copy without a gap.
 type Box = { left: number; top: number; width: number; height: number }
+
+interface Part {
+  node: HTMLElement
+  // Its place without a transform: it is laid out once.
+  base: Box
+}
+
+interface Flight {
+  // From back to front: the background, the black around a video, the copy. Only the first when the viewer just fades.
+  parts: Part[]
+  // Animations of the viewer itself, which hold it back meanwhile.
+  held: Animation[]
+  timer: ReturnType<typeof setTimeout>
+}
 
 // Opening a video first asks the disk; a press older than this has nothing to do with what opens now.
 const PRESS_LIFE = 3000
+// How long the copy stands in for a picture that is still loading.
+const WAIT_LIMIT = 1000
+// A video's first picture takes longer, above all from a hard disk, and without the copy there is only black.
+const VIDEO_WAIT_LIMIT = 4000
+// A thumbnail is rounded to whole pixels, so its shape is only nearly that of the picture.
+const SHAPE_SLIP = 0.05
 let pressed: { picture: HTMLImageElement; at: number } | undefined
-// The copy and the background that are on their way.
-let flying: HTMLImageElement | undefined
-let fading: HTMLElement | undefined
+// What is on its way.
+let flight: Flight | undefined
 // A viewer that closes and one that opens in the same moment: the next book takes the place of the last one.
 let isReplacing = false
 const known = new WeakSet<HTMLElement>()
@@ -50,11 +70,12 @@ const takePressed = () => {
   return last.picture.isConnected && last.picture.naturalWidth ? last.picture : undefined
 }
 
+const ratioOf = (picture: HTMLImageElement) => picture.naturalWidth / picture.naturalHeight
+
 // The place a picture of this shape takes inside a box when all of it is shown.
-const contain = (box: Box, picture: HTMLImageElement): Box => {
-  const scale = Math.min(box.width / picture.naturalWidth, box.height / picture.naturalHeight)
-  const width = picture.naturalWidth * scale
-  const height = picture.naturalHeight * scale
+const contain = (box: Box, ratio: number): Box => {
+  const width = Math.min(box.width, box.height * ratio)
+  const height = width / ratio
   return {
     left: box.left + (box.width - width) / 2,
     top: box.top + (box.height - height) / 2,
@@ -71,41 +92,193 @@ const stageOf = (frame: HTMLElement): Box =>
     frame
   ).getBoundingClientRect()
 
-const clear = () => {
-  flying?.remove()
-  fading?.remove()
-  flying = undefined
-  fading = undefined
+const OTHER_CONTENT = [
+  '.reader-webtoon',
+  // Two pages that are still loading.
+  '.reader-loading:not(:has(img))',
+  // A document, or a message.
+  '.media-viewer-content > :not(.reader, .video-viewer, .loading-mark)',
+  '.video-error',
+].join()
+
+const isSameShape = (box: Box, ratio: number) =>
+  Math.abs(box.width / box.height / ratio - 1) <= SHAPE_SLIP
+
+// What the viewer has of its picture so far. `isOther`: a copy of one picture cannot stand in for that.
+function readShown(frame: HTMLElement) {
+  const pages = frame.querySelectorAll('.reader-frame-layer.is-active .reader-spread img')
+  const video = frame.querySelector<HTMLVideoElement>('.video-stage video')
+  const picture = pages[0] ?? frame.querySelector('.reader-loading-thumb')
+  const place = video?.videoWidth
+    ? contain(stageOf(frame), video.videoWidth / video.videoHeight)
+    : picture?.getBoundingClientRect()
+  // The reader's thumbnail is one pixel large until its size is known.
+  const box = place && place.width > 1 ? place : undefined
+  const isOther = pages.length > 1 || !!frame.querySelector(OTHER_CONTENT)
+  return { box, isOther, hasPage: pages.length > 0 }
 }
 
-// Moves a copy of the picture between a small and a large place; it is laid out once, at the large one.
-function fly(picture: HTMLImageElement, small: Box, large: Box, isOpening: boolean) {
-  const copy = new Image()
-  copy.decoding = 'sync'
-  copy.src = picture.currentSrc || picture.src
-  copy.alt = ''
-  copy.className = 'thumb-flight'
-  copy.setAttribute('aria-hidden', 'true')
+const placeAt = ({ base }: Part, box: Box) =>
+  `translate(${box.left - base.left}px, ${box.top - base.top}px) ` +
+  `scale(${box.width / base.width}, ${box.height / base.height})`
+
+// Cuts off what is outside the stage: a page can be larger than the window.
+const cutTo = (stage: Box, { base }: Part, box: Box) => {
+  const x = base.width / box.width
+  const y = base.height / box.height
+  const sides = [
+    (stage.top - box.top) * y,
+    (box.left + box.width - stage.left - stage.width) * x,
+    (box.top + box.height - stage.top - stage.height) * y,
+    (stage.left - box.left) * x,
+  ]
+  return `inset(${sides.map((side) => Math.max(0, side) + 'px').join(' ')})`
+}
+
+const makePart = (node: HTMLElement, name: string, base: Box, layer: string): Part => {
+  node.className = name
+  node.setAttribute('aria-hidden', 'true')
+  node.style.zIndex = layer
   for (const side of ['left', 'top', 'width', 'height'] as const) {
-    copy.style[side] = large[side] + 'px'
+    node.style[side] = base[side] + 'px'
   }
-  const away = `translate(${small.left - large.left}px, ${small.top - large.top}px) scale(${small.width / large.width})`
-  document.body.append(copy)
-  flying = copy
-  const animation = isOpening
-    ? copy.animate(
-        [
-          { transform: away, opacity: 1, easing: EASE },
-          { transform: 'none', opacity: 1, offset: MOTION / (MOTION + MOTION_FAST) },
-          { transform: 'none', opacity: 0 },
-        ],
-        { duration: MOTION + MOTION_FAST }
-      )
-    : copy.animate({ transform: ['none', away] }, { duration: MOTION, easing: EASE })
-  animation.onfinish = animation.oncancel = () => {
-    copy.remove()
-    if (flying === copy) flying = undefined
+  return { node, base }
+}
+
+const makePane = (layer: string) => {
+  const base = { left: 0, top: 0, width: innerWidth, height: innerHeight }
+  return makePart(document.createElement('div'), 'viewer-pane', base, layer)
+}
+
+// With the picture at `box`. A video has black around it in every theme.
+function makeParts(
+  picture: HTMLImageElement,
+  stage: Box,
+  box: Box,
+  layer: string,
+  isVideo: boolean
+) {
+  const image = new Image()
+  image.decoding = 'sync'
+  image.src = picture.currentSrc || picture.src
+  image.alt = ''
+  // Laid out as large as it fits, also for a page that is zoomed far in.
+  const copy = makePart(image, 'thumb-flight', contain(stage, ratioOf(picture)), layer)
+  image.style.transform = placeAt(copy, box)
+  image.style.clipPath = cutTo(stage, copy, box)
+  if (!isVideo) return [makePane(layer), copy]
+  const black = document.createElement('div')
+  return [makePane(layer), makePart(black, 'viewer-pane viewer-pane-video', stage, layer), copy]
+}
+
+// The timer is for a window nobody sees, where animations do not end.
+function startFlight(next: Omit<Flight, 'timer'>, limit: number) {
+  clearTimeout(flight?.timer)
+  flight = { ...next, timer: setTimeout(clear, limit) }
+  return flight
+}
+
+function clear() {
+  if (!flight) return
+  clearTimeout(flight.timer)
+  for (const animation of flight.held) animation.cancel()
+  for (const { node } of flight.parts) node.remove()
+  flight = undefined
+}
+
+const TRAVEL = { duration: MOTION, easing: EASE, fill: 'forwards' } as const
+
+const seeThrough = (node: Element) =>
+  node.animate(
+    { backgroundColor: ['transparent', 'transparent'] },
+    { duration: 0, fill: 'forwards' }
+  )
+
+function flyOut(frame: HTMLElement, picture: HTMLImageElement) {
+  const ratio = ratioOf(picture)
+  const small = contain(picture.getBoundingClientRect(), ratio)
+  let stage = stageOf(frame)
+  const large = contain(stage, ratio)
+  if (!small.width || !large.width) return false
+
+  const isPlayer = frame.matches('.global-playback')
+  const layer = getComputedStyle(frame).zIndex
+  const parts = makeParts(picture, stage, large, layer, isPlayer)
+  const copy = parts.at(-1)!
+  // On the viewer's own layer and before it, so right under it.
+  frame.before(...parts.map(({ node }) => node))
+  const travels = parts.map((part) =>
+    part.node.animate({ transform: [placeAt(part, small), 'none'] }, TRAVEL)
+  )
+  const fade = frame.animate(
+    [
+      { opacity: 0 },
+      { opacity: 0, offset: MOTION / (MOTION + MOTION_FAST), easing: EASE },
+      { opacity: 1 },
+    ],
+    { duration: MOTION + MOTION_FAST }
+  )
+  const held = [fade, seeThrough(frame)]
+  const limit = isPlayer ? VIDEO_WAIT_LIMIT : WAIT_LIMIT
+  const own = startFlight({ parts, held }, MOTION + MOTION_FAST + limit)
+
+  // The viewer's parts come with their code and the picture with its size, so where to go is asked in every frame.
+  const aim = (part: Part, box: Box) => {
+    const keyframes = {
+      transform: [placeAt(part, small), placeAt(part, box)],
+      clipPath: ['inset(0px)', cutTo(stage, part, box)],
+    }
+    const effect = travels[parts.indexOf(part)].effect as KeyframeEffect
+    effect.setKeyframes(keyframes)
   }
+  let aimedAt = ''
+  let watched: HTMLVideoElement | undefined
+  let hasFrame = false
+  let wasReady = false
+  let leaving: Animation | undefined
+  const follow = () => {
+    if (flight !== own) return
+    // Gone, or made small.
+    if (!frame.isConnected || !frame.matches('.overlay-frame') || document.fullscreenElement) {
+      clear()
+      return
+    }
+    const video = frame.querySelector<HTMLVideoElement>('.video-stage video')
+    if (video && video !== watched) {
+      watched = video
+      hasFrame = false
+      video.requestVideoFrameCallback(() => {
+        hasFrame = video === watched
+      })
+      if (isPlayer) held.push(seeThrough(video.closest('.video-stage')!))
+    }
+    const shown = readShown(frame)
+    if (shown.isOther || (shown.box && !isSameShape(shown.box, ratio))) {
+      // What cannot take the place of the copy lets it go while the viewer comes. Loaded pages just cover it.
+      if (!shown.hasPage && Number(fade.currentTime) >= MOTION) {
+        leaving ??= copy.node.animate({ opacity: [1, 0] }, { ...TRAVEL, duration: MOTION_FAST })
+      }
+    } else {
+      stage = stageOf(frame)
+      const box = shown.box ?? contain(stage, ratio)
+      const target = [stage, box].map((at) => [at.left, at.top, at.width, at.height]).join()
+      if (target !== aimedAt) {
+        aimedAt = target
+        aim(copy, box)
+        if (isPlayer) aim(parts[1], stage)
+      }
+    }
+    const isReady = shown.hasPage || (leaving ? leaving.playState === 'finished' : hasFrame)
+    // Ready since the last frame, so it has been drawn by now.
+    if (isReady && wasReady && fade.playState === 'finished') {
+      clear()
+      return
+    }
+    wasReady = isReady
+    requestAnimationFrame(follow)
+  }
+  requestAnimationFrame(follow)
+  return true
 }
 
 function playOpening(frame: HTMLElement) {
@@ -116,50 +289,76 @@ function playOpening(frame: HTMLElement) {
   if (isOld || isReplacing) return
   clear()
   if (isReduced() || document.fullscreenElement) return
+  if (picture && flyOut(frame, picture)) return
   frame.animate({ opacity: [0, 1] }, { duration: MOTION_FAST, easing: EASE })
-  if (!picture) return
-  const large = contain(stageOf(frame), picture)
-  const small = contain(picture.getBoundingClientRect(), picture)
-  if (large.width && small.width) fly(picture, small, large, true)
+}
+
+// The thumbnail of this file, when it can be seen.
+function findThumb(media: string | undefined) {
+  if (media === undefined) return undefined
+  const picture = document.querySelector<HTMLImageElement>(
+    `.gallery-tile[data-media="${CSS.escape(media)}"] .thumbnail-image > img`
+  )
+  if (!picture?.naturalWidth) return undefined
+  const { left, top, width, height } = picture.getBoundingClientRect()
+  const front = document.elementFromPoint(left + width / 2, top + height / 2)
+  return front === picture ? picture : undefined
 }
 
 // Runs while the viewer is taken away; what lies under it can be asked for only after that.
 function playClosing(frame: HTMLElement, media: string | undefined) {
   if (!frame.matches('.overlay-frame')) return
   const isFullscreen = !!document.fullscreenElement
-  // Closed while it was still opening: back from where the copy is now.
-  const from = flying?.getBoundingClientRect()
+  const isPlayer = frame.matches('.global-playback')
+  const layer = getComputedStyle(frame).zIndex
   const stage = stageOf(frame)
+  const { box, isOther } = readShown(frame)
   isReplacing = true
   queueMicrotask(() => {
     isReplacing = false
     // Still there: another video in the same player, or React's development mode mounting everything twice.
     if (frame.isConnected) return
-    clear()
-    if (isReduced() || isFullscreen || document.querySelector('.overlay-frame')) return
-    const picture =
-      media === undefined
-        ? null
-        : document.querySelector<HTMLImageElement>(
-            `.gallery-tile[data-media="${CSS.escape(media)}"] .thumbnail-image > img`
-          )
-    const place = picture?.getBoundingClientRect()
-    const isShown =
-      !!picture?.naturalWidth &&
-      !!place &&
-      document.elementFromPoint(place.left + place.width / 2, place.top + place.height / 2) ===
-        picture
-    const pane = document.createElement('div')
-    pane.className = 'viewer-leaving'
-    pane.setAttribute('aria-hidden', 'true')
-    document.body.append(pane)
-    fading = pane
-    const fade = pane.animate({ opacity: [1, 0] }, { duration: MOTION_FAST, easing: EASE })
-    fade.onfinish = fade.oncancel = () => {
-      pane.remove()
-      if (fading === pane) fading = undefined
+    if (isReduced() || isFullscreen || document.querySelector('.overlay-frame')) {
+      clear()
+      return
     }
-    if (isShown) fly(picture, contain(place, picture), from ?? contain(stage, picture), false)
+    const picture = findThumb(media)
+    // Closed while it was still opening: the same copy and backgrounds go back from where they are now.
+    let parts = flight?.parts
+    if (!parts) {
+      if (picture) {
+        const ratio = ratioOf(picture)
+        const from = !isOther && box && isSameShape(box, ratio) ? box : contain(stage, ratio)
+        parts = makeParts(picture, stage, from, layer, isPlayer)
+      } else parts = [makePane(layer)]
+      document.body.append(...parts.map(({ node }) => node))
+    }
+    const own = startFlight({ parts, held: [] }, MOTION + 100)
+    if (!picture) {
+      for (const { node } of parts) {
+        const fade = node.animate({ opacity: [1, 0] }, { ...TRAVEL, duration: MOTION_FAST })
+        fade.onfinish = () => flight === own && clear()
+      }
+      return
+    }
+
+    const copy = parts.at(-1)!.node as HTMLImageElement
+    const source = picture.currentSrc || picture.src
+    // A page may have been turned on the way.
+    if (copy.src !== source) copy.src = source
+    const small = contain(picture.getBoundingClientRect(), ratioOf(picture))
+    for (const part of parts) {
+      const now = getComputedStyle(part.node)
+      const travel = part.node.animate(
+        {
+          transform: [now.transform, placeAt(part, small)],
+          clipPath: [now.clipPath, 'inset(0px)'],
+          opacity: [now.opacity, '1'],
+        },
+        TRAVEL
+      )
+      travel.onfinish = () => flight === own && clear()
+    }
   })
 }
 

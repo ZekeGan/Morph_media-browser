@@ -140,6 +140,8 @@ try {
   await cover.focus()
   await page.keyboard.press('Shift+F10')
   await coverItem('broken.png').waitFor()
+  // The focus goes into the menu a moment after it shows; before that Escape is one for the player.
+  await page.waitForFunction(() => !!document.activeElement?.closest('[role=menu]'))
   // Escape closes the menu and gives the focus back; the player stays large.
   await page.keyboard.press('Escape')
   await coverItem('broken.png').waitFor({ state: 'detached' })

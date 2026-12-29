@@ -16,6 +16,7 @@ import {
   canPreviewMedia,
   matchesMedia,
   type MediaFilter,
+  mediaIdentity,
   type MediaSort,
   type MediaSortField,
   mediaSortFields,
@@ -26,7 +27,7 @@ import type { FolderRow, Project, Request, Response } from '../../shared/model'
 
 import { useRefreshNonce } from '../browse/refresh'
 import { PanelCard } from '../cells/PanelContent'
-import { useBatches } from '../common/batches'
+import { joinBatches, useBatches } from '../common/batches'
 import { Icon } from '../common/icons'
 import { useSteadyLoading } from '../common/loadingFeedback'
 import { Segments } from '../common/Segments'
@@ -42,6 +43,15 @@ import { VideoPlayButton } from './VideoHeader'
 import { placeProgress, useVideoPlaces, videoPlace } from './videoPlace'
 
 import './media-workspace.css'
+
+// R-813: the files below the last folders, as FolderContent keeps the files directly in them.
+const overviewCache = new Map<string, OverviewResult>()
+const rememberOverview = (rowId: string, value: OverviewResult) => {
+  overviewCache.delete(rowId)
+  overviewCache.set(rowId, value)
+  if (overviewCache.size > 4) overviewCache.delete(overviewCache.keys().next().value!)
+}
+const NO_FILES: OverviewEntry[] = []
 
 export function MediaBrowser({
   row,
@@ -102,11 +112,19 @@ export function MediaBrowser({
   const [sort, setSort] = useState<MediaSort | undefined>(prefs?.sort)
   const version = useRefreshNonce()
   const [overview, setOverview] = useState<{
-    entries: OverviewEntry[]
-    notices: string[]
+    list?: OverviewResult
+    failure?: string
     loading: boolean
-    nextCursor?: string
-  }>({ entries: [], notices: [], loading: false })
+  }>(() =>
+    scope === 'descendants'
+      ? { list: overviewCache.get(row.rowId), loading: true }
+      : { loading: false }
+  )
+  const overviewNotices = [
+    ...[...new Set(overview.list?.notices)].slice(0, 100),
+    ...(overview.failure ? [overview.failure] : []),
+  ]
+  const hasMoreOverview = !!overview.list?.nextCursor
   const [session, setSession] = useState<{
     file: MediaEntry
     source: FolderRow
@@ -142,7 +160,9 @@ export function MediaBrowser({
   const { loadMore: loadMoreOverview, loadAll: loadAllOverview } =
     useBatches<OverviewResult>(() => {
       if (scope !== 'descendants') return
-      setOverview({ entries: [], notices: [], loading: true, nextCursor: undefined })
+      const before = overviewCache.get(row.rowId)
+      const reading = joinBatches<OverviewEntry, OverviewResult>(before, mediaIdentity)
+      setOverview({ list: before, loading: true })
       return {
         ask: async (cursor) => {
           const response = await window.explorer.request({
@@ -156,19 +176,18 @@ export function MediaBrowser({
           if (!response.overview) throw new Error(tr('無法取得檔案總覽'))
           return response.overview
         },
-        take: (page) =>
-          setOverview((previous) => ({
-            ...previous,
-            entries: [...previous.entries, ...page.entries],
-            notices: [...new Set([...previous.notices, ...page.notices])].slice(0, 100),
-            nextCursor: page.nextCursor,
-          })),
+        take: (batch) => {
+          const list = reading.add(batch)
+          if (!list) return
+          rememberOverview(row.rowId, list)
+          setOverview((previous) => ({ ...previous, list }))
+        },
+        readsOn: reading.isBehind,
         loading: (loading) =>
           setOverview((previous) =>
             previous.loading === loading ? previous : { ...previous, loading }
           ),
-        fail: (reason) =>
-          setOverview((previous) => ({ ...previous, notices: [...previous.notices, reason] })),
+        fail: (failure) => setOverview((previous) => ({ ...previous, failure })),
         pause: 20,
       }
     }, [scope, row.rowId, version])
@@ -176,24 +195,14 @@ export function MediaBrowser({
     if (scope === 'current' && hasMore && (filter !== 'all' || !!session || album || video)) {
       onLoadAll?.()
     }
-    if (scope === 'descendants' && overview.nextCursor && (filter !== 'all' || !!session)) {
+    if (scope === 'descendants' && hasMoreOverview && (filter !== 'all' || !!session)) {
       loadAllOverview()
     }
-  }, [
-    scope,
-    hasMore,
-    overview.nextCursor,
-    filter,
-    session,
-    album,
-    video,
-    onLoadAll,
-    loadAllOverview,
-  ])
+  }, [scope, hasMore, hasMoreOverview, filter, session, album, video, onLoadAll, loadAllOverview])
   const files = useMemo(
     () =>
       scope === 'descendants'
-        ? overview.entries
+        ? (overview.list?.entries ?? NO_FILES)
         : entries
             .filter((entry) => entry.kind !== 'folder')
             .map((entry) => ({
@@ -202,7 +211,7 @@ export function MediaBrowser({
               folderName: row.name,
               sourcePath: row.path,
             })),
-    [scope, overview.entries, entries, row.rowId, row.name, row.path]
+    [scope, overview.list?.entries, entries, row.rowId, row.name, row.path]
   )
   const visible = useMemo(() => files.filter((entry) => visibleFile(entry)), [files])
   const shown = useMemo(() => {
@@ -250,7 +259,8 @@ export function MediaBrowser({
   const current = sort ?? { field: 'name' as const, asc: true }
   const sortSummary = sortNames[current.field] + ' ' + (current.asc ? '↑' : '↓')
   const folders = entries.filter((entry) => entry.kind === 'folder')
-  const pending = scope === 'descendants' ? overview.loading : loading
+  const pending =
+    scope === 'descendants' ? overview.loading && (!overview.list || hasMoreOverview) : loading
   const playback = usePlayback()
   // R-405: the thin line on a video's thumbnail; places live on this computer only.
   useVideoPlaces()
@@ -492,9 +502,9 @@ export function MediaBrowser({
       }
       notice={
         <>
-          {(error || overview.notices.length > 0) && (
+          {(error || overviewNotices.length > 0) && (
             <p role="alert">
-              {[error, ...(scope === 'descendants' ? overview.notices : [])]
+              {[error, ...(scope === 'descendants' ? overviewNotices : [])]
                 .filter(Boolean)
                 .join('\n')}
             </p>
@@ -507,7 +517,8 @@ export function MediaBrowser({
           {asAlbum && <AlbumTracks row={row} project={project} entries={own} album={albumData} />}
           {(!asAlbum || shown.some((entry) => entry.kind !== 'audio')) && (
             <Gallery
-              key={scope + '/' + filter + '/' + view}
+              // Not the view: one gallery changes its presentation, and slides (R-817).
+              key={scope + '/' + filter}
               entries={asAlbum ? shown.filter((entry) => entry.kind !== 'audio') : shown}
               mixed
               manga={false}
@@ -515,7 +526,7 @@ export function MediaBrowser({
               suspended={!!session}
               loading={pending}
               onClearFilter={filter !== 'all' ? () => setFilter('all') : undefined}
-              hasMore={scope === 'descendants' ? !!overview.nextCursor : hasMore}
+              hasMore={scope === 'descendants' ? hasMoreOverview : hasMore}
               onLoadMore={scope === 'descendants' ? loadMoreOverview : onLoadMore}
               groupBySource={grouped && scope === 'descendants'}
               sourceRoot={row.path}

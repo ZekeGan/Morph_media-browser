@@ -609,15 +609,15 @@ try {
       )
       // R-706, R-707: the media keys work the queue, and the media panel is told what plays, with a small cover.
       await panelShows('embedded', 'audio', false)
-      const cover = await page.waitForFunction(async () => {
-        const base64 = (window as any).mediaPanel.track?.cover
-        if (!base64) return
+      // The cover comes a moment after the title. Asked again only while the answer is no promise.
+      await page.waitForFunction(() => !!(window as any).mediaPanel.track?.cover)
+      const coverSize = await page.evaluate(async () => {
         const image = new Image()
-        image.src = 'data:image/jpeg;base64,' + base64
+        image.src = 'data:image/jpeg;base64,' + (window as any).mediaPanel.track.cover
         await image.decode()
         return [image.naturalWidth, image.naturalHeight]
       })
-      if (!sample) assert.deepEqual(await cover.jsonValue(), [64, 64])
+      if (!sample) assert.deepEqual(coverSize, [64, 64])
       await mediaKey('pause')
       await sounding('audio', false)
       await panelShows('embedded', 'audio', true)

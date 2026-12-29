@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import type { Locator } from 'playwright-core'
 
 import { addPreset, presetDraft, syncPresetDraft } from '../src/shared/layouts'
 
@@ -101,6 +102,113 @@ try {
     0
   )
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // R-810: a dropped row is at the pointer in the first frame painted after the drop, never at its old place, however
+  // long saving the order takes. Every save waits here until it is let go or made to fail.
+  await page.evaluate(() => {
+    const w = window as any
+    const save = window.desktop.updateWorkspace
+    w.__save = save
+    w.__saves = []
+    window.desktop.updateWorkspace = (command) =>
+      new Promise((resolve, reject) => {
+        w.__saves.push({
+          go: () => save(command).then(resolve, reject),
+          fail: () => reject(new Error('the disk is full')),
+        })
+      })
+  })
+  const oneId = groups[0].id
+  const intoOne = page.locator(`[data-group-id="${oneId}"]`)
+  const projectRow = (name: string) => page.locator('.sidebar-project').filter({ hasText: name })
+  const inOne = () => intoOne.locator('.sidebar-project .project-name').allInnerTexts()
+  const waitForSaves = (count: number) =>
+    page.waitForFunction((count) => (window as any).__saves.length === count, count)
+  const dropRow = async (name: string, target: Locator) => {
+    await page.waitForFunction(() => !document.querySelector('.sidebar-groups[data-moving]'))
+    const from = (await projectRow(name).boundingBox())!
+    const to = (await target.boundingBox())!
+    const pointer = { x: to.x + 70, y: to.y + to.height / 2 }
+    await page.evaluate((name) => {
+      const w = window as any
+      w.__frames = []
+      w.__framesDone = false
+      const note = () => {
+        const row = [...document.querySelectorAll('.sidebar-project')].find((node) =>
+          node.textContent!.includes(name)
+        )!
+        const { left, top } = row.getBoundingClientRect()
+        w.__frames.push({ left, top, opacity: Number(getComputedStyle(row).opacity) })
+        // Until it has arrived: a few frames at least, so one in which nothing moves yet does not end it.
+        if (w.__frames.length > 5 && !document.querySelector('.sidebar-groups[data-moving]')) {
+          w.__framesDone = true
+        } else requestAnimationFrame(note)
+      }
+      document.addEventListener('drop', () => requestAnimationFrame(note), {
+        once: true,
+        capture: true,
+      })
+    }, name)
+    // Playwright's native drag sometimes never starts (about 1 in 10); then nothing is marked, and it is tried again.
+    for (let attempt = 1; ; attempt++) {
+      await page.mouse.move(from.x + 40, from.y + 12)
+      await page.mouse.down()
+      await page.mouse.move(from.x + 46, from.y + 14, { steps: 4 })
+      await page.mouse.move(pointer.x, pointer.y, { steps: 10 })
+      // The last move is only told with the next one; a hand never holds the mouse quite still either.
+      let isMarked = false
+      for (let nudge = 1; nudge <= 40 && !isMarked; nudge++) {
+        await page.waitForTimeout(50)
+        await page.mouse.move(pointer.x + (nudge % 2), pointer.y)
+        isMarked = await intoOne.and(page.locator('.insert-end, :has(.insert-before)')).isVisible()
+      }
+      await page.mouse.up()
+      if (isMarked) break
+      assert.ok(attempt < 4, 'no line shows where the row will land')
+    }
+    await page.waitForFunction(() => (window as any).__framesDone)
+    const frames: { left: number; top: number; opacity: number }[] = await page.evaluate(
+      () => (window as any).__frames
+    )
+    const seen = JSON.stringify({ from, pointer, frames })
+    assert.ok(Math.abs(frames[0].left - (pointer.x - 40)) < 8, 'starts below the pointer: ' + seen)
+    assert.ok(Math.abs(frames[0].top - (pointer.y - 12)) < 8, 'starts at the pointer: ' + seen)
+    assert.ok(frames[0].opacity > 0.6, 'is not faint as while dragging: ' + seen)
+    assert.ok(
+      frames.every((frame) => Math.abs(frame.top - from.y) > 8),
+      'is never back at its old place: ' + seen
+    )
+    assert.equal(frames.at(-1)!.opacity, 1)
+  }
+  await dropRow('Pending Manga', intoOne.locator('.section-empty'))
+  assert.deepEqual(await inOne(), ['Pending Manga'])
+  // A second drop before the first is saved; the answer to the first does not undo it.
+  await dropRow('Pending Album', projectRow('Pending Manga'))
+  assert.deepEqual(await inOne(), ['Pending Album', 'Pending Manga'])
+  await waitForSaves(1)
+  await page.evaluate(() => (window as any).__saves[0].go())
+  await waitForSaves(2)
+  assert.deepEqual(await inOne(), ['Pending Album', 'Pending Manga'])
+  await page.evaluate(() => (window as any).__saves[1].go())
+  await page.waitForFunction(
+    async (id) => (await window.desktop.workspace()).prefs.projectOrder?.[id]?.length === 2,
+    oneId
+  )
+  assert.deepEqual(await inOne(), ['Pending Album', 'Pending Manga'])
+  // When saving fails the old order comes back, with the reason.
+  const problem = page.getByRole('alert').filter({ hasText: '側欄／視窗設定' })
+  await dropRow('Pending Manga', projectRow('Pending Album'))
+  assert.deepEqual(await inOne(), ['Pending Manga', 'Pending Album'])
+  await waitForSaves(3)
+  assert.equal(await problem.count(), 0)
+  await page.evaluate(() => (window as any).__saves[2].fail())
+  await problem.waitFor()
+  assert.deepEqual(await inOne(), ['Pending Album', 'Pending Manga'])
+  await page.evaluate(() => {
+    window.desktop.updateWorkspace = (window as any).__save
+  })
+  await dropRow('Pending Manga', projectRow('Pending Album'))
+  await problem.waitFor({ state: 'detached' })
+  assert.deepEqual(await inOne(), ['Pending Manga', 'Pending Album'])
   await button('開啟專案 Pending Album').first().click()
   await button('目前資料夾設定').click()
   const drawer = page.locator('.folder-panel-dock-settings')
@@ -152,7 +260,8 @@ try {
   const before = await toggle.boundingBox()
   await toolbar.getByText('檔案總覽', { exact: true }).click()
   assert.equal(await button('卡片顯示設定').count(), 0)
-  assert.equal(await preset.count(), 0)
+  // R-812: it keeps its place there, unseen.
+  assert.equal(await preset.isVisible(), false)
   if (before) {
     assert.equal(Math.round((await toggle.boundingBox())!.width), Math.round(before.width))
   }

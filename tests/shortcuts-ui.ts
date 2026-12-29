@@ -82,6 +82,85 @@ const pathShows = (name: string) =>
     .catch(() => assert.fail('the path is at ' + name))
 const line = (name: string) => page.locator('.shortcuts-row').filter({ hasText: name }).first()
 const caps = (name: string) => line(name).locator('kbd').allInnerTexts()
+// R-815: chooses a chapter and reads the first and a middle frame of the way there, with everything held still.
+const slide = (name: string) =>
+  page.evaluate(async (name) => {
+    const body = document.querySelector('.shortcuts-body')!
+    const list = body.querySelector('.shortcuts-list')!
+    const find = (selector: string) => body.querySelector(selector)!
+    const place = (node: Element) => {
+      const { left, top, right, bottom } = node.getBoundingClientRect()
+      return { left, top, right, bottom }
+    }
+    const from = place(find('.shortcuts-chapters [aria-current]'))
+    const head = place(find('.shortcuts-row.is-head'))
+    const chosen = [...body.querySelectorAll<HTMLElement>('.shortcuts-chapters button')].find(
+      (node) => node.textContent === name
+    )!
+    chosen.click()
+    await new Promise((done) => setTimeout(done))
+    const motions = body.getAnimations({ subtree: true })
+    // The part of a view that is drawn: up and down it is cut to the distance it moves.
+    const drawn = (selector: string) => {
+      const view = find(selector)
+      const rect = place(view)
+      const cut = getComputedStyle(view).clipPath
+      if (!cut.startsWith('inset')) return rect
+      const far = parseFloat(
+        find('.shortcuts-views').getAttribute('style')!.split('--slide-far:')[1]
+      )
+      const past = view.hasAttribute('data-leaving')
+        ? parseFloat(list.getAttribute('style')!.split('--slide-scrolled:')[1])
+        : 0
+      return { ...rect, bottom: Math.min(rect.bottom, rect.top + far + past) }
+    }
+    const at = (time: number) => {
+      for (const motion of motions) {
+        motion.pause()
+        motion.currentTime = time
+      }
+      return {
+        mark: place(find('.shortcuts-chapters .ui-mark')),
+        entering: drawn('.shortcuts-view:not([data-leaving])'),
+        leaving: drawn('.shortcuts-view[data-leaving]'),
+      }
+    }
+    const first = at(0)
+    const middle = at(60)
+    const scroll = { height: list.scrollHeight, top: list.scrollTop }
+    const headAfter = place(find('.shortcuts-row.is-head'))
+    motions.forEach((motion) => motion.play())
+    return { from, head, headAfter, first, middle, scroll, box: place(find('.shortcuts-views')) }
+  }, name)
+// Until only the chosen chapter is left, in its place.
+const arrived = (chapterId: string) =>
+  page
+    .waitForFunction(
+      (id) => {
+        const views = [...document.querySelectorAll('.shortcuts-view')]
+        const moving = document
+          .querySelector('.shortcuts-body')!
+          .getAnimations({ subtree: true })
+          .some((motion) => motion.playState === 'running')
+        return !moving && views.length === 1 && views[0].getAttribute('data-view') === id
+      },
+      chapterId,
+      { timeout: 3000 }
+    )
+    .catch(() => assert.fail('only the chapter ' + chapterId + ' is left'))
+// The columns of the rows stay under their names in the head.
+const aligned = async () => {
+  const [head, row] = await page.evaluate(() =>
+    ['.shortcuts-row.is-head', '.shortcuts-view .shortcuts-row'].map((selector) =>
+      [...document.querySelector(selector)!.children]
+        .slice(0, 3)
+        .map((node) => node.getBoundingClientRect().left)
+    )
+  )
+  head.forEach((left, index) =>
+    assert.ok(Math.abs(left - row[index]) <= 1, 'the columns line up: ' + [head, row].join(' / '))
+  )
+}
 let passed = false
 try {
   await button('開啟專案 Keys').first().click()
@@ -289,6 +368,96 @@ try {
     await chapter(name).click()
     await line(first).waitFor()
   }
+  // R-815: down the list the mark travels down, the new chapter comes from below and the old one leaves upwards; up
+  // the list the other way round. The head stays, and nothing gets a scrollbar it does not have afterwards.
+  await arrived('browse')
+  await aligned()
+  for (const [name, id, way] of [
+    ['閱讀', 'read', 1],
+    ['播放', 'play', -1],
+    ['版面編輯', 'edit', 1],
+    ['瀏覽', 'browse', -1],
+  ] as const) {
+    const seen = await slide(name)
+    const said = name + ' ' + JSON.stringify(seen)
+    assert.ok(
+      Math.abs(seen.first.mark.top - seen.from.top) <= 2,
+      'the mark starts where it was: ' + said
+    )
+    assert.ok((seen.middle.mark.top - seen.from.top) * way > 1, 'the mark travels: ' + said)
+    assert.ok(
+      (seen.first.entering.top - seen.box.top) * way > 50,
+      'the new one comes from there: ' + said
+    )
+    assert.ok(
+      (seen.middle.leaving.top - seen.first.leaving.top) * way < -1,
+      'the old one leaves: ' + said
+    )
+    const gap =
+      way > 0
+        ? seen.middle.entering.top - seen.middle.leaving.bottom
+        : seen.middle.leaving.top - seen.middle.entering.bottom
+    assert.ok(gap > -2, 'the two do not overlap: ' + said)
+    assert.ok(Math.abs(seen.first.entering.left - seen.box.left) <= 1, 'not sideways: ' + said)
+    assert.deepEqual(seen.headAfter, seen.head, 'the head row stays')
+    assert.equal(seen.scroll.top, 0)
+    await arrived(id)
+    const height = await page.locator('.shortcuts-list').evaluate((node) => node.scrollHeight)
+    assert.ok(Math.abs(seen.scroll.height - height) <= 1, 'no scrollbar for a moment: ' + said)
+    await aligned()
+  }
+  // Quick clicks end at the last one.
+  await page.evaluate(async () => {
+    const buttons = [...document.querySelectorAll<HTMLElement>('.shortcuts-chapters button')]
+    for (const name of ['播放', '閱讀', '版面編輯', '播放']) {
+      buttons.find((node) => node.textContent === name)!.click()
+      await new Promise((done) => setTimeout(done, 30))
+    }
+  })
+  await arrived('play')
+  assert.equal(await chapter('播放').getAttribute('aria-current'), 'true')
+  assert.equal(await page.locator('.shortcuts-chapters .ui-mark').count(), 1)
+  // A narrow window has the chapters in a row, so the way is sideways.
+  await resizeApp(app, { width: 600, height: 700 })
+  await page.waitForFunction(() => innerWidth <= 640)
+  // The choice draws the window again, which then knows its width.
+  await chapter('瀏覽').click()
+  await arrived('browse')
+  const sideways = await slide('閱讀')
+  assert.ok(sideways.middle.mark.left - sideways.from.left > 1, 'the mark travels right')
+  assert.ok(
+    sideways.first.entering.left - sideways.box.left > 50,
+    'the content comes from the right'
+  )
+  assert.ok(Math.abs(sideways.first.entering.top - sideways.box.top) <= 1, 'not from below')
+  await arrived('read')
+  await resizeApp(app, { width: 1400, height: 900 })
+  await chapter('瀏覽').click()
+  await arrived('browse')
+  // Searching does not slide, neither does leaving the search.
+  await page.evaluate(() => {
+    const window_ = window as unknown as { slid: boolean }
+    window_.slid = false
+    new MutationObserver(() => {
+      if (document.querySelector('.shortcuts-list [data-leaving]')) window_.slid = true
+    }).observe(document.querySelector('.shortcuts-list')!, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+    })
+  })
+  const filter = page.locator('.shortcuts-tools input')
+  await filter.fill('Ctrl+B')
+  await line('專案欄').waitFor()
+  assert.equal(await page.locator('.shortcuts-chapters .ui-mark').count(), 0)
+  await filter.fill('')
+  await line('搜尋資料夾').waitFor()
+  await filter.fill('Ctrl+B')
+  await chapter('播放').click()
+  await line('播放／暫停').waitFor()
+  assert.equal(await page.evaluate(() => (window as unknown as { slid: boolean }).slid), false)
+  await chapter('瀏覽').click()
+  await arrived('browse')
   const find = page.locator('.shortcuts-tools input')
   await find.fill('Ctrl+B')
   await line('專案欄').waitFor()

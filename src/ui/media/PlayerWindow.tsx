@@ -354,7 +354,7 @@ export function PlayerWindow(props: PlayerWindowProps) {
             >
               <Icon name={isMini ? 'large-window' : 'mini-window'} size={16} />
             </TipIconButton>
-            {queueButton}
+            {!isMini && queueButton}
             {closeButton}
           </header>
         )}
@@ -399,7 +399,11 @@ export function PlayerWindow(props: PlayerWindowProps) {
         {isMini && (
           <footer>
             {progress(false)}
-            {smallControls}
+            {/* R-814: the queue button at the far right of the controls, under which the queue unfolds. */}
+            <div className="playback-mini-row">
+              {smallControls}
+              {queueButton}
+            </div>
           </footer>
         )}
         {size === 'bar' && (

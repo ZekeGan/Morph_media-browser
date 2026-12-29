@@ -14428,5 +14428,11 @@
     "en": "Invalid player size setting",
     "ja": "プレーヤーのサイズ設定が正しくありません",
     "es": "Ajuste de tamaño del reproductor no válido"
+  },
+  "表格不使用卡片版面": {
+    "zh-CN": "表格不使用卡片版面",
+    "en": "The table does not use card layouts",
+    "ja": "表ではカードレイアウトを使いません",
+    "es": "La tabla no usa diseños de tarjeta"
   }
 }

@@ -179,6 +179,22 @@ export function reorderGroup(project: Project, groupId: string, memberIds: strin
   )
 }
 
+// R-816: a group beside another one. They need not be neighbours: a filtered list shows only some of the groups.
+export function moveGroup(
+  project: Project,
+  groupId: string,
+  besideId: string,
+  isAfter: boolean
+): Project {
+  const groups = project.fieldGroups ?? []
+  const group = groups.find((g) => g.groupId === groupId)
+  const others = groups.filter((g) => g.groupId !== groupId)
+  const beside = others.findIndex((g) => g.groupId === besideId)
+  if (!group || beside < 0) return project
+  others.splice(beside + (isAfter ? 1 : 0), 0, group)
+  return { ...project, fieldGroups: others }
+}
+
 export function renameGroup(project: Project, groupId: string, name: string): Project {
   if (!name.trim() || name.trim().length > 100 || groupNameTaken(project, name, groupId)) {
     throw new Error('name')

@@ -22,7 +22,7 @@ import {
   syncPresetDraft,
   visibleCells,
 } from '../shared/layouts'
-import type { CleanupPreview, Project, Request, Response } from '../shared/model'
+import type { CleanupPreview, Project, Request, Response, Snapshot } from '../shared/model'
 import type { Notice } from '../shared/notifications'
 
 import { BrowseEntry, loadBrowseWorkspace } from './browse/BrowseEntry'
@@ -40,6 +40,7 @@ import { describeError } from './notices/errors'
 import { Toasts } from './notices/Toasts'
 import { DesktopShell } from './shell/DesktopShell'
 import { pendingCount, problemCount } from './storage/problemCounts'
+import { DisplaySaves, type DisplaySettings } from './displaySaves'
 import { t as tr, useLocale } from './i18n'
 import { useCreateProject } from './useCreateProject'
 import { useDrafts } from './useDrafts'
@@ -86,7 +87,22 @@ export function App() {
   useIdleTrim()
   useLocale()
 
-  const { snapshot, takeSnapshot, takeLater, takeProgress, patchReading } = useSnapshot()
+  const {
+    snapshot,
+    takeSnapshot: showSnapshot,
+    takeLater,
+    takeProgress,
+    patchReading,
+  } = useSnapshot()
+  // R-811: knows the newest projects before they are drawn, and keeps requests and background saves apart.
+  const [displaySaves] = useState(() => new DisplaySaves())
+  const takeSnapshot = useCallback(
+    (next: Snapshot) => {
+      displaySaves.noteSnapshot(next)
+      showSnapshot(next)
+    },
+    [displaySaves, showSnapshot]
+  )
   const [selectedProjectId, setSelectedProjectId] = useState('')
   const [selectedRowId, setSelectedRowId] = useState<string>()
   const [isBusy, setIsBusy] = useState(false)
@@ -170,7 +186,15 @@ export function App() {
         setBusyAction(request.action)
       }
       try {
-        const result = await window.media.request(request)
+        const result = await (request.action === 'cancelScan'
+          ? window.media.request(request)
+          : displaySaves.runInTurn(() =>
+              window.media.request(
+                request.action === 'saveProject'
+                  ? { ...request, project: displaySaves.rebase(request.project) }
+                  : request
+              )
+            ))
         takeSnapshot(result.snapshot)
         if (!result.snapshot.progress.active) scanEndedRef.current = false
         if (!['snapshot', 'scan'].includes(request.action)) setNotice(undefined)
@@ -194,8 +218,31 @@ export function App() {
         }
       }
     },
-    [notifyError, setNotice, takeSnapshot, refreshSnapshot]
+    [displaySaves, notifyError, setNotice, takeSnapshot, refreshSnapshot]
   )
+
+  // R-811: how the cards are shown is saved in the background: the app is not busy meanwhile, and what the save brings
+  // back is taken in when the window is idle. Requests made meanwhile wait for it, so none is refused for its number.
+  const saveDisplay = async (projectId: string, settings: DisplaySettings) => {
+    try {
+      const saved = await displaySaves.save(projectId, settings, (request) =>
+        window.media.request(request)
+      )
+      if (saved) takeLater(saved)
+      return true
+    } catch (error) {
+      notifyError(String(error))
+      return false
+    }
+  }
+  const waitingDisplay = useCallback(
+    (projectId: string) => displaySaves.waitingFor(projectId),
+    [displaySaves]
+  )
+  // Project settings opened while such a save was under way go on from its number.
+  useEffect(() => {
+    setProjectSettingsDraft((draft) => draft && displaySaves.rebase(draft))
+  }, [displaySaves, snapshot.projects])
 
   // R-618: the window was closed during a scan; close it once this page's own request has ended too, so the
   // unsaved-changes guard still sees the real state.
@@ -464,11 +511,15 @@ export function App() {
       patchReading(request.rowId, request.prefs)
     }
     try {
-      const result = await window.explorer.request(request)
+      const result = await (isReadingProgress
+        ? window.explorer.request(request)
+        : displaySaves.runInTurn(() => window.explorer.request(request)))
       const nextSnapshot = result.snapshot
       if (nextSnapshot) {
-        if (deferSnapshot) takeLater(nextSnapshot)
-        else takeSnapshot(nextSnapshot)
+        if (deferSnapshot) {
+          displaySaves.noteSnapshot(nextSnapshot)
+          takeLater(nextSnapshot)
+        } else takeSnapshot(nextSnapshot)
       }
       // R-648: the answer to an earlier save must not bring the older place back while a newer one is on its way.
       if (request.action === 'reading') {
@@ -738,6 +789,8 @@ export function App() {
               busy={isBusy}
               act={requestLibrary}
               run={requestExplorer}
+              saveDisplay={saveDisplay}
+              waitingDisplay={waitingDisplay}
               onDirty={setDetailDirty}
               onOverlay={setHasBrowseOverlay}
               notify={notifyError}

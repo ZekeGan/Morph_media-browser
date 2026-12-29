@@ -6,9 +6,13 @@ import { isReducedMotion } from './moveItems'
 const CONTROL = 'button, a, summary, [role=button], [role=menuitem], [role=option], label'
 // A click that had to load something first still counts as what opened the dialog.
 const RECENT = 1500
+// R-807: how far into closing, as a part of the duration, the dialog stays fully seen.
+const SEEN = 0.4
 
 let pressed: { control: Element; at: number } | undefined
 const openers = new Map<HTMLElement, Element | undefined>()
+// Dialogs whose way is played here, with the transition property that was switched off for that.
+const ownTransitions = new WeakMap<HTMLElement, string>()
 
 export function watchDialogOpeners(): () => void {
   const press = (event: PointerEvent) => {
@@ -42,21 +46,26 @@ function inOpener(dialog: HTMLElement, opener: Element | undefined): string | un
     button.top < innerHeight &&
     opener!.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
   if (!isInView) return undefined
+  // Where the dialog lies without a transform of its own. That is read off and taken out of the numbers: writing to
+  // the inline style would lose what its own transition is made of (R-807).
   const box = dialog.getBoundingClientRect()
-  const x = button.left + button.width / 2 - (box.left + box.width / 2)
-  const y = button.top + button.height / 2 - (box.top + box.height / 2)
-  const scale = Math.min(0.5, Math.max(0.05, button.width / box.width))
+  const own = new DOMMatrixReadOnly(getComputedStyle(dialog).transform)
+  const x = button.left + button.width / 2 - (box.left + box.width / 2 - own.m41)
+  const y = button.top + button.height / 2 - (box.top + box.height / 2 - own.m42)
+  const scale = Math.min(0.5, Math.max(0.05, button.width / dialog.offsetWidth))
   return `translate(${x}px, ${y}px) scale(${scale})`
 }
 
-// Only the way; how it fades is the transition of the dialog itself.
-function play(dialog: HTMLElement, away: string, isOpening: boolean) {
+function seenNow(dialog: HTMLElement) {
+  const { transform, opacity } = getComputedStyle(dialog)
+  return { transform, opacity }
+}
+
+// The way, and how much is seen on it. It stays at its end, over what Mantine writes to the dialog from then on.
+function play(dialog: HTMLElement, frames: Keyframe[], easing = 'linear') {
   dialog.animate(
-    {
-      transform: isOpening ? [away, 'none'] : ['none', away],
-      transformOrigin: ['center', 'center'],
-    },
-    { duration: MOTION, easing: EASE, fill: isOpening ? 'none' : 'forwards' }
+    frames.map((frame) => ({ ...frame, transformOrigin: 'center' })),
+    { duration: MOTION, easing, fill: 'forwards' }
   )
 }
 
@@ -71,17 +80,21 @@ export function dialogEnters() {
       : undefined
   pressed = undefined
   openers.set(dialog, opener)
-  // A dialog that stays in the page while closed still has its way back on it.
-  for (const old of dialog.getAnimations()) if (!(old instanceof CSSTransition)) old.cancel()
+  // A dialog that is opened again while it closes goes on from where it is.
+  const ways = dialog.getAnimations().filter((one) => !(one instanceof CSSTransition))
+  const from = ways.length ? seenNow(dialog) : undefined
+  for (const old of ways) old.cancel()
+  const transition = ownTransitions.get(dialog)
+  if (transition !== undefined) dialog.style.transitionProperty = transition
+  ownTransitions.delete(dialog)
   if (isReducedMotion()) return
-  // Still at the small size of its own transition: that one is measured away.
-  dialog.style.transition = 'none'
-  const own = dialog.style.transform
-  dialog.style.transform = 'none'
   const away = inOpener(dialog, opener)
-  dialog.style.transform = own
-  dialog.style.transition = ''
-  if (away) play(dialog, away, true)
+  // Without a button it only fades, by the transition Mantine gave it.
+  if (!away) return
+  // A CSS transition wins over an animation, so it is off for as long as the dialog is in the page.
+  ownTransitions.set(dialog, dialog.style.transitionProperty)
+  dialog.style.transitionProperty = 'none'
+  play(dialog, [from ?? { transform: away, opacity: 1 }, { transform: 'none', opacity: 1 }], EASE)
 }
 
 // The one that closes: its own transition has just put its opacity to 0. The order in the page does not tell, as a dialog
@@ -89,7 +102,21 @@ export function dialogEnters() {
 export function dialogLeaves() {
   const dialog = dialogsInPage().find((one) => openers.has(one) && one.style.opacity === '0')
   if (!dialog) return
-  const away = isReducedMotion() ? undefined : inOpener(dialog, openers.get(dialog))
+  const opener = openers.get(dialog)
   openers.delete(dialog)
-  if (away) play(dialog, away, false)
+  // One that was left to its own transition is on its way already.
+  if (!ownTransitions.has(dialog) || isReducedMotion()) return
+  const from = seenNow(dialog)
+  const away = inOpener(dialog, opener)
+  if (!away) {
+    // The button is gone: the way out of its own transition, which Mantine has just written to it.
+    play(dialog, [from, { transform: dialog.style.transform, opacity: 0 }], 'ease')
+    return
+  }
+  // The easing is that of the way alone, which is nearly done while the dialog is still fully seen (R-807).
+  play(dialog, [
+    { ...from, easing: EASE },
+    { opacity: from.opacity, offset: SEEN },
+    { transform: away, opacity: 0 },
+  ])
 }

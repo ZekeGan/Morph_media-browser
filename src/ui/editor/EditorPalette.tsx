@@ -34,6 +34,7 @@ import { DialogSlot } from '../common/DialogSlot'
 import { EmptyState } from '../common/EmptyState'
 import { Details, FoldArrow } from '../common/Fold'
 import { Icon, type IconName } from '../common/icons'
+import { ItemMoves } from '../common/moveItems'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr } from '../i18n'
 import { commonFieldNames } from './commonFields'
@@ -48,6 +49,7 @@ import {
   GroupView,
   refusalText,
   useGroupActions,
+  useGroupOrder,
 } from './FieldGroupPalette'
 import { FieldManager } from './FieldManager'
 import { fieldSource, orderedFieldSourceGroups, useSourceFolding } from './fieldSources'
@@ -290,6 +292,7 @@ export function EditorPalette(props: EditorPaletteProps) {
       (!onlyFilled || !preview || isFilled(groupValue(draft, group, preview).value))
     )
   })
+  const groupOrder = useGroupOrder(groups, groupActions)
   const opened = draft.fieldGroups?.find((group) => group.groupId === openGroup?.id)
   const togglePick = (attributeId: string) =>
     setPicked((now) =>
@@ -760,11 +763,21 @@ export function EditorPalette(props: EditorPaletteProps) {
               </div>
             )}
             {groups.length > 0 && (
-              <div className="palette-rows palette-groups">
-                {groups.map((group) => (
+              <div className="palette-rows palette-groups" {...groupOrder.list}>
+                <ItemMoves
+                  list={groupOrder.ref}
+                  order={groups.map((group) => group.groupId)}
+                  of={query + (onlyFilled ? '/filled' : '')}
+                  selector="[data-move]"
+                  fades
+                />
+                {groups.map((group, index) => (
                   <GroupRow
                     key={group.groupId}
                     group={group}
+                    index={index}
+                    isLast={index === groups.length - 1}
+                    order={groupOrder}
                     project={draft}
                     preview={preview}
                     actions={groupActions}

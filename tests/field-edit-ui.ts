@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import type { Locator } from 'playwright-core'
 
 import { closeApp, launchApp, openLayoutEditor, removeTestRoot, reportFailure } from './support/app'
 import { Library } from './support/library'
@@ -25,13 +26,31 @@ const style = { textColor: '#e4e6e8', backgroundColor: 'transparent' }
 const status = crypto.randomUUID()
 const note = crypto.randomUUID()
 const score = crypto.randomUUID()
+// R-816: three groups with a field each, and one more field to put into a group.
+const grouped = ['甲標題', '乙來源', '丙標題'].map((name) => ({
+  groupId: crypto.randomUUID(),
+  name,
+  fieldId: crypto.randomUUID(),
+}))
+const subtitle = crypto.randomUUID()
 await library.saveProject({
   ...project,
   fieldBindings: [
     { alias: '狀態', attributeId: status, type: 'enum', options: ['進行中', '已完成'] },
     { alias: '備註', attributeId: note, type: 'string' },
     { alias: '分數', attributeId: score, type: 'number' },
+    { alias: '副標', attributeId: subtitle, type: 'string' },
+    ...grouped.map(({ name, fieldId }) => ({
+      alias: name[0] + '欄',
+      attributeId: fieldId,
+      type: 'string' as const,
+    })),
   ],
+  fieldGroups: grouped.map(({ groupId, name, fieldId }) => ({
+    groupId,
+    name,
+    memberIds: [fieldId],
+  })),
   cells: [
     ...project.cells,
     {
@@ -78,6 +97,134 @@ try {
   await emptyPicture.first().waitFor()
   await page.waitForTimeout(300) // the check runs in the next frames
   assert.equal(await page.locator('.cell-overflow:has(.cell-image-placeholder)').count(), 0)
+
+  // R-816: the groups change places by dragging, with Alt and an arrow, and from their menu.
+  const groupNames = () =>
+    page.locator('.palette-groups .palette-group .palette-field-name').allInnerTexts()
+  const groupRow = (name: string) =>
+    page
+      .locator('.palette-groups .palette-group')
+      .filter({ has: page.getByText(name, { exact: true }) })
+  const isOrder = (first: string) =>
+    page.waitForFunction(
+      (first) =>
+        [...document.querySelectorAll('.palette-groups .palette-group .palette-field-name')]
+          .map((node) => node.textContent![0])
+          .join('') === first,
+      first
+    )
+  // Dragged with the mouse to `y` of the target's height; `mark` is what the target shows before the drop.
+  const dragOnto = async (source: Locator, target: Locator, y: number, mark: string) => {
+    await page.waitForFunction(() => !document.querySelector('.editor-palette [data-moving]'))
+    await source.scrollIntoViewIfNeeded()
+    await target.scrollIntoViewIfNeeded()
+    const from = (await source.boundingBox())!
+    const to = (await target.boundingBox())!
+    // Playwright's native drag sometimes never starts (about 1 in 10); then nothing is marked, and it is tried again.
+    for (let attempt = 1; ; attempt++) {
+      await page.mouse.move(from.x + 60, from.y + from.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(from.x + 66, from.y + from.height / 2 + 2, { steps: 4 })
+      await page.mouse.move(to.x + 60, to.y + to.height * y, { steps: 10 })
+      // The last move is only told with the next one; a hand never holds the mouse quite still either.
+      let isMarked = false
+      for (let nudge = 1; nudge <= 40 && !isMarked; nudge++) {
+        await page.waitForTimeout(50)
+        await page.mouse.move(to.x + 60 + (nudge % 2), to.y + to.height * y)
+        isMarked = await target.and(page.locator(mark)).isVisible()
+      }
+      await page.mouse.up()
+      if (isMarked) return
+      assert.ok(attempt < 4, 'nothing shows ' + mark)
+    }
+  }
+  assert.deepEqual(await groupNames(), ['甲標題', '乙來源', '丙標題'])
+  await dragOnto(groupRow('丙標題'), groupRow('甲標題'), 0.2, '.drop-before')
+  await isOrder('丙甲乙')
+  assert.equal(await page.locator('.palette-group:is(.dragging, .drop-before)').count(), 0)
+  // One step to undo.
+  await page.getByRole('button', { name: '復原', exact: true }).click()
+  await isOrder('甲乙丙')
+  await dragOnto(groupRow('甲標題'), groupRow('乙來源'), 0.8, '.drop-after')
+  await isOrder('乙甲丙')
+  const openGroup = page.getByRole('button', { name: '打開群組 丙標題', exact: true })
+  await openGroup.focus()
+  await page.keyboard.press('Alt+ArrowUp')
+  await isOrder('乙丙甲')
+  assert.ok(await openGroup.evaluate((node) => node === document.activeElement))
+  await page.getByRole('button', { name: '群組操作 丙標題', exact: true }).click()
+  await page.getByRole('menuitem', { name: '下移', exact: true }).click()
+  await isOrder('乙甲丙')
+  // With a search on, the group dropped on decides the place among all of them.
+  const search = page.getByRole('textbox', { name: '搜尋組件與欄位', exact: true })
+  await search.fill('標題')
+  await isOrder('甲丙')
+  await dragOnto(groupRow('丙標題'), groupRow('甲標題'), 0.2, '.drop-before')
+  await isOrder('丙甲')
+  await search.fill('')
+  await isOrder('乙丙甲')
+  // A field dropped on a group still joins it, whichever half it is dropped on.
+  const freeField = page.locator(`.palette-field[data-attribute-id="${subtitle}"]`)
+  await dragOnto(freeField, groupRow('甲標題'), 0.2, '.is-drop-ok:not(.drop-before)')
+  await freeField.waitFor({ state: 'detached' })
+  await groupRow('甲標題').getByTitle('甲標題 · 群組，2 個欄位', { exact: true }).waitFor()
+  await isOrder('乙丙甲')
+  // A group dropped on the card is still added to it.
+  const cells = page.locator('.editor-cell')
+  const cellCount = await cells.count()
+  for (let attempt = 0; attempt < 4 && (await cells.count()) === cellCount; attempt++) {
+    await groupRow('甲標題').dragTo(page.locator('.react-grid-layout'), {
+      targetPosition: { x: 90, y: 10 },
+    })
+    await cells
+      .nth(cellCount)
+      .waitFor({ timeout: 2000 })
+      .catch(() => {})
+  }
+  assert.equal(await cells.count(), cellCount + 1)
+  await isOrder('乙丙甲')
+  await page.getByRole('button', { name: '復原', exact: true }).click()
+  await page.waitForFunction(
+    (count) => document.querySelectorAll('.editor-cell').length === count,
+    cellCount
+  )
+  // The field window shows the same order and changes it the same way.
+  await page.getByRole('button', { name: '更多欄位操作', exact: true }).click()
+  await page.getByRole('menuitem', { name: '管理全部欄位', exact: true }).click()
+  const manager = page.getByRole('dialog', { name: '管理欄位', exact: true })
+  const managed = (name: string) =>
+    manager
+      .locator('.field-manager-group-block')
+      .filter({ has: page.locator('.field-manager-group').getByText(name, { exact: true }) })
+  await managed('乙來源').waitFor()
+  await dragOnto(managed('乙來源'), managed('丙標題'), 0.8, '.drop-after')
+  await isOrder('丙乙甲')
+  assert.deepEqual(
+    await manager.locator('.field-manager-group .field-manager-name').allInnerTexts(),
+    ['丙標題', '乙來源', '甲標題']
+  )
+  await page.keyboard.press('Escape')
+  await manager.waitFor({ state: 'hidden' })
+  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await page.locator('.editor-page').waitFor({ state: 'detached' })
+  assert.deepEqual(
+    await page.evaluate(async () =>
+      (
+        await window.media.request({ action: 'snapshot' })
+      ).snapshot.projects[0].project!.fieldGroups!.map((group) => [
+        group.name,
+        group.memberIds.length,
+      ])
+    ),
+    [
+      ['丙標題', 1],
+      ['乙來源', 1],
+      ['甲標題', 2],
+    ]
+  )
+  await openLayoutEditor(page)
+  await page.locator('.editor-page').waitFor()
+  await isOrder('丙乙甲')
 
   // A component with a display condition opens "顯示時機" by itself; it offers the enum's options.
   await page.locator('.editor-cell').nth(-2).click()

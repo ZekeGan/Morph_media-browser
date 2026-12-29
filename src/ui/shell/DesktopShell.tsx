@@ -2,11 +2,13 @@ import { Alert, Badge, Button, Group, Menu, Modal, Stack, Text, TextInput } from
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { FolderRow, LinkedProject, Snapshot } from '../../shared/model'
+import { applyOrder, type OrderCommand } from '../../shared/sidebar-order'
 import {
   defaultWorkspace,
   sectionIds,
   sectionProjects,
   type WorkspaceCommand,
+  type WorkspacePrefs,
   type WorkspaceState,
 } from '../../shared/workspace'
 
@@ -21,6 +23,8 @@ import { useSteadyLoading } from '../common/loadingFeedback'
 import {
   dropFrom,
   endSlide,
+  type Grabbed,
+  grabbedAt,
   isReducedMotion,
   ItemMoves,
   moveItems,
@@ -71,13 +75,20 @@ interface Props {
 
 const title = (p: LinkedProject) => p.project?.name ?? tr('待重新連結')
 
-// What is being dragged in the sidebar: `from` is the section of a project's row, `grabbedAt` how far below its top.
-type Dragged = { kind: 'project' | 'group'; id: string; from?: string; grabbedAt?: number }
+// What is being dragged in the sidebar: `from` is the section of a project's row, `grabbed` where the row was taken.
+type Dragged = { kind: 'project' | 'group'; id: string; from?: string; grabbed?: Grabbed }
 
 // R-788: the row of a project by its `data-move`. It keeps it between groups, so it travels there; the row under the
 // favorites is another one.
 const rowKey = (sectionId: string, projectId: string) =>
   sectionId === 'favorites' ? 'favorites:' + projectId : projectId
+
+// The headings and rows of the sidebar from top to bottom, by their `data-move`.
+const shownOrder = (prefs: WorkspacePrefs, projectIds: string[]) =>
+  sectionIds(prefs).flatMap((id) => [
+    'section:' + id,
+    ...sectionProjects(projectIds, prefs, id).map((projectId) => rowKey(id, projectId)),
+  ])
 
 export function DesktopShell(props: Props) {
   useLocale()
@@ -142,20 +153,58 @@ export function DesktopShell(props: Props) {
     onDirty(!!form && name !== form.original)
     return () => onDirty(false)
   }, [form, name, onDirty])
-  const mutate = useCallback(async (command: WorkspaceCommand) => {
-    setSaving(true)
-    try {
-      setWorkspace(await window.desktop.updateWorkspace(command))
-      setError('')
-      return true
-    } catch (e) {
-      setError(String(e))
-      return false
-    } finally {
-      setSaving(false)
-    }
+  // One save after the other, so the last answer is the newest state.
+  const lastSave = useRef<Promise<unknown>>(Promise.resolve())
+  const queueSave = useCallback((save: () => Promise<void>) => {
+    const saved = lastSave.current.then(save)
+    lastSave.current = saved.catch(() => {})
+    return saved
   }, [])
-  const prefs = workspace.prefs
+  const mutate = useCallback(
+    async (command: WorkspaceCommand) => {
+      setSaving(true)
+      try {
+        await queueSave(async () => setWorkspace(await window.desktop.updateWorkspace(command)))
+        setError('')
+        return true
+      } catch (e) {
+        setError(String(e))
+        return false
+      } finally {
+        setSaving(false)
+      }
+    },
+    [queueSave]
+  )
+  // R-810: a new order shows at once. Until the answer to its commands is back they are applied on top of what was
+  // saved, so the answer to one drop does not undo the next; one that failed is left out again.
+  const [unsavedOrders, setUnsavedOrders] = useState<OrderCommand[][]>([])
+  const projectIds = projects.map((p) => p.projectId)
+  // A failed settings write must not hide otherwise usable projects.
+  const placements = { ...workspace.prefs.projects }
+  projectIds.forEach((id, i) => {
+    if (!placements[id]) placements[id] = { groupId: null, favorite: false, addedOrder: i + 1 }
+  })
+  const prefs = unsavedOrders
+    .flat()
+    .reduce<WorkspacePrefs>((shown, command) => applyOrder(shown, projectIds, command), {
+      ...workspace.prefs,
+      projects: placements,
+    })
+  const order = shownOrder(prefs, projectIds)
+  // False when everything is at its place already.
+  const arrange = (...commands: OrderCommand[]) => {
+    const next = commands.reduce((shown, command) => applyOrder(shown, projectIds, command), prefs)
+    if (shownOrder(next, projectIds).join() === order.join()) return false
+    setUnsavedOrders((waiting) => [...waiting, commands])
+    setError('')
+    void queueSave(async () => {
+      for (const command of commands) setWorkspace(await window.desktop.updateWorkspace(command))
+    })
+      .catch((e) => setError(String(e)))
+      .finally(() => setUnsavedOrders((waiting) => waiting.filter((one) => one !== commands)))
+    return true
+  }
   // R-550: temporarily collapse the project sidebar while the layout editor is open, restoring on exit.
   const [editorSidebarOverride, setEditorSidebarOverride] = useState(false)
   useEffect(() => {
@@ -245,24 +294,15 @@ export function DesktopShell(props: Props) {
       if (slot) endSlide(slot)
     }
   }, [])
-  // A failed settings write must not hide otherwise usable projects.
-  const placements = { ...prefs.projects }
-  projects.forEach((p, i) => {
-    if (!placements[p.projectId]) {
-      placements[p.projectId] = { groupId: null, favorite: false, addedOrder: i + 1 }
-    }
-  })
-  const view = { ...prefs, projects: placements }
   const members = (section: string) =>
-    sectionProjects(
-      projects.map((p) => p.projectId),
-      view,
-      section
-    ).map((id) => projects.find((p) => p.projectId === id)!)
+    sectionProjects(projectIds, prefs, section).map((id) =>
+      projects.find((p) => p.projectId === id)!
+    )
   const unclassified = members('unclassified')
   const favorites = members('favorites')
   const sections = sectionIds(prefs)
   const locked = props.busy || saving || !ready || !!workspace.error
+  const isSaving = saving || unsavedOrders.length > 0
   const toggleSidebar = () => {
     if (props.editorOpen && !prefs.sidebarHidden) setEditorSidebarOverride((open) => !open)
     else void mutate({ action: 'layout', sidebarHidden: !prefs.sidebarHidden })
@@ -288,7 +328,7 @@ export function DesktopShell(props: Props) {
     setForm({ id, original })
   }
   const move = (projectId: string, groupId: string | null) =>
-    mutate({ action: 'moveProject', projectId, groupId })
+    arrange({ action: 'moveProject', projectId, groupId })
   const endDrag = () => {
     dragNow.current = undefined
     setDragging(undefined)
@@ -307,37 +347,22 @@ export function DesktopShell(props: Props) {
       e.preventDefault()
       const ids = sections.filter((v) => v !== groupId)
       ids.splice(ids.indexOf(sectionId) + (groupAfter(e) ? 1 : 0), 0, groupId)
-      if (ids.some((id, i) => id !== sections[i])) {
-        // A heading with no rows under it falls from the pointer; with rows the group travels as one from its place.
-        const rows = sidebarGroups.current?.querySelector(
-          `[data-group-id="${CSS.escape(groupId)}"] .sidebar-project`
-        )
-        if (!rows) dropFrom('section:' + groupId, e.clientY, dragNow.current?.grabbedAt)
-        void mutate({ action: 'reorderSections', ids })
+      if (arrange({ action: 'reorderSections', ids })) {
+        dropFrom('section:' + groupId, e, dragNow.current?.grabbed)
       }
     }
     if (!locked && projects.some((p) => p.projectId === id) && id !== beforeId) {
       e.preventDefault()
-      // R-788: the row travels from the pointer once the new order is back.
-      dropFrom(rowKey(sectionId, id), e.clientY, dragNow.current?.grabbedAt)
-      if (sectionId === 'favorites') {
-        void (async () => {
-          if (
-            !placements[id].favorite &&
-            !(await mutate({ action: 'favorite', projectId: id, value: true }))
-          ) {
-            return
-          }
-          await mutate({ action: 'reorderProject', projectId: id, sectionId, beforeId })
-        })()
-      } else {
-        void mutate({
-          action: 'moveProject',
-          projectId: id,
-          groupId: sectionId === 'unclassified' ? null : sectionId,
-          beforeId,
-        })
+      const intoGroupId = sectionId === 'unclassified' ? null : sectionId
+      const commands: OrderCommand[] =
+        sectionId === 'favorites'
+          ? [{ action: 'reorderProject', projectId: id, sectionId, beforeId }]
+          : [{ action: 'moveProject', projectId: id, groupId: intoGroupId, beforeId }]
+      if (sectionId === 'favorites' && !prefs.projects[id].favorite) {
+        commands.unshift({ action: 'favorite', projectId: id, value: true })
       }
+      // R-788, R-810: the row travels from the pointer, starting in the very next frame.
+      if (arrange(...commands)) dropFrom(rowKey(sectionId, id), e, dragNow.current?.grabbed)
     }
     endDrag()
   }
@@ -347,13 +372,14 @@ export function DesktopShell(props: Props) {
     const j = i + delta
     if (j < 0 || j >= ids.length) return
     ;[ids[i], ids[j]] = [ids[j], ids[i]]
-    void mutate({ action: 'reorderSections', ids })
+    arrange({ action: 'reorderSections', ids })
   }
   const projectRow = (p: LinkedProject, sectionId: string) => (
     <div
       key={p.projectId}
       className={`sidebar-project ${selected === p.projectId ? 'selected' : ''} ${dropTarget === sectionId + ':' + p.projectId ? 'insert-before' : ''} ${dragging?.id === p.projectId && dragging.from === sectionId ? 'dragging' : ''}`}
       data-move={rowKey(sectionId, p.projectId)}
+      data-move-with={'section:' + sectionId}
       draggable={!locked}
       onDragOver={(e) => {
         if (!locked && dragNow.current?.kind === 'project') {
@@ -370,8 +396,8 @@ export function DesktopShell(props: Props) {
         e.stopPropagation()
         e.dataTransfer.setData('application/x-media-viewer-project', p.projectId)
         e.dataTransfer.effectAllowed = 'move'
-        const grabbedAt = e.clientY - e.currentTarget.getBoundingClientRect().top
-        startDrag({ kind: 'project', id: p.projectId, from: sectionId, grabbedAt })
+        const grabbed = grabbedAt(e.currentTarget, e)
+        startDrag({ kind: 'project', id: p.projectId, from: sectionId, grabbed })
       }}
       onDragEnd={endDrag}
     >
@@ -395,21 +421,21 @@ export function DesktopShell(props: Props) {
         className={`project-actions ${openMenu === 'project:' + sectionId + ':' + p.projectId ? 'menu-open' : ''}`}
       >
         <TipIconButton
-          label={placements[p.projectId].favorite ? tr('取消最愛') : tr('加入最愛')}
+          label={prefs.projects[p.projectId].favorite ? tr('取消最愛') : tr('加入最愛')}
           size={24}
           variant="subtle"
-          color={placements[p.projectId].favorite ? undefined : 'gray'}
-          aria-label={`${placements[p.projectId].favorite ? tr('取消最愛') : tr('加入最愛')} ${title(p)}`}
+          color={prefs.projects[p.projectId].favorite ? undefined : 'gray'}
+          aria-label={`${prefs.projects[p.projectId].favorite ? tr('取消最愛') : tr('加入最愛')} ${title(p)}`}
           disabled={locked}
           onClick={() =>
             void mutate({
               action: 'favorite',
               projectId: p.projectId,
-              value: !placements[p.projectId].favorite,
+              value: !prefs.projects[p.projectId].favorite,
             })
           }
         >
-          <Icon name="heart" size={14} filled={placements[p.projectId].favorite} />
+          <Icon name="heart" size={14} filled={prefs.projects[p.projectId].favorite} />
         </TipIconButton>
         <Menu
           position="right-start"
@@ -441,9 +467,9 @@ export function DesktopShell(props: Props) {
             </Menu.Item>
             <Menu.Divider />
             <Menu.Label>{tr('移至群組')}</Menu.Label>
-            <Menu.Item onClick={() => void move(p.projectId, null)}>{tr('未分類')}</Menu.Item>
+            <Menu.Item onClick={() => move(p.projectId, null)}>{tr('未分類')}</Menu.Item>
             {prefs.groups.map((g) => (
-              <Menu.Item key={g.id} onClick={() => void move(p.projectId, g.id)}>
+              <Menu.Item key={g.id} onClick={() => move(p.projectId, g.id)}>
                 {g.name}
               </Menu.Item>
             ))}
@@ -485,8 +511,7 @@ export function DesktopShell(props: Props) {
             e.stopPropagation()
             e.dataTransfer.setData('application/x-media-viewer-group', id)
             e.dataTransfer.effectAllowed = 'move'
-            const grabbedAt = e.clientY - e.currentTarget.getBoundingClientRect().top
-            startDrag({ kind: 'group', id, grabbedAt })
+            startDrag({ kind: 'group', id, grabbed: grabbedAt(e.currentTarget.parentElement!, e) })
             setOpenMenu('')
           }}
           onDragEnd={endDrag}
@@ -582,6 +607,7 @@ export function DesktopShell(props: Props) {
             <p
               className="section-empty"
               data-move={'empty:' + id}
+              data-move-with={'section:' + id}
               title={id === 'favorites' ? tr('點專案愛心加入最愛') : undefined}
             >
               {custom
@@ -712,15 +738,7 @@ export function DesktopShell(props: Props) {
               </div>
               {/* R-788, R-792: headings and rows travel each on its own, so a moved group and a row in it never add up.
                   Folding a group leaves the order as it is: the fold itself moves what follows. */}
-              <ItemMoves
-                list={sidebarGroups}
-                order={sections.flatMap((id) => [
-                  'section:' + id,
-                  ...members(id).map((p) => rowKey(id, p.projectId)),
-                ])}
-                selector="[data-move]"
-                fades
-              />
+              <ItemMoves list={sidebarGroups} order={order} selector="[data-move]" fades />
               {sections.map((id) => {
                 const group = prefs.groups.find((g) => g.id === id)
                 return section(
@@ -958,8 +976,8 @@ export function DesktopShell(props: Props) {
         </main>
       </div>
       <footer className="statusbar">
-        <span role="status" key={saving ? 'saving' : props.status}>
-          {saving ? tr('保存側欄設定…') : props.status}
+        <span role="status" key={isSaving ? 'saving' : props.status}>
+          {isSaving ? tr('保存側欄設定…') : props.status}
         </span>
         <span>{tr('{0} 個已連結專案', String(projects.length))}</span>
         <span className="status-version" title={tr('應用程式版本')}>

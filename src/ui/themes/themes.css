@@ -164,6 +164,12 @@ button, input, select, textarea { font-family: inherit; }
    so the thumb colour and the ring used to jump. */
 :root .mantine-Switch-track { transition: background-color var(--motion) ease-in-out, box-shadow var(--motion) ease-in-out; }
 :root .mantine-Switch-thumb { transition: inset-inline-start var(--motion) ease-in-out, background-color var(--motion) ease-in-out; }
+/* R-808: at a Windows scaling such as 125% the space around a thumb was not a whole number of device pixels, and the thumb
+   sat low-left. --device-px (ThemeProvider) is one of them: track, gap and thumb are counted in whole ones. */
+:root .mantine-Switch-root { --switch-gap: round(calc((var(--switch-height) - var(--switch-thumb-size)) / 2), var(--device-px, 1px)); }
+:root .mantine-Switch-track { --switch-thumb-size: calc(round(var(--switch-height), var(--device-px, 1px)) - 2 * var(--switch-gap)); --switch-track-label-padding: var(--switch-gap); height: round(var(--switch-height), var(--device-px, 1px)); min-width: round(var(--switch-width), var(--device-px, 1px)); }
+:root .mantine-Switch-track[data-without-labels] { width: round(var(--switch-width), var(--device-px, 1px)); }
+:root .mantine-Switch-thumb { top: var(--switch-gap); }
 /* R-796: the window fades into the colours of a newly chosen theme (ThemeProvider); it can be used meanwhile. */
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--motion); animation-timing-function: var(--ease); }

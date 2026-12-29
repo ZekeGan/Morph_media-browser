@@ -338,6 +338,60 @@ const tooltips = async () => {
   await add('提示', wrong)
 }
 
+// R-808: at the scalings of Windows the thumb of a switch keeps the same space above, below and at its outer side, in
+// whole pixels of the screen. The layout is read, as an emulated scale does not paint as a real one does.
+const switches = async () => {
+  // The folder list's; the files in the panel have one of their own.
+  await page.locator('.sort-menu-button').click()
+  const track = page.locator('.sort-menu .mantine-Switch-track')
+  await track.waitFor()
+  const session = await page.context().newCDPSession(page)
+  for (const scale of [1, 1.25, 1.5]) {
+    // Another width each time: without a change of size the page does not report the new scale.
+    await session.send('Emulation.setDeviceMetricsOverride', {
+      width: WIDE.width - Math.round(scale * 4),
+      height: WIDE.height,
+      deviceScaleFactor: scale,
+      mobile: false,
+    })
+    // The page hears of the new scale (ThemeProvider).
+    await page.waitForFunction(
+      (scale) => {
+        const unit = document.documentElement.style.getPropertyValue('--device-px')
+        return [devicePixelRatio, 1 / parseFloat(unit)].every((at) => Math.abs(at - scale) < 0.001)
+      },
+      scale,
+      { timeout: 3000 }
+    )
+    const states = new Set<boolean>()
+    // Twice: off and on, and back to what it was.
+    for (let press = 0; press < 2; press++) {
+      await track.click()
+      await settle()
+      const { isOn, gaps } = await track.evaluate((node, scale) => {
+        const outer = node.getBoundingClientRect()
+        const thumb = node.querySelector('.mantine-Switch-thumb')!.getBoundingClientRect()
+        const isOn = (node.previousElementSibling as HTMLInputElement).checked
+        const side = isOn ? outer.right - thumb.right : thumb.left - outer.left
+        const gaps = [thumb.top - outer.top, outer.bottom - thumb.bottom, side]
+        return { isOn, gaps: gaps.map((gap) => gap * scale) }
+      }, scale)
+      states.add(isOn)
+      const said = `scale ${scale}, ${isOn ? 'on' : 'off'}: ${gaps.join(' ')}`
+      assert.ok(Math.max(...gaps) - Math.min(...gaps) < 0.5, 'the same space all round; ' + said)
+      assert.ok(
+        gaps.every((gap) => Math.abs(gap - Math.round(gap)) < 0.1),
+        'whole screen pixels; ' + said
+      )
+    }
+    assert.equal(states.size, 2, 'both states were looked at')
+  }
+  await session.detach()
+  await resizeApp(app, WIDE)
+  await page.keyboard.press('Escape')
+  await track.waitFor({ state: 'hidden' })
+}
+
 const report = () => {
   const lines: string[] = []
   for (const name of Object.keys(themes) as Theme[]) {
@@ -376,6 +430,7 @@ try {
     await screens()
     if (theme === 'dark') await tooltips()
   }
+  await switches()
   assert.deepEqual(errors, [])
   const lines = report()
   console.log(

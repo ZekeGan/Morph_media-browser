@@ -6,7 +6,7 @@ import { isReducedMotion } from './moveItems'
 interface Shown<T> {
   value: T
   leaving?: T
-  /** 1: the new view lies further right and comes from there; -1: further left. */
+  /** 1: the new view lies further on (right, or down) and comes from there; -1: the other way. */
   way: 1 | -1
   /** Views that stay in the page, hidden, once they were shown. */
   kept: readonly T[]
@@ -14,11 +14,12 @@ interface Shown<T> {
 
 // R-766, R-786, R-789: the content under a row of tabs. A view further right comes in from the right while the old one
 // leaves to the left, and the other way round. Only the view left last slides out, so quick clicks go straight to the
-// last one chosen.
+// last one chosen. R-815: along `axis` 'y', for choices listed one under the other, the views go up and down.
 export function SlideViews<T extends string>({
   value,
   order,
   view,
+  axis = 'x',
   keep = [],
   keepFromStart = false,
   viewProps,
@@ -28,6 +29,7 @@ export function SlideViews<T extends string>({
   value: T
   order: readonly T[]
   view: (value: T) => ReactNode
+  axis?: 'x' | 'y'
   keep?: readonly T[]
   keepFromStart?: boolean
   viewProps?: (value: T) => HTMLAttributes<HTMLElement>
@@ -58,12 +60,21 @@ export function SlideViews<T extends string>({
     const find = (which: T) =>
       box.current?.querySelector(`:scope > [data-view="${CSS.escape(which)}"]`)
     const timing = { duration: MOTION, easing: EASE }
-    const entering = find(shown.value)?.animate(
-      { transform: [`translateX(${shown.way * 100}%)`, 'none'] },
-      timing
-    )
+    // Up and down both views move by the height that can be seen (under whatever stays above them in the scrolled box),
+    // whatever their own heights are, and are cut to it (common.css): they neither overlap nor part.
+    let far = ''
+    if (axis === 'y') {
+      const root = box.current!
+      const frame = root.parentElement!
+      const above = root.getBoundingClientRect().top - frame.getBoundingClientRect().top
+      far = frame.clientHeight - (above - frame.clientTop + frame.scrollTop) + 'px'
+      root.style.setProperty('--slide-far', far)
+    }
+    const beside = (way: number) =>
+      axis === 'y' ? `translateY(calc(${far} * ${way}))` : `translateX(${way * 100}%)`
+    const entering = find(shown.value)?.animate({ transform: [beside(shown.way), 'none'] }, timing)
     const leaving = find(shown.leaving)?.animate(
-      { transform: ['none', `translateX(${shown.way * -100}%)`] },
+      { transform: ['none', beside(-shown.way)] },
       { ...timing, fill: 'forwards' }
     )
     const settle = () => setShown((now) => (now === shown ? { ...now, leaving: undefined } : now))
@@ -75,7 +86,7 @@ export function SlideViews<T extends string>({
       entering?.cancel()
       leaving?.cancel()
     }
-  }, [shown])
+  }, [shown, axis])
 
   const views = order.filter(
     (one) => one === shown.value || one === shown.leaving || shown.kept.includes(one)
@@ -85,6 +96,7 @@ export function SlideViews<T extends string>({
       ref={box}
       className={'ui-slide-views ' + className}
       data-sliding={!!shown.leaving || undefined}
+      data-axis={axis}
     >
       {views.map((one) => {
         const isCurrent = one === shown.value

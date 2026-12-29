@@ -57,10 +57,26 @@ const undisturbed = async (when: string) => {
 }
 let passed = false
 try {
+  await page.evaluate(() => {
+    const source = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')!
+    const counts = window as unknown as { __emptied: number }
+    counts.__emptied = 0
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+      ...source,
+      set(value: string) {
+        if (!value) counts.__emptied++
+        source.set!.call(this, value)
+      },
+    })
+  })
   await page.getByRole('button', { name: '開啟專案 Enlarged test', exact: true }).first().click()
   await page.getByRole('button', { name: '切換詳情內容', exact: true }).click()
   await page.locator('.manga-gallery .media-thumbnail').first().click()
   await pages('1')
+  // The pictures measured for the webtoon hint are let go once each, not over and over (which starved the reader).
+  await page.waitForTimeout(1000)
+  const emptied = await page.evaluate(() => (window as unknown as { __emptied: number }).__emptied)
+  assert.ok(emptied < 100, 'pictures let go: ' + emptied)
   await page.keyboard.press('f')
   await page.waitForFunction(() => !!document.fullscreenElement)
   for (const [single, pair, wait] of [

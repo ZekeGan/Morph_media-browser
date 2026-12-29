@@ -10,8 +10,9 @@ import { Library } from './support/library'
 import { testBase } from './support/test-base'
 import { videoFixture } from './support/video-fixture'
 
-// R-767: thumbnails fade in once, cards and thumbnails answer the mouse without moving anything, and a viewer grows
-// out of the thumbnail that was pressed and shrinks back into it. R-782: the center after a side was made wider.
+// R-767: thumbnails fade in once, cards and thumbnails answer the mouse without moving anything. R-818: a viewer comes
+// out of the thumbnail that was pressed, picture and background as one, and goes back into it. R-782: the center after a
+// side was made wider.
 await fs.mkdir(testBase, { recursive: true })
 const root = await fs.mkdtemp(path.join(testBase, 'gallery-motion-'))
 const local = path.join(root, 'local')
@@ -43,6 +44,16 @@ await saveFolder(media, record, record.revision)
 type Rect = { left: number; top: number; width: number; height: number }
 type Move = { name: string; alt: string; start: Rect; end: Rect }
 
+// What one frame showed while a viewer opened.
+interface Shown {
+  copy?: Rect
+  pane?: Rect
+  paneColor?: string
+  // Of the viewer with everything in it; none while it is not there.
+  opacity?: number
+  hasPicture: boolean
+}
+
 const errors: string[] = []
 const { app, page } = await launchApp(local, errors, { width: 1400, height: 850 })
 let passed = false
@@ -64,7 +75,7 @@ try {
         start: rect(this),
         end: rect(this),
       }
-      if (move.name === 'thumb-flight') {
+      if (/thumb-flight|viewer-pane/.test(move.name)) {
         animation.currentTime = Number(animation.effect!.getComputedTiming().endTime) - 0.01
         move.end = rect(this)
         animation.currentTime = 0
@@ -80,11 +91,96 @@ try {
     )
   const forget = () => page.evaluate(() => void ((window as any).__moves.length = 0))
   const settled = () =>
-    page.waitForFunction(() => !document.querySelector('.thumb-flight, .viewer-leaving'))
+    page.waitForFunction(() => !document.querySelector('.thumb-flight, .viewer-pane'), undefined, {
+      timeout: 5000,
+      polling: 50,
+    })
   const near = (a: Rect, b: Rect, what: string) => {
     for (const side of ['left', 'top', 'width', 'height'] as const) {
       assert.ok(Math.abs(a[side] - b[side]) <= 6, `${what} ${side}: ${a[side]} / ${b[side]}`)
     }
+  }
+
+  // Notes every frame until it is stopped. Read after the frame was drawn, when all its callbacks have run.
+  const watchFrames = () =>
+    page.evaluate(() => {
+      const frames: Shown[] = []
+      const watch = { frames, isOn: true }
+      ;(window as any).__watch = watch
+      const rect = (node: Element | null) => {
+        if (!node) return undefined
+        const { left, top, width, height } = node.getBoundingClientRect()
+        return { left, top, width, height }
+      }
+      const channel = new MessageChannel()
+      channel.port1.onmessage = () => {
+        const viewer = document.querySelector('.overlay-frame')
+        const pane = document.querySelector('.viewer-pane')
+        const page = document.querySelector(
+          '.reader-frame-layer.is-active .reader-spread img, .reader-loading-thumb'
+        )
+        const video = document.querySelector<HTMLVideoElement>('.overlay-frame video')
+        frames.push({
+          copy: rect(document.querySelector('.thumb-flight')),
+          pane: rect(pane),
+          paneColor: pane ? getComputedStyle(pane).backgroundColor : undefined,
+          opacity: viewer ? Number(getComputedStyle(viewer).opacity) : undefined,
+          hasPicture: (rect(page)?.width ?? 0) > 1 || (video?.readyState ?? 0) >= 2,
+        })
+      }
+      const next = () => {
+        if (!watch.isOn) return
+        channel.port2.postMessage(0)
+        requestAnimationFrame(next)
+      }
+      next()
+    })
+  const watchedFrames = (): Promise<Shown[]> =>
+    page.evaluate(() => {
+      const { __watch: watch } = window as any
+      watch.isOn = false
+      return watch.frames
+    })
+  const windowBox = await page.evaluate(() => ({
+    left: 0,
+    top: 0,
+    width: innerWidth,
+    height: innerHeight,
+  }))
+  // The copy and the background grow together from the thumbnail; nothing of the viewer is seen before they are there,
+  // and afterwards there is always the copy or the picture.
+  const checkOpening = (frames: Shown[], from: Rect, place: Rect, what: string) => {
+    const seen = frames.slice(frames.findIndex((frame) => frame.copy))
+    const way = seen.filter((frame) => frame.copy)
+    assert.ok(way.length > 2, what + ': frames on the way: ' + way.length)
+    const end = way.at(-1)!.copy!
+    near(end, place, what + ' lands on the picture')
+    const grown = (box: Rect, last: Rect) => (box.width - from.width) / (last.width - from.width)
+    for (const { copy, pane, opacity } of way) {
+      assert.ok(copy && pane, what + ': the background is there as long as the copy')
+      const isThere = Math.abs(copy.width / end.width - 1) < 0.02
+      assert.ok(isThere || opacity === 0, what + ': the viewer waits for the copy: ' + opacity)
+      const apart = grown(copy, end) - grown(pane, windowBox)
+      assert.ok(Math.abs(apart) < 0.05, what + ': copy and background grow alike: ' + apart)
+    }
+    assert.equal(way[0].opacity, 0, what)
+    let last = 0
+    for (const { copy, opacity = 0, hasPicture } of seen) {
+      assert.ok(opacity >= last, what + ': the viewer only comes')
+      last = opacity
+      assert.ok(copy || (opacity === 1 && hasPicture), what + ': a frame without a picture')
+    }
+    assert.equal(last, 1, what)
+  }
+  const checkNothingLeft = async (selector: string) => {
+    const left = await page.locator(selector).evaluate((node) => ({
+      parts: document.querySelectorAll('.thumb-flight, .viewer-pane').length,
+      style: node.getAttribute('style') ?? '',
+      animations: node.getAnimations().length,
+      opacity: getComputedStyle(node).opacity,
+      isSolid: !getComputedStyle(node).backgroundColor.includes('rgba'),
+    }))
+    assert.deepEqual(left, { parts: 0, style: '', animations: 0, opacity: '1', isSolid: true })
   }
 
   await page.getByRole('button', { name: '開啟專案 Motion', exact: true }).first().click()
@@ -179,26 +275,51 @@ try {
   assert.deepEqual(await places('.gallery-tile'), tiles, 'the other thumbnails stay')
   await release()
 
-  // 3. Opened with the mouse it starts at the thumbnail, and closing goes back there.
+  // 3. R-818: opened with the mouse, picture and background come out of the thumbnail, and closing goes back there.
   const viewer = page.locator('.media-viewer-shell')
+  const activePage = page.locator('.reader-frame-layer.is-active .reader-spread img')
   const picture = () => places('.thumbnail-image > img[alt="001.png"]').then((all) => all[0])
-  await forget()
-  let from = await picture()
+  // Once before, so that the reader's code has been read.
   await tile('001.png').click()
-  await viewer.waitFor()
-  let flights = await moves('thumb-flight')
-  assert.equal(flights.length, 1)
-  near(flights[0].start, from, 'opens from')
-  assert.ok(flights[0].end.height > from.height * 1.5)
+  await activePage.waitFor()
   await settled()
-  await page.locator('.reader-frame-layer.is-active').waitFor()
+  await page.keyboard.press('Escape')
+  await viewer.waitFor({ state: 'detached' })
+  await settled()
+  await page.mouse.move(700, 5)
+  let from = await picture()
+  await forget()
+  await watchFrames()
+  await tile('001.png').click()
+  await activePage.waitFor()
+  await settled()
+  const frames = await watchedFrames()
+  let flights = await moves('thumb-flight')
+  let panes = await moves('viewer-pane')
+  assert.equal(flights.length, 1)
+  assert.equal(panes.length, 1)
+  near(flights[0].start, from, 'opens from')
+  near(panes[0].start, from, 'the background opens from')
+  const place = (await places('.reader-frame-layer.is-active .reader-spread img'))[0]
+  assert.ok(place.height > from.height * 1.5)
+  checkOpening(frames, from, place, 'picture')
+  await checkNothingLeft('.media-viewer-shell')
+  assert.equal(
+    frames.find((frame) => frame.paneColor)!.paneColor,
+    await viewer.evaluate((node) => getComputedStyle(node).backgroundColor)
+  )
   await forget()
   await page.keyboard.press('Escape')
   await viewer.waitFor({ state: 'detached' })
   flights = await moves('thumb-flight')
+  panes = await moves('viewer-pane')
   assert.equal(flights.length, 1)
+  assert.equal(panes.length, 1)
   from = await picture()
+  near(flights[0].start, place, 'closes from')
   near(flights[0].end, from, 'closes to')
+  near(panes[0].start, windowBox, 'the background closes from')
+  near(panes[0].end, from, 'the background closes to')
   await settled()
 
   // 4. The thumbnail is out of sight when the viewer closes: it only fades.
@@ -210,7 +331,7 @@ try {
   await page.keyboard.press('Escape')
   await viewer.waitFor({ state: 'detached' })
   assert.equal((await moves('thumb-flight')).length, 0)
-  assert.equal((await moves('viewer-leaving')).length, 1)
+  assert.equal((await moves('viewer-pane')).length, 1)
   await settled()
   await scrollTo(0)
   await isLoaded('001.png')
@@ -226,31 +347,109 @@ try {
   await viewer.waitFor({ state: 'detached' })
   await settled()
 
-  // 6. Closed again at once, and opened again: the last one wins and nothing is left behind.
+  // 6. Escape works while the viewer is still opening, and everything goes back from where it is.
+  // Scrolled since it was measured.
+  from = await picture()
+  await forget()
+  const turned = page.evaluate(
+    (small) =>
+      new Promise<Rect>((resolve, reject) => {
+        const limit = performance.now() + 10000
+        const look = () => {
+          const box = document.querySelector('.thumb-flight')?.getBoundingClientRect()
+          if (performance.now() > limit) {
+            reject(new Error('No copy of the thumbnail on its way'))
+          } else if (box && box.width > small * 1.1) {
+            document.body.dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+            )
+            const { left, top, width, height } = box
+            resolve({ left, top, width, height })
+          } else requestAnimationFrame(look)
+        }
+        look()
+      }),
+    from.width
+  )
+  await tile('001.png').click()
+  const turnedAt = await turned
+  await viewer.waitFor({ state: 'detached' })
+  flights = await moves('thumb-flight')
+  assert.equal(flights.length, 2)
+  near(flights[1].start, turnedAt, 'turns back from')
+  near(flights[1].end, from, 'turns back to')
+  assert.equal((await moves('viewer-pane')).length, 2)
+  await settled()
+
+  // Closed again at once, and opened again: the last one wins and nothing is left behind.
   for (let i = 0; i < 3; i++) {
     await tile('002.png').click()
     await viewer.waitFor()
     await page.keyboard.press('Escape')
     await viewer.waitFor({ state: 'detached' })
   }
+  await tile('002.png').click()
+  await activePage.waitFor()
+  await settled()
+  await checkNothingLeft('.media-viewer-shell')
+  await page.keyboard.press('Escape')
+  await viewer.waitFor({ state: 'detached' })
+  await settled()
+  // In a window that draws no frames the picture does not come: the copy still goes.
+  await page.evaluate(() => {
+    ;(window as any).__draw = window.requestAnimationFrame
+    window.requestAnimationFrame = () => 0
+  })
+  await tile('003.png').click()
+  await viewer.waitFor()
+  await settled()
+  await checkNothingLeft('.media-viewer-shell')
+  await page.evaluate(() => void (window.requestAnimationFrame = (window as any).__draw))
+  await page.keyboard.press('Escape')
+  await viewer.waitFor({ state: 'detached' })
   await settled()
 
-  // 7. The player's window does the same for a video, which plays on.
+  // 7. The player's window does the same for a video, which plays on. The copy waits for its first picture.
+  const videoThumb = '.gallery-tile[data-index="0"] .thumbnail-image > img'
+  const hasPicture = await page
+    .waitForFunction(
+      (selector) => !!document.querySelector<HTMLImageElement>(selector)?.naturalWidth,
+      videoThumb,
+      { timeout: 5000 }
+    )
+    .then(
+      () => 1,
+      () => 0
+    )
   await forget()
+  await watchFrames()
   await tile('000.mp4').click()
   const player = page.locator('.playback-full')
   await player.locator('video').waitFor()
-  const hasPicture = await page
-    .locator('.gallery-tile[data-index="0"] .thumbnail-image > img')
-    .count()
-  assert.equal((await moves('playback-full')).length, 1)
-  assert.equal((await moves('thumb-flight')).length, hasPicture)
-  await settled()
   await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 0.3)
+  await settled()
+  const videoFrames = await watchedFrames()
+  assert.equal((await moves('thumb-flight')).length, hasPicture)
+  // The viewer's background, and the black around a video.
+  assert.equal((await moves('viewer-pane')).length, 2 * hasPicture)
+  if (hasPicture) {
+    const stage = (await places('.video-stage'))[0]
+    const width = Math.min(stage.width, (stage.height * 480) / 270)
+    const height = (width * 270) / 480
+    const videoPlace = {
+      left: stage.left + (stage.width - width) / 2,
+      top: stage.top + (stage.height - height) / 2,
+      width,
+      height,
+    }
+    const start = (await moves('thumb-flight'))[0].start
+    checkOpening(videoFrames, start, videoPlace, 'video')
+  }
+  await checkNothingLeft('.playback-full')
   await forget()
   await player.getByRole('button', { name: '關閉媒體檢視器', exact: true }).click()
   await player.waitFor({ state: 'detached' })
-  assert.equal((await moves('viewer-leaving')).length, 1)
+  assert.equal((await moves('viewer-pane')).length, hasPicture ? 2 : 1)
   assert.equal((await moves('thumb-flight')).length, hasPicture, 'and shrinks back into it')
   await settled()
 
@@ -320,7 +519,7 @@ try {
   await viewer.waitFor()
   await page.keyboard.press('Escape')
   await viewer.waitFor({ state: 'detached' })
-  for (const name of ['thumb-flight', 'viewer-leaving', 'media-viewer-shell']) {
+  for (const name of ['thumb-flight', 'viewer-pane', 'media-viewer-shell']) {
     assert.equal((await moves(name)).length, 0, name)
   }
   await page.emulateMedia({ reducedMotion: 'no-preference' })

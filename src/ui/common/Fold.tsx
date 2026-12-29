@@ -34,17 +34,24 @@ export function Fold({
   if (open && !isShown) setShown(true)
   const latest = useRef(onFolded)
   latest.current = onFolded
+  // How much a fold that was stopped on its way showed, for the next one to go on from (R-809).
+  const reached = useRef<number | undefined>(undefined)
 
   useLayoutEffect(() => {
     if (wasOpen.current === open) return
     wasOpen.current = open
+    const from = reached.current
+    reached.current = undefined
     const done = () => {
       if (open) return
       setShown(false)
       latest.current?.()
     }
     if (isReducedMotion() || !fold.current) return done()
-    return playFold(fold.current, open, done)
+    const stop = playFold(fold.current, open, done, from)
+    return () => {
+      reached.current = stop()
+    }
   }, [open])
 
   if (!isShown && !open && !keepMounted) return null

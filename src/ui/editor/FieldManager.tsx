@@ -9,7 +9,7 @@ import {
   Tooltip,
   UnstyledButton,
 } from '@mantine/core'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { copyableValue, groupValue, isFilled } from '../../shared/cells'
 import { groupOfField, renameGroup } from '../../shared/fieldGroups'
@@ -38,6 +38,7 @@ import {
   refusalText,
   UseCount,
   useGroupActions,
+  useGroupOrder,
   useMemberOrder,
 } from './FieldGroupPalette'
 import { NameEditor } from './FieldManagerName'
@@ -874,6 +875,7 @@ export function FieldManager({
         return !!binding && matches(binding)
       })
   )
+  const groupOrder = useGroupOrder(groups, actions)
   const current = all.find((binding) => binding.attributeId === selected)
   const currentGroup = draft.fieldGroups?.find((group) => 'group:' + group.groupId === selected)
   const ownGroup = current && groupOfField(draft, current.attributeId)
@@ -895,7 +897,7 @@ export function FieldManager({
     const name = binding.alias || tr('未命名欄位')
     const uses = shownUses(draft, id, cardEditor)
     // A member row only selects: it is neither dragged nor a drop target (a drop there would start another group).
-    const grouped = !!groupOfField(draft, id)
+    const group = groupOfField(draft, id)
     return (
       <UnstyledButton
         key={id}
@@ -907,16 +909,17 @@ export function FieldManager({
         }
         data-attribute-id={id}
         data-move={id}
+        data-move-with={group && 'group:' + group.groupId}
         aria-current={id === selected ? 'true' : undefined}
         onClick={() => setSelected(id)}
-        draggable={!grouped}
+        draggable={!group}
         onDragStart={(event: React.DragEvent) => {
           event.dataTransfer.setData('application/x-media-viewer-field', id)
           event.dataTransfer.effectAllowed = 'move'
           fieldDrag.start({ attributeId: id })
         }}
         onDragEnd={() => fieldDrag.end()}
-        {...(!grouped &&
+        {...(!group &&
           dropHandlers(actions, { attributeId: id }, fieldOf, (state) =>
             setDropOver(state ? { id, state } : undefined)
           ))}
@@ -957,8 +960,8 @@ export function FieldManager({
           <div className="field-manager-list" ref={listRef}>
             <ItemMoves list={listRef} order={listOrder} of={query} selector="[data-move]" fades />
             {groups.length > 0 && (
-              <div className="field-manager-groups">
-                {groups.map((group) => {
+              <div className="field-manager-groups" {...groupOrder.list}>
+                {groups.map((group, index) => {
                   const key = 'group:' + group.groupId
                   // A search also lists the members it matches, so they can be picked without opening the group.
                   const listed = group.memberIds
@@ -967,8 +970,9 @@ export function FieldManager({
                     .filter(
                       (binding) => group.groupId === openGroupId || (!!query && matches(binding))
                     )
+                  const { className: dropMark, ...place } = groupOrder.place(index)
                   return (
-                    <Fragment key={key}>
+                    <div key={key} className={'field-manager-group-block' + dropMark} {...place}>
                       <UnstyledButton
                         ref={key === selected ? currentRow : undefined}
                         className={
@@ -978,6 +982,8 @@ export function FieldManager({
                         data-move={key}
                         aria-current={key === selected ? 'true' : undefined}
                         onClick={() => setSelected(key)}
+                        {...groupOrder.grip(index)}
+                        {...groupOrder.keys(index)}
                         {...dropHandlers(actions, { groupId: group.groupId }, fieldOf, (state) =>
                           setDropOver(state ? { id: key, state } : undefined)
                         )}
@@ -1002,7 +1008,7 @@ export function FieldManager({
                           </div>
                         )}
                       </FoldIn>
-                    </Fragment>
+                    </div>
                   )
                 })}
               </div>

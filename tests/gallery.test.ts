@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { MediaEntry } from '../src/shared/explorer'
 import { galleryLayout, galleryWindow, groupedGalleryLayout } from '../src/shared/gallery'
+
+import { knownRatio, learnRatio, ratioKey } from '../src/ui/gallery/pictureRatios'
 
 test('source groups keep original indices and collapse removes rendering work in every presentation', () => {
   for (const mode of ['manga', 'list', 'masonry'] as const) {
@@ -60,4 +63,15 @@ test('late image ratios retain masonry column membership and resize without over
   assert.equal(narrow.columns, 1)
   assert.ok(narrow.tiles.every((tile) => tile.width === 240))
   assert.equal(galleryLayout(0, 400, 'manga', new Map()).height, 0)
+})
+test('R-813: a picture keeps its first measured shape; an edited one is measured again', () => {
+  const picture = { url: 'file/row/1', size: 10, modified: 5 } as MediaEntry
+  const key = ratioKey(picture)
+  assert.equal(knownRatio(key), undefined)
+  for (const wrong of [0, NaN, Infinity]) assert.equal(learnRatio(key, wrong), undefined)
+  assert.equal(learnRatio(key, 1.5), 1.5)
+  assert.equal(learnRatio(key, 2), 1.5)
+  assert.equal(knownRatio(key), 1.5)
+  assert.equal(knownRatio(ratioKey({ ...picture, modified: 6 })), undefined)
+  assert.equal(knownRatio(ratioKey({ ...picture, url: 'file/other/1' })), undefined)
 })

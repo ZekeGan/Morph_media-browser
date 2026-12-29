@@ -84,9 +84,11 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 .media-thumbnail { transition: background-color var(--motion-fast) var(--ease), scale var(--motion-fast) var(--ease); }
 .gallery-tile:not(.selected, .picked) .media-thumbnail:hover, .image-file-row:hover:not(.selected, .picked) { background: var(--hover); }
 .media-thumbnail:active { scale: .985; }
-/* R-767: the copy of a thumbnail that grows into a viewer or shrinks back, and the background a closed viewer leaves. */
-.thumb-flight { position: fixed; z-index: var(--layer-viewer-menu); max-width: none; transform-origin: 0 0; pointer-events: none; }
-.viewer-leaving { position: fixed; inset: 0; z-index: var(--layer-viewer); background: var(--viewer-bg); pointer-events: none; }
+/* R-767, R-818: the copy of a thumbnail that grows into a viewer or shrinks back, and the background that goes with it.
+   thumbMotion.ts gives them the place and the layer of the viewer. */
+.thumb-flight, .viewer-pane { position: fixed; max-width: none; transform-origin: 0 0; clip-path: inset(0); pointer-events: none; }
+.viewer-pane { background: var(--viewer-bg); }
+.viewer-pane-video { background: #000; /* fixed: around the picture, like --on-video-ground */ }
 .cell-image { width: 100%; height: 100%; object-fit: contain; }
 .folder-panel { flex-shrink: 0; display: flex; flex-direction: column; min-width: 280px; max-width: 70%; background: var(--panel); border-left: 1px solid var(--line); z-index: 5; }
 /* R-783: as high as the toolbar beside it, with one line under both, over the panel's own frame and its resizer. */
@@ -166,7 +168,7 @@ pre, .file-list { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30
 .desktop-body { position: relative; display: flex; flex: 1; min-height: 0; }
 .project-sidebar { flex-shrink: 0; min-height: 0; display: flex; flex-direction: column; background: var(--sidebar); padding: var(--space-sm) var(--space-xs) var(--space-xs); }
 .sidebar-project.selected::before { content: ''; position: absolute; left: 2px; top: 6px; bottom: 6px; width: 3px; border-radius: var(--radius-round); background: var(--accent); }
-.sidebar-groups { position: relative; min-height: 0; flex: 1; overflow-y: auto; scrollbar-width: none; }
+.sidebar-groups { position: relative; min-height: 0; flex: 1; overflow: hidden auto; scrollbar-width: none; }
 .groups-title { display: flex; justify-content: space-between; align-items: center; color: var(--muted); padding: var(--space-3xs) var(--space-xs); font-size: var(--font-compact); }
 .sidebar-section { position: relative; margin: var(--space-3xs) 0 var(--space-sm); border: 1px solid transparent; border-radius: var(--radius); }
 .sidebar-section.drop-ready { border-color: var(--accent); }
@@ -313,14 +315,20 @@ button.breadcrumb-current > svg { flex:none; }
   /* A button with an icon has less room on that side; the icon alone is centred. */
   .mantine-Button-root:is(.sort-menu-button, .scope-button) { padding-inline:calc(var(--button-padding-x) / 1.5); }
 }
+/* R-812: the controls of the folders and of the files lie in one place, as wide as the wider set; the set not in use is
+   there but unseen. Its last control stays at the right end, so nothing in the toolbar moves with the view. */
+.toolbar-tools { display:grid; flex:0 0 auto; }
+.toolbar-set { grid-area:1 / 1; display:flex; align-items:center; gap:var(--space-xs); }
+.toolbar-set > :last-child { margin-left:auto; }
+.toolbar-set[inert] { visibility:hidden; }
 .workspace-toolbar .toolbar-views-menu { display:none; }
 @container center (max-width:580px) {
-  .workspace-toolbar .content-switch, .workspace-toolbar .center-mode { display:none; }
+  .workspace-toolbar :is(.content-switch, .center-mode, .file-presentation) { display:none; }
   .workspace-toolbar .toolbar-views-menu { display:inline-flex; }
 }
 @container center (max-width:480px) {
   .toolbar-nav .toolbar-forward { display:none; }
-  .workspace-toolbar, .workspace-toolbar .toolbar-left, .workspace-toolbar .toolbar-right { gap:var(--space-3xs); }
+  .workspace-toolbar, .workspace-toolbar :is(.toolbar-left, .toolbar-right, .toolbar-set) { gap:var(--space-3xs); }
   .workspace-toolbar { padding-inline:var(--space-2xs); }
 }
 @media (max-width:1100px) {
@@ -393,14 +401,23 @@ button.breadcrumb-current > svg { flex:none; }
 .shortcuts-tools { display:flex; gap:var(--space-xs); margin-bottom:var(--space-sm); }
 .shortcuts-tools > :first-child { flex:1; }
 .shortcuts-body { display:grid; grid-template-columns:136px minmax(0, 1fr); gap:var(--space-sm); }
-.shortcuts-chapters { display:flex; flex-direction:column; gap:2px; }
-.shortcuts-chapters button { display:flex; align-items:center; gap:var(--space-xs); padding:var(--space-xs); border:0; border-radius:var(--radius); background:none; color:var(--text); font-size:var(--font-list); text-align:left; cursor:pointer; }
+.shortcuts-chapters { position:relative; isolation:isolate; display:flex; flex-direction:column; gap:2px; }
+.shortcuts-chapters button { position:relative; --selected-bg:transparent; display:flex; align-items:center; gap:var(--space-xs); padding:var(--space-xs); border:0; border-radius:var(--radius); background:none; color:var(--text); font-size:var(--font-list); text-align:left; cursor:pointer; }
 .shortcuts-chapters button:hover { background:var(--soft); }
 .shortcuts-chapters button[aria-current] { font-weight:var(--weight-strong); }
-.shortcuts-list { display:grid; grid-template-columns:minmax(96px, 3fr) minmax(150px, 5fr) minmax(110px, 5fr) auto; grid-auto-rows:max-content; align-content:start; column-gap:var(--space-sm); height:min(58vh, 540px); overflow:auto; }
+/* R-815: the background of the chosen chapter is a .ui-mark that travels to it, under all names and focus frames. */
+.shortcuts-chapters button > .ui-mark { z-index:-1; }
+.shortcuts-list { --shortcuts-columns:minmax(96px, 3fr) minmax(150px, 5fr) minmax(110px, 5fr) auto; display:grid; grid-template-columns:var(--shortcuts-columns); grid-auto-rows:max-content; align-content:start; column-gap:var(--space-sm); height:min(58vh, 540px); overflow:auto; scrollbar-gutter:stable; }
 .shortcuts-list > * { grid-column:1 / -1; }
+/* R-815: under the head the chapters slide past each other (SlideViews), in a space at least as high as the list shows.
+   The one leaving is out of the grid, so it is given the same columns. */
+.shortcuts-list:has(> .shortcuts-views) { grid-template-rows:max-content 1fr; }
+.shortcuts-views, .shortcuts-view { display:grid; grid-template-columns:subgrid; }
+.shortcuts-view { grid-column:1 / -1; grid-auto-rows:max-content; align-content:start; }
+.shortcuts-view > * { grid-column:1 / -1; }
+.shortcuts-view[data-leaving] { grid-template-columns:var(--shortcuts-columns); column-gap:var(--space-sm); }
 .shortcuts-row { display:grid; grid-template-columns:subgrid; align-items:center; gap:var(--space-3xs) var(--space-sm); min-height:50px; padding:var(--space-xs) var(--space-sm); }
-.shortcuts-row + .shortcuts-row { border-top:1px solid var(--line); }
+.shortcuts-row:not(.is-head) { border-top:1px solid var(--line); }
 .shortcuts-row.is-head { position:sticky; top:0; z-index:1; min-height:0; background:var(--soft); color:var(--muted); font-size:var(--font-compact); }
 .shortcuts-name { font-size:var(--font-list); font-weight:var(--weight-strong); }
 .shortcuts-actions { display:flex; align-items:center; justify-content:flex-end; gap:var(--space-2xs); min-width:84px; }
@@ -642,14 +659,19 @@ button.breadcrumb-current > svg { flex:none; }
 }
 /* Bound image work to the scroll viewport; geometry is independent of mounted tiles. */
 .virtual-gallery { position: relative; display: block; columns: auto; overflow-anchor: none; }
-.virtual-gallery .gallery-tile { position: absolute; margin: 0; contain: layout paint; }
+.virtual-gallery :is(.gallery-tile, .gallery-copy-tile) { position: absolute; margin: 0; contain: layout paint; }
 .virtual-gallery .media-thumbnail { height: 100%; margin: 0; }
 .virtual-gallery .thumbnail-image { height: calc(100% - 24px); aspect-ratio: auto !important; }
 .virtual-gallery .media-thumbnail small { height: 24px; box-sizing: border-box; line-height: 16px; /* fixed: 24px label of galleryLayout */ }
 .virtual-gallery .image-file-row { padding: 7px 0; /* fixed: 60px rows in galleryLayout */ box-sizing: border-box; }
 .virtual-gallery .image-file-row .media-thumbnail, .virtual-gallery .image-file-row .thumbnail-image { height: 45px; }
 .virtual-gallery .image-file-row > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gallery-loading { color: var(--muted); font-size: var(--font-note); font-weight: var(--weight-normal); }
+/* R-813: it takes no room; over the files it lies in the space that is between them and the toolbar anyway. */
+.gallery-loading { position: absolute; margin-left: var(--space-2xs); color: var(--muted); font-size: var(--font-note); font-weight: var(--weight-normal); white-space: nowrap; }
+.mixed-media-browser .gallery-loading { margin: -4px 0 0; line-height: 16px; /* fixed: --space-xs above and --space-sm below */ }
+/* R-817: the files as they were shown until now slide out over the place of the others (PresentationSlide.tsx). */
+.gallery[data-sliding] { position: relative; overflow: clip; }
+.virtual-gallery.gallery-copy { position: absolute; left: 0; width: 100%; overflow: clip; pointer-events: none; }
 .reader-loading-overlay { position: fixed; inset: 0; z-index: var(--layer-viewer); background: var(--viewer-bg); display: grid; place-items: center; }
 /* File overview uses bounded virtual rows; source media remains in its folder. */
 .file-overview { display:flex; flex-direction:column; height:100%; min-height:0; overflow:hidden; }
@@ -696,6 +718,8 @@ button.breadcrumb-current > svg { flex:none; }
 .content[data-moving], [data-moving] .browse-main, [data-moving] .folder-panel-body, [data-moving] .file-overview-scroll { overflow-x:hidden; }
 .cards[data-moving], [data-moving] .cards, .virtual-gallery[data-moving], [data-moving] .virtual-gallery, .file-overview-canvas[data-moving], [data-moving] .file-overview-canvas { overflow-y:clip; }
 .table-scroll[data-moving] { overflow-y:hidden; }
+/* R-810: a dropped row also comes from the side. */
+:is(.palette-groups, .palette-group-view > ol, .field-manager-list, .field-group-members, .sort-keys, div.playback-items)[data-moving] { overflow-x:clip; }
 /* R-579: while its width is dragged the sidebar lies over the center pane, growing rightward past its slot. */
 .sidebar-slot[data-dragging='true'] { position:relative; overflow:visible; z-index:5; }
 .sidebar-slot[data-dragging='true'] > .project-sidebar { box-shadow:var(--shadow-dialog); }
@@ -752,7 +776,7 @@ button.breadcrumb-current > svg { flex:none; }
 .card-inline-controls { display:flex; flex-wrap:nowrap; align-items:center; gap:var(--space-xs); padding:var(--space-xs); border-bottom:1px solid var(--line); overflow-x:auto; }
 .card-inline-controls>.mantine-Select-root { width:110px; }
 .card-inline-controls>.mantine-NumberInput-root { width:110px; }
-.workspace-file-tools .mantine-Select-root { min-width:100px; flex:1; }
+.workspace-file-tools .mantine-Select-root { flex:0 0 100px; }
 .folder-settings .path { overflow-wrap:anywhere; }
 .palette-drag-ghost { position:fixed; margin:0; pointer-events:none; z-index:var(--layer-top-menu); opacity:.9; box-shadow:var(--shadow-float); overflow:hidden; }
 .settings-savebar { position:sticky; bottom:0; z-index:5; display:flex; align-items:center; justify-content:space-between; gap:var(--space-xs); flex-wrap:wrap; padding:var(--space-2xs) var(--space-xs) var(--space-2xs) var(--space-sm); border:1px solid var(--accent); border-radius:var(--radius); background:var(--panel); box-shadow:0 -6px 14px var(--shadow); /* fixed: casts upwards */ }
@@ -923,7 +947,7 @@ button.breadcrumb-current > svg { flex:none; }
 .palette-row.is-picked { box-shadow:inset 3px 0 0 var(--accent); /* fixed: selection bar */ }
 /* R-454: the row a click marked (a double click or Enter adds it). */
 .palette-row.is-chosen .palette-row-meta { white-space:normal; }
-.palette-groups { margin-bottom:var(--space-2xs); }
+.palette-groups { position:relative; margin-bottom:var(--space-2xs); }
 .palette-pick-bar { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2xs); margin-bottom:var(--space-2xs); padding:var(--space-3xs) var(--space-2xs); border-radius:var(--radius-small); background:var(--inset); }
 .palette-pick-bar > :first-child { flex:1; }
 .palette-group-view { display:grid; gap:var(--space-2xs); min-width:0; }
@@ -932,10 +956,14 @@ button.breadcrumb-current > svg { flex:none; }
 .palette-member .palette-row-main { cursor:grab; }
 .palette-member-shown { display:inline-flex; flex-shrink:0; color:var(--accent); }
 .palette-group-view > ol { position:relative; margin:0; padding:0; list-style:none; }
-/* R-788: the line where a dragged group member will land, and the member picked up. */
-.palette-member.drop-before,.field-manager-member.drop-before { box-shadow:inset 0 2px 0 var(--accent); /* fixed: the drop line, not a shadow */ }
-.palette-member.drop-after,.field-manager-member.drop-after { box-shadow:inset 0 -2px 0 var(--accent); /* fixed: the drop line, not a shadow */ }
-.palette-member.dragging,.field-manager-member.dragging { opacity:.5; }
+/* R-788, R-816: the line where a dragged group or group member will land, and the row picked up. */
+.palette-group.drop-before,.palette-member.drop-before,.field-manager-member.drop-before { box-shadow:inset 0 2px 0 var(--accent); /* fixed: the drop line, not a shadow */ }
+.palette-group.drop-after,.palette-member.drop-after,.field-manager-member.drop-after { box-shadow:inset 0 -2px 0 var(--accent); /* fixed: the drop line, not a shadow */ }
+.palette-group.dragging,.palette-member.dragging,.field-manager-member.dragging,.field-manager-group-block.dragging { opacity:.5; }
+/* A group in the field window with its members below it, so the line lies outside of all of them. */
+.field-manager-group-block.drop-before::before,.field-manager-group-block.drop-after::after { content:''; position:absolute; left:0; right:0; height:2px; background:var(--accent); pointer-events:none; z-index:1; }
+.field-manager-group-block.drop-before::before { top:0; }
+.field-manager-group-block.drop-after::after { bottom:0; }
 .palette-row .palette-field-value { margin-top:1px; font-size:var(--font-note); color:var(--muted); }
 .palette-row .palette-field-value.is-empty { opacity:.8; }
 /* Field management window (R-225): list beside details; below about 800px one at a time, with a way back. */
@@ -943,7 +971,7 @@ button.breadcrumb-current > svg { flex:none; }
 .field-manager-body { display:grid; grid-template-columns:minmax(260px,320px) minmax(0,1fr); gap:var(--space-sm); height:min(66dvh,600px); min-height:0; }
 .field-manager-list,.field-manager-detail { min-width:0; min-height:0; overflow:auto; padding:var(--space-xs); border:1px solid var(--line); border-radius:var(--radius); }
 /* R-792: a row taken out of a list fades in its old place, so the list is positioned. */
-.field-manager-list,.field-group-members { position:relative; }
+.field-manager-list,.field-group-members,.field-manager-group-block { position:relative; }
 .field-manager-list .field-source-group { margin-block:0 var(--space-xs); }
 .field-manager-list .field-source-group > summary { margin-bottom:var(--space-3xs); font-size:var(--font-compact); color:var(--muted); }
 .field-manager-row { display:grid; grid-template-columns:24px minmax(0,1fr); column-gap:var(--space-xs); width:100%; align-items:center; padding:var(--space-3xs) var(--space-2xs); border-radius:var(--radius-small); text-align:left; color:var(--text); }

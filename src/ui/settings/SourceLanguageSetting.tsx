@@ -31,12 +31,15 @@ export function SourceLanguageSetting({ opened, locale }: { opened: boolean; loc
   // A saved list that leaves some languages out still shows all five; the rest follow in the usual order.
   const order = [...saved, ...localeIds.filter((id) => !saved.includes(id))]
   const save = async (value: LocaleId[]) => {
+    // R-810: the new order shows at once and goes back when saving it fails.
+    setSaved(value)
     setPending(true)
     setError('')
     try {
       const state = await window.desktop.updateWorkspace({ action: 'sourceLanguages', value })
       setSaved(state.prefs.sourceLanguages ?? [])
     } catch (reason) {
+      setSaved(saved)
       setError(describeError(reason).message)
     } finally {
       setPending(false)

@@ -68,6 +68,21 @@ function lastTheme(): ThemeId {
   }
 }
 
+// R-808: CSS has no unit for one pixel of the screen, and switches are counted in them (themes.css). The scale changes
+// with the Windows setting, the screen the window is on and the zoom of the page.
+function watchDevicePixel() {
+  let query: MediaQueryList | undefined
+  const stop = () => query?.removeEventListener('change', apply)
+  const apply = () => {
+    stop()
+    document.documentElement.style.setProperty('--device-px', 1 / devicePixelRatio + 'px')
+    query = matchMedia(`(resolution: ${devicePixelRatio}dppx)`)
+    query.addEventListener('change', apply)
+  }
+  apply()
+  return stop
+}
+
 const ThemeContext = createContext<
   | {
       theme: ThemeId
@@ -141,6 +156,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.dataset.theme = theme
   }, [theme])
   useEffect(watchDialogOpeners, [])
+  useLayoutEffect(watchDevicePixel, [])
   useEffect(() => {
     if (!ready) return
     try {

@@ -24,6 +24,8 @@ import {
   shortcuts,
   useChangedKeys,
 } from '../common/shortcuts'
+import { SlideViews } from '../common/SlideViews'
+import { useSlidingMark } from '../common/slidingMark'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
 
@@ -33,6 +35,7 @@ const chapters: { id: ShortcutChapter; name: string; icon: IconName }[] = [
   { id: 'read', name: '閱讀', icon: 'book' },
   { id: 'edit', name: '版面編輯', icon: 'layout' },
 ]
+const chapterIds = chapters.map((item) => item.id)
 
 // The keys of a shortcut, drawn as on a keyboard.
 function KeyCaps({ keys, either }: { keys: readonly ShortcutKey[]; either: boolean }) {
@@ -78,6 +81,13 @@ export function ShortcutsWindow({
   const [taken, setTaken] = useState<{ id: ShortcutId; key: ShortcutKey }>()
   const [confirmReset, setConfirmReset] = useState(false)
   const list = useRef<HTMLDivElement>(null)
+  const nav = useRef<HTMLElement>(null)
+  // R-815: the chapter is set before the window is drawn, or it would slide over from the one looked at last time.
+  const [wasOpened, setWasOpened] = useState(opened)
+  if (wasOpened !== opened) {
+    setWasOpened(opened)
+    if (opened) setChapter(start)
+  }
 
   const ask = (id?: ShortcutId) => {
     setWaiting(id)
@@ -153,14 +163,94 @@ export function ShortcutsWindow({
   }, [opened, waiting, close])
 
   const wanted = query.trim().toLocaleLowerCase()
-  const shown = shortcuts.filter((shortcut) =>
-    wanted
-      ? [tr(shortcut.name), tr(shortcut.about), ...keysOf(shortcut.id, changed).map(keyText)].some(
+  const found = wanted
+    ? shortcuts.filter((shortcut) =>
+        [tr(shortcut.name), tr(shortcut.about), ...keysOf(shortcut.id, changed).map(keyText)].some(
           (text) => text.toLocaleLowerCase().includes(wanted)
         )
-      : shortcut.chapter === chapter
-  )
+      )
+    : []
   const owner = taken && keyOwner(taken.id, taken.key, changed)
+  // Nothing is chosen while searching or closed, so nothing travels from or to there.
+  useSlidingMark(nav, opened && !wanted ? chapter : '')
+  // The chapters lie one under the other, and in a row in a narrow window (style.css): the slide goes the same way.
+  const axis = matchMedia('(max-width: 640px)').matches ? 'x' : 'y'
+
+  const drawRow = ({ id, name, about, fixed }: (typeof shortcuts)[number]) => {
+    const own = taken?.id === id ? [taken.key] : keysOf(id, changed)
+    return (
+      <div key={id} className="shortcuts-row" role="group" aria-label={tr(name)}>
+        <span className="shortcuts-name">{tr(name)}</span>
+        {waiting === id ? (
+          <span className="shortcuts-waiting" role="status">
+            {tr('請按下新的按鍵…')}
+          </span>
+        ) : own.length ? (
+          <KeyCaps keys={own} either={!fixed} />
+        ) : (
+          <Text component="span" size="sm" c="dimmed">
+            {tr('沒有按鍵')}
+          </Text>
+        )}
+        <Text component="span" size="xs" c={waiting === id && refused ? 'red' : 'dimmed'}>
+          {waiting === id ? refused || tr('按 Esc 取消') : tr(about)}
+        </Text>
+        <span className="shortcuts-actions">
+          {fixed ? (
+            <Text component="span" size="xs" c="dimmed">
+              {tr('固定')}
+            </Text>
+          ) : (
+            <>
+              {changed[id] && waiting !== id && taken?.id !== id && (
+                <TipIconButton
+                  label={tr('恢復預設')}
+                  tooltipProps={{ zIndex: 'var(--layer-top-menu)' }}
+                  size={24}
+                  variant="subtle"
+                  color="gray"
+                  onClick={() => {
+                    saveChanged(resetKeys(changed, id))
+                    ask()
+                  }}
+                >
+                  <Icon name="undo" size={13} />
+                </TipIconButton>
+              )}
+              <Button
+                size="compact-sm"
+                variant="default"
+                data-change={id}
+                aria-label={(waiting === id ? tr('取消') : tr('更換')) + ' ' + tr(name)}
+                onClick={() => ask(waiting === id ? undefined : id)}
+              >
+                {waiting === id ? tr('取消') : tr('更換')}
+              </Button>
+            </>
+          )}
+        </span>
+        <FoldIn className="shortcuts-taken-fold">
+          {taken?.id === id && owner && (
+            <ConfirmBar
+              className="shortcuts-taken"
+              role="alert"
+              size="xs"
+              question={
+                <>
+                  {tr('「{0}」正在用這個按鍵。', tr(owner.name))}
+                  {keysOf(owner.id, changed).length === 1 && tr('改用後，它就沒有按鍵了。')}
+                </>
+              }
+              cancel={tr('換一個')}
+              action={tr('改用在這裡')}
+              onCancel={() => ask(id)}
+              onConfirm={() => finish(id, taken.key)}
+            />
+          )}
+        </FoldIn>
+      </div>
+    )
+  }
 
   return (
     <Modal
@@ -215,22 +305,33 @@ export function ShortcutsWindow({
         )}
       </FoldIn>
       <div className="shortcuts-body">
-        <nav className="shortcuts-chapters" aria-label={tr('快捷鍵分類')}>
-          {chapters.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={!wanted && item.id === chapter ? 'true' : undefined}
-              onClick={() => {
-                setQuery('')
-                setChapter(item.id)
-                ask()
-              }}
-            >
-              <Icon name={item.icon} size={15} />
-              {tr(item.name)}
-            </button>
-          ))}
+        <nav ref={nav} className="shortcuts-chapters" aria-label={tr('快捷鍵分類')}>
+          {chapters.map((item) => {
+            const isChosen = !wanted && item.id === chapter
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-value={item.id}
+                aria-current={isChosen ? 'true' : undefined}
+                onClick={() => {
+                  // R-815: every chapter starts at its top; the one leaving stays as far as it was scrolled.
+                  if (item.id !== chapter) {
+                    const box = list.current!
+                    box.style.setProperty('--slide-scrolled', box.scrollTop + 'px')
+                    box.scrollTop = 0
+                  }
+                  setQuery('')
+                  setChapter(item.id)
+                  ask()
+                }}
+              >
+                {isChosen && <span className="ui-mark" aria-hidden="true" />}
+                <Icon name={item.icon} size={15} />
+                {tr(item.name)}
+              </button>
+            )
+          })}
         </nav>
         <div className="ui-card shortcuts-list" ref={list}>
           <div className="shortcuts-row is-head" aria-hidden="true">
@@ -238,82 +339,23 @@ export function ShortcutsWindow({
             <span>{tr('按鍵')}</span>
             <span>{tr('說明')}</span>
           </div>
-          {!shown.length && <EmptyState isCompact icon="search" text={tr('沒有符合的快捷鍵')} />}
-          {shown.map(({ id, name, about, fixed }) => {
-            const own = taken?.id === id ? [taken.key] : keysOf(id, changed)
-            return (
-              <div key={id} className="shortcuts-row" role="group" aria-label={tr(name)}>
-                <span className="shortcuts-name">{tr(name)}</span>
-                {waiting === id ? (
-                  <span className="shortcuts-waiting" role="status">
-                    {tr('請按下新的按鍵…')}
-                  </span>
-                ) : own.length ? (
-                  <KeyCaps keys={own} either={!fixed} />
-                ) : (
-                  <Text component="span" size="sm" c="dimmed">
-                    {tr('沒有按鍵')}
-                  </Text>
-                )}
-                <Text component="span" size="xs" c={waiting === id && refused ? 'red' : 'dimmed'}>
-                  {waiting === id ? refused || tr('按 Esc 取消') : tr(about)}
-                </Text>
-                <span className="shortcuts-actions">
-                  {fixed ? (
-                    <Text component="span" size="xs" c="dimmed">
-                      {tr('固定')}
-                    </Text>
-                  ) : (
-                    <>
-                      {changed[id] && waiting !== id && taken?.id !== id && (
-                        <TipIconButton
-                          label={tr('恢復預設')}
-                          tooltipProps={{ zIndex: 'var(--layer-top-menu)' }}
-                          size={24}
-                          variant="subtle"
-                          color="gray"
-                          onClick={() => {
-                            saveChanged(resetKeys(changed, id))
-                            ask()
-                          }}
-                        >
-                          <Icon name="undo" size={13} />
-                        </TipIconButton>
-                      )}
-                      <Button
-                        size="compact-sm"
-                        variant="default"
-                        data-change={id}
-                        aria-label={(waiting === id ? tr('取消') : tr('更換')) + ' ' + tr(name)}
-                        onClick={() => ask(waiting === id ? undefined : id)}
-                      >
-                        {waiting === id ? tr('取消') : tr('更換')}
-                      </Button>
-                    </>
-                  )}
-                </span>
-                <FoldIn className="shortcuts-taken-fold">
-                  {taken?.id === id && owner && (
-                    <ConfirmBar
-                      className="shortcuts-taken"
-                      role="alert"
-                      size="xs"
-                      question={
-                        <>
-                          {tr('「{0}」正在用這個按鍵。', tr(owner.name))}
-                          {keysOf(owner.id, changed).length === 1 && tr('改用後，它就沒有按鍵了。')}
-                        </>
-                      }
-                      cancel={tr('換一個')}
-                      action={tr('改用在這裡')}
-                      onCancel={() => ask(id)}
-                      onConfirm={() => finish(id, taken.key)}
-                    />
-                  )}
-                </FoldIn>
-              </div>
-            )
-          })}
+          {wanted ? (
+            <>
+              {!found.length && (
+                <EmptyState isCompact icon="search" text={tr('沒有符合的快捷鍵')} />
+              )}
+              {found.map(drawRow)}
+            </>
+          ) : (
+            <SlideViews
+              value={chapter}
+              order={chapterIds}
+              axis={axis}
+              className="shortcuts-views"
+              viewClassName="shortcuts-view"
+              view={(one) => shortcuts.filter((shortcut) => shortcut.chapter === one).map(drawRow)}
+            />
+          )}
         </div>
       </div>
     </Modal>

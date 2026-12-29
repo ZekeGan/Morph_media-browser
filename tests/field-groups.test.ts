@@ -10,6 +10,7 @@ import {
   freeGroupName,
   groupFromFallbacks,
   joinRefusal,
+  moveGroup,
   removeFromGroup,
   renameGroup,
   reorderGroup,
@@ -80,6 +81,25 @@ test('a group shows its first member with a value, in order', async () => {
   const shown = bindCellToGroup(cell({}), group)
   assert.equal(cellField(shown, row({ dlsite: 'B' }), p).value, 'B')
   assert.equal(cellField(shown, row({ dlsite: 'B' }), p).index, 1)
+})
+
+test('R-816: a group moves beside another one; its members and the cells stay', async () => {
+  let p = base([cell({})])
+  p = createGroup(p, ['status'], 'C', 'c')
+  p = createGroup(p, ['rating'], 'B', 'b')
+  p = await valid(createGroup(p, ['steam', 'dlsite'], 'A', 'a'))
+  const order = (project: Project) => project.fieldGroups!.map((group) => group.groupId).join('')
+  assert.equal(order(p), 'abc')
+  assert.equal(order(moveGroup(p, 'a', 'c', true)), 'bca')
+  assert.equal(order(moveGroup(p, 'a', 'c', false)), 'bac')
+  assert.equal(order(moveGroup(p, 'c', 'a', false)), 'cab')
+  assert.equal(order(moveGroup(p, 'c', 'a', true)), 'acb')
+  assert.equal(moveGroup(p, 'a', 'missing', true), p)
+  assert.equal(moveGroup(p, 'missing', 'a', true), p)
+  assert.equal(moveGroup(p, 'a', 'a', true), p)
+  const moved = await valid(moveGroup(p, 'a', 'c', true))
+  assert.deepEqual(moved.fieldGroups![2], p.fieldGroups![0])
+  assert.deepEqual(moved.cells, p.cells)
 })
 
 test('a folder can choose its member; an empty choice falls back to the order and says so', async () => {
