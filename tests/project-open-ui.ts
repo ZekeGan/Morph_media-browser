@@ -67,16 +67,14 @@ try {
   )
   await page.waitForTimeout(1000)
   const shown = await page.evaluate(async () => {
+    // R-826: its shape may stand there unseen while the page comes in; it waits a moment before it shows.
     let seen = false
-    const watch = new MutationObserver(() => {
-      seen ||= !!document.querySelector('.toolbar-skeleton')
-    })
-    watch.observe(document.body, { childList: true, subtree: true })
     document.querySelector<HTMLElement>('[aria-label="開啟專案 Open"]')!.click()
     while (!document.querySelector('.folder-card')) {
       await new Promise((done) => requestAnimationFrame(done))
+      const shape = document.querySelector('.toolbar-skeleton')
+      seen ||= !!shape && getComputedStyle(shape).opacity !== '0'
     }
-    watch.disconnect()
     return seen
   })
   assert.equal(shown, false, 'no skeleton when the code is ready')

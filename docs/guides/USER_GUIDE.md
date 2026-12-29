@@ -81,7 +81,7 @@ The toolbar has three options:
 
 - **Card view** shows covers and information on cards, which makes it easy to find a work by its cover.
 - **Table view** lists folders in a table, which makes it easy to compare ratings, dates, and other fields. Drag a column heading to move it, or hide columns you don't need.
-- **Tree view** shows how your folders are organized. You can expand and collapse them, or switch to **Radial**.
+- **Tree view** shows how your folders are organized. You can expand and collapse them, or switch to **Radial**. It is not available with **All works**; choose **One level at a time** first.
 
 Use **View options** on the toolbar to set the number of cards per row, turn on the masonry layout, or choose the table's columns.
 

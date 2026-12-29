@@ -235,6 +235,7 @@ try {
   await side(-1, '.table-scroll')
   await current('A')
   await buttons(true, true)
+  await page.locator('.content-switch').getByText('逐層瀏覽', { exact: true }).click()
   await page.locator('.center-mode').getByText('樹狀圖', { exact: true }).click()
   await page.locator('.react-flow').waitFor()
   await current('A')
@@ -368,6 +369,7 @@ try {
   await button('開啟專案 Numbered volumes').first().click()
   // Its detail panel starts closed, so only the path tells the folder.
   await page.locator('.breadcrumb-current').getByText('Numbered', { exact: true }).waitFor()
+  await page.locator('.content-switch').getByText('逐層瀏覽', { exact: true }).click()
   await page.locator('.center-mode').getByText('樹狀圖', { exact: true }).click()
   const treeOrder = (expected: number[]) =>
     page

@@ -116,6 +116,10 @@ const card = (name: string) =>
     .locator('.folder-card')
     .filter({ has: page.locator('.cell-name').filter({ hasText: new RegExp('^' + name + '$') }) })
 const mode = async (name: string) => {
+  // The tree goes with step by step.
+  if (name === 'TREE') {
+    await page.locator('.content-switch').getByText('逐層瀏覽', { exact: true }).click()
+  }
   await page
     .locator('.center-mode')
     .getByText(

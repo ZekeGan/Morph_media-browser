@@ -14434,5 +14434,11 @@
     "en": "The table does not use card layouts",
     "ja": "表ではカードレイアウトを使いません",
     "es": "La tabla no usa diseños de tarjeta"
+  },
+  "樹狀圖顯示整個階層，請先切換到「逐層瀏覽」": {
+    "zh-CN": "树状图显示整个层级，请先切换到“逐层浏览”",
+    "en": "The tree shows every level. Choose “One level at a time” first.",
+    "ja": "ツリーはすべての階層を表示します。先に「1 階層ずつ」に切り替えてください",
+    "es": "El árbol muestra todos los niveles. Elige primero «Nivel por nivel»."
   }
 }

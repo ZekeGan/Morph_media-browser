@@ -214,6 +214,9 @@ try {
   }
   const mode = option('mode')
   if (mode) {
+    if (mode === 'TREE') {
+      await page.locator('.content-switch').getByText('逐層瀏覽', { exact: true }).click()
+    }
     const label = { CARD: '卡片', TABLE: '表格', TREE: '樹狀圖' }[mode as 'CARD']
     await page.locator('.center-mode').getByText(label, { exact: true }).click()
   }

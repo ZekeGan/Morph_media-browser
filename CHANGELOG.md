@@ -36,6 +36,9 @@ The application version is independent of portable record `schemaVersion`.
 - The folder search comes down out of the search field and goes back into it, with the mouse or with Ctrl+K. (R-820)
 - Going to the home page slides the project out to the right, opening one from there brings it in, and between projects the page goes up or down like a lift, following the order in the sidebar. (R-821, R-822)
 - Changing from the content of a folder to its settings no longer shakes the row of the shared fields, and opening the app settings or saving no longer shakes the folder settings. (R-823, R-824)
+- All works can be shown as a table too, and choosing cards, table or tree never changes which folders are listed. (R-825)
+- Esc closes the folder search and other dialogs also while the computer is busy. (R-827)
+- Switching to a large project starts moving at once; its folders are drawn on the way. (R-826)
 - An open manga no longer keeps the processor busy, which could make a page turn wait or never arrive.
 - The company name of the program and the installer is Zekagon. (R-800)
 - Large projects and folders respond faster: the file list, folder table, tree and file overview draw only what changed, and folders are looked up instead of searched for. Song names of an album come back after a failed read. (R-801)

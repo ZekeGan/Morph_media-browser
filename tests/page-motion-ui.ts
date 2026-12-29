@@ -61,10 +61,13 @@ try {
   await page.evaluate(() => {
     const ways: string[][] = []
     ;(window as any).__ways = ways
+    ;(window as any).__heavy = 0
     const original = document.startViewTransition.bind(document)
     document.startViewTransition = ((update: () => void) => {
       const transition = original(update)
-      void transition.ready.then(() =>
+      void transition.ready.then(() => {
+        // R-826: it moves before the folders of the new page are drawn.
+        if (document.querySelector('.content .folder-card')) (window as any).__heavy++
         ways.push(
           document
             .getAnimations()
@@ -72,7 +75,7 @@ try {
             .map((one) => (one as CSSAnimation).animationName)
             .sort()
         )
-      )
+      })
       return transition
     }) as typeof document.startViewTransition
   })
@@ -99,6 +102,7 @@ try {
   assert.deepEqual(await way(), ['page-from-bottom', 'page-to-top'], 'to the one below')
   await button('首頁').click()
   assert.deepEqual(await way(), ['page-to-right'], 'to the home page')
+  assert.equal(await page.evaluate(() => (window as any).__heavy), 0, 'the page moves first')
   await page.locator('.home-page').waitFor()
 
   // The details over the whole page.

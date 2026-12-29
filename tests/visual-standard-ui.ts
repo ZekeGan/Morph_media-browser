@@ -171,6 +171,7 @@ const screens = async () => {
   await page.locator('.folder-table tbody tr').first().waitFor()
   await audit('表格', ['segmented'])
 
+  await page.locator('.content-switch').getByText('逐層瀏覽', { exact: true }).click()
   await mode('樹狀圖')
   const node = page.locator('.react-flow__node').filter({ hasText: folders.game })
   await node.click()

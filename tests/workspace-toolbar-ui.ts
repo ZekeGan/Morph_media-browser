@@ -137,6 +137,7 @@ try {
   for (const width of [1440, 900, 700, 560]) {
     await resizeApp(app, { width, height: 900 })
     await page.waitForFunction((most) => innerWidth <= most && innerWidth > most - 100, width)
+    await chooseView('逐層瀏覽')
     const lefts: Record<string, number> = {}
     for (const name of ['表格', '樹狀圖', '卡片', '檔案總覽']) {
       await chooseView(name)
@@ -245,6 +246,39 @@ try {
   assert.deepEqual(oneStep.views, ['works'], 'nothing is shown on the way')
   assert.equal(oneStep.marks, 1, 'the mark travels once')
 
+  // R-825: how the folders are shown never changes which are listed.
+  const works = await page.locator('.folder-card .cell-name').allTextContents()
+  assert.ok(works.length)
+  await chooseView('表格')
+  await page.locator('.folder-table tbody tr').first().waitFor()
+  await isShown('所有作品')
+  assert.equal(await page.locator('.folder-table tbody tr').count(), works.length)
+  const modes = page.getByRole('radiogroup', { name: '瀏覽模式', exact: true })
+  const tree = modes.getByRole('radio', { name: '樹狀圖', exact: true })
+  assert.ok(await tree.isDisabled(), 'the tree has no works to list')
+  await modes.locator('[data-value="TREE"]').hover()
+  await page.getByText('樹狀圖顯示整個階層，請先切換到「逐層瀏覽」', { exact: true }).waitFor()
+  await page.keyboard.press('Control+3')
+  await isShown('所有作品')
+  await chooseView('卡片')
+  await page.locator('.folder-card').first().waitFor()
+  await isShown('所有作品')
+  await chooseView('逐層瀏覽')
+  await isShown('逐層瀏覽')
+  await chooseView('樹狀圖')
+  await page.locator('.tree-canvas').waitFor()
+  await isShown('逐層瀏覽')
+  // From the tree the works come as cards, from the table as a table.
+  await chooseView('所有作品')
+  await page.locator('.folder-card').first().waitFor()
+  await chooseView('表格')
+  await chooseView('逐層瀏覽')
+  await chooseView('所有作品')
+  await isShown('所有作品')
+  await page.locator('.folder-table').waitFor()
+  await chooseView('卡片')
+  await page.locator('.folder-card').first().waitFor()
+
   // R-811: a choice made while the mark travels goes on from where the mark is, not from the end of its way.
   const turned = await page.evaluate(async () => {
     const root = document.querySelector('.content-switch')!
@@ -271,6 +305,14 @@ try {
   assert.ok(Math.abs(turned.drawn - turned.from) < 1, 'goes on from its place: ' + turned.from)
   await isShown('逐層瀏覽')
 
+  // Saved as step by step, so that choosing all works below is something to save.
+  for (let tries = 0; ; tries++) {
+    const saved = JSON.parse(await fs.readFile(savedProject, 'utf8'))
+    if (saved.cardView?.works === false) break
+    assert.ok(tries < 100, 'step by step was not saved')
+    await page.waitForTimeout(50)
+  }
+
   // R-811: the choice is saved in the background. While that save waits, everything can be used, and the view chosen
   // last stays, also when a folder is selected and visited on the way.
   await page.locator('.sort-menu-button:enabled').waitFor()
@@ -293,7 +335,9 @@ try {
   // The save is still held, so a toolbar it disables would stay disabled.
   await page.waitForFunction(
     () =>
-      !document.querySelector(':is(.toolbar-left, .toolbar-right) :is([data-disabled], :disabled)')
+      !document.querySelector(
+        ':is(.toolbar-left, .toolbar-right) :is([data-disabled], :disabled:not([data-off] > input))'
+      )
   )
   const last = await page.evaluate(async () => {
     const root = document.querySelector('.content-switch')!

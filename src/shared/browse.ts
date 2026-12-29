@@ -56,7 +56,7 @@ export function browserRows(
   const display = cardDisplay(project)
   const known = rows.filter((r) => !r.readonly && (r.record || r.error || r.stopped))
   if (mode === 'TREE') return known
-  if (mode === 'CARD' && display.works) {
+  if (display.works) {
     // The walk goes through folders without a record too, so their subfolders are still reached; only folders that
     // can be shown are listed.
     const shown = new Set(known.map((r) => r.rowId))

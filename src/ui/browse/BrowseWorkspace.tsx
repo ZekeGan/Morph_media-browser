@@ -269,6 +269,8 @@ function BrowseWorkspaceBody({
     useCardSettings({ project, deepest, save: saveDisplay, waitingFor: waitingDisplay, mounted })
   const drawnProject = useDrawnProject(project)
   const card = display
+  // R-825: cards and the table list either the works or one level; the tree always shows every level.
+  const isWorksList = browse.mode !== 'TREE' && !!display.works
   state.current = browse
   useEffect(() => {
     let alive = true
@@ -488,7 +490,8 @@ function BrowseWorkspaceBody({
       : []
   )
   useEffect(() => {
-    if (browse.mode !== 'CARD' || !ready || card.mode !== 'multi' || !selected) return
+    const isLong = isWorksList || (browse.mode === 'CARD' && card.mode === 'multi')
+    if (!isLong || !ready || !selected) return
     const index = filtered.findIndex((r) => r.rowId === selected)
     if (index < 0) return
     setVisibleCount((count) =>
@@ -500,7 +503,7 @@ function BrowseWorkspaceBody({
         ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     )
     return () => cancelAnimationFrame(frame)
-  }, [browse.mode, browse.location, ready, selected, filtered, card.mode])
+  }, [browse.mode, browse.location, ready, selected, filtered, card.mode, isWorksList])
   const history = histories.current[browse.mode] ?? { items: [location], index: 0 }
   const moveTo = (target: string) => {
     const mode = state.current.mode
@@ -665,7 +668,7 @@ function BrowseWorkspaceBody({
     const row = all.find((r) => r.rowId === id)
     const healthy = !!row?.record && !row.error && !row.stopped && !row.readonly
     const inWorksView =
-      state.current.contentMode !== 'files' && state.current.mode === 'CARD' && !!display.works
+      state.current.contentMode !== 'files' && state.current.mode !== 'TREE' && !!display.works
     if (!row || !healthy || !expandsOnOpen(row, children, inWorksView)) {
       void open(id)
       return
@@ -974,6 +977,9 @@ function BrowseWorkspaceBody({
     const change = ++viewChange.current
     const last = state.current
     const isFiles = view.contentMode === 'files'
+    // The tree goes with step by step, on the way to it and back.
+    const works =
+      view.works ?? (view.mode && [view.mode, last.mode].includes('TREE') ? false : undefined)
     // The files view lists what is under the folder shown in the path bar. Switching to it from a selected folder goes
     // there first, so both views always describe the same place. Another mode does so only with the panel closed: with
     // it open, its details may only be on their way (an arrow key was just pressed).
@@ -1004,9 +1010,9 @@ function BrowseWorkspaceBody({
       setHighlight(target.rowId)
       moveTo(target.path)
     }
-    if (view.works !== undefined && view.works !== !!display.works) {
+    if (works !== undefined && works !== !!display.works) {
       setDisplay(
-        view.works
+        works
           ? { mode: 'multi', level: 'all', works: true }
           : { mode: 'single', level: 1, works: false }
       )
@@ -1045,17 +1051,17 @@ function BrowseWorkspaceBody({
   )
   const showCardPanel = useCallback((id: string) => cardActions.current.showPanelFor(id), [])
   // R-536: single view axis uniting folder/file switch with step-by-step / all-works.
-  const viewAxis: ViewAxis = !folderMode
-    ? 'files'
-    : browse.mode === 'CARD' && display.works
-      ? 'works'
-      : 'step'
+  const viewAxis: ViewAxis = !folderMode ? 'files' : isWorksList ? 'works' : 'step'
   const switchView = (value: ViewAxis) =>
     showView(
       value === 'files'
         ? { contentMode: 'files' }
         : value === 'works'
-          ? { contentMode: 'folders', mode: 'CARD', works: true }
+          ? {
+              contentMode: 'folders',
+              works: true,
+              ...(state.current.mode === 'TREE' && { mode: 'CARD' }),
+            }
           : { contentMode: 'folders', works: false }
     )
   // R-572, R-615: clicking a card's "繼續閱讀 / 開始閱讀" button opens the reader directly without
@@ -1152,7 +1158,10 @@ function BrowseWorkspaceBody({
   }, [visibleCount])
   useArrowKeys(centerPane, folderMode && ready && !expanded ? moveSelection : undefined)
   // R-711: the page's shortcuts. A folder is shown full width without having been entered, so "up" first leaves that.
-  const showAs = (mode: BrowseMode) => showView({ contentMode: 'folders', mode })
+  const showAs = (mode: BrowseMode) => {
+    if (mode === 'TREE' && viewAxis === 'works') return
+    void showView({ contentMode: 'folders', mode })
+  }
   const parent = crumbs.at(-2)
   const inHand = highlight ?? currentFolder?.rowId
   // R-811: like the buttons in the toolbar, these also work while a visit runs.
@@ -1259,7 +1268,7 @@ function BrowseWorkspaceBody({
                   ? filtered.length +
                     ' ' +
                     tr('筆') +
-                    (browse.mode === 'CARD' && card.works && card.level !== 'all'
+                    (isWorksList && card.level !== 'all'
                       ? ' · ' + tr('最多 {0} 層', card.level)
                       : '')
                   : undefined

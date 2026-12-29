@@ -182,6 +182,7 @@ try {
     await settings().waitFor({ state: 'hidden' })
     await page.waitForFunction(() => !document.querySelector('.dirty-indicator'))
     assert.equal(await page.locator('html').getAttribute('data-theme'), theme)
+    await page.locator('.content-switch').getByText('逐層瀏覽', { exact: true }).click()
     for (const mode of ['CARD', 'TABLE', 'TREE']) {
       await page
         .locator('.center-mode')

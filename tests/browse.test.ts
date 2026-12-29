@@ -48,8 +48,27 @@ test('a folder without subfolders shows its own card, others show their children
   const single = { mode: 'single', level: 1 } as const
   assert.deepEqual(cards(path.join(root, 'A'), single), ['deep'])
   assert.deepEqual(cards(path.join(root, 'B'), single), ['B'])
-  const table = browserRows(rows, modelProject(), root, 'TABLE', path.join(root, 'B'))
+  const table = browserRows(
+    rows,
+    { ...modelProject(), cardView: single },
+    root,
+    'TABLE',
+    path.join(root, 'B')
+  )
   assert.deepEqual(table, [], 'the table stays a list of children')
+})
+
+test('R-825: the table lists the same works as the cards, the tree always every folder', () => {
+  const works = {
+    ...modelProject(),
+    cardView: { mode: 'multi', level: 'all', works: true },
+  } as const
+  const listed = (mode: 'CARD' | 'TABLE' | 'TREE', location = '') =>
+    browserRows(rows, works, root, mode, location).map((r) => r.name)
+  assert.ok(listed('CARD').length)
+  assert.deepEqual(listed('TABLE'), listed('CARD'))
+  assert.deepEqual(listed('TABLE', path.join(root, 'B')), listed('CARD'))
+  assert.equal(listed('TREE').length, rows.length)
 })
 
 test('rows sort by name with numbers in order, by field with empty values last, and stay stable', () => {

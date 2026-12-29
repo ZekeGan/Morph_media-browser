@@ -15,6 +15,10 @@ const OVER = [
 
 let latest = 0
 const named = new Set<HTMLElement>()
+let started: Promise<void> | undefined
+
+/** While a page is on its way: resolved once it is seen moving. What takes long to draw waits for that (R-826). */
+export const travelStarted = () => started
 
 // R-821, R-822: the whole page (browser and details) travels to another one. The browser keeps a picture of the old page,
 // so there is never a second one in the document. `change` runs a frame later.
@@ -40,11 +44,12 @@ export function travelPage(way: Way | undefined, change: () => void) {
   document.documentElement.dataset.travel = way
   const transition = document.startViewTransition(() => flushSync(change))
   // A window nobody sees skips the way, which is not an error.
-  void transition.ready.catch(() => {})
+  started = transition.ready.catch(() => {})
   void transition.finished.finally(() => {
     if (own !== latest) return
     for (const node of named) node.style.viewTransitionName = ''
     named.clear()
     delete document.documentElement.dataset.travel
+    started = undefined
   })
 }

@@ -10,6 +10,8 @@ export interface SegmentOption<T extends string> {
   icon?: IconName
   /** The tooltip where it says more than the name, such as its shortcut. */
   tip?: string
+  /** Why it cannot be chosen now; said by its tooltip. */
+  off?: string
 }
 
 // R-787: every row of segments in the app. Its height, the centring of its icons, the sliding mark and the tooltips are
@@ -42,7 +44,7 @@ export function Segments<T extends string>({
   useSlidingMark(root, value)
 
   const chooseByKey = (event: KeyboardEvent) => {
-    const values = options.map((option) => option.value)
+    const values = options.filter((option) => !option.off).map((option) => option.value)
     const next = choiceForKey(event.key, values, value)
     if (next === undefined || disabled) return
     event.preventDefault()
@@ -67,6 +69,7 @@ export function Segments<T extends string>({
           className: 'ui-segment',
           'data-value': option.value,
           'data-active': isActive || undefined,
+          'data-off': !!option.off || undefined,
         }
         const content = (
           <>
@@ -75,7 +78,7 @@ export function Segments<T extends string>({
             <span className="ui-segment-name">{option.label}</span>
           </>
         )
-        const tip = option.tip ?? (show === 'text' ? undefined : option.label)
+        const tip = option.off ?? option.tip ?? (show === 'text' ? undefined : option.label)
         const segment: ReactElement =
           role === 'tablist' ? (
             <button
@@ -85,7 +88,7 @@ export function Segments<T extends string>({
               role="tab"
               aria-selected={isActive}
               tabIndex={isActive ? 0 : -1}
-              disabled={disabled}
+              disabled={disabled || !!option.off}
               onClick={() => !isActive && onChange(option.value)}
               onKeyDown={chooseByKey}
             >
@@ -98,7 +101,7 @@ export function Segments<T extends string>({
                 name={name}
                 value={option.value}
                 checked={isActive}
-                disabled={disabled}
+                disabled={disabled || !!option.off}
                 onChange={() => onChange(option.value)}
               />
               {content}

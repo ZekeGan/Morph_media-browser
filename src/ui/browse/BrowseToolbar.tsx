@@ -139,8 +139,36 @@ export function BrowseToolbar(props: Props) {
     ? modes.find((m) => m.value === browse.mode)
     : axes.find((a) => a.value === viewAxis)
   const isTable = browse.mode === 'TABLE'
+  // R-825: what is listed on the left never changes by choosing how it is shown, so this one has to wait.
+  const treeOff =
+    viewAxis === 'works' ? tr('樹狀圖顯示整個階層，請先切換到「逐層瀏覽」') : undefined
   const fileScope = browse.fileScope ?? 'descendants'
   const filePresentation = browse.filePresentation ?? 'tiles'
+  const depthOfWorks = display.works && (
+    <Select
+      size="xs"
+      label={tr('最多往下幾層')}
+      aria-label={tr('最多往下幾層')}
+      value={String(display.level)}
+      allowDeselect={false}
+      data={[
+        { value: 'all', label: tr('不限') },
+        ...Array.from({ length: deepest }, (_, index) => ({
+          value: String(index + 1),
+          label: tr('{0} 層', index + 1),
+        })),
+      ]}
+      onChange={(value) => {
+        if (value) {
+          setDisplay({
+            ...display,
+            level: value === 'all' ? 'all' : Number(value),
+          })
+          changedCard()
+        }
+      }}
+    />
+  )
   const check = (on: boolean) =>
     on ? <Icon name="check" size={14} /> : <span className="folder-menu-blank" />
   return (
@@ -192,6 +220,7 @@ export function BrowseToolbar(props: Props) {
                   <Menu.Item
                     key={m.value}
                     leftSection={check(m.value === browse.mode)}
+                    disabled={m.value === 'TREE' && !!treeOff}
                     onClick={() => m.value !== browse.mode && switchMode(m.value)}
                   >
                     {m.label}
@@ -222,6 +251,7 @@ export function BrowseToolbar(props: Props) {
                 icon,
                 label,
                 tip: withKey(label, key),
+                off: value === 'TREE' ? treeOff : undefined,
               }))}
               disabled={!ready}
               onChange={switchMode}
@@ -441,31 +471,7 @@ export function BrowseToolbar(props: Props) {
               <Popover.Dropdown>
                 {browse.mode === 'CARD' ? (
                   <div className="card-inline-controls">
-                    {display.works && (
-                      <Select
-                        size="xs"
-                        label={tr('最多往下幾層')}
-                        aria-label={tr('最多往下幾層')}
-                        value={String(display.level)}
-                        allowDeselect={false}
-                        data={[
-                          { value: 'all', label: tr('不限') },
-                          ...Array.from({ length: deepest }, (_, index) => ({
-                            value: String(index + 1),
-                            label: tr('{0} 層', index + 1),
-                          })),
-                        ]}
-                        onChange={(value) => {
-                          if (value) {
-                            setDisplay({
-                              ...display,
-                              level: value === 'all' ? 'all' : Number(value),
-                            })
-                            changedCard()
-                          }
-                        }}
-                      />
-                    )}
+                    {depthOfWorks}
                     <NumberInput
                       size="xs"
                       label={tr('每列卡片數')}
@@ -509,6 +515,7 @@ export function BrowseToolbar(props: Props) {
                   </div>
                 ) : (
                   <Stack gap="xs">
+                    {depthOfWorks}
                     <TextInput
                       size="xs"
                       placeholder={tr('搜尋欄位')}

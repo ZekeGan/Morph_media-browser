@@ -18,14 +18,16 @@ function TooltipDismisser() {
     // detail 0: a press from the keyboard, which has no pointerdown.
     const pressByKey = (event: MouseEvent) => event.isTrusted && event.detail === 0 && dismiss()
     // An open tooltip would keep Escape to itself; closed first, the viewer or dialog gets it too.
+    // On the document, after the window: drawing at once lets an open dialog renew its own listener on the window, and
+    // one that is renewed while the key is on its way there never hears it (R-827).
     const escape = (event: KeyboardEvent) => event.key === 'Escape' && dismiss()
     window.addEventListener('pointerdown', dismiss, true)
     window.addEventListener('click', pressByKey, true)
-    window.addEventListener('keydown', escape, true)
+    document.addEventListener('keydown', escape, true)
     return () => {
       window.removeEventListener('pointerdown', dismiss, true)
       window.removeEventListener('click', pressByKey, true)
-      window.removeEventListener('keydown', escape, true)
+      document.removeEventListener('keydown', escape, true)
     }
   }, [])
 

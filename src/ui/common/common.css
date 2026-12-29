@@ -34,6 +34,8 @@
 .ui-segment-name { position:relative; z-index:1; min-width:0; overflow:hidden; text-overflow:ellipsis; line-height:var(--leading-compact); }
 .ui-segments[data-disabled] { opacity:.45; }
 .ui-segments[data-disabled] > .ui-segment { cursor:not-allowed; }
+.ui-segment[data-off] { cursor:not-allowed; color:var(--muted); }
+.ui-segment[data-off] > .app-icon { opacity:.4; }
 .ui-segment:has(> input:focus-visible) { outline:2px solid var(--accent); outline-offset:-2px; }
 .ui-segment[data-active]:has(> input:focus-visible) { outline-color:var(--selected-text); }
 /* Icon only: the name is a tooltip, and a see-through label over the whole segment for screen readers. */

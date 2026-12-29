@@ -698,14 +698,16 @@ try {
     }
   }
   await open('Polish Game')
-  assert.equal(await page.locator('[aria-label="展示內容"]').count(), 1)
+  // R-826: the toolbar comes while the page is on its way.
+  await page.locator('[aria-label="展示內容"]').waitFor()
   assert.equal(await page.locator('.file-overview').count(), 0)
   await page.reload()
   await page.getByRole('button', { name: '開啟專案 Polish Game', exact: true }).first().waitFor()
   await open('Polish Game')
+  await page.locator('[aria-label="展示內容"]').waitFor()
   assert.equal(await page.locator('.file-overview').count(), 0)
   await open('Polish Album')
-  assert.equal(await page.locator('[aria-label="展示內容"]').count(), 1)
+  await page.locator('[aria-label="展示內容"]').waitFor()
   for (const [file, bytes] of originals) assert.deepEqual(await fs.readFile(file), bytes, file)
   await assert.rejects(fs.access(path.join(game, 'Game', 'Game_Data', '.morph')))
   await assert.rejects(fs.access(path.join(game, 'Game', 'Game_Data', '.media-viewer')))

@@ -211,6 +211,18 @@ try {
   await query.focus()
   await page.keyboard.press('Enter')
   await dialog.waitFor({ state: 'hidden' })
+
+  // R-827: Escape closes it also while a slow computer is still drawing the results.
+  const slow = await page.context().newCDPSession(page)
+  await slow.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+  for (const wait of [60, 80, 100, 120, 140, 160, 180, 220]) {
+    await page.keyboard.press('Control+k')
+    await dialog.waitFor()
+    await page.waitForTimeout(wait)
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden', timeout: 8000 })
+  }
+  await slow.send('Emulation.setCPUThrottlingRate', { rate: 1 })
   assert.deepEqual(errors, [])
   for (const [file, bytes] of originals) {
     assert.deepEqual(
