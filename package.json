@@ -53,7 +53,7 @@
   "devDependencies": {
     "@mantine/core": "8.3.18",
     "@mantine/hooks": "8.3.18",
-    "@stylistic/eslint-plugin": "^6.1.0",
+    "@stylistic/eslint-plugin": "^6.1.1",
     "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
