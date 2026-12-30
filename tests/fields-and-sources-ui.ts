@@ -645,6 +645,11 @@ try {
             failedReasons: { bangumi: 'slow' },
           }
         }
+        if (srcs.includes('vndb')) {
+          return {
+            candidates: [{ provider: 'vndb', title: 'Quick Answer', url: 'https://vndb.org/v1' }],
+          }
+        }
         return {
           candidates: [],
           failedSources: srcs,
@@ -658,6 +663,23 @@ try {
   await sourcesBtn.click()
   await searchButton.click()
   await page.waitForFunction(() => (window as any).__heldSearches.length === 1)
+  // R-828: each source is asked on its own; the quick answers are listed while Bangumi is still waited for, and it is named.
+  assert.deepEqual(
+    await page.evaluate(() => (window as any).__searchCalls.map((one: string[]) => one.length)),
+    [1, 1, 1, 1]
+  )
+  await page.locator('.source-candidates .candidate-title', { hasText: 'Quick Answer' }).waitFor()
+  await page.getByText('還在等 Bangumi 回應…').waitFor()
+  // Another name can be searched at once; the same one is still being asked.
+  const nameField = page.getByRole('textbox', { name: '搜尋名稱或貼上網址' })
+  const asked = await nameField.inputValue()
+  assert.equal(await searchButton.isDisabled(), true)
+  await nameField.fill('Another name')
+  await page.waitForFunction(
+    () =>
+      !document.querySelector<HTMLButtonElement>('.source-search button[type="submit"]')?.disabled
+  )
+  await nameField.fill(asked)
   await sourcesBtn.click()
   for (const name of ['VNDB', 'AniList', 'Bangumi']) {
     await menu.getByRole('checkbox', { name, exact: true }).click()
@@ -671,7 +693,7 @@ try {
     for (const go of w.__heldSearches) go()
   })
   await page.waitForTimeout(150)
-  assert.equal(await page.locator('.source-candidates-failed').count(), 0)
+  assert.ok(!(await page.locator('.source-candidates').innerText()).includes('Bangumi'))
   // Now search with only MusicBrainz selected: banner shows only MusicBrainz, and retry button is compact (not stretched full-width grid).
   await sourcesBtn.click()
   await searchButton.click()

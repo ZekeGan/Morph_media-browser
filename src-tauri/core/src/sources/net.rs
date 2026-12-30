@@ -20,8 +20,12 @@ use super::{source, Failure};
 use crate::host::{Answer, Reply};
 
 pub const TIME: Duration = Duration::from_secs(15);
-// R-677: MusicBrainz enforces a strict sliding-window rate limit; give it a longer budget so patient retries succeed.
-pub const MB_TIME: Duration = Duration::from_secs(25);
+// R-677, R-828: MusicBrainz may take 10 to 20 seconds to answer a new connection, and be busy after that. The window
+// names this time while it waits (FolderSourceImport.tsx).
+pub const MB_TIME: Duration = Duration::from_secs(45);
+// How much of an answer nobody needs is read to keep its connection, and how long that may hold up the next try.
+const UNREAD_MOST: u64 = 64 * 1024;
+const UNREAD_TIME: Duration = Duration::from_secs(1);
 const TOO_LARGE: &str = "來源回應過大";
 const PRIVATE: &str = "不允許本機或內網位址";
 
@@ -66,7 +70,7 @@ impl Request {
 pub struct Response {
     pub status: u16,
     headers: HashMap<String, String>,
-    body: Box<dyn Read>,
+    body: Box<dyn Read + Send>,
     until: Instant,
 }
 
@@ -93,6 +97,17 @@ impl Response {
 
     pub fn redirects(&self) -> bool {
         matches!(self.status, 301 | 302 | 303 | 307 | 308)
+    }
+
+    /// Reads what is left of an answer nobody needs, as only then its connection is used again (R-828).
+    pub fn finish(self) {
+        let (done, wait) = channel();
+        // One that stops halfway is left to this thread, which ends with the time of its request.
+        std::thread::spawn(move || {
+            let _ = std::io::copy(&mut self.body.take(UNREAD_MOST), &mut std::io::sink());
+            let _ = done.send(());
+        });
+        let _ = wait.recv_timeout(UNREAD_TIME);
     }
 
     /// The body, when it is not larger than `limit` (also once unpacked).
@@ -534,7 +549,7 @@ pub fn ask(request: &Request) -> Result<Response, Failure> {
                 let kind = kind_of(response.status);
                 if kind == "busy" {
                     let explicit = explicit_busy_wait_ms(&response);
-                    drop(response);
+                    response.finish();
                     let left_ms = request.until.saturating_duration_since(Instant::now()).as_millis() as u64;
                     let most = BUSY_MOST.load(Ordering::Relaxed);
                     if let Some(wait_ms) = explicit {
@@ -555,6 +570,10 @@ pub fn ask(request: &Request) -> Result<Response, Failure> {
                         return Err(source("busy"));
                     }
                     let pause = match explicit {
+                        // R-828: MusicBrainz always says 1 second, also when all of it is overloaded.
+                        Some(wait_ms) if host == "musicbrainz.org" => {
+                            wait_ms.max(backoff_wait_ms(busy_retries, &host)).min(most)
+                        }
                         Some(wait_ms) => wait_ms.max(1000).min(most),
                         None => backoff_wait_ms(busy_retries, &host),
                     };
@@ -574,13 +593,14 @@ pub fn ask(request: &Request) -> Result<Response, Failure> {
                 let gateway = get && matches!(response.status, 502 | 504);
                 if !dropped_retried && gateway {
                     dropped_retried = true;
-                    drop(response);
+                    response.finish();
                     request.wait(DROPPED.load(Ordering::Relaxed));
                     if request.late() {
                         return Err(source("slow"));
                     }
                     continue;
                 }
+                response.finish();
                 return Err(source(kind));
             }
         }
@@ -767,6 +787,57 @@ mod tests {
         assert!(seen[0].starts_with("get /a?b=1 http/1.1\r\n"), "{}", seen[0]);
         assert!(seen[0].contains(&format!("host: pinned.invalid:{port}\r\n")), "{}", seen[0]);
         assert!(seen[0].contains("user-agent: morph/test\r\n"), "{}", seen[0]);
+    }
+
+    #[test]
+    fn a_busy_answer_keeps_its_connection_for_the_next_try() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // Only one connection is ever accepted.
+        let seen = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            drop(listener);
+            let busy = "HTTP/1.1 503 Busy\nRetry-After: 1\nTransfer-Encoding: chunked\n\n4\nbusy\n0\n\n";
+            for answer in [busy, "HTTP/1.1 200 OK\nContent-Length: 2\n\nhi"] {
+                let mut head = Vec::new();
+                while !head.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    if stream.read(&mut byte).unwrap_or(0) == 0 {
+                        return false;
+                    }
+                    head.push(byte[0]);
+                }
+                stream.write_all(&plain(answer)).unwrap();
+            }
+            true
+        });
+        let request = Request::new(Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap(), vec![]);
+        let answer = ask(&request)
+            .map_err(|failure| failure.message)
+            .and_then(|found| found.bytes(10).map_err(|failure| failure.message));
+        assert_eq!(answer, Ok(b"hi".to_vec()));
+        assert!(seen.join().unwrap());
+    }
+
+    #[test]
+    fn a_busy_answer_that_stops_halfway_does_not_use_up_the_time() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let mut open = Vec::new();
+            let half = "HTTP/1.1 503 Busy\nRetry-After: 1\nContent-Length: 50\n\nhalf";
+            for answer in [half, "HTTP/1.1 200 OK\nContent-Length: 2\n\nhi"] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let _ = stream.read(&mut [0; 1024]);
+                stream.write_all(&plain(answer)).unwrap();
+                open.push(stream);
+            }
+            std::thread::sleep(Duration::from_secs(10));
+        });
+        let request = Request::new(Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap(), vec![]);
+        let started = Instant::now();
+        assert_eq!(ask(&request).unwrap_or_else(|_| panic!("asked again")).status, 200);
+        assert!(started.elapsed() < Duration::from_secs(6));
     }
 
     #[test]

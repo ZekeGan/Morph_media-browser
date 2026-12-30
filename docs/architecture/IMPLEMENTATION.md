@@ -8,7 +8,7 @@
 | --- | --- |
 | `pnpm dev` | 開發用視窗：準備授權檔後以 `tauri dev` 開啟，畫面由 Vite 提供並即時更新；改 `src-tauri/` 會自動重編。需要 Rust，第一次要編譯數分鐘。用的是真實的 `%APPDATA%\morph`，安裝版要先關閉 |
 | `pnpm build` | `tsc --noEmit` 後把畫面建置到 `src-tauri/dist` |
-| `pnpm tauri:build` | `pnpm build`、準備授權檔，再用 `release-fast` 設定編譯出 `src-tauri/target/release-fast/morph.exe`（首次約 4 分鐘，之後約 2 分鐘）；UI 測試、截圖與量測都用它 |
+| `pnpm tauri:build` | `pnpm build`、準備授權檔，再用 `release-fast` 設定編譯出 `src-tauri/target/release-fast/morph.exe`（從頭編譯約 4～10 分鐘，小修改之後約 1～3 分鐘）；UI 測試、截圖與量測都用它 |
 | `pnpm tauri:build:release` | 同上，但用發布的 `release` 設定，輸出在 `src-tauri/target/release/`；`pnpm dist` 用它 |
 | `pnpm typecheck` | 單獨型別檢查；若本輪已 build 成功，不再重跑 |
 | `node scripts/run-unit-tests.mjs <名稱片段>` | 受影響資料測試；加 `--verbose` 顯示全部輸出，其他 `--` 參數交給 Node（如 `--test-name-pattern=`） |
@@ -122,12 +122,14 @@
 
 資料與 UI 測試只使用自建測試樹及隔離的 userData，勿指向使用者收藏。UI 測試開啟編譯好的 `morph.exe`，資料由 `MEDIA_VIEWER_TEST_DATA` 指定；檢查 runner 的媒體生成條件，勿把缺環境工具誤報為產品失敗。
 
-測試的暫存都在 `.test-output`（測試從 `tests/support/test-base.ts` 取得位置）。執行器開始時會清掉超過 24 小時的殘留，其餘超過 2 GB 時從最舊的刪起（最近 1 小時的不動）；`pnpm clean:test` 全部清空。專案放在傳統硬碟時，把它換成指向固態硬碟的連結，單元測試從 98～275 秒變成約 45 秒（2026-12-17 實測）。先移走或刪除原本的 `.test-output`，再執行：
+測試的暫存都在 `.test-output`（測試從 `tests/support/test-base.ts` 取得位置）。執行器開始時會清掉超過 24 小時的殘留，其餘超過 2 GB 時從最舊的刪起（最近 1 小時的不動）；`pnpm clean:test` 全部清空（保留 `fixtures`），每批收尾都跑。專案放在傳統硬碟時，把它換成指向固態硬碟的連結，單元測試從 98～275 秒變成約 45 秒（2026-12-17 實測）。先移走或刪除原本的 `.test-output`，再執行：
 
 ```powershell
 New-Item -ItemType Directory -Force "$env:USERPROFILE\.cache\morph-test-output"
 New-Item -ItemType Junction -Path .test-output -Target "$env:USERPROFILE\.cache\morph-test-output"
 ```
+
+編譯資料夾 `src-tauri/target` 留在專案裡：搬到固態硬碟，小修改後的編譯沒有變快（傳統硬碟 65 秒，固態硬碟 67～80 秒，從頭編譯 583 秒，2026-12-30 實測，R-829），時間花在處理器。
 
 `tests/support/video-fixture.ts` 供播放器與媒體 UI runner 共用受控 H.264／AAC 影片；首次需要 FFmpeg 產生，後續讀取 `.test-output/fixtures/` 並校驗 SHA-256，再複製至各案媒體樹。產生參數改變會使用新的快取目錄；校驗失敗會中止，不繼續使用損壞素材。共享快取不得作為測試修改對象。播放器的取消倒數／離開後不接續以 renderer 受控時鐘越過期限；自然接續仍保留一次實際 5 秒倒數，正式應用計時未改。
 

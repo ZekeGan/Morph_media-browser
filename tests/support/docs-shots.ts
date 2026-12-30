@@ -153,6 +153,8 @@ const fakeWebsite = async (page: Page, cover: string) => {
     const site = 'https://mangadex.org/title/00000000-0000-4000-8000-00000000000'
     window.explorer.request = async (request) => {
       if (request.action === 'metadataSearch') {
+        // Each source is asked on its own (R-828).
+        if (!request.sources?.includes('mangadex')) return { candidates: [] }
         return {
           candidates: [
             {

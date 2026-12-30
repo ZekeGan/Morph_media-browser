@@ -34,9 +34,9 @@ M:orph：Windows 優先的資料夾檢視器（Tauri＋Rust 後端＋React＋Vit
 1. 新增原始檔、測試檔或改規格章節時，同批更新 [docs/areas.json](docs/areas.json) 並跑 `node scripts/areas.mjs readme`。
 2. 功能被取代或移除時，同批刪掉對應的程式、測試（含無障礙名稱）、語系文字與規格段落，並把舊名加進 `scripts/retired-terms.mjs`（提交時擋下現行文件再提到它）。
 3. 跑 `pnpm stale`，處理它點名的項目；改到的規格卡用 `pnpm item confirm <檔案> --refs R-…` 更新「最後確認」，已知限制用 `pnpm item confirm --limits <領域>`。
-4. 先快後慢：型別檢查與相關單元測試全過，才編譯程式並跑 `pnpm test:ui:changed`（只選上次通過之後改到的），一批只編譯一次。全部 UI 測試（`pnpm test:ui:all`）在每完成 2～3 批、合併回 `main` 前與發布前跑；改到資料寫入的批次每次都跑全部。失敗先查 WORK_ITEMS 的已知限制與進行中需求，再分類（產品／測試／環境）再修。
+4. 先快後慢：型別檢查與相關單元測試全過，才編譯程式並跑 `pnpm test:ui:changed`（只選上次通過之後改到的），一批只編譯一次。**編好就交給使用者試，不打包**：把 `morph.exe` 複製到 `.output/try/` 並附路徑；`pnpm dist` 只在發布前或使用者要安裝檔時跑。全部 UI 測試（`pnpm test:ui:all`）在每完成 2～3 批、合併回 `main` 前與發布前跑；改到資料寫入的批次每次都跑全部。失敗先查 WORK_ITEMS 的已知限制與進行中需求，再分類（產品／測試／環境）再修。
 5. CHANGELOG 的 Unreleased 寫一行；`pnpm item review R-… --check "驗收步驟"` 移到「待查收」。
-6. 提交、推送；回報附 30 秒驗收清單、關鍵截圖、`pnpm i18n diff` 列出的新句子與狀態區塊。
+6. 提交、推送，再用 `pnpm clean:test` 清掉測試暫存（實際放在 C:，空間少，不留到下一批）；回報附 30 秒驗收清單、關鍵截圖、`pnpm i18n diff` 列出的新句子與狀態區塊。
 
 - **查收暫停**：待查收超過約 5 項或一個大主題結束時，先停下新功能，跑 `pnpm test:ui:smoke` 與 `pnpm test:ui:all`、檢查三主題與窄窗，再交查收清單。使用者確認後 `pnpm item accept R-…` 刪除那些需求；Unreleased 含新功能時主動建議發布。
 - **高風險審查**：資料寫入、身分、清理、遷移，以及安全邊界（IPC、路徑、外部程式、網路）的改動，提交前用獨立代理審查一次（只給該次差異與要查的風險）。

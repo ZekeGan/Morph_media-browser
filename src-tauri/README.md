@@ -4,7 +4,7 @@ Rust 外殼（本資料夾）用系統的 WebView2 載入畫面（`dist/`，由 
 
 ## 建置
 
-需要 Rust（MSVC）。產物是 `src-tauri/target/release-fast/morph.exe`，首次約 4 分鐘，之後約 2 分鐘（發布用的 `pnpm tauri:build:release` 輸出在 `target/release/`）。記憶體少的電腦先設環境變數 `CARGO_BUILD_JOBS=3`，讓 cargo 少開幾個工作。
+需要 Rust（MSVC）。產物是 `src-tauri/target/release-fast/morph.exe`，從頭編譯約 4～10 分鐘，小修改之後約 1～3 分鐘（發布用的 `pnpm tauri:build:release` 輸出在 `target/release/`）。記憶體少的電腦先設環境變數 `CARGO_BUILD_JOBS=3`，讓 cargo 少開幾個工作。
 
 ```powershell
 pnpm tauri:build

@@ -24,6 +24,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- A name search shows the results of each website as they come, says which one is still waited for, and the first MusicBrainz search has more time and keeps its connection when the site is busy, so it fails less often. (R-828)
 - A dialog is seen shrinking back into its button when it closes, switches have their dot in the middle at every Windows scaling, and folding a section no longer flashes its content. (R-807, R-808, R-809)
 - A dragged row goes from the pointer straight to its new place, without showing at the old one first. (R-810)
 - Switching quickly between step by step, all works and the file overview goes straight to the last one chosen, and the toolbar stays usable while that is saved. Its buttons keep their places in every view; in the table the layout button is off. (R-811, R-812)

@@ -813,6 +813,7 @@ button.breadcrumb-current > svg { flex:none; }
 .source-search-sources[data-empty] { color:var(--error); border-color:var(--error); }
 .source-search-menu { max-height:min(72vh, 520px); overflow-y:auto; }
 .source-supported-footer { border-top:1px solid var(--line); padding-top:var(--space-xs); }
+.source-candidates { display:grid; grid-template-columns:minmax(0, 1fr); gap:var(--space-2xs); }
 .source-candidates-failed { display:flex; align-items:center; justify-content:space-between; gap:var(--space-xs); flex-wrap:wrap; padding:var(--space-2xs) var(--space-xs); border:1px solid color-mix(in srgb, var(--warning) 32%, var(--line)); border-radius:var(--radius); background:color-mix(in srgb, var(--warning) 8%, transparent); }
 .source-candidates-failed-text { flex:1 1 140px; min-width:0; line-height:var(--leading-compact); }
 .source-candidates-retry { flex-shrink:0; }

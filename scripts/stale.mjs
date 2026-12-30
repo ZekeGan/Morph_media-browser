@@ -106,6 +106,8 @@ function main() {
     for (const match of read(file).matchAll(
       /`((?:src|src-tauri|tests|scripts)\/[\w./-]+\.\w+)`/g
     )) {
+      // What a build makes is not in a fresh checkout, as on GitHub.
+      if (match[1].startsWith('src-tauri/target/')) continue
       if (!fs.existsSync(path.join(root, match[1])) && !match[1].includes('*')) {
         note('文件提到不存在的檔案', `${file}：${match[1]}`)
       }

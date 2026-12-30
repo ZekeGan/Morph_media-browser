@@ -1,6 +1,6 @@
 # 找作品：用名稱搜尋與貼網址
 
-> 最後確認：2026-12-25（R-731）。「從網站匯入…」怎麼找到要匯入的那一筆；各網站的讀取方式、金鑰、預覽與套用見 [外部資料預覽與匯入](METADATA_ENRICHMENT.md)。
+> 最後確認：2026-12-30（R-828）。「從網站匯入…」怎麼找到要匯入的那一筆；各網站的讀取方式、金鑰、預覽與套用見 [外部資料預覽與匯入](METADATA_ENRICHMENT.md)。
 
 ## 用名稱搜尋
 
@@ -12,9 +12,11 @@
 
 ### 限流、重試與快取
 
-連線層依主機節流排程（`musicbrainz.org` 1500 ms 且單次預算 25 秒、`coverartarchive.org` 500 ms，`itunes.apple.com`／`nhentai.net`／`api.syosetu.com` 1100 ms，`api.mangadex.org`／`openlibrary.org`／`api.deezer.com`／`graphql.anilist.co`／`api.vndb.org` 300 ms；以受請求期限約束的 `Condvar` 鎖定避免超時排隊阻塞）；來源回 429 或 503 時於預算期限內最多退避重試 3 次（含抖動，MusicBrainz 採 2.5s→5s→8s 耐心退避），優先解析 `Retry-After`／`X-RateLimit-Retry-After`／`X-RateLimit-Reset` 標頭，若等待時間超過剩餘預算或上限則立即記錄該主機冷卻期（最長 60 秒）並快失敗回報剩餘秒數（「請等約 X 秒後再試」）；搜尋結果（30 分鐘、上限 128 筆）與預覽結果（30 分鐘、上限 32 筆／32 MiB，含 SHA-256 金鑰指紋隔離；`testKey` 繞過快取，`metadataApply` 後清除預覽快取）採短期有界記憶體快取避免重複操作觸發限流（R-671、R-677）；封面下載亦經 `net::ask` 支援暫時性 429／503／斷線重試；GET 請求遇閒置連線重置（非逾時）或暫時性 502／504 亦於短暫等待後自動重試一次（R-570）。
+連線層依主機節流排程（`musicbrainz.org` 1500 ms 且單次預算 45 秒、`coverartarchive.org` 500 ms，`itunes.apple.com`／`nhentai.net`／`api.syosetu.com` 1100 ms，`api.mangadex.org`／`openlibrary.org`／`api.deezer.com`／`graphql.anilist.co`／`api.vndb.org` 300 ms；以受請求期限約束的 `Condvar` 鎖定避免超時排隊阻塞）；來源回 429 或 503 時於預算期限內最多退避重試 3 次（含抖動，MusicBrainz 至少等 2.5s→5s→8s，它給的 `Retry-After` 一律是 1 秒；不需要的回應內容（忙碌、失敗、封面轉址）仍讀完，讓下一次沿用同一條連線，因為它建立新連線常要 10～20 秒，R-828），優先解析 `Retry-After`／`X-RateLimit-Retry-After`／`X-RateLimit-Reset` 標頭，若等待時間超過剩餘預算或上限則立即記錄該主機冷卻期（最長 60 秒）並快失敗回報剩餘秒數（「請等約 X 秒後再試」）；搜尋結果（30 分鐘、上限 128 筆）與預覽結果（30 分鐘、上限 32 筆／32 MiB，含 SHA-256 金鑰指紋隔離；`testKey` 繞過快取，`metadataApply` 後清除預覽快取）採短期有界記憶體快取避免重複操作觸發限流（R-671、R-677）；封面下載亦經 `net::ask` 支援暫時性 429／503／斷線重試；GET 請求遇閒置連線重置（非逾時）或暫時性 502／504 亦於短暫等待後自動重試一次（R-570）。
 
 ### 候選清單
+
+畫面對每個來源各送一個搜尋請求，先回答的先列出，晚到的接在清單後面；等超過 3 秒時在清單下方寫出還在等哪些來源，MusicBrainz 另說明最久約 45 秒（與單次預算相同）。失敗的來源也寫在清單下方，不推動清單（R-828）。
 
 候選顯示標題（依偏好語言）、年份或藝人與來源；位址由檢查過的 ID 組成，選一個就等於貼上它的網址並走一般預覽，不自動配對。成人向來源列入搜尋（C-143），已知是成人的候選在清單上標「成人」（`MetadataCandidate.adult`）；VNDB 沒有便宜的作品成人旗標，不標示。使用者設定了 TMDB 金鑰時多問 TMDB（`search/multi`，只收電影與影集，`language` 依第一個偏好語言，金鑰與來源轉接器一樣只在 main 讀取），設定了 SteamGridDB 金鑰時多問 SteamGridDB（`api/v2/search/autocomplete`，Bearer 權杖，阻擋 `.`／`..` 路徑段正規化）；沒有金鑰就不問也不提示失敗（R-419、R-617）。不含需登入或無公開 JSON API 的來源（ExHentai、Pixiv、Hitomi.la、BOOTH、カクヨム、itch.io、Danbooru、E-Hentai）。
 

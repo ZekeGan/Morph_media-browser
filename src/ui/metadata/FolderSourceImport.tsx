@@ -99,6 +99,22 @@ function languageNotice(value: unknown) {
     : undefined
 }
 
+// R-828: true once something has been waited for so long that the user should hear what it is.
+const WAITING_LONG = 3000
+
+function useWaitingLong(waiting: boolean) {
+  const [long, setLong] = useState(false)
+  useEffect(() => {
+    if (!waiting) return
+    const timer = window.setTimeout(() => setLong(true), WAITING_LONG)
+    return () => {
+      window.clearTimeout(timer)
+      setLong(false)
+    }
+  }, [waiting])
+  return waiting && long
+}
+
 export function FolderSourceImport({
   importer,
   row,
@@ -135,16 +151,21 @@ export function FolderSourceImport({
   const imageLabel = (image: { n?: number }) => tr('截圖 {0}', image.n ?? 0)
   // R-562: single smart input holds either a search keyword (defaults to folder name) or a pasted URL/App ID.
   const [searching, setSearching] = useState(false)
+  // The name being searched: another one can be searched without waiting for a slow source (R-828).
+  const [asking, setAsking] = useState('')
   const [previewing, setPreviewing] = useState(false)
   const [applying, setApplying] = useState(false)
-  const lookupSpinning = useSteadyLoading(searching || previewing)
+  const lookupSpinning = useSteadyLoading((searching && asking === source.trim()) || previewing)
   const applySpinning = useSteadyLoading(applying)
   const [found, setFound] = useState<{
     list: MetadataCandidate[]
     failed: string[]
     reasons: Record<string, string>
     asked: number
+    // R-828: the sources that have not answered yet.
+    waiting: string[]
   }>()
+  const waitingLong = useWaitingLong(!!found?.waiting.length)
   const searchSeqRef = useRef(0)
   const touchedKindsRef = useRef<Set<FolderKind>>(new Set())
   const workspaceLoadRef = useRef<Promise<
@@ -245,11 +266,20 @@ export function FolderSourceImport({
       if (!prev) return prev
       const allowed = new Set<string>(next)
       const failed = prev.failed.filter((id) => allowed.has(id))
-      if (failed.length === prev.failed.length) return prev
+      if (failed.length === prev.failed.length && !prev.waiting.length) return prev
       const reasons = Object.fromEntries(
         Object.entries(prev.reasons).filter(([id]) => allowed.has(id))
       )
-      return !prev.list.length && !failed.length ? undefined : { ...prev, failed, reasons }
+      return !prev.list.length && !failed.length
+        ? undefined
+        : {
+            ...prev,
+            failed,
+            reasons,
+            // Nobody knows what those still waited for would have found.
+            asked: prev.waiting.length ? failed.length : prev.asked,
+            waiting: [],
+          }
     })
     void window.desktop
       .updateWorkspace({ action: 'searchSources', kind, value: next })
@@ -262,6 +292,7 @@ export function FolderSourceImport({
     const seq = ++searchSeqRef.current
     setError('')
     setSearching(true)
+    setAsking(term)
     try {
       let sourcesToAsk = chosen
       if (
@@ -276,20 +307,41 @@ export function FolderSourceImport({
         }
       }
       if (!sourcesToAsk.length) return
-      const result = await window.explorer.request({
-        action: 'metadataSearch',
-        query: term,
-        sources: sourcesToAsk,
-      })
-      if (searchSeqRef.current !== seq) return
       setFound({
-        list: result.candidates ?? [],
-        failed: result.failedSources ?? [],
-        reasons: result.failedReasons ?? {},
+        list: [],
+        failed: [],
+        reasons: {},
         asked: sourcesToAsk.length,
+        waiting: sourcesToAsk,
       })
+      // R-828: every source is asked on its own, so a slow one does not hold back the others. What comes later is
+      // added at the end, and what is said about the others stands below: nothing moves under the pointer.
+      await Promise.all(
+        sourcesToAsk.map(async (id) => {
+          const result = await window.explorer.request({
+            action: 'metadataSearch',
+            query: term,
+            sources: [id],
+          })
+          if (searchSeqRef.current !== seq) return
+          setFound(
+            (prev) =>
+              prev && {
+                ...prev,
+                list: [...prev.list, ...(result.candidates ?? [])],
+                failed: [...prev.failed, ...(result.failedSources ?? [])],
+                reasons: { ...prev.reasons, ...result.failedReasons },
+                waiting: prev.waiting.filter((one) => one !== id),
+              }
+          )
+        })
+      )
     } catch (error) {
       if (searchSeqRef.current !== seq) return
+      // The request itself was refused: the answers still to come are not waited for.
+      searchSeqRef.current += 1
+      setSearching(false)
+      setFound((prev) => (prev?.list.length ? { ...prev, waiting: [] } : undefined))
       setError(errorMessage(error instanceof Error ? error.message : String(error)))
     } finally {
       if (searchSeqRef.current === seq) setSearching(false)
@@ -415,7 +467,7 @@ export function FolderSourceImport({
                     if (disabled || fieldDirty || busy || !trimmed || unknownUrl) return
                     if (detected) {
                       if (!missingKey) void loadPreview(trimmed)
-                    } else if (chosen.length && !searching) {
+                    } else if (chosen.length && !(searching && asking === trimmed)) {
                       void search(trimmed)
                     }
                   }}
@@ -580,95 +632,108 @@ export function FolderSourceImport({
                     </Button>
                   </div>
                 </form>
-                {found && (
-                  <div className="source-candidates">
-                    {found.failed.length > 0 && (
-                      <div className="source-candidates-failed" role="status">
-                        <Text size="xs" c="orange" className="source-candidates-failed-text">
-                          {(() => {
-                            const names = found.failed.map(sourceName).join('、')
-                            const kinds = [
-                              ...new Set(
-                                found.failed.map((id) => found.reasons[id]).filter(Boolean)
-                              ),
-                            ]
-                            const reason =
-                              kinds.length === 1
-                                ? ({
-                                    busy: tr('來源暫時忙碌'),
-                                    slow: tr('回應逾時'),
-                                    offline: tr('無法連線'),
-                                    restricted: tr('需要權限或金鑰'),
-                                    format: tr('回應格式變更'),
-                                  }[kinds[0]] ?? '')
-                                : ''
-                            return reason
-                              ? tr('{0} 搜尋失敗（{1}）', names, reason)
-                              : tr('{0} 搜尋失敗', names)
-                          })()}
-                        </Text>
-                        <Button
-                          size="compact-xs"
-                          variant="light"
-                          color="orange"
-                          className="source-candidates-retry"
-                          leftSection={<Icon name="refresh" size={12} />}
-                          disabled={
-                            disabled ||
-                            fieldDirty ||
-                            busy ||
-                            searching ||
-                            !trimmed ||
-                            !chosen.length ||
-                            !!detected ||
-                            unknownUrl
-                          }
-                          onClick={() => void search(trimmed)}
-                        >
-                          {tr('再試一次')}
-                        </Button>
-                      </div>
-                    )}
-                    {!found.list.length && found.failed.length < found.asked && (
-                      <Text size="xs" c="dimmed">
-                        {tr('沒有找到結果，可以改個名稱再搜尋，或直接貼上網址。')}
-                      </Text>
-                    )}
-                    <ul>
-                      {found.list.map((item) => (
-                        <li key={item.url}>
-                          <button
-                            type="button"
-                            disabled={disabled || fieldDirty || busy}
-                            onClick={() => {
-                              setSource(item.url)
-                              void loadPreview(item.url)
-                            }}
-                          >
-                            <span className="candidate-title" title={item.title}>
-                              {item.title}
-                            </span>
-                            <span className="candidate-meta">
-                              <span className="candidate-detail" title={item.detail ?? ''}>
-                                {item.detail ?? ''}
+                {found &&
+                  (!!found.list.length ||
+                    !!found.failed.length ||
+                    waitingLong ||
+                    !found.waiting.length) && (
+                    <div className="source-candidates">
+                      <ul>
+                        {found.list.map((item) => (
+                          <li key={item.url}>
+                            <button
+                              type="button"
+                              disabled={disabled || fieldDirty || busy}
+                              onClick={() => {
+                                setSource(item.url)
+                                void loadPreview(item.url)
+                              }}
+                            >
+                              <span className="candidate-title" title={item.title}>
+                                {item.title}
                               </span>
-                              <span className="candidate-badges">
-                                {item.adult && (
-                                  <Badge variant="light" size="xs" color="red">
-                                    {tr('成人')}
+                              <span className="candidate-meta">
+                                <span className="candidate-detail" title={item.detail ?? ''}>
+                                  {item.detail ?? ''}
+                                </span>
+                                <span className="candidate-badges">
+                                  {item.adult && (
+                                    <Badge variant="light" size="xs" color="red">
+                                      {tr('成人')}
+                                    </Badge>
+                                  )}
+                                  <Badge variant="light" size="xs">
+                                    {sourceName(item.provider)}
                                   </Badge>
-                                )}
-                                <Badge variant="light" size="xs">
-                                  {sourceName(item.provider)}
-                                </Badge>
+                                </span>
                               </span>
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      {found.failed.length > 0 && (
+                        <div className="source-candidates-failed" role="status">
+                          <Text size="xs" c="orange" className="source-candidates-failed-text">
+                            {(() => {
+                              const names = found.failed.map(sourceName).join('、')
+                              const kinds = [
+                                ...new Set(
+                                  found.failed.map((id) => found.reasons[id]).filter(Boolean)
+                                ),
+                              ]
+                              const reason =
+                                kinds.length === 1
+                                  ? ({
+                                      busy: tr('來源暫時忙碌'),
+                                      slow: tr('回應逾時'),
+                                      offline: tr('無法連線'),
+                                      restricted: tr('需要權限或金鑰'),
+                                      format: tr('回應格式變更'),
+                                    }[kinds[0]] ?? '')
+                                  : ''
+                              return reason
+                                ? tr('{0} 搜尋失敗（{1}）', names, reason)
+                                : tr('{0} 搜尋失敗', names)
+                            })()}
+                          </Text>
+                          <Button
+                            size="compact-xs"
+                            variant="light"
+                            color="orange"
+                            className="source-candidates-retry"
+                            leftSection={<Icon name="refresh" size={12} />}
+                            disabled={
+                              disabled ||
+                              fieldDirty ||
+                              busy ||
+                              searching ||
+                              !trimmed ||
+                              !chosen.length ||
+                              !!detected ||
+                              unknownUrl
+                            }
+                            onClick={() => void search(trimmed)}
+                          >
+                            {tr('再試一次')}
+                          </Button>
+                        </div>
+                      )}
+                      {waitingLong && (
+                        <Text size="xs" c="dimmed" role="status">
+                          {tr('還在等 {0} 回應…', found.waiting.map(sourceName).join('、'))}
+                          {found.waiting.includes('musicbrainz') &&
+                            ' ' + tr('MusicBrainz 連線較慢，最久約 45 秒。')}
+                        </Text>
+                      )}
+                      {!found.list.length &&
+                        !found.waiting.length &&
+                        found.failed.length < found.asked && (
+                          <Text size="xs" c="dimmed">
+                            {tr('沒有找到結果，可以改個名稱再搜尋，或直接貼上網址。')}
+                          </Text>
+                        )}
+                    </div>
+                  )}
               </Stack>
             </div>
           </section>

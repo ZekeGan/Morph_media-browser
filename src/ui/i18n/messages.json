@@ -14440,5 +14440,17 @@
     "en": "The tree shows every level. Choose “One level at a time” first.",
     "ja": "ツリーはすべての階層を表示します。先に「1 階層ずつ」に切り替えてください",
     "es": "El árbol muestra todos los niveles. Elige primero «Nivel por nivel»."
+  },
+  "還在等 {0} 回應…": {
+    "zh-CN": "还在等 {0} 回应…",
+    "en": "Still waiting for {0}…",
+    "ja": "{0} の応答を待っています…",
+    "es": "Esperando la respuesta de {0}…"
+  },
+  "MusicBrainz 連線較慢，最久約 45 秒。": {
+    "zh-CN": "MusicBrainz 连接较慢，最久约 45 秒。",
+    "en": "MusicBrainz is slow to connect; this can take up to 45 seconds.",
+    "ja": "MusicBrainz は接続に時間がかかり、最長で約 45 秒かかります。",
+    "es": "MusicBrainz tarda en conectar; puede llevar hasta 45 segundos."
   }
 }

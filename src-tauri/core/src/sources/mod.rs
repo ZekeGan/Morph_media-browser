@@ -179,7 +179,9 @@ fn download(rules: &Rules, agent: &str, address: &str, referer: Option<&str>) ->
             let (mime, ext) = picture_kind(mime);
             return Some(Picture { bytes, mime, ext });
         }
-        url = response.header("location").and_then(|to| url.join(to).ok()).filter(|next| hop < 3 && archive(next))?;
+        let next = response.header("location").and_then(|to| url.join(to).ok());
+        response.finish();
+        url = next.filter(|next| hop < 3 && archive(next))?;
     }
     None
 }
