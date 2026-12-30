@@ -10,6 +10,8 @@ use serde_json::{json, Value};
 
 use super::edits::{inner, project_of};
 use super::record_files::{migrate, read_folder, save_folder, used_dir};
+use super::row::asset_of;
+use super::state::Row;
 use super::{token, Job};
 use crate::files;
 use crate::folder::{check, exact};
@@ -160,6 +162,14 @@ fn write_asset(
     Ok((id, below))
 }
 
+/// Whether a picture of the folder is made of these bytes; one that cannot be read is not.
+fn holds(row: &Row, record: &Value, asset: &str, bytes: &[u8]) -> bool {
+    let Ok(found) = asset_of(row, record, asset) else { return false };
+    let file = exact(Path::new(found["file"].as_str().unwrap_or("")));
+    std::fs::metadata(&file).is_ok_and(|meta| meta.is_file() && meta.len() == bytes.len() as u64)
+        && std::fs::read(&file).is_ok_and(|kept| kept == bytes)
+}
+
 fn drop_added(added: &[PathBuf]) {
     for file in added {
         let _ = std::fs::remove_file(exact(file));
@@ -272,21 +282,39 @@ impl Job<'_> {
         let mut added = Vec::new();
         let done = (|| -> Result<(), Failure> {
             let data = migrate(&row.path, self.hide)?;
-            // The cover, and (R-449, MusicBrainz) the album's own cover beside the version's.
-            for (wanted, picture, name) in [
+            // The website's cover, or (R-449, MusicBrainz) the album's own one: it becomes the folder's cover, and the
+            // same picture imported before is used again (R-830).
+            let chosen = [
                 (&request["image"], &cover, format!("{provider}-cover.")),
                 (&request["albumImage"], &album_cover, format!("{provider}-album-cover.")),
-            ] {
-                let Some(picture) = picture.as_ref().filter(|_| crate::records::truthy(wanted)) else { continue };
+            ]
+            .into_iter()
+            .filter(|(wanted, ..)| crate::records::truthy(wanted))
+            .find_map(|(_, picture, name)| picture.as_ref().map(|picture| (picture, name)));
+            if let Some((picture, name)) = chosen {
+                // An album's cover comes as either of the two, depending on the version chosen.
+                let names = [format!("{provider}-cover."), format!("{provider}-album-cover.")];
                 let known = array(&record["assets"])
                     .iter()
-                    .any(|asset| asset["originalName"].as_str().is_some_and(|known| known.starts_with(&name)));
-                if !replace && known {
-                    continue;
-                }
-                let (asset, below) = write_asset(&row.path, &data, &picture.ext, &picture.bytes, &mut added)?;
-                let entry = json!({ "assetId": asset, "relativePath": below, "originalName": format!("{name}{}", picture.ext), "mediaType": picture.mime });
-                push(&mut record, entry);
+                    .filter(|asset| {
+                        asset["originalName"]
+                            .as_str()
+                            .is_some_and(|known| names.iter().any(|name| known.starts_with(name)))
+                    })
+                    .filter_map(|asset| asset["assetId"].as_str())
+                    .find(|asset| holds(&row, &record, asset, &picture.bytes))
+                    .map(str::to_string);
+                let asset = match known {
+                    Some(asset) => asset,
+                    None => {
+                        let (asset, below) = write_asset(&row.path, &data, &picture.ext, &picture.bytes, &mut added)?;
+                        let entry = json!({ "assetId": asset, "relativePath": below, "originalName": format!("{name}{}", picture.ext), "mediaType": picture.mime });
+                        push(&mut record, entry);
+                        asset
+                    }
+                };
+                inner(&mut record, "details", json!({ "schemaVersion": 1 }))?["bannerAssetId"] = json!(asset);
+                rules::details(&record["details"])?;
             }
             // R-422: the chosen pictures, each with its role; one imported before (same name) is not added twice.
             for place in &places {

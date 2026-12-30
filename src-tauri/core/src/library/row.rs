@@ -41,7 +41,7 @@ impl Readable {
     }
 }
 
-fn asset_of(row: &Row, record: &Value, asset: &str) -> Result<Value, Failure> {
+pub(super) fn asset_of(row: &Row, record: &Value, asset: &str) -> Result<Value, Failure> {
     let asset = array(&record["assets"]).iter().find(|known| known["assetId"] == asset).ok_or("圖片不存在")?;
     let below = asset["relativePath"].as_str().unwrap_or("").replace('/', "\\");
     let file = used_dir(&row.path)?.join(below);

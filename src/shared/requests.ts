@@ -151,7 +151,7 @@ export type ExplorerRequest =
   | { "action": "imageUrlApply", rowId: Ref, revision: Int, token: Ref, cover: boolean, }
   | { "action": "metadataPreview", source: Text, provider?: MetadataSourceId, /** R-449 (MusicBrainz albums): the version to merge in (a release ID), null for album data only, absent to pick one; trackCount is the folder's music file count the pick compares with. */ release?: string | null, trackCount?: Int, }
   | { "action": "metadataSearch", query: Text, sources?: Array<SearchSource>, }
-  | { "action": "metadataApply", rowId: Ref, revision: Int, token: Ref, keys: Array<Ref>, image: boolean, mode?: ImportMode, /** R-422: positions in the preview's images to keep. */ images?: Array<Int>, /** R-449: also keep the album's own cover (MusicBrainz), beside or instead of the version's. */ albumImage?: boolean, }
+  | { "action": "metadataApply", rowId: Ref, revision: Int, token: Ref, keys: Array<Ref>, image: boolean, mode?: ImportMode, /** R-422: positions in the preview's images to keep. */ images?: Array<Int>, /** R-449: the album's own cover (MusicBrainz) becomes the folder's, instead of the version's (`image`). */ albumImage?: boolean, }
   | { "action": "rebuildIndex" };
 
 export type WorkspaceCommand =

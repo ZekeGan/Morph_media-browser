@@ -1391,18 +1391,6 @@
     "en": "Get preview",
     "es": "Obtener vista previa"
   },
-  "可選的封面": {
-    "ja": "カバー候補",
-    "zh-CN": "可选的封面",
-    "en": "Cover preview",
-    "es": "Vista previa de portada"
-  },
-  "同時保存封面圖片": {
-    "ja": "カバー画像も保存",
-    "zh-CN": "同时保存封面图片",
-    "en": "Also save the cover image",
-    "es": "Guardar también la imagen de portada"
-  },
   "取消預覽": {
     "ja": "プレビューをキャンセル",
     "zh-CN": "取消预览",
@@ -11789,18 +11777,6 @@
     "ja": "フォルダー（{0} 曲）と曲数が一致するバージョンがないため、最も早い公式版を選びました。",
     "es": "Ninguna versión tiene el número de pistas de la carpeta ({0}); se eligió la versión oficial más antigua."
   },
-  "同時保存這個版本的封面": {
-    "zh-CN": "同时保存这个版本的封面",
-    "en": "Also save this version's cover",
-    "ja": "このバージョンのジャケットも保存",
-    "es": "Guardar también la portada de esta versión"
-  },
-  "同時保存專輯的封面": {
-    "zh-CN": "同时保存专辑的封面",
-    "en": "Also save the album's cover",
-    "ja": "アルバムのジャケットも保存",
-    "es": "Guardar también la portada del álbum"
-  },
   "本版發行日": {
     "zh-CN": "本版发行日",
     "en": "Release date of this version",
@@ -14452,5 +14428,41 @@
     "en": "MusicBrainz is slow to connect; this can take up to 45 seconds.",
     "ja": "MusicBrainz は接続に時間がかかり、最長で約 45 秒かかります。",
     "es": "MusicBrainz tarda en conectar; puede llevar hasta 45 segundos."
+  },
+  "這個版本": {
+    "zh-CN": "这个版本",
+    "en": "This version",
+    "ja": "このバージョン",
+    "es": "Esta versión"
+  },
+  "專輯通用": {
+    "zh-CN": "专辑通用",
+    "en": "Whole album",
+    "ja": "アルバム共通",
+    "es": "Todo el álbum"
+  },
+  "不分版本": {
+    "zh-CN": "不分版本",
+    "en": "Any version",
+    "ja": "バージョン共通",
+    "es": "Cualquier versión"
+  },
+  "網站的封面": {
+    "zh-CN": "网站的封面",
+    "en": "From the website",
+    "ja": "サイトのカバー",
+    "es": "Del sitio web"
+  },
+  "不存封面": {
+    "zh-CN": "不保存封面",
+    "en": "No cover",
+    "ja": "カバーを保存しない",
+    "es": "Sin portada"
+  },
+  "維持現狀": {
+    "zh-CN": "维持现状",
+    "en": "Leave it as it is",
+    "ja": "今のまま",
+    "es": "Dejarla como está"
   }
 }

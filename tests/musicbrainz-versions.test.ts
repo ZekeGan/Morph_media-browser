@@ -194,7 +194,7 @@ test('no version matches: the earliest official one, marked as a fallback; a pas
   )
 })
 
-test('importing keeps the version cover, the album cover or both, as ticked', async (t) => {
+test("R-830: the cover chosen in an import becomes the folder's; one saved before is used again", async (t) => {
   const root = await testFolder(t, 'mb-versions')
   const media = path.join(root, 'media')
   await fs.mkdir(media)
@@ -202,12 +202,18 @@ test('importing keeps the version cover, the album cover or both, as ticked', as
   const explorer = openExplorer(root, lib)
   await lib.create(media, { name: 'M', depth: { mode: 'through', level: 1 } })
   await setNetwork(sourceFetch([]))
-  const apply = async (image: boolean, albumImage: boolean) => {
+  const apply = async (
+    image: boolean,
+    albumImage: boolean,
+    mode: 'fill' | 'replace' = 'replace',
+    release?: null
+  ) => {
     const preview = (
       await explorer.request({
         action: 'metadataPreview',
         source: 'https://musicbrainz.org/release-group/' + group,
         trackCount: 10,
+        ...(release === undefined ? {} : { release }),
       })
     ).preview!
     const row = lib.snapshot().rows[0]
@@ -216,23 +222,40 @@ test('importing keeps the version cover, the album cover or both, as ticked', as
       rowId: row.rowId,
       revision: row.record!.revision,
       token: preview.token,
-      keys: ['EDITION_DATE', 'RELEASE_GROUP_URL'],
+      keys: release === null ? [] : ['EDITION_DATE', 'RELEASE_GROUP_URL'],
       image,
       albumImage,
-      mode: 'replace',
+      mode,
     })
     return readFolder(media)
   }
+  const names = (record: Awaited<ReturnType<typeof apply>>) =>
+    record.assets.map((a) => a.originalName).sort()
+  const banner = (record: Awaited<ReturnType<typeof apply>>) =>
+    record.assets.find((a) => a.assetId === record.details?.bannerAssetId)?.originalName
   let record = await apply(false, true)
-  assert.deepEqual(
-    record.assets.map((a) => a.originalName),
-    ['musicbrainz-album-cover.png']
-  )
+  assert.deepEqual(names(record), ['musicbrainz-album-cover.png'])
+  assert.equal(banner(record), 'musicbrainz-album-cover.png')
   record = await apply(true, false)
-  assert.deepEqual(record.assets.map((a) => a.originalName).sort(), [
-    'musicbrainz-album-cover.png',
-    'musicbrainz-cover.png',
-  ])
+  const both = ['musicbrainz-album-cover.png', 'musicbrainz-cover.png']
+  assert.deepEqual(names(record), both, 'the earlier picture stays')
+  assert.equal(banner(record), 'musicbrainz-cover.png')
+  record = await apply(false, true, 'fill')
+  assert.deepEqual(names(record), both, 'the same picture is not saved twice')
+  assert.equal(banner(record), 'musicbrainz-album-cover.png')
+  record = await apply(false, false)
+  assert.equal(banner(record), 'musicbrainz-album-cover.png', 'no cover chosen: it stays')
+  // Another version's cover has the same name but is another picture, so it is saved beside the first.
+  const own = record.assets.find((a) => a.originalName === 'musicbrainz-cover.png')!
+  await fs.writeFile(path.join(media, '.morph', own.relativePath), 'another version')
+  record = await apply(true, false, 'fill')
+  assert.equal(record.assets.length, 3)
+  assert.equal(banner(record), 'musicbrainz-cover.png')
+  assert.notEqual(record.details?.bannerAssetId, own.assetId)
+  // Without a version the album's cover comes as the only picture; the one saved before is used again.
+  record = await apply(true, false, 'replace', null)
+  assert.equal(record.assets.length, 3)
+  assert.equal(banner(record), 'musicbrainz-album-cover.png')
   await readRecord(record)
   const date = record.attributes.find((a) => a.attributeId === 'musicbrainz-edition_date')
   assert.equal(date?.type, 'date', 'the version date is stored as a date')

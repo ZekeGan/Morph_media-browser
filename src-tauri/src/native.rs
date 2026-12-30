@@ -524,7 +524,11 @@ fn answer_test_net(question: &Value) {
             .find(|(start, _)| url.starts_with(start.as_str()))
             .map(|(_, body)| body.clone());
         let (status, body) = match matched {
-            Some(body) => (200, encode_base64(body.to_string().as_bytes())),
+            // { "base64": … } is a file (a cover); anything else is sent as JSON.
+            Some(body) => match body["base64"].as_str() {
+                Some(file) => (200, file.to_string()),
+                None => (200, encode_base64(body.to_string().as_bytes())),
+            },
             None => (404, String::new()),
         };
         let _ = net::reply(&json!({ "id": id, "status": status, "body": body }));

@@ -844,7 +844,7 @@ pub enum ExplorerRequest {
         #[serde(default, deserialize_with = "few::<15, _, _>")]
         #[cfg_attr(test, ts(optional))]
         images: Option<Vec<Int>>,
-        /// R-449: also keep the album's own cover (MusicBrainz), beside or instead of the version's.
+        /// R-449: the album's own cover (MusicBrainz) becomes the folder's, instead of the version's (`image`).
         #[serde(default, deserialize_with = "present")]
         #[cfg_attr(test, ts(optional))]
         album_image: Option<bool>,

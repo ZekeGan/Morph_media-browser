@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import sharp from 'sharp'
 
 import { closeApp, launchApp, removeTestRoot, reportFailure, stubFetch } from './support/app'
+import { readFolder } from './support/files'
 import { Library } from './support/library'
 import { testBase } from './support/test-base'
 
@@ -27,9 +29,18 @@ await library.create(media, {
 const group = '11111111-2222-3333-4444-000000000001'
 const cd = '11111111-2222-3333-4444-00000000000a'
 const digital = '11111111-2222-3333-4444-00000000000b'
+const same = '11111111-2222-3333-4444-00000000000c'
 const errors: string[] = []
 const { app, page } = await launchApp(local, errors, { width: 1300, height: 900 })
 let passed = false
+// A plain square of one colour: a cover that can be told apart on a screenshot.
+const square = async (background: string) => ({
+  base64: (
+    await sharp({ create: { width: 200, height: 200, channels: 3, background } })
+      .png()
+      .toBuffer()
+  ).toString('base64'),
+})
 try {
   const release = (id: string, date: string, tracks: number, format: string) => ({
     id,
@@ -42,9 +53,14 @@ try {
   const releases = [
     release(cd, '2004-03-04', 10, 'CD'),
     release(digital, '2010-01-01', 12, 'Digital Media'),
+    release(same, '2015-01-01', 11, 'CD'),
   ]
   const api = 'https://musicbrainz.org/ws/2/'
   await stubFetch(app, [
+    ['https://coverartarchive.org/release/' + cd, await square('#b3541e')],
+    ['https://coverartarchive.org/release/' + digital, await square('#1e6fb3')],
+    ['https://coverartarchive.org/release/' + same, await square('#3f8f4f')],
+    ['https://coverartarchive.org/release-group/' + group, await square('#3f8f4f')],
     [
       api + 'release-group/' + group,
       {
@@ -101,16 +117,51 @@ try {
     await preview.getByRole('checkbox', { name: '本版發行日', exact: true }).isChecked(),
     true
   )
-  assert.equal(
-    await preview.getByRole('checkbox', { name: '同時保存專輯的封面', exact: true }).count(),
-    0,
-    'no cover could be fetched in this test'
-  )
+  // R-830: the cover is one question below the version; its picture and year follow the version.
+  const covers = preview.getByRole('group', { name: '資料夾封面', exact: true })
+  const versionCover = covers.getByRole('radio', { name: /^這個版本/ })
+  const albumCover = covers.getByRole('radio', { name: /^專輯通用/ })
+  const noCover = covers.getByRole('radio', { name: /^不存封面/ })
+  assert.equal(await versionCover.isChecked(), true, 'a folder without a cover gets one')
+  await covers.getByText('2010 · JP', { exact: true }).waitFor()
+  assert.equal(await covers.getByRole('radio').count(), 3)
+  const [menuBox, coversBox] = [await menu.boundingBox(), await covers.boundingBox()]
+  assert.ok(menuBox!.y + menuBox!.height <= coversBox!.y, 'the version is asked first')
+  await covers.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: path.join(base, 'shot', 'r830-covers.png') })
+  // Clicking a picture picks it; the arrow keys do too.
+  await covers.getByText('專輯通用').click()
+  assert.equal(await albumCover.isChecked(), true)
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await noCover.isChecked(), true)
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await albumCover.isChecked(), true)
+  // The choice outlives a version whose cover is the album's own, where only one picture is left to choose.
+  await menu.click()
+  await page.getByRole('option', { name: /^2015-01-01/ }).click()
+  await preview.getByText('BAR-c', { exact: true }).waitFor()
+  assert.equal(await covers.getByRole('radio').count(), 2)
+  await menu.click()
+  await page.getByRole('option', { name: /^2010-01-01/ }).click()
+  await preview.getByText('BAR-b', { exact: true }).waitFor()
+  assert.equal(await albumCover.isChecked(), true, 'still the whole album')
   // Album data only: the version's values go away.
   await menu.click()
   await page.getByRole('option', { name: '不選版本，只用專輯資料', exact: true }).click()
   await barcode.waitFor({ state: 'detached' })
   assert.equal(await menu.inputValue(), '不選版本，只用專輯資料')
+  // Without a version there is only the album's cover to choose, and it is written as the folder's cover.
+  await versionCover.waitFor({ state: 'detached' })
+  assert.equal(await albumCover.isChecked(), true)
+  await drawer.getByRole('button', { name: '匯入選定資料', exact: true }).click()
+  await preview.waitFor({ state: 'detached' })
+  const saved = await readFolder(media)
+  assert.equal(saved.assets.length, 1)
+  assert.equal(saved.details?.bannerAssetId, saved.assets[0].assetId)
+  // A folder that has a cover keeps it unless another one is picked.
+  await drawer.getByRole('button', { name: '取得預覽', exact: true }).click()
+  await covers.waitFor()
+  assert.equal(await noCover.isChecked(), true, 'the cover it has is not replaced by default')
   assert.deepEqual(errors, [])
   passed = true
   console.log(

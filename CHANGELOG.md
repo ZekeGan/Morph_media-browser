@@ -24,6 +24,7 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- Importing from a website asks one question about the cover: click the picture of this version, the one of the whole album, or none. The one you pick becomes the folder's cover, and the version is chosen first. (R-830)
 - A name search shows the results of each website as they come, says which one is still waited for, and the first MusicBrainz search has more time and keeps its connection when the site is busy, so it fails less often. (R-828)
 - A dialog is seen shrinking back into its button when it closes, switches have their dot in the middle at every Windows scaling, and folding a section no longer flashes its content. (R-807, R-808, R-809)
 - A dragged row goes from the pointer straight to its new place, without showing at the old one first. (R-810)

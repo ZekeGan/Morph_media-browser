@@ -9,7 +9,7 @@ import {
   Text,
   TextInput,
 } from '@mantine/core'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 
 import type {
   ExplorerRequest,
@@ -32,6 +32,7 @@ import {
   sourceForUrl,
 } from '../../shared/sources'
 
+import { folderCoverAsset } from '../cells/folderCover'
 import { Banner } from '../common/Banner'
 import { Details, Fold, FoldArrow, FoldIn } from '../common/Fold'
 import { Icon } from '../common/icons'
@@ -41,14 +42,23 @@ import { t as tr } from '../i18n'
 
 type Run = (request: ExplorerRequest) => Promise<ExplorerResponse | undefined>
 
+// R-830: the cover the user wants for the folder. It outlives a change of version, whatever pictures that one has.
+type CoverWish = 'version' | 'album' | 'keep'
+// The picture of the preview that answers the wish: the website's (of an album without a version: the album's), the
+// album's own one beside it (R-449), or none.
+type CoverChoice = 'image' | 'album' | 'keep'
+
+const coverChoice = (preview: MetadataPreview, wish: CoverWish): CoverChoice => {
+  if (wish === 'keep' || (!preview.image && !preview.albumImage)) return 'keep'
+  return preview.albumImage && (wish === 'album' || !preview.image) ? 'album' : 'image'
+}
+
 // The import draft lives in the folder panel, so switching tabs keeps the pasted address and the preview.
 export function useSourceImport() {
   const [source, setSource] = useState('')
   const [preview, setPreview] = useState<MetadataPreview>()
   const [keys, setKeys] = useState<string[]>([])
-  const [cover, setCover] = useState(true)
-  // R-449: also keep the album's own cover (MusicBrainz), beside the version's.
-  const [albumCover, setAlbumCover] = useState(false)
+  const [cover, setCover] = useState<CoverWish>('keep')
   // R-422: positions of the source's pictures picked for import (none by default).
   const [images, setImages] = useState<number[]>([])
   const [result, setResult] = useState('')
@@ -62,8 +72,6 @@ export function useSourceImport() {
     setKeys,
     cover,
     setCover,
-    albumCover,
-    setAlbumCover,
     images,
     setImages,
     result,
@@ -146,7 +154,9 @@ export function FolderSourceImport({
       ? tr('最早發行日')
       : (sourceLabels[key] ?? key)
   const { source, setSource, preview, setPreview, keys, setKeys, cover, setCover } = importer
-  const { images, setImages, albumCover, setAlbumCover } = importer
+  const { images, setImages } = importer
+  // A cover the folder already has is only replaced when the user picks another.
+  const ownCover = !!folderCoverAsset(row)
   // R-511: sources only offer screenshots now.
   const imageLabel = (image: { n?: number }) => tr('截圖 {0}', image.n ?? 0)
   // R-562: single smart input holds either a search keyword (defaults to folder name) or a pasted URL/App ID.
@@ -406,15 +416,12 @@ export function FolderSourceImport({
             (key) => keys.includes(key) || !before.values.some((value) => value.key === key)
           )
         )
-        setCover((ticked) => (before.image ? ticked : true))
-        setAlbumCover((ticked) => (before.albumImage ? ticked : !next.image))
         return
       }
       importer.setReplace(false)
       setKeys(all)
       setImages([])
-      setCover(true)
-      setAlbumCover(!next.image)
+      setCover(ownCover ? 'keep' : 'version')
     }
   }
   // R-449: how a version reads in the menu: a matching track count first (it would be cut off at the end), then date ·
@@ -431,6 +438,7 @@ export function FolderSourceImport({
     ]
       .filter(Boolean)
       .join(' · ')
+  const coverPicked = preview ? coverChoice(preview, cover) : 'keep'
   const importableValues = preview ? preview.values.filter((v) => !noteKeys.includes(v.key)) : []
   const allSelected = importableValues.length > 0 && keys.length === importableValues.length
   return (
@@ -760,44 +768,13 @@ export function FolderSourceImport({
           {preview && (
             <section className="ui-card source-preview">
               <div className="ui-card-body">
-                <div className="source-preview-head">
-                  {preview.image && (
-                    <img className="metadata-cover" src={preview.image} alt={tr('可選的封面')} />
-                  )}
-                  <div className="source-preview-title">
-                    <Text fw={600} size="sm">
-                      {preview.title}
-                    </Text>
-                    <Text size="xs" c="dimmed" className="path">
-                      {preview.source}
-                    </Text>
-                    {preview.image && (
-                      <Checkbox
-                        size="xs"
-                        mt={6}
-                        label={
-                          preview.albumImage ? tr('同時保存這個版本的封面') : tr('同時保存封面圖片')
-                        }
-                        checked={cover}
-                        onChange={(e) => setCover(e.currentTarget.checked)}
-                      />
-                    )}
-                    {preview.albumImage && (
-                      <Group gap="xs" mt={4} wrap="nowrap">
-                        <img
-                          className="metadata-cover small"
-                          src={preview.albumImage}
-                          alt={tr('專輯封面')}
-                        />
-                        <Checkbox
-                          size="xs"
-                          label={tr('同時保存專輯的封面')}
-                          checked={albumCover}
-                          onChange={(e) => setAlbumCover(e.currentTarget.checked)}
-                        />
-                      </Group>
-                    )}
-                  </div>
+                <div className="source-preview-title">
+                  <Text fw={600} size="sm">
+                    {preview.title}
+                  </Text>
+                  <Text size="xs" c="dimmed" className="path">
+                    {preview.source}
+                  </Text>
                 </div>
                 {preview.versions && (
                   <Stack gap={4} mt="xs">
@@ -835,6 +812,14 @@ export function FolderSourceImport({
                       </Text>
                     )}
                   </Stack>
+                )}
+                {(preview.image || preview.albumImage) && (
+                  <CoverChoices
+                    preview={preview}
+                    value={coverPicked}
+                    disabled={disabled || busy}
+                    onChange={setCover}
+                  />
                 )}
                 {preview.related && (
                   <Banner
@@ -1021,10 +1006,7 @@ export function FolderSourceImport({
                       disabled={
                         (disabled && !applying) ||
                         fieldDirty ||
-                        (!keys.length &&
-                          !(preview.image && cover) &&
-                          !(preview.albumImage && albumCover) &&
-                          !images.length)
+                        (!keys.length && coverPicked === 'keep' && !images.length)
                       }
                       onClick={async () => {
                         if (applying) return
@@ -1037,8 +1019,8 @@ export function FolderSourceImport({
                               revision: row.record!.revision,
                               token: preview.token,
                               keys,
-                              image: !!preview.image && cover,
-                              ...(preview.albumImage && albumCover ? { albumImage: true } : {}),
+                              image: coverPicked === 'image',
+                              ...(coverPicked === 'album' ? { albumImage: true } : {}),
                               mode: importer.replace ? 'replace' : 'fill',
                               ...(images.length ? { images } : {}),
                             })
@@ -1061,6 +1043,90 @@ export function FolderSourceImport({
         </Stack>
       </Fold>
     </Stack>
+  )
+}
+
+// R-830: one question instead of a checkbox for each picture: click the one that becomes the folder's cover.
+function CoverChoices({
+  preview,
+  value,
+  disabled,
+  onChange,
+}: {
+  preview: MetadataPreview
+  value: CoverChoice
+  disabled: boolean
+  onChange: (wish: CoverWish) => void
+}) {
+  const group = useId()
+  const version = preview.versions?.find((one) => one.id === preview.version)
+  const choices: {
+    value: CoverChoice
+    wish: CoverWish
+    image?: string
+    label: string
+    detail?: string
+  }[] = []
+  if (preview.image) {
+    choices.push({
+      value: 'image',
+      wish: preview.versions && !version ? 'album' : 'version',
+      image: preview.image,
+      ...(version
+        ? {
+            label: tr('這個版本'),
+            detail: [version.date?.slice(0, 4), version.country].filter(Boolean).join(' · '),
+          }
+        : preview.versions
+          ? { label: tr('專輯通用'), detail: tr('不分版本') }
+          : { label: tr('網站的封面') }),
+    })
+  }
+  if (preview.albumImage) {
+    choices.push({
+      value: 'album',
+      wish: 'album',
+      image: preview.albumImage,
+      label: tr('專輯通用'),
+      detail: tr('不分版本'),
+    })
+  }
+  choices.push({ value: 'keep', wish: 'keep', label: tr('不存封面'), detail: tr('維持現狀') })
+  return (
+    <fieldset className="source-covers" disabled={disabled}>
+      <legend>{tr('資料夾封面')}</legend>
+      <div className="source-images-grid">
+        {choices.map((choice) => {
+          const picked = value === choice.value
+          return (
+            <label key={choice.value} className={'source-image-tile' + (picked ? ' picked' : '')}>
+              <input
+                type="radio"
+                name={group}
+                checked={picked}
+                onChange={() => onChange(choice.wish)}
+              />
+              {choice.image ? (
+                <img src={choice.image} alt="" />
+              ) : (
+                <span className="source-cover-none">
+                  <Icon name="eye-off" size={20} />
+                </span>
+              )}
+              {picked && (
+                <span className="source-image-check" aria-hidden="true">
+                  <Icon name="check" size={11} />
+                </span>
+              )}
+              <span className="source-image-caption">
+                {choice.label}
+                {choice.detail && <small>{choice.detail}</small>}
+              </span>
+            </label>
+          )
+        })}
+      </div>
+    </fieldset>
   )
 }
 

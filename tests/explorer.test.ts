@@ -707,6 +707,7 @@ test('E-Hentai public API validates host/identity, namespaces and portable previ
     'Example & sample'
   )
   assert.equal(record.assets.length, 1)
+  assert.equal(record.details?.bannerAssetId, record.assets[0].assetId, "it is the folder's cover")
   assert.equal(
     record.attributes.some((a) => a.key === 'GALLERY_CATEGORY'),
     false
