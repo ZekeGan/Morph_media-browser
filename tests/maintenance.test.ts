@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { statSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import { promisify } from 'node:util'
 
 import { plainMessage } from '../src/shared/message'
@@ -248,37 +250,45 @@ async function removeInOwnProgram(lib: Library, local: string) {
   return { child, change, recoveryPath: recoveryPath as string }
 }
 
+// Ends the program as soon as it has written three records; undefined when the change was over before that.
+async function cutOffRemoval(lib: Library, media: string, local: string, more: string[]) {
+  const { files, before } = await withField(lib, media, more)
+  // Asked without waiting for other work: every moment here lets the change go on.
+  const written = (file: string) => statSync(file, { throwIfNoEntry: false })?.mtimeMs
+  const times = files.map(written)
+  const { child, change, recoveryPath } = await removeInOwnProgram(lib, local)
+  const begun = () =>
+    files.filter((file, at) => ![undefined, times[at]].includes(written(file))).length
+  const until = performance.now() + 60000
+  while (begun() < 3) {
+    assert.ok(performance.now() < until, 'the change never began')
+    await setImmediate()
+  }
+  child.kill()
+  const end = await change
+  const unfinished = path.join(recoveryPath, 'unfinished.json')
+  if (!(await exists(unfinished))) return undefined
+  assert.match(String(end), /視窗已關閉/)
+  return { files, before, unfinished }
+}
+
 test('R-645: a change that was cut off is undone at the next start; what was changed since is left and named', async (t) => {
   const { lib, media, local } = await fixture(t)
   const more = Array.from({ length: 120 }, (_, n) => path.join(media, 'More ' + n))
   for (const dir of more) await fs.mkdir(dir)
   await lib.scan()
-  const { files, before } = await withField(lib, media, more)
-
-  // Looking at the time of a file is much quicker than reading it, so the change is still going on when it is ended.
-  const written = (file: string) =>
-    fs.stat(file).then(
-      (stat) => stat.mtimeMs,
-      () => 0
-    )
-  const times = await Promise.all(files.map(written))
-  const { child, change, recoveryPath } = await removeInOwnProgram(lib, local)
-  const unfinished = path.join(recoveryPath, 'unfinished.json')
+  // Nothing can hold a change in the middle, so a fast computer may finish it first; then it is begun anew.
+  let cut = await cutOffRemoval(lib, media, local, more)
+  for (let again = 0; !cut && again < 4; again++) {
+    await lib.scan()
+    cut = await cutOffRemoval(lib, media, local, more)
+  }
+  assert.ok(cut, 'the change was over before the program was ended, five times')
+  const { files, before, unfinished } = cut
   const changed = async () => {
     const hashes = await Promise.all(files.map((file) => fingerprint(file).catch(() => '')))
     return files.filter((_, at) => hashes[at] && hashes[at] !== before.get(files[at]))
   }
-  const until = performance.now() + 60000
-  const begun = async () => {
-    const now = await Promise.all(files.map(written))
-    return now.filter((time, at) => time && time !== times[at]).length
-  }
-  while (!(await exists(unfinished)) || (await begun()) < 3) {
-    assert.ok(performance.now() < until, 'the change never began')
-  }
-  child.kill()
-  assert.match(String(await change), /視窗已關閉/)
-  assert.ok(await exists(unfinished), 'the change was over before the program was ended')
   const [other] = await changed()
   await fs.writeFile(other, 'CHANGED SINCE')
 
