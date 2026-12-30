@@ -327,6 +327,9 @@ pub fn kind_of(status: u16) -> &'static str {
 }
 
 const MAX_BUSY_RETRIES: u32 = 3;
+// R-831: an overloaded MusicBrainz turns most requests away, whoever asks, so it is asked again until its time is over
+// (about ten times); this many only bounds the short waits of tests.
+const MB_BUSY_RETRIES: u32 = 14;
 const MAX_COOLDOWN_MS: u64 = 60_000;
 const MAX_COOLDOWNS: usize = 64;
 const MAX_PACERS: usize = 64;
@@ -504,10 +507,10 @@ fn backoff_wait_ms(attempt: u32, host: &str) -> u64 {
     let base = BUSY.load(Ordering::Relaxed);
     let most = BUSY_MOST.load(Ordering::Relaxed);
     let scaled = if host == "musicbrainz.org" && base >= 1000 {
-        match attempt {
-            0 => 2500,
-            1 => 5000,
-            _ => 8000,
+        if attempt == 0 {
+            2500
+        } else {
+            3500
         }
     } else {
         match attempt {
@@ -521,12 +524,13 @@ fn backoff_wait_ms(attempt: u32, host: &str) -> u64 {
     scaled.saturating_add(jitter).min(most)
 }
 
-/// Asks a source, retrying busy (429/503) up to 3 times with backoff/headers and per-host cooldown, and once on
-/// dropped GET / 502 / 504 (R-461, R-570, R-671, R-677). A failure says why (see `source`).
+/// Asks a source, retrying busy (429/503) up to 3 times (MusicBrainz: until its time is over) with backoff/headers and
+/// per-host cooldown, and once on dropped GET / 502 / 504 (R-461, R-570, R-671, R-677, R-831). A failure says why (see `source`).
 pub fn ask(request: &Request) -> Result<Response, Failure> {
     let key = cooldown_key(&request.url);
     let host = request.url.host_str().unwrap_or("").to_ascii_lowercase();
     let get = request.body.is_none();
+    let most_retries = if host == "musicbrainz.org" { MB_BUSY_RETRIES } else { MAX_BUSY_RETRIES };
     let mut busy_retries = 0u32;
     let mut dropped_retried = false;
     loop {
@@ -562,7 +566,7 @@ pub fn ask(request: &Request) -> Result<Response, Failure> {
                             return Err(busy_failure(cooldown_secs(&key)));
                         }
                     }
-                    if busy_retries >= MAX_BUSY_RETRIES {
+                    if busy_retries >= most_retries {
                         if let Some(wait_ms) = explicit {
                             set_cooldown(key.clone(), wait_ms);
                             return Err(busy_failure(cooldown_secs(&key)));

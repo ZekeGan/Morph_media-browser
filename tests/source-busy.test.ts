@@ -91,16 +91,26 @@ test('R-570: GET retries once on dropped connection or 502/504; POST does not re
     kind: 'offline',
     title: undefined,
   })
+})
 
+test('R-831: an overloaded MusicBrainz is asked again and again, not only 3 times more', async () => {
   let calls = 0
+  let free = 10
   const busy = (async () => {
     calls++
-    return reply(503)
+    if (calls < free) return reply(503, { 'Retry-After': '0.001' })
+    return new Response(JSON.stringify({ 'release-groups': [] }))
   }) as typeof fetch
-  const result = await searchSources('Album', busy, [], { sources: ['musicbrainz'] })
-  assert.equal(calls, 4)
+  const found = await searchSources('Album', busy, [], { sources: ['musicbrainz'] })
+  assert.equal(calls, 10)
+  assert.deepEqual(found.failedSources, [])
+
+  free = Infinity
+  calls = 0
+  const result = await searchSources('Another album', busy, [], { sources: ['musicbrainz'] })
+  assert.equal(calls, 15, 'and it ends')
   assert.deepEqual(result.failedSources, ['musicbrainz'])
-  assert.equal(result.failedReasons.musicbrainz, 'busy')
+  assert.match(result.failedReasons.musicbrainz ?? '', /^busy/)
 })
 
 test('R-671: long rate-limit headers trigger per-host cooldown, and repeated search/preview hits cache', async () => {
