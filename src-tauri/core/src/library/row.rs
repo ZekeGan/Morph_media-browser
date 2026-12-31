@@ -1,5 +1,5 @@
 // One folder of the collection: whether it may be read or written, its values and pictures, and records that need a
-// decision (a copy with the same id, a folder where recording was stopped).
+// decision (a folder where recording was stopped; a copy with the same id: copies.rs).
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -7,9 +7,7 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 
 use super::edits::inner;
-use super::record_files::{
-    migrate, next_revision, project_file, read_folder, read_project, save_folder, used_dir, FOLDER_FILE,
-};
+use super::record_files::{migrate, next_revision, project_file, read_folder, read_project, save_folder, used_dir};
 use super::state::Row;
 use super::{boundary, in_app_bundle, is_protected, stamps, token, Job, Library};
 use crate::files;
@@ -20,7 +18,7 @@ use crate::records::{array, cells, fields};
 use crate::search::locked;
 use crate::sources::values::length;
 
-const PROTECTED: &str = "這個資料夾在受保護的遊戲或 App 裡面";
+pub(super) const PROTECTED: &str = "這個資料夾在受保護的遊戲或 App 裡面";
 
 /// A folder that was found readable for the request being answered. Made and dropped with it, never kept: the next
 /// request asks the disk again, so a folder that became protected or another one meanwhile is refused.
@@ -262,29 +260,6 @@ impl Job<'_> {
             let revision = next_revision(&mut project);
             files::save(&project_file(&linked.root, &linked.id)?, &project, Some(revision))?;
         }
-        self.scan();
-        Ok(())
-    }
-
-    /// Gives a copied folder an id of its own.
-    pub fn copy_identity(&mut self, id: &str) -> Result<(), Failure> {
-        let (row, mut record) = self.checked_record(id, false)?;
-        if row.readonly || is_protected(&row.path)? {
-            return Err(PROTECTED.into());
-        }
-        if !row.duplicate {
-            return Err("此項不是重複 ID".into());
-        }
-        if self.work.refs.iter().any(|item| key(&item.root) == key(&row.path)) {
-            return Err("副本本身是專案根；先取消此根專案連結，再於父專案處理副本".into());
-        }
-        let file = migrate(&row.path, self.hide)?.join(FOLDER_FILE);
-        record["folderId"] = json!(token());
-        let revision = next_revision(&mut record);
-        files::save(&file, &record, Some(revision))?;
-        // Once more, so the backup has the new id too (R-655).
-        let revision = next_revision(&mut record);
-        files::save(&file, &record, Some(revision))?;
         self.scan();
         Ok(())
     }

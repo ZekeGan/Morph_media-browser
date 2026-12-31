@@ -5,6 +5,7 @@
 // The records are the data; nothing here is kept anywhere else. A record is never made by looking at a folder, only by a
 // scan, and nothing is written inside a game, through a link or over a record of a newer version.
 mod cleanup;
+mod copies;
 mod edits;
 mod export;
 mod fields;

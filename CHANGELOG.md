@@ -24,6 +24,8 @@ The application version is independent of portable record `schemaVersion`.
 
 ## Unreleased
 
+- A copied folder that is the root of a project can get an ID of its own: its project keeps its settings, and the folder it was copied from is not touched. (R-833)
+- Problems & recovery lists a folder once and names every project that holds it; the counts in the status bar follow. (R-832)
 - When MusicBrainz is overloaded, a search or preview asks again until its 45 seconds are over instead of giving up after about 19. (R-831)
 - Importing from a website asks one question about the cover: click the picture of this version, the one of the whole album, or none. The one you pick becomes the folder's cover, and the version is chosen first. (R-830)
 - A name search shows the results of each website as they come, says which one is still waited for, and the first MusicBrainz search has more time and keeps its connection when the site is busy, so it fails less often. (R-828)

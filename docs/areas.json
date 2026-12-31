@@ -735,6 +735,7 @@
         "rescan.test.ts",
         "maintenance.test.ts",
         "model.test.ts",
+        "problem-counts.test.ts",
         "record-rules.test.ts"
       ]
     },

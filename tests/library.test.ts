@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 
+import { plainMessage } from '../src/shared/message'
 import { DATA_DIR, type Project } from '../src/shared/model'
 
 import { coreOperation } from './support/core'
@@ -20,7 +21,7 @@ import {
 } from './support/files'
 import { holdFile, holdFolder } from './support/hold'
 import { Library } from './support/library'
-import { readJson } from './support/records'
+import { fingerprint, readJson } from './support/records'
 import { testBase } from './support/test-base'
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
@@ -571,6 +572,161 @@ test('a copy given its own ID does not block full removal or field removal (R-65
   await lib.deleteField((await lib.previewDeleteField(projectId, attributeId)).token)
   assert.equal((await read(`${folderFile(copy)}.bak`)).folderId, main.folderId)
   await lib.previewFullRemoval(projectId)
+})
+
+// P1\A with a project of its own, and P1\copy, copied from it, with another; both have settings for their root folder.
+async function copiedRoot(t: Parameters<typeof fixture>[0]) {
+  const { root, p1, lib } = await fixture(t)
+  const [original, copy] = [path.join(p1, 'A'), path.join(p1, 'copy')]
+  const own = async (dir: string, name: string) => {
+    await lib.create(dir, { ...input, name })
+    const project = lib.snapshot().projects.find((p) => p.project?.name === name)!.project!
+    const folders = { [project.rootFolderId]: 'wide', another: 'wide' }
+    await lib.saveProject({
+      ...project,
+      layoutPresets: [{ id: 'wide', name: 'Wide', cells: project.cells }],
+      activeLayoutId: 'wide',
+      panelPresets: [{ id: 'wide', name: 'Wide', cells: project.cells }],
+      layoutRules: { card: { folders }, panel: { folders } },
+      fieldBindings: [{ alias: 'Title', attributeId: 'title', type: 'string' }],
+      fieldGroups: [{ groupId: 'names', name: 'Names', memberIds: ['title'] }],
+      groupSources: { [project.rootFolderId]: { names: 'title' } },
+    })
+    return project.projectId
+  }
+  await lib.create(p1, { ...input, name: 'Parent' })
+  const first = await own(original, 'First')
+  await fs.cp(original, copy, { recursive: true })
+  // Making a project in the copy scans, so both are known as copies from here on.
+  const second = await own(copy, 'Second')
+  const old = (await readFolder(original)).folderId
+  const rowOf = (dir: string) => lib.snapshot().rows.find((row) => row.path === dir)!
+  assert.ok(rowOf(copy).duplicate && rowOf(original).duplicate)
+  // Every file of the records below a folder, with what is in it.
+  const filesOf = async (dir: string) => {
+    const names = await fs.readdir(path.join(dir, DATA_DIR), { recursive: true })
+    const files = names.filter((name) => /\.(json|bak)$/.test(name)).sort()
+    return Promise.all(
+      files.map(async (name) => [name, await fs.readFile(path.join(dir, DATA_DIR, name), 'utf8')])
+    )
+  }
+  return { root, p1, lib, original, copy, first, second, old, rowOf, filesOf }
+}
+
+test('R-833: a copied folder that is a project root gets an ID of its own, and its project keeps its settings', async (t) => {
+  const { p1, lib, original, copy, first, second, old, rowOf, filesOf } = await copiedRoot(t)
+  const before = await filesOf(original)
+  const parent = await fs.readFile(projectFile(p1, lib.snapshot().projects[0].projectId), 'utf8')
+  const alongFile = projectFile(copy, first)
+  const along = await fs.readFile(alongFile, 'utf8')
+  const was = (await readJson(projectFile(copy, second))) as Project
+  const s = await lib.copyIdentity(rowOf(copy).rowId)
+  assert.equal(s.rows.filter((row) => row.duplicate).length, 0)
+  assert.deepEqual(
+    s.projects.map((p) => p.error),
+    [undefined, undefined, undefined]
+  )
+  const id = (await readFolder(copy)).folderId
+  assert.notEqual(id, old)
+  assert.equal(((await readJson(folderFile(copy) + '.bak')) as { folderId: string }).folderId, id)
+  const folders = { another: 'wide', [id]: 'wide' }
+  const wanted = {
+    ...was,
+    rootFolderId: id,
+    layoutRules: { card: { folders }, panel: { folders } },
+    groupSources: { [id]: { names: 'title' } },
+  }
+  const file = projectFile(copy, second)
+  assert.deepEqual(await readJson(file), { ...wanted, revision: was.revision + 1 })
+  assert.deepEqual(await readJson(file + '.bak'), wanted)
+  // Neither the folder it was copied from nor any other project changed, nor the definition that came along.
+  assert.deepEqual(await filesOf(original), before)
+  assert.equal(await fs.readFile(projectFile(p1, s.projects[0].projectId), 'utf8'), parent)
+  assert.equal(await fs.readFile(alongFile, 'utf8'), along)
+  // It can be saved, put back from its backup, and linked again.
+  const now = lib.snapshot().projects.find((p) => p.projectId === second)!.project!
+  await lib.saveProject({ ...now, name: 'Renamed' })
+  await fs.writeFile(file, '{ broken')
+  await lib.scan()
+  await lib.restoreProject(second)
+  await lib.unlink(second)
+  await lib.link(copy)
+  assert.equal(lib.snapshot().projects.find((p) => p.projectId === second)!.error, undefined)
+})
+
+test('R-833: a project that was unlinked from the copy before can still be linked afterwards', async (t) => {
+  const { lib, copy, second, rowOf } = await copiedRoot(t)
+  await lib.unlink(second)
+  await lib.copyIdentity(rowOf(copy).rowId)
+  await lib.link(copy)
+  const linked = lib.snapshot().projects.find((p) => p.projectId === second)!
+  assert.equal(linked.error, undefined)
+  assert.equal(linked.project!.groupSources![linked.project!.rootFolderId].names, 'title')
+})
+
+test('R-833: an unlinked project of which only the backup is good gets the new ID in it', async (t) => {
+  const { lib, copy, second, rowOf } = await copiedRoot(t)
+  await lib.unlink(second)
+  const file = projectFile(copy, second)
+  await fs.writeFile(file, '{ broken')
+  await lib.copyIdentity(rowOf(copy).rowId)
+  assert.equal(await fs.readFile(file, 'utf8'), '{ broken')
+  await lib.link(copy)
+  await lib.restoreProject(second)
+  const linked = lib.snapshot().projects.find((p) => p.projectId === second)!
+  assert.equal(linked.error, undefined)
+  assert.equal(linked.project!.rootFolderId, (await readFolder(copy)).folderId)
+})
+
+test('R-833: a copied root changes whole or not at all', async (t) => {
+  const { root, lib, copy, second, rowOf, filesOf } = await copiedRoot(t)
+  const local = path.join(root, 'local')
+  const before = await filesOf(copy)
+  const file = projectFile(copy, second)
+  const release = await holdFile(file)
+  await assert.rejects(lib.copyIdentity(rowOf(copy).rowId), (error: Error) =>
+    plainMessage(error.message).includes('已復原本次寫入')
+  )
+  await release()
+  assert.deepEqual(await filesOf(copy), before)
+
+  // A definition that cannot be read would be left behind with the old ID.
+  const definition = await fs.readFile(file, 'utf8')
+  await fs.writeFile(file, '{ broken')
+  await assert.rejects(lib.copyIdentity(rowOf(copy).rowId), (error: Error) =>
+    plainMessage(error.message).includes('專案設定目前讀不出來')
+  )
+  await fs.writeFile(file, definition)
+  assert.deepEqual(await filesOf(copy), before)
+
+  // Cut off: the list is there as while the change is made, and the last file was not written yet.
+  await lib.copyIdentity(rowOf(copy).rowId)
+  const backups = path.join(local, 'maintenance-backups')
+  const manifests = await Promise.all(
+    (await fs.readdir(backups)).map(async (name) => {
+      const list = path.join(backups, name, 'manifest.json')
+      return { name, time: (await fs.stat(list)).mtimeMs, files: (await readJson(list)) as any }
+    })
+  )
+  const { name, files } = manifests.sort((a, b) => b.time - a.time)[0]
+  const steps = await Promise.all(
+    files.files.map(async (step: { path: string; hash: string; backup: string }) => ({
+      root: copy,
+      path: step.path,
+      backup: step.backup,
+      before: step.hash,
+      after: await fingerprint(step.path),
+      stopScan: false,
+    }))
+  )
+  await fs.copyFile(path.join(backups, name, steps.at(-1).backup), steps.at(-1).path)
+  const list = path.join(backups, name, 'unfinished.json')
+  await fs.writeFile(list, JSON.stringify({ version: 1, files: steps }))
+  const next = new Library(local, undefined, false)
+  await next.init()
+  assert.match(plainMessage(next.recovered.join()), /已把 3 個檔案復原/)
+  assert.deepEqual(await filesOf(copy), before)
+  assert.equal(await exists(list), false)
 })
 
 test('foreign metadata and junctions are not followed or overwritten', async (t) => {

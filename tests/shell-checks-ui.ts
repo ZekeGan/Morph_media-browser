@@ -58,6 +58,8 @@ const library = new Library(local, undefined, false)
 await library.init()
 await library.create(peekMedia, { name: 'Peek', depth: { mode: 'through', level: 2 } })
 await library.create(problemsMedia, { name: 'Problems', depth: { mode: 'through', level: 2 } })
+// The same folder in a second project: its candidate is listed and counted once (R-832).
+await library.create(problemsMedia, { name: 'Overlap', depth: { mode: 'through', level: 2 } })
 await library.create(previewMedia, {
   name: 'Preview',
   scanAll: true,
@@ -179,6 +181,12 @@ try {
   await problemsDialog.getByText('待確認的遊戲', { exact: true }).waitFor()
   const pendingFilter = problemsDialog.getByRole('button', { name: /^待確認/ })
   assert.equal(await pendingFilter.getAttribute('aria-pressed'), 'true')
+  assert.equal(await pendingFilter.locator('.problems-filter-count').textContent(), '1')
+  assert.equal(await problemsDialog.locator('.problems-row').count(), 1)
+  assert.deepEqual(await problemsDialog.locator('.problems-project-tag').allTextContents(), [
+    'Problems',
+    'Overlap',
+  ])
   const evidenceToggle = problemsDialog.getByRole('button', { name: '偵測依據（1）', exact: true })
   await evidenceToggle.click()
   assert.equal(await evidenceToggle.getAttribute('aria-expanded'), 'true')

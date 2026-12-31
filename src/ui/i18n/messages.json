@@ -9293,12 +9293,6 @@
     "ja": "この項目は重複 ID ではありません",
     "es": "Este elemento no es un ID duplicado"
   },
-  "副本本身是專案根；先取消此根專案連結，再於父專案處理副本": {
-    "zh-CN": "副本本身是项目根；先取消此根项目连接，再于父项目处理副本",
-    "en": "The copy is itself a project root; unlink that project first, then handle the copy in the parent project",
-    "ja": "コピー自体がプロジェクトのルートです。先にそのプロジェクトのリンクを解除し、親プロジェクトでコピーを処理してください",
-    "es": "La copia es en sí una raíz de proyecto; desvincula ese proyecto y luego resuelve la copia en el proyecto superior"
-  },
   "程式": {
     "zh-CN": "程序",
     "en": "Program",
@@ -14464,5 +14458,11 @@
     "en": "Leave it as it is",
     "ja": "今のまま",
     "es": "Dejarla como está"
+  },
+  "建在這裡的專案設定目前讀不出來，請先處理好再另配新 ID：{0}": {
+    "zh-CN": "建在这里的项目设置目前读不出来，请先处理好再另配新 ID：{0}",
+    "en": "The settings of a project in this folder can't be read right now; fix that first, then assign a new ID: {0}",
+    "ja": "このフォルダーにあるプロジェクトの設定を読み込めません。先に解決してから新しい ID を割り当ててください：{0}",
+    "es": "No se puede leer la configuración de un proyecto de esta carpeta; resuélvelo antes de asignar un ID nuevo: {0}"
   }
 }

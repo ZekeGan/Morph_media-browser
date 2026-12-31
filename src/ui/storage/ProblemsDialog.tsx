@@ -11,7 +11,13 @@ import { Icon } from '../common/icons'
 import { usePendingAction } from '../common/loadingFeedback'
 import { TipIconButton } from '../common/TipIconButton'
 import { t as tr, useLocale } from '../i18n'
-import { pendingCount, problemCount, problemItems, splitMessages } from './problemCounts'
+import {
+  type FolderProblem,
+  pendingCount,
+  problemCount,
+  problemItems,
+  splitMessages,
+} from './problemCounts'
 
 export { pendingCount, problemCount, problemItems, splitMessages }
 
@@ -109,10 +115,14 @@ export function ProblemsDialog({
   const showPending = activeFilter === 'all' || activeFilter === 'pending'
   const showNotes = activeFilter === 'all' || activeFilter === 'notes'
 
-  const showProjectTag = snapshot.projects.length > 1
   const projectNames = new Map(
     snapshot.projects.map((p) => [p.projectId, p.project?.name || shortPath(p.root)])
   )
+  // The projects that hold a folder; nothing to tell apart while there is only one.
+  const tagsOf = ({ projectIds }: FolderProblem) =>
+    snapshot.projects.length > 1
+      ? projectIds.map((id) => ({ id, name: projectNames.get(id) ?? '' }))
+      : []
 
   const copyDetail = async (key: string, value: string) => {
     try {
@@ -130,7 +140,7 @@ export function ProblemsDialog({
     key,
     title,
     where,
-    projectName,
+    tags = [],
     detail,
     engines,
     evidence,
@@ -141,7 +151,7 @@ export function ProblemsDialog({
     key: string
     title: string
     where: string
-    projectName?: string
+    tags?: { id: string; name: string }[]
     detail?: string
     engines?: string[]
     evidence?: string[]
@@ -170,7 +180,11 @@ export function ProblemsDialog({
               )}
             </div>
             <div className="problems-row-meta">
-              {projectName && <span className="problems-project-tag">{projectName}</span>}
+              {tags.map(({ id, name }) => (
+                <span className="problems-project-tag" key={id}>
+                  {name}
+                </span>
+              ))}
               {!!engines?.length &&
                 engines.map((engine) => (
                   <Badge
@@ -258,17 +272,19 @@ export function ProblemsDialog({
     )
   }
 
-  const rowEntry = (row: FolderRow, actions: ReactNode, confirm?: InlineConfirm) =>
-    entry({
+  const rowEntry = (item: FolderProblem, actions: ReactNode, confirm?: InlineConfirm) => {
+    const { row } = item
+    return entry({
       key: row.rowId,
       title: row.name,
       where: row.path,
-      projectName: showProjectTag ? projectNames.get(row.projectId) : undefined,
+      tags: tagsOf(item),
       detail: row.error,
       actions,
       jump: () => openFolder(row),
       confirm,
     })
+  }
 
   const badgeColor = (tone: SeverityTone) =>
     tone === 'warning' ? 'orange' : tone === 'info' ? 'blue' : 'gray'
@@ -447,16 +463,18 @@ export function ProblemsDialog({
                   ),
                   'info',
                   [
-                    ...newerProjects.map((p: LinkedProject) =>
+                    ...newerProjects.map((projects) =>
                       entry({
-                        key: p.projectId,
-                        title: p.project?.name ?? p.root,
-                        detail: p.error,
-                        where: p.root,
+                        key: projects[0].projectId,
+                        title: [...new Set(projects.map((p) => p.project?.name ?? p.root))].join(
+                          '、'
+                        ),
+                        detail: projects[0].error,
+                        where: projects[0].root,
                         actions: null,
                       })
                     ),
-                    ...newer.map((row) => rowEntry(row, null)),
+                    ...newer.map((item) => rowEntry(item, null)),
                   ]
                 )}
                 {group(
@@ -464,9 +482,10 @@ export function ProblemsDialog({
                   tr('重複的資料夾 ID'),
                   tr('這些資料夾看起來是複製出來的，被當成和另一個是同一個。分開後兩者各自獨立。'),
                   'warning',
-                  duplicates.map((row) =>
-                    rowEntry(
-                      row,
+                  duplicates.map((item) => {
+                    const { row } = item
+                    return rowEntry(
+                      item,
                       <Button
                         size="compact-sm"
                         color="orange"
@@ -489,16 +508,17 @@ export function ProblemsDialog({
                           ),
                       }
                     )
-                  )
+                  })
                 )}
                 {group(
                   'broken',
                   tr('資料夾資訊損壞'),
                   tr('資料夾資訊讀不出來。可以從上一個有效的備份恢復，原檔會保留。'),
                   'warning',
-                  broken.map((row) =>
-                    rowEntry(
-                      row,
+                  broken.map((item) => {
+                    const { row } = item
+                    return rowEntry(
+                      item,
                       <Button
                         size="compact-sm"
                         variant="default"
@@ -520,16 +540,17 @@ export function ProblemsDialog({
                           ),
                       }
                     )
-                  )
+                  })
                 )}
                 {group(
                   'stopped',
                   tr('已停止記錄'),
                   tr('這些資料夾的記錄已暫停，不會更新。重新啟用後恢復記錄。'),
                   'neutral',
-                  stopped.map((row) =>
-                    rowEntry(
-                      row,
+                  stopped.map((item) => {
+                    const { row } = item
+                    return rowEntry(
+                      item,
                       <Button
                         size="compact-sm"
                         variant="default"
@@ -544,7 +565,7 @@ export function ProblemsDialog({
                         {tr('重新啟用記錄')}
                       </Button>
                     )
-                  )
+                  })
                 )}
               </>
             )}
@@ -555,12 +576,13 @@ export function ProblemsDialog({
                 tr('待確認的遊戲'),
                 tr('不確定該資料夾是不是遊戲。'),
                 'neutral',
-                candidates.map((row) =>
-                  entry({
+                candidates.map((item) => {
+                  const { row } = item
+                  return entry({
                     key: row.rowId,
                     title: row.name,
                     where: row.path,
-                    projectName: showProjectTag ? projectNames.get(row.projectId) : undefined,
+                    tags: tagsOf(item),
                     engines: row.boundary?.engines,
                     evidence: row.boundary?.evidence,
                     actions: (
@@ -604,7 +626,7 @@ export function ProblemsDialog({
                     ),
                     jump: () => openFolder(row),
                   })
-                )
+                })
               )}
 
             {showNotes &&
